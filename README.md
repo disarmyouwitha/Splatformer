@@ -2,7 +2,9 @@
 An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts and UI are original procedural assets. No Nintendo assets or names are embedded in the game art.
 
 ## Current build
-- FriendAlias 2D uses the intact original frames and weapon poses. Cel Anime, Urban Ink, and Painted Gouache each have 69 separately illustrated motion frames, including the eight squid-roll angles, and an articulated arm with independent aiming. Preview each in the Render Lab.
+- FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab. The illustrated prototypes are retained in the repository for possible future work.
+- Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and reduces health to a minimum of 1 HP.
+- Spiral Test Chamber ships with the edited layout saved in the level editor.
 - A visual level editor for all four courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, browser-local saves, JSON import/export, and playtesting.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
@@ -28,7 +30,7 @@ Open **EDITOR** from the game toolbar. Select a ledge to drag it or resize from 
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.
 - `src/main.ts`: Three.js orthographic rendering, surface visualization, world and checkpoint data, enemies and projectiles, inputs, HUD.
 - `src/actors.ts`: Shared character motion and original FriendAlias sprite atlas.
-- `src/variant-atlas.ts`, `src/arm-rig.ts`: Illustrated frame selection, shoulder/elbow/grip animation and muzzle position. Each style uses five separate transparent sheets under `public/characters/variants/`, indexed by `scripts/index-character-variants.py` (Pillow, NumPy, SciPy).
+- `src/variant-atlas.ts`, `src/arm-rig.ts`: Archived illustrated character prototypes and animation assets, indexed by `scripts/index-character-variants.py` (Pillow, NumPy, SciPy).
 - `tests/physics.test.ts`: five deterministic mechanics tests.
 
 The Models Resource listing for Splatoon 2 Inkling (https://models.spriters-resource.com/nintendo_switch/splatoon2/asset/312535/) lists FBX, DAE and texture assets and a Nintendo copyright notice. It is not an open licensed asset pack. Neither the archive nor its assets are included. Rig/animation availability was not verified directly.

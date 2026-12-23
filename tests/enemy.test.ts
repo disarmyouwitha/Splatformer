@@ -84,5 +84,13 @@ test('hostile wall ink damages only actual wall contact and squid armor protects
  p.surgeArmor=.5;assert.equal(damageInHostileInk(p,.5),false);
  p.surgeArmor=0;assert.equal(damageInHostileInk(p,.5),true);assert.equal(p.health,94);
  p.x-=.2;assert.equal(damageInHostileInk(p,1),false);
- p.x=3.61;p.health=5;assert.ok(damageInHostileInk(p,1)&&p.dead);assert.equal(p.health,0);
+ p.x=3.61;p.health=5;assert.ok(damageInHostileInk(p,1));assert.equal(p.health,1);assert.equal(p.dead,false);assert.equal(damageInHostileInk(p,1),false);
+});
+
+test('standing in hostile ink indefinitely cannot kill the player',()=>{
+ const floor=block(0,-2,10,2);paint(floor,'top',4,4,2);
+ const p=player(4,0);p.ground=floor;
+ for(let i=0;i<240;i++)damageInHostileInk(p,.1);
+ assert.equal(p.health,1);
+ assert.equal(p.dead,false);
 });

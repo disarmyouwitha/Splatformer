@@ -8,13 +8,13 @@ export type Course={name:string;start:{x:number;y:number};platforms:Platform[];p
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],
- [22,9,8,1,'friendly'],[13,11,6,1,'friendly'],[6,13,4.5,1,'friendly'],
- [0,15,3.5,1,'friendly'],[-6,17,3,1,'friendly'],[1,19,3,1,'friendly'],[9,19,23,2,'friendly']],
+ [22,7.6,8,1,'friendly'],[12.8,9.6,6,1,'friendly'],[6,13,4.5,4.2,'friendly'],
+ [-1.2,15,4.7,1.8,'friendly'],[-7.2,16.8,4,1,'friendly'],[-0.4,19,4.4,1,'friendly'],[9,19,23,3.4,'friendly']],
  puzzles:[
  {x:35,y:7,name:'01 / PAINT THE TOWER',tip:'Cross the runway, paint the tower face and swim up.'},
- {x:1.8,y:15,name:'02 / ASCENDING SWITCHBACK',tip:'Reverse course across the rising ledges. Each landing gets narrower.'},
+ {x:1.2171428571428577,y:15,name:'02 / ASCENDING SWITCHBACK',tip:'Reverse course across the rising ledges. Each landing gets narrower.'},
  {x:20,y:19,name:'03 / REFINERY GUARDIAN',tip:'Climb the last two small ledges, then defeat the guardian.',guard:3}],
- enemies:[{kind:'rival',x:26,y:9,range:2},{kind:'sentry',x:15,y:11},{kind:'lobber',x:8,y:13},{kind:'boss',x:26,y:19,range:4}]},
+ enemies:[{kind:'rival',x:26,y:7.6,range:2},{kind:'sentry',x:14.8,y:9.6},{kind:'lobber',x:8,y:13},{kind:'boss',x:26,y:19,range:4}]},
  {name:'02 · Ink Canal',start:{x:0,y:0},
  platforms:[[-5,0,18,2,'friendly'],[22,0,13,2,'hostile'],[39,2,10,4,'friendly'],[49,10,5,12,'wall'],[54,10,12,2,'friendly'],[72,10,15,2,'hostile']],
  puzzles:[

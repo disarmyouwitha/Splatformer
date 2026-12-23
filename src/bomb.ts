@@ -4,11 +4,11 @@ export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
 export const BOMB_PREVIEW_MAX_POINTS=80;
 const THROW_REFERENCE_SPEED=11; // Calibrates vertical lift independently of the selected default.
 export type Bomb={x:number;y:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;landed:boolean};
-export function launchBomb(x:number,y:number,dx:number,dy:number,tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS):Bomb{
+export function launchBomb(x:number,y:number,dx:number,dy:number,tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS,carrierVx=0):Bomb{
  const speed=tuning.bombThrowSpeed,vy=Math.max(3,dy*8+5)*speed/THROW_REFERENCE_SPEED;
  // Give high throws time to land. The selected fuse starts on first ground contact.
  const flightTimeout=Math.max(3.1,2*vy/18+1.25);
- return {x,y,vx:dx*speed,vy,age:0,fuse:tuning.bombFuse,flightTimeout,roll:0,landed:false};
+ return {x,y,vx:dx*speed+carrierVx,vy,age:0,fuse:tuning.bombFuse,flightTimeout,roll:0,landed:false};
 }
 export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
  b.age+=dt;

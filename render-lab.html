@@ -11,16 +11,9 @@
 <section class="workbench">
  <div class="viewport"><canvas id="preview" aria-label="2D character animation preview"></canvas><div class="viewportLabel"><b id="styleTitle">FRIENDALIAS / ORIGINAL PIXEL ART</b><span id="sourceLabel">ART BY FRIENDALIAS</span></div><div class="hint" id="modeHint">Original source frames · fixed side view.</div></div>
  <aside>
-  <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Preview the original pixel art and three illustrated animation sets.</p></div>
-  <div class="modes" role="group" aria-label="Character styles">
-   <button data-mode="inkling" aria-pressed="true"><span><b>FriendAlias</b><small>Original pixel sprites · 50 motion frames</small></span><i class="swatch guest"></i></button>
-   <button data-mode="cell" aria-pressed="false"><span><b>Cel Anime</b><small>Sharp cel-shaded outlines</small></span><i class="swatch anime"></i></button>
-   <button data-mode="comic" aria-pressed="false"><span><b>Urban Ink</b><small>Bold comic brushwork</small></span><i class="swatch riso"></i></button>
-   <button data-mode="paint" aria-pressed="false"><span><b>Painted Gouache</b><small>Soft, hand-painted surfaces</small></span><i class="swatch storybook"></i></button>
-  </div>
+  <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Preview the original FriendAlias pixel art and animation cycles.</p></div>
   <div class="controls">
-   <label>Animation <select id="motion"><option value="idle">Idle</option><option value="run">Run cycle</option><option value="jump">Jump loop</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place</option><option value="runshoot">Run and fire</option><option value="squid">Squid transformation</option><option value="roll">Squid roll</option><option value="charger" data-illustrated-only>Charger stance</option><option value="bomb" data-illustrated-only>Sub-weapon throw</option></select></label>
-   <label>Weapon aim <input type="range" id="aim-angle" min="-180" max="180" value="0" step="1"></label>
+   <label>Animation <select id="motion"><option value="idle">Idle</option><option value="run">Run cycle</option><option value="jump">Jump loop</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place</option><option value="runshoot">Run and fire</option><option value="squid">Squid transformation</option><option value="roll">Squid roll</option></select></label>
    <label>Pose cadence <select id="cadence"><option value="0">Every frame</option><option value="24">24 poses / sec</option><option value="12">12 poses / sec</option><option value="8">8 poses / sec</option></select></label>
   </div>
   <div class="credit" id="guestCredit">Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.</div>

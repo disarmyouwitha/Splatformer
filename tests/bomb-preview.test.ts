@@ -41,3 +41,16 @@ test('a downwards aimed bomb lands earlier and rolls while an upwards aim produc
  const lowTrace=traceBomb(low,blocks),highTrace=traceBomb(high,blocks);
  assert.ok(Math.max(...highTrace.points.map(p=>p.y))>Math.max(...lowTrace.points.map(p=>p.y)));
 });
+
+test('forward momentum carries into the bomb and its displayed trajectory',()=>{
+ const floor=block(-40,-2,100,2),blocks=[floor];
+ const standing=launchBomb(0,1,1,0),moving=launchBomb(0,1,1,0,undefined,5);
+ assert.equal(moving.vx,standing.vx+5);
+ assert.equal(moving.vy,standing.vy);
+ const preview=new BombPreview();
+ preview.show(moving,blocks,true,()=>false);
+ const released=preview.takeLaunch()!;
+ assert.deepEqual(released,moving);
+ assert.ok(traceBomb(released,blocks).end.x>traceBomb(standing,blocks).end.x);
+ assert.equal(launchBomb(0,1,-1,0,undefined,-5).vx,-moving.vx);
+});
