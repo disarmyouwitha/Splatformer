@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decodePad,PadTracker,stick,type PadLike} from '../src/gamepad.ts';
+import {decodePad,PadTracker,stick,padAimDirection,type PadLike} from '../src/gamepad.ts';
 import {block,paint,player,step} from '../src/physics.ts';
 function pad(axes=[0,0,0,0],pressed:number[]=[]):PadLike{return {index:0,id:'Nintendo Pro Controller',mapping:'standard',connected:true,axes,buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i),value:Number(pressed.includes(i))}))};}
 test('Nintendo positional mapping: B, ZL, ZR, plus, minus',()=>{const p=decodePad(pad([0,0,0,0],[0,6,7,8,9]));assert.ok(p.jump&&p.fluid&&p.fire&&p.pause&&p.checkpoint);});
@@ -17,4 +17,12 @@ test('Switch 2 USB raw HID mapping uses the actual trigger, D-pad and stick indi
  assert.equal(decodePad(raw([0,0,0,0,0,0],[10,8])).move,-1);
  assert.equal(decodePad(raw([0,0,0,0,0,0],[9,11])).up,true);
  assert.equal(decodePad(raw([0,0,0,0,0,0],[8])).down,true);
+});
+
+test('releasing right stick immediately centers aim in the current facing direction',()=>{
+ const deflected=decodePad(pad([0,0,.7,-.8]));
+ assert.ok(padAimDirection(deflected,-1)[0]>0&&padAimDirection(deflected,-1)[1]>0);
+ const neutral=decodePad(pad());
+ assert.deepEqual(padAimDirection(neutral,-1),[-1,0]);
+ assert.deepEqual(padAimDirection(neutral,1),[1,0]);
 });

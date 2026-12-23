@@ -7,7 +7,7 @@ import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
 import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,type Block,type Face,type State} from './physics';
 import './style.css';
-import {PadTracker,isSwitch2ProRaw,EMPTY_PAD,type PadInput} from './gamepad';
+import {PadTracker,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,type PadInput} from './gamepad';
 import {JumpInput,MouseChord,combatPose} from './input';
 import {basic} from './art';
 import {connectSwitch2,type Switch2Usb} from './switch2-usb';
@@ -51,7 +51,7 @@ let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,checkpoint=0,death
 const jumpInput=new JumpInput(),mouseChord=new MouseChord();
 const firing=()=>mouseChord.firing(performance.now())||pad.fire;
 function clearInput(){bombQueued=false;keys.clear();mouseChord.clear();jumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
-const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'='keyboard',padConnected=false,padId='',padMapping='',padAim=new T.Vector2(1,0),padHasAim=false;
+const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'='keyboard',padConnected=false,padId='',padMapping='';
 let centerAimDirection:-1|1|null=null,waitForStickNeutral=false;
 let pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3(),cameraX=8,cameraY=3;
 function textSprite(text:string,color='#fff7df',size=1.25){const c=document.createElement('canvas');c.width=768;c.height=128;const ctx=c.getContext('2d')!;ctx.font='italic 1000 53px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#38263f';ctx.lineWidth=9;ctx.strokeText(text,384,64);ctx.fillText(text,384,64);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(size*6,size,1);return spr;}
@@ -103,7 +103,7 @@ setStyle('inkling');
 
 function respawn(){
  const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
- p=player(cp.x,cp.y+.02);centerAimDirection=null;padHasAim=false;waitForStickNeutral=false;invuln=1.2;cooldown=0;
+ p=player(cp.x,cp.y+.02);centerAimDirection=null;waitForStickNeutral=false;invuln=1.2;cooldown=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
@@ -120,11 +120,11 @@ function updateAim(){
   }
   const direction=p.rollDirection??centerAimDirection;
   if(direction!==null){
-   aim.set(direction,0);padAim.copy(aim);padHasAim=true;
+   aim.set(direction,0);
    target.set(p.x+direction*3.2,p.y+.73,0);return;
   }
  }
- if(inputMode==='gamepad'){if(pad.aiming){padAim.set(pad.aimX,pad.aimY).normalize();padHasAim=true;}if(!padHasAim)padAim.set(p.facing,0);aim.copy(padAim);target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;}
+ if(inputMode==='gamepad'){aim.set(...padAimDirection(pad,p.facing)).normalize();target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;}
  const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const dir=camera.getWorldDirection(new T.Vector3());v.addScaledVector(dir,-v.z/dir.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
@@ -325,8 +325,8 @@ function pollController(){
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}
  const next=padTracker.update(device);
  padConnected=next.connected;padId=device?.id||'';padMapping=isSwitch2ProRaw(device)?'standard':device?.mapping||'';
- if(next.changed&&!next.connected){if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}padHasAim=false;}
- if(next.activity){if(inputMode==='keyboard'){padHasAim=false;}inputMode='gamepad';}
+ if(next.changed&&!next.connected){if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
+ if(next.activity)inputMode='gamepad';
  pad=next;
  if(!document.hasFocus()){pad={...EMPTY_PAD};clearInput();return;}
  if(next.pausePressed){toggle();return;}

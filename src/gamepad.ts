@@ -25,6 +25,10 @@ export function decodePad(pad:PadLike|null|undefined):PadInput{
  const aiming=Math.hypot(ax,ay)>.03;
  return {move,up,down,fluid,fire,bomb,jump,pause,checkpoint,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||aiming};
 }
+/** A released aim stick points straight along the character's facing direction. */
+export function padAimDirection(pad:PadInput,facing:-1|1):[number,number]{
+ return pad.aiming?[pad.aimX,pad.aimY]:[facing,0];
+}
 export class PadTracker{
  private previous={...EMPTY_PAD};private index:number|null=null;
  update(pad:PadLike|null){
