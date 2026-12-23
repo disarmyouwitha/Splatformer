@@ -26,7 +26,7 @@ export function decodePad(pad:PadLike|null|undefined):PadInput{
  return {move,up,down,fluid,fire,bomb,jump,pause,checkpoint,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||aiming};
 }
 /** A released aim stick points straight along the character's facing direction. */
-export function padAimDirection(pad:PadInput,facing:-1|1):[number,number]{
+export function padAimDirection(pad:Pick<PadInput,'aimX'|'aimY'|'aiming'>,facing:-1|1):[number,number]{
  return pad.aiming?[pad.aimX,pad.aimY]:[facing,0];
 }
 /** Suppress a short, opposite-direction spring rebound after releasing a deflected stick. */
