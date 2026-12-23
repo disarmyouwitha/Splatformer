@@ -30,6 +30,7 @@ export function avatar(){
  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
  const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
  const motion=new IllustratedMotion();
+ const fluidBounds=new T.Box3();
  let inkling=true;
  let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastAnimeFrame=0,lastGrounded=true;
  const useGuest=()=>inkling&&inklingArt.ready&&inklingSwim.ready;
@@ -37,6 +38,15 @@ export function avatar(){
  return {
   group,runner,fluid,
   setInkling(value:boolean){inkling=value;},
+  alignFluidToWall(wallX:number,face:'left'|'right'){
+   const sprite=fluid.children.find(child=>child.visible);
+   if(!sprite)return;
+   // The sprite pivot is on the floor. Rotating that pivot to a wall can
+   // leave the artwork suspended away from the physics contact face.
+   fluidBounds.setFromObject(sprite);
+   const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
+   fluid.position.x+=wallX-edge+(face==='left'?-.015:.015);
+  },
   muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
    if(useGuest()){
     const seen=lastGuestFrame;

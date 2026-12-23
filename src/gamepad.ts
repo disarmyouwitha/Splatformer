@@ -29,15 +29,41 @@ export function decodePad(pad:PadLike|null|undefined):PadInput{
 export function padAimDirection(pad:PadInput,facing:-1|1):[number,number]{
  return pad.aiming?[pad.aimX,pad.aimY]:[facing,0];
 }
+/** Suppress a short, opposite-direction spring rebound after releasing a deflected stick. */
+export class StickReboundFilter{
+ private direction=0;
+ private lastStrongAt=-Infinity;
+ private pendingSince:number|null=null;
+ update(move:number,now:number,jumpPressed=false){
+  const direction=Math.sign(move),strength=Math.abs(move);
+  if(!direction){this.pendingSince=null;return 0;}
+  if(direction!==this.direction&&now-this.lastStrongAt<110&&strength<.62){
+   this.pendingSince??=now;
+   if(!(jumpPressed&&strength>=.35)&&now-this.pendingSince<24)return 0;
+   // A sustained partial reversal or a deliberate reverse jump is intentional.
+   this.direction=direction;
+   this.lastStrongAt=-Infinity;
+  }
+  this.pendingSince=null;
+  if(strength>=.62){
+   this.direction=direction;
+   this.lastStrongAt=now;
+  }
+  return move;
+ }
+ clear(){this.direction=0;this.lastStrongAt=-Infinity;this.pendingSince=null;}
+}
 export class PadTracker{
- private previous={...EMPTY_PAD};private index:number|null=null;
- update(pad:PadLike|null){
+ private previous={...EMPTY_PAD};private index:number|null=null;private rebound=new StickReboundFilter();
+ update(pad:PadLike|null,now=performance.now()){
   const current=decodePad(pad);const changed=this.index!==(pad?.index??null);
   const was=changed?EMPTY_PAD:this.previous;
   // Disconnects must never act like the player intentionally released a charged surge.
   const edges={bombPressed:current.bomb&&!was.bomb,jumpPressed:current.jump&&!was.jump,jumpReleased:!!pad&&!changed&&!current.jump&&was.jump,pausePressed:current.pause&&!was.pause,checkpointPressed:current.checkpoint&&!was.checkpoint};
+  if(changed)this.rebound.clear();
+  const move=this.rebound.update(current.move,now,edges.jumpPressed);
   this.previous=current;this.index=pad?.index??null;
-  return {...current,...edges,connected:!!pad,changed};
+  return {...current,move,...edges,connected:!!pad,changed};
  }
- clear(){this.previous={...EMPTY_PAD};this.index=null;}
+ clear(){this.previous={...EMPTY_PAD};this.index=null;this.rebound.clear();}
 }

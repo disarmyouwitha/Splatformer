@@ -319,7 +319,7 @@ function controlsHud(){
  const gp=inputMode==='gamepad';el('keyboardkeys').hidden=gp;el('gamepadkeys').hidden=!gp;
  const subtitle=el('controls-note');subtitle.textContent=padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=p.health+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/13)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':p.rollRecovery>0&&p.fluid&&p.ground?'ROLL RECOVERY':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=p.health+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/13)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}
@@ -414,7 +414,10 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   if(gameStyle==='inkling'){actors.fluid.scale.x=1;actors.fluid.rotation.z=0;}
   else actors.fluid.rotation.z=Math.atan2(p.vy,Math.abs(p.vx)||1)*(p.facing>0?1:-1);
  }
- actors.fluid.scale.y=1;
+ actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
+ if(p.fluid&&p.wall&&!p.ground&&!submerged(p)&&p.rollTime<=0){
+  const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face);
+ }
  if(!p.fluid&&(inputMode==='gamepad'||centerAimDirection!==null||p.rollDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);

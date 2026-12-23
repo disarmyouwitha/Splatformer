@@ -2,7 +2,6 @@ export type Face='top'|'left'|'right'|'bottom';
 export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_MIN_SPEED=5.5, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
-export const ROLL_RECOVERY=.25;
 const WALL_SWIM_SPEED=6.7, WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
@@ -21,9 +20,9 @@ export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-
  for(let x=0;x<bs[0].w;x+=CELL)paint(bs[0],'top',x,.5);for(let x=0;x<bs[1].w;x+=CELL)paint(bs[1],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
-export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollArmor:number,rollDirection:-1|1|null,rollRecovery:number,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
+export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollArmor:number,rollDirection:-1|1|null,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean};
-export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollArmor:0,rollDirection:null,rollRecovery:0,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
+export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollArmor:0,rollDirection:null,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
 const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d);
 // A wall attachment has to be physically supported by the side of the block.
 function touchesWall(p:State,height:number){
@@ -46,7 +45,7 @@ export function friendlyWallContact(p:State,height=SWIM_HEIGHT){
 function rollMomentum(p:State,input:Input,swim:boolean,dt:number){
  const r=p.rollInput;
  r.reverseTime=Math.max(0,r.reverseTime-dt);
- if(!swim||p.rollRecovery>0||p.rollDirection!==null){
+ if(!swim||p.rollDirection!==null){
   r.reverseTime=0;
   return 0;
  }
@@ -67,7 +66,7 @@ function rollMomentum(p:State,input:Input,swim:boolean,dt:number){
 function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
  const r=p.rollInput,wall=p.wall;
  r.wallJumpTime=Math.max(0,r.wallJumpTime-dt);
- if(!p.fluid||p.ground||!wall||!paintedWall||p.rollDirection!==null||p.rollRecovery>0){
+ if(!p.fluid||p.ground||!wall||!paintedWall||p.rollDirection!==null){
   r.wallJumpTime=0;
   return false;
  }
@@ -95,9 +94,6 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
  const wall=p.wall;
  const wallInk=friendlyWallContact(p,height);
  const swim=p.fluid&&coated;
- if(p.rollRecovery>0){
-  p.rollRecovery=swim?Math.max(0,p.rollRecovery-dt):ROLL_RECOVERY;
- }
  const rollSpeed=rollMomentum(p,input,swim,dt);
  const rollOffWall=wallRoll(p,input,wallInk,dt);
  // Horizontal input into the wall means continue along its painted surface.
@@ -113,7 +109,6 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
   p.rollTime=ROLL_DURATION;
   p.rollArmor=ROLL_ARMOR;
   p.rollDirection=p.facing;
-  p.rollRecovery=ROLL_RECOVERY;
   p.surgeCrest=null;
   p.rollInput=rollInput();
   p.vy-=22*dt;
@@ -174,7 +169,6 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
    if(p.rollDirection!==null){
     p.facing=Math.abs(p.vx)>.05?(p.vx>0?1:-1):p.rollDirection;
     p.rollDirection=null;
-    p.rollRecovery=ROLL_RECOVERY;
    }}
   if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }

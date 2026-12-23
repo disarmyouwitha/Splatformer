@@ -116,28 +116,20 @@ test('reversing after a normal jump has left friendly ink cannot activate a roll
  assert.equal(p.rollTime,0);assert.equal(p.rollArmor,0);assert.ok(!p.ground);
 });
 
-test('rolls cannot be pre-queued and require a quarter-second swimming on friendly ground',()=>{
+test('rolls cannot be pre-queued but a new reverse jump works immediately on friendly ground',()=>{
  const floor=block(-100,-2,200,2);paint(floor,'top',100,150);
  const p=player();p.ground=floor;p.fluid=true;p.vx=13;
  step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],1/120);
  assert.ok(p.rollArmor>0);
  run(p,[floor],.43,{...neutral,fluid:true,move:-1});
  assert.ok(!p.ground);
- step(p,{...neutral,fluid:true,move:1,jumpPressed:true},[floor],1/120);
- run(p,[floor],.24,{...neutral,fluid:true,move:-1});
- assert.ok(p.ground);
+ step(p,{...neutral,fluid:true,move:1,jumpPressed:true,jump:true},[floor],1/120);
+ while(!p.ground)step(p,{...neutral,fluid:true,move:-1,jump:true},[floor],1/120);
  assert.equal(p.rollTime,0);
- assert.ok(p.rollRecovery>.1);
- // Swim briefly and press jump early: this is an ordinary jump.
+ assert.ok(p.vx<-5.5);
+ // A fresh reverse jump on the first grounded simulation step is eligible.
  step(p,{...neutral,fluid:true,move:1,jumpPressed:true},[floor],1/120);
- assert.equal(p.rollTime,0);
- assert.equal(p.rollArmor,0);
- while(!p.ground)step(p,{...neutral,fluid:true,move:1},[floor],1/120);
- // A quarter-second swimming on friendly ground unlocks a fresh reverse jump.
- run(p,[floor],.35,{...neutral,fluid:true,move:1});
- assert.equal(p.rollRecovery,0);
- step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],1/120);
- assert.ok(p.rollTime>0&&p.rollArmor>0);
+ assert.ok(p.rollTime>0&&p.rollArmor>0&&p.vx>5.5);
 });
 
 test('holding jump without a new press does not automatically chain a roll',()=>{

@@ -26,3 +26,31 @@ test('releasing right stick immediately centers aim in the current facing direct
  assert.deepEqual(padAimDirection(neutral,-1),[-1,0]);
  assert.deepEqual(padAimDirection(neutral,1),[1,0]);
 });
+
+test('short opposite stick rebound cannot change movement after a full left or right release',()=>{
+ for(const direction of [-1,1]){
+  const tracker=new PadTracker();
+  const at=(value:number,time:number,buttons:number[]=[])=>tracker.update(pad([value,0,0,0],buttons),time).move;
+  assert.ok(at(direction,0)*direction>.9);
+  assert.ok(at(direction,100)*direction>.9);
+  assert.equal(at(0,108),0);
+  // USB trace: a spring overshoot reached roughly 48% of the opposite range.
+  assert.equal(at(-direction*.48,112),0);
+  assert.equal(at(-direction*.31,116),0);
+  assert.equal(at(0,120),0);
+  assert.ok(at(-direction,130)*direction<-.9);
+ }
+});
+
+test('sustained partial reversal and explicit reverse jump remain responsive',()=>{
+ const tracker=new PadTracker();
+ tracker.update(pad([-1,0,0,0]),0);
+ assert.equal(tracker.update(pad([.48,0,0,0]),8).move,0);
+ assert.equal(tracker.update(pad([.48,0,0,0]),24).move,0);
+ assert.ok(tracker.update(pad([.48,0,0,0]),32).move>0);
+ tracker.clear();
+ tracker.update(pad([-1,0,0,0]),100);
+ const roll=tracker.update(pad([.55,0,0,0],[0]),108);
+ assert.ok(roll.jumpPressed&&roll.move>=.35);
+ assert.ok(tracker.update(pad([.55,0,0,0],[0]),116).move>=.35);
+});

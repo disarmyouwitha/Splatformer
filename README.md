@@ -5,7 +5,7 @@ An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts
 - FriendAlias and Anime 2D art styles, with sprite previews in the Render Lab.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
-- Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh roll requires a quarter-second swimming after landing; roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.
+- Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh reverse jump is available immediately after landing on friendly ink at swim speed; airborne jump presses are never queued, and roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.
 - Wall swim: climb at regular speed; hold jump to slide slowly while charging or use vertical input to creep. A charged surge provides one second of armor at its crest and a reduced jump above the ledge.
 - The primary ink spray uses a velocity-shaped, smoothly merged fluid rendering; falling trail coverage is simulated on the existing paint cells.
 
