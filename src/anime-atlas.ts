@@ -1,28 +1,32 @@
 import * as T from 'three';
 import type {MuzzleOffset} from './muzzle';
 
-const SOURCE='/characters/anime-atlas.png';
-const WIDTH=1261,HEIGHT=1247,UNIT=1.48/275;
-// Cropped UV frames, body-centered horizontal pivots and measured gun barrels.
-// Coordinates refer to the generated source atlas, which is preserved intact.
+const SOURCE='/characters/aimable/anime-body.png';
+const WIDTH=1262,HEIGHT=1246,UNIT=1.48/260;
+// Each pose has a body-centered pivot and a measured forearm attachment.
 const frames=[
- {box:[62,30,259,305],pivot:152,barrel:[255,166]},
- {box:[353,33,607,304],pivot:459,barrel:[603,137]},
- {box:[663,37,917,301],pivot:799,barrel:[914,155]},
- {box:[988,34,1222,299],pivot:1103,barrel:[1219,151]},
- {box:[39,352,282,619],pivot:167,barrel:[279,470]},
- {box:[356,349,598,615],pivot:475,barrel:[595,467]},
- {box:[643,350,928,594],pivot:786,barrel:[915,466]},
- {box:[987,341,1232,617],pivot:1111,barrel:[1229,465]},
- {box:[37,654,288,914],pivot:163,barrel:[286,757]},
- {box:[353,657,600,914],pivot:477,barrel:[597,762]},
- {box:[658,681,921,917],pivot:789,barrel:[918,786]},
- {box:[979,632,1230,875],pivot:1110,barrel:[1227,733]},
- {box:[36,944,278,1171],pivot:157,barrel:[275,1047]},
- {box:[349,948,586,1222],pivot:468,barrel:[583,1063]},
- {box:[645,1006,909,1224],pivot:782,barrel:[906,1122]},
- {box:[988,1040,1223,1143],pivot:1105,barrel:[1220,1095]},
+ {box:[85,58,247,327],pivot:172,hand:[184,202]},
+ {box:[369,59,540,328],pivot:463,hand:[481,201]},
+ {box:[638,59,874,326],pivot:766,hand:[790,196]},
+ {box:[971,58,1184,327],pivot:1079,hand:[1111,195]},
+ {box:[38,357,285,617],pivot:170,hand:[191,490]},
+ {box:[341,359,555,616],pivot:456,hand:[477,493]},
+ {box:[641,357,899,594],pivot:773,hand:[800,480]},
+ {box:[957,360,1184,619],pivot:1080,hand:[1105,494]},
+ {box:[41,670,259,924],pivot:167,hand:[190,803]},
+ {box:[350,648,554,904],pivot:466,hand:[484,777]},
+ {box:[644,659,858,899],pivot:765,hand:[786,791]},
+ {box:[977,628,1188,861],pivot:1095,hand:[1121,756]},
+ {box:[54,962,257,1198],pivot:162,hand:[186,1092]},
+ {box:[339,949,559,1216],pivot:457,hand:[483,1083]},
+ {box:[635,999,847,1217],pivot:750,hand:[779,1133]},
+ {box:[930,1040,1219,1149],pivot:1075,hand:[1075,1090]},
 ] as const;
+
+export function animeWeaponAnchor(index:number,facing:number):MuzzleOffset{
+ const frame=frames[index];
+ return {x:(frame.hand[0]-frame.pivot)*UNIT*facing,y:(frame.box[3]-frame.hand[1])*UNIT};
+}
 
 const motionFrames=[2,3,4,5,6,7,4,3,14,10,11,12,12,13,14,0] as const;
 export const ANIME_FLUID_FRAME=15;
@@ -32,8 +36,8 @@ export function animeFrame(motionIndex:number,shooting:boolean,moving:boolean,gr
  return motionFrames[motionIndex];
 }
 export function animeMuzzle(index:number,facing:number):MuzzleOffset{
- const frame=frames[index];
- return {x:(frame.barrel[0]-frame.pivot)*UNIT*facing,y:(frame.box[3]-frame.barrel[1])*UNIT};
+ const anchor=animeWeaponAnchor(index,facing);
+ return {x:anchor.x+.88*facing,y:anchor.y+.17};
 }
 
 let texture:T.Texture|undefined;
@@ -49,7 +53,7 @@ export class AnimeAtlas{
    texture.minFilter=T.LinearMipmapLinearFilter;
   }
   this.mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
-   map:texture,transparent:true,alphaTest:.60,depthWrite:false,side:T.DoubleSide,toneMapped:false
+   map:texture,transparent:true,alphaTest:.53,depthWrite:false,side:T.DoubleSide,toneMapped:false
   }));
   this.mesh.visible=false;
  }

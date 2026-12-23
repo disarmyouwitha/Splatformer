@@ -16,11 +16,13 @@ import {PadTracker,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,type PadInput} from
 import {JumpInput,MouseChord,combatPose} from './input';
 import {basic} from './art';
 import {connectSwitch2,type Switch2Usb} from './switch2-usb';
-import {courses,courseBlocks,type EnemyKind} from './maps';
+import {courseBlocks,type EnemyKind} from './maps';
+import {playableCourses} from './level-data';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
+const courses=playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
 el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
@@ -55,7 +57,8 @@ let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Mesh})[]=[];
 const bombPreview=new BombPreview();scene.add(bombPreview.group);
 const bombMat=bombMaterial();const bombGeometry=new T.PlaneGeometry(.69,.63);
-let courseIndex=0;const course=()=>courses[courseIndex];
+const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
+let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
 const bombObjectives=new Set<number>();
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
@@ -182,20 +185,15 @@ function updateAim(){
   else aim.set(...padAimDirection(directional,p.facing)).normalize();
   target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
  }
- const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const dir=camera.getWorldDirection(new T.Vector3());v.addScaledVector(dir,-v.z/dir.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
+ const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const dir=camera.getWorldDirection(new T.Vector3());v.addScaledVector(dir,-v.z/dir.z);target.copy(v);const facing=firing()?(v.x>=p.x?1:-1):p.facing;const anchor=actors.weaponAnchor(facing);aim.set(v.x-p.x-anchor.x,v.y-p.y-anchor.y).normalize();}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,2.1);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,vx,vy,age:0,life:enemy?3:INK_LIFETIME,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
-function playerMuzzle(facing:number,preparing=false){
- const offset=actors.muzzle(facing,preparing,Math.abs(p.vx)>.3);
+function playerMuzzle(facing:number){
+ const offset=actors.muzzle(facing,aim.x,aim.y);
  return {x:p.x+offset.x,y:p.y+offset.y};
-}
-function playerShotDirection(origin:{x:number;y:number}){
- if(inputMode!=='keyboard'||p.rollDirection!==null||centerAimDirection!==null)return aim;
- const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
- return direction.lengthSq()>.0001?direction.normalize():aim;
 }
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean){
  const before=hit.b.ink[hit.face].join('');
@@ -205,7 +203,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
 }
 function firePlayer(){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
- const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
+ const origin=playerMuzzle(facing),direction=aim;
  const blocked=hitBlock(bs,p.x,p.y+.73,origin.x,origin.y);
  if(blocked)paintImpact(blocked,false,false);
  else fire(origin.x,origin.y,direction.x,direction.y);
@@ -260,8 +258,7 @@ function hurtEnemy(e:Enemy,amount:number){
  }
 }
 function aimedBomb(){
- const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
- const direction=playerShotDirection(playerMuzzle(facing));
+ const direction=aim;
  return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings);
 }
 function directBombHit(b:Bomb){
@@ -540,7 +537,7 @@ let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(active){acc+=dt;while(acc>=1/120){sim(1/120);acc-=1/120;}}else acc=0;
  const cx=p.x+p.facing*Math.min(3.1,viewW*.15),cy=p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!p.fluid;
- const combat=combatPose(p.facing,aim.x,aim.y,(firing()||bombInput.held)&&!p.fluid);actors.group.position.set(p.x,p.y,.35);actors.group.visible=invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,time:elapsed,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,shooting:firing(),aimX:combat.aimX,aimY:combat.aimY,visible:!p.fluid,rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)},p.charge>0);actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(p.rollTime>0){
+ const combat=combatPose(p.facing,aim.x,aim.y,(firing()||bombInput.held)&&!p.fluid);actors.group.position.set(p.x,p.y,.35);actors.group.visible=invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,time:elapsed,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,shooting:firing(),aimX:aim.x,aimY:aim.y,visible:!p.fluid,rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)},p.charge>0);actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(p.rollTime>0){
   // FriendAlias's new axial frames turn independently and aim down the arc.
   // The anime fluid sprite follows the same arc.
   if(gameStyle==='inkling'){actors.fluid.scale.x=1;actors.fluid.rotation.z=0;}
@@ -557,7 +554,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  if(active&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit);else bombPreview.hide();
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
- const direction=playerShotDirection(origin);
+ const direction=aim;
  const muzzle=!p.fluid&&cooldown>.035?{...origin,dx:direction.x,dy:direction.y,amount:(cooldown-.035)/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
 requestAnimationFrame(frame);

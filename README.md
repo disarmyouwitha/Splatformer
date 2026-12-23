@@ -2,7 +2,8 @@
 An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts and UI are original procedural assets. No Nintendo assets or names are embedded in the game art.
 
 ## Current build
-- FriendAlias and Anime 2D art styles, with sprite previews in the Render Lab.
+- FriendAlias and Anime 2D art styles with independently aimed weapons, muzzle-aligned ink, and an aim slider in the Render Lab.
+- A visual level editor for all four courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, browser-local saves, JSON import/export, and playtesting.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
 - Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh reverse jump is available immediately after landing on friendly ink at swim speed; airborne jump presses are never queued, and roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.
@@ -19,6 +20,9 @@ npm run build
 
 ## Controls
 A/D or arrows to move; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Click **TUNE** (or press **T**) for live movement tuning. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
+
+## Level editor
+Open **EDITOR** from the game toolbar. Select a ledge to drag it or resize from its handles. Grid and Snap can be toggled independently. Drag spawn, enemy, and checkpoint markers between platforms. Save applies the layout to this browser, Playtest opens the selected course, and Export JSON creates a portable copy.
 
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.

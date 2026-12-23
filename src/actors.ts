@@ -1,9 +1,10 @@
-import {InklingAtlas} from './inkling-atlas';
+import {InklingAtlas,pixelWeaponAnchor,runnerFrame} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
-import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
+import type {MuzzleOffset} from './muzzle';
+import {WeaponRig,weaponPose} from './weapon-rig';
 import {FriendAliasRoll} from './friendalias-roll';
 import {IllustratedMotion} from './sprite-frames';
-import {AnimeAtlas,animeFrame,animeMuzzle,ANIME_FLUID_FRAME} from './anime-atlas';
+import {AnimeAtlas,animeFrame,animeWeaponAnchor,ANIME_FLUID_FRAME} from './anime-atlas';
 import * as T from 'three';
 
 export function mesh(g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
@@ -21,18 +22,19 @@ type CharacterInput = {
 
 export function avatar(){
  const group=new T.Group(),runner=new T.Group(),fluid=new T.Group();
- group.add(runner,fluid);
+ const weapon=new WeaponRig();
+ group.add(runner,fluid,weapon.group);
  fluid.visible=false;
 
  const anime=new AnimeAtlas(),animeSwim=new AnimeAtlas();
  runner.add(anime.mesh);fluid.add(animeSwim.mesh);
- const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas();
+ const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(true),inklingSwim=new InklingAtlas();
  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
  const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
  const motion=new IllustratedMotion();
  const fluidBounds=new T.Box3();
  let inkling=true;
- let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastAnimeFrame=0,lastGrounded=true;
+ let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastAnimeFrame=0;
  const useGuest=()=>inkling&&inklingArt.ready&&inklingSwim.ready;
 
  return {
@@ -47,31 +49,26 @@ export function avatar(){
    const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
    fluid.position.x+=wallX-edge+(face==='left'?-.015:.015);
   },
-  muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
-   if(useGuest()){
-    const seen=lastGuestFrame;
-    const frame=preparing&&['idle','walk','squid'].includes(seen.row)
-      ?atlasFrame(moving?'walkshoot':'shoot',0):seen;
-    return friendAliasMuzzle(frame,facing);
-   }
-   const index=preparing&&lastGrounded&&(lastAnimeFrame===0||(lastAnimeFrame>=2&&lastAnimeFrame<=7))
-     ?(moving?8:1):lastAnimeFrame;
-   return animeMuzzle(index,facing);
+  weaponAnchor(facing:number):MuzzleOffset{
+   return useGuest()?pixelWeaponAnchor(lastGuestFrame,facing):animeWeaponAnchor(lastAnimeFrame,facing);
+  },
+  muzzle(facing:number,aimX:number,aimY:number):MuzzleOffset{
+   return weaponPose(this.weaponAnchor(facing),aimX,aimY,useGuest()).muzzle;
   },
   animate(input:CharacterInput,charging:boolean){
    const {time,vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    const guest=useGuest();
+   weapon.group.visible=false;
    runner.scale.x=facing;
    inklingArt.mesh.visible=false;inklingSwim.mesh.visible=false;rollArt.mesh.visible=false;
    anime.mesh.visible=false;animeSwim.mesh.visible=false;
    if(guest){
     const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
-    if(input.visible){lastGuestFrame=frame;inklingArt.show(frame);}
+    if(input.visible){lastGuestFrame=runnerFrame(frame);inklingArt.show(lastGuestFrame);}
     else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
     else inklingSwim.show(frame);
    }else{
     const index=motion.update(input.dt,vx,vy,grounded);
-    lastGrounded=grounded;
     lastAnimeFrame=animeFrame(index,shooting,Math.abs(vx)>.3,grounded);
     if(input.visible)anime.show(lastAnimeFrame);
     else{
@@ -80,6 +77,7 @@ export function avatar(){
      if(charging)animeSwim.mesh.scale.y*=.78;
     }
    }
+   if(input.visible)weapon.show(this.weaponAnchor(facing),input.aimX,input.aimY,guest);
   }
  };
 }

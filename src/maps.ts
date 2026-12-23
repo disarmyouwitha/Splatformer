@@ -1,10 +1,10 @@
 import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss';
-type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number};
+export type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number};
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'];
-type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[]};
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'];
+export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[]};
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],
