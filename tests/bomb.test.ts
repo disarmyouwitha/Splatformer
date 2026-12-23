@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {block,sample} from '../src/physics.ts';
-import {advanceBomb,blastDamage,launchBomb,paintBlast,LETHAL_RADIUS,BLAST_RADIUS} from '../src/bomb.ts';
+import {advanceBomb,blastDamage,launchBomb,paintBlast,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS} from '../src/bomb.ts';
 import {courses,courseBlocks} from '../src/maps.ts';
 import {decodePad,PadTracker,type PadLike} from '../src/gamepad.ts';
 
@@ -56,4 +56,28 @@ test('all four courses have three grounded checkpoints and valid enemy objective
    if(puzzle.ink)assert.ok(blocks[puzzle.ink.block].ink.top.length>puzzle.ink.at/.4);
   }
  }
+});
+
+
+test('the marked deck accepts a bomb reaching its visible target strip from either side',()=>{
+ const deck=block(72,8,15,2);
+ assert.ok(blastReachesDeckMark(deck,7,79,10));
+ assert.ok(blastReachesDeckMark(deck,7,79+4.2,10));
+ assert.ok(blastReachesDeckMark(deck,7,79-4.2,10));
+ assert.ok(!blastReachesDeckMark(deck,7,79+4.6,10));
+ assert.ok(!blastReachesDeckMark(deck,7,79,14));
+});
+
+test('projected bomb arc uses the live physics and includes its roll to detonation',()=>{
+ const floor=block(-5,-2,40,2);const initial=launchBomb(0,1,1,0);
+ const live={...initial};
+ const preview=traceBomb(initial,[floor]);
+ let detonated=false;
+ for(let i=0;i<400&&!detonated;i++)detonated=advanceBomb(live,[floor],1/120);
+ assert.ok(detonated&&live.landed);
+ assert.deepEqual(preview.end,{x:live.x,y:live.y});
+ assert.equal(initial.age,0);
+ assert.ok(preview.points.some(p=>p.y>initial.y));
+ const direct=traceBomb(initial,[floor],b=>b.x>2);
+ assert.ok(direct.end.x<preview.end.x);
 });

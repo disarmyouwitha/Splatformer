@@ -18,7 +18,7 @@ npm run build
 ```
 
 ## Controls
-A/D or arrows to move; Shift (or E) to enter fluid form; Space to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button to spray. R returns to the latest checkpoint; Escape pauses.
+A/D or arrows to move; Shift to enter fluid form; Space to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button to spray. Hold E to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Click **TUNE** (or press **T**) for live movement tuning. Settings are saved locally, and Copy settings exports the current values as JSON.
 
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.

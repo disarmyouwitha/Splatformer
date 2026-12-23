@@ -1,8 +1,9 @@
+import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
 export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
-export const ROLL_MIN_SPEED=5.5, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
-const WALL_SWIM_SPEED=6.7, WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
+export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
+const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number};
@@ -42,7 +43,7 @@ export function friendlyWallContact(p:State,height=SWIM_HEIGHT){
 }
 // Remember a recent reversal only while grounded on friendly ink. Once a
 // normal jump or a fall leaves the surface, it cannot convert into a roll.
-function rollMomentum(p:State,input:Input,swim:boolean,dt:number){
+function rollMomentum(p:State,input:Input,swim:boolean,dt:number,minSpeed:number){
  const r=p.rollInput;
  r.reverseTime=Math.max(0,r.reverseTime-dt);
  if(!swim||p.rollDirection!==null){
@@ -51,7 +52,7 @@ function rollMomentum(p:State,input:Input,swim:boolean,dt:number){
  }
  const deliberate=Math.abs(input.move)>=ROLL_STICK;
  if(deliberate&&input.move*r.reverseSpeed>0)r.reverseTime=0;
- if(deliberate&&Math.abs(p.vx)>=ROLL_MIN_SPEED&&input.move*p.vx<0&&r.reverseTime===0){
+ if(deliberate&&Math.abs(p.vx)>=minSpeed&&input.move*p.vx<0&&r.reverseTime===0){
   r.reverseSpeed=p.vx;
   r.reverseTime=ROLL_REVERSE_WINDOW;
  }
@@ -75,7 +76,7 @@ function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
  return input.move*away>=ROLL_STICK&&r.wallJumpTime>0&&!input.jumpReleased;
 }
 
-export function step(p:State,input:Input,bs:Block[],dt:number){
+export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS){
  const wasFluid=p.fluid;
  if(input.move!==0&&p.rollDirection===null)p.facing=input.move>0?1:-1;
  p.surgeFlight=Math.max(0,p.surgeFlight-dt);
@@ -94,7 +95,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
  const wall=p.wall;
  const wallInk=friendlyWallContact(p,height);
  const swim=p.fluid&&coated;
- const rollSpeed=rollMomentum(p,input,swim,dt);
+ const rollSpeed=rollMomentum(p,input,swim,dt,tuning.rollMinSpeed);
  const rollOffWall=wallRoll(p,input,wallInk,dt);
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
@@ -103,7 +104,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
  if(rollSpeed>0||rollOffWall){
   p.facing=input.move>0?1:-1;
   p.vx=p.facing*(rollOffWall?10:Math.max(8.5,rollSpeed*.96));
-  p.vy=rollOffWall?8:6.8;
+  p.vy=jumpVelocity(rollOffWall?tuning.wallRollJumpHeight:tuning.rollJumpHeight,tuning.gravity);
   p.ground=null;
   p.charge=0;
   p.rollTime=ROLL_DURATION;
@@ -111,15 +112,15 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
   p.rollDirection=p.facing;
   p.surgeCrest=null;
   p.rollInput=rollInput();
-  p.vy-=22*dt;
+  p.vy-=tuning.gravity*dt;
  }else if(p.rollTime>0){
   p.charge=0;
-  p.vy-=22*dt;
+  p.vy-=tuning.gravity*dt;
  }else if(climbing&&wall){
   const away=wall.face==='left'?-1:1;
   if(input.jumpReleased&&p.charge>=SURGE_CHARGE_MIN){
    const strength=p.charge;
-   p.vy=10+11*strength;
+   p.vy=10+(tuning.surgeSpeed-10)*strength;
    p.vx=-away*2.4;
    p.surgeCrest=wall.b.y+wall.b.h;
    p.rollInput.wallJumpTime=0;
@@ -133,22 +134,22 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
    }else{
     if(input.jumpReleased)p.rollInput.wallJumpTime=0;
     if(p.vy>9)p.vy-=9*dt;
-    else p.vy=input.down?-WALL_DESCENT_SPEED:WALL_SWIM_SPEED;
+    else p.vy=input.down?-WALL_DESCENT_SPEED:tuning.wallSwimSpeed;
     p.charge=0;
    }
    p.vx=-away*2;
   }
  }else{
   p.charge=0;
-  const target=input.move*(swim?13:p.fluid&&p.ground?2.2:6.4);
-  const accel=swim?25:p.ground?38:9;
+  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed);
+  const accel=swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
   if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
   if(input.jumpPressed&&p.ground){
-   p.vy=swim?9.8+Math.abs(p.vx)*.24:10.1;
+   p.vy=swim?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift:jumpVelocity(tuning.jumpHeight,tuning.gravity);
    p.ground=null;
   }
-  p.vy-=22*dt;
+  p.vy-=tuning.gravity*dt;
  }
  // Coasting out of ink with a neutral stick keeps the direction of travel,
  // even if a brief reversal changed the facing before momentum reversed.

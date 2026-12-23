@@ -20,7 +20,7 @@ export const courses:Course[]=[
  puzzles:[
  {x:27,y:0,name:'01 / MOMENTUM CHANNEL',tip:'Build swim speed and leap the nine-meter canal.'},
  {x:51,y:10,name:'02 / SURGE LOCK',tip:'Paint the wall, charge your jump as you swim, release to surge.'},
- {x:79,y:10,name:'03 / RECLAIM THE DECK',tip:'Throw a bomb onto the orange deck to reclaim the marked area.',ink:{block:5,at:7}}],
+ {x:79,y:10,name:'03 / RECLAIM THE DECK',tip:'Cross the gap right, then bomb the yellow target (hold R / E, then release).',ink:{block:5,at:7}}],
  enemies:[{kind:'drone',x:44,y:2},{kind:'lobber',x:62,y:10},{kind:'rival',x:84,y:10,range:2}]},
  {name:'03 · Undercover Foundry',start:{x:1,y:0},
  platforms:[[-4,0,15,2,'friendly'],[15,0,20,2,'hostile'],[35,6,5,8,'wall'],[26,7,5,1,'friendly'],[17,9,4,1,'friendly'],[24,11,4,1,'friendly'],[34,12,15,2,'friendly'],[54,12,17,2,'friendly']],
@@ -33,7 +33,7 @@ export const courses:Course[]=[
  platforms:[[-4,0,16,2,'friendly'],[17,2,5,1,'friendly'],[27,4,4,1,'friendly'],[36,6,4,1,'friendly'],[45,6,11,2,'friendly'],[56,13,5,9,'wall'],[61,13,18,2,'hostile'],[86,13,22,2,'friendly']],
  puzzles:[
  {x:39,y:6,name:'01 / PRECISION STEPS',tip:'Carry swim momentum across the narrow suspended steps.'},
- {x:72,y:13,name:'02 / PRESSURE VALVE',tip:'Climb and reclaim the marked valve with a bomb.',ink:{block:6,at:11}},
+ {x:72,y:13,name:'02 / PRESSURE VALVE',tip:'Climb to the orange deck and bomb the yellow valve marker (hold R / E, then release).',ink:{block:6,at:11}},
  {x:98,y:13,name:'03 / PRESSURE CORE',tip:'Dodge the core’s volleys and mortar fire. Destroy it to escape.',guard:3}],
  enemies:[{kind:'sentry',x:51,y:6},{kind:'lobber',x:77,y:13},{kind:'rival',x:88,y:13,range:1.5},{kind:'boss',x:102,y:13,range:4}]}
 ];

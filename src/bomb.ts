@@ -44,3 +44,24 @@ export function paintBlast(blocks:Block[],x:number,y:number,radius=BLAST_RADIUS,
  }
  return changed;
 }
+
+export const BOMB_MARK_HALF_WIDTH=1.1;
+/** A marked deck segment is activated when the explosion reaches any part of it. */
+export function blastReachesDeckMark(b:Block,at:number,x:number,y:number,radius=BLAST_RADIUS){
+ const start=b.x+Math.max(0,at-BOMB_MARK_HALF_WIDTH);
+ const end=b.x+Math.min(b.w,at+BOMB_MARK_HALF_WIDTH);
+ const dx=Math.max(0,start-x,x-end);
+ return Math.hypot(dx,y-b.y-b.h)<=radius;
+}
+
+/** Preview the same fixed-step flight, surface collisions, rolling and fuse as the live bomb. */
+export function traceBomb(initial:Bomb,blocks:Block[],directHit:(bomb:Bomb)=>boolean=()=>false){
+ const bomb={...initial};
+ const points=[{x:bomb.x,y:bomb.y}];
+ for(let i=0;i<400;i++){
+  const detonates=advanceBomb(bomb,blocks,1/120)||directHit(bomb);
+  if(i%6===5||detonates)points.push({x:bomb.x,y:bomb.y});
+  if(detonates)break;
+ }
+ return {points,end:{x:bomb.x,y:bomb.y}};
+}

@@ -1,0 +1,53 @@
+export const DEFAULT_PHYSICS={
+ jumpHeight:10.1**2/(2*22),
+ swimJumpHeight:9.8**2/(2*22),
+ swimMomentumLift:.24,
+ gravity:22,
+ runSpeed:6.4,
+ swimSpeed:13,
+ runAcceleration:38,
+ swimAcceleration:25,
+ airAcceleration:9,
+ wallSwimSpeed:6.7,
+ rollJumpHeight:6.8**2/(2*22),
+ wallRollJumpHeight:8**2/(2*22),
+ rollMinSpeed:5.5,
+ surgeSpeed:21
+};
+export type PhysicsTuning=typeof DEFAULT_PHYSICS;
+type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
+export const physicsSections:{name:string;controls:Control[]}[]=[
+ {name:'Jumps',controls:[
+  {key:'jumpHeight',label:'Normal jump height',unit:'m',min:.7,max:5,step:.01},
+  {key:'swimJumpHeight',label:'Swim jump height (at rest)',unit:'m',min:.7,max:6,step:.01},
+  {key:'swimMomentumLift',label:'Swim momentum lift',unit:'',min:0,max:.5,step:.01},
+  {key:'gravity',label:'Gravity',unit:'m/s²',min:10,max:38,step:.5}
+ ]},
+ {name:'Movement',controls:[
+  {key:'runSpeed',label:'Run speed',unit:'m/s',min:3,max:12,step:.1},
+  {key:'swimSpeed',label:'Swim speed',unit:'m/s',min:5,max:21,step:.1},
+  {key:'runAcceleration',label:'Ground acceleration',unit:'m/s²',min:10,max:75,step:1},
+  {key:'swimAcceleration',label:'Swim acceleration',unit:'m/s²',min:8,max:65,step:1},
+  {key:'airAcceleration',label:'Air steering',unit:'m/s²',min:2,max:30,step:.5},
+  {key:'wallSwimSpeed',label:'Wall swim speed',unit:'m/s',min:2,max:13,step:.1}
+ ]},
+ {name:'Squid techniques',controls:[
+  {key:'rollJumpHeight',label:'Squid roll height',unit:'m',min:.3,max:3.5,step:.01},
+  {key:'wallRollJumpHeight',label:'Wall roll height',unit:'m',min:.4,max:4,step:.01},
+  {key:'rollMinSpeed',label:'Roll minimum speed',unit:'m/s',min:1,max:12,step:.1},
+  {key:'surgeSpeed',label:'Full-charge surge speed',unit:'m/s',min:12,max:30,step:.1}
+ ]}
+];
+export function validatePhysics(value:unknown):PhysicsTuning{
+ const result={...DEFAULT_PHYSICS};
+ if(!value||typeof value!=='object')return result;
+ const stored=value as Partial<PhysicsTuning>;
+ for(const {controls} of physicsSections)for(const {key,min,max} of controls){
+  const n=stored[key];
+  if(typeof n==='number'&&Number.isFinite(n))result[key]=Math.min(max,Math.max(min,n));
+ }
+ return result;
+}
+export function jumpVelocity(height:number,gravity:number){
+ return Math.sqrt(2*gravity*height);
+}

@@ -1,0 +1,53 @@
+import {DEFAULT_PHYSICS,physicsSections,validatePhysics,type PhysicsTuning} from './physics-tuning';
+
+const STORAGE_KEY='splatformer.physics.v1';
+function loadSettings(){
+ try{return validatePhysics(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'));}
+ catch{return {...DEFAULT_PHYSICS};}
+}
+export function createPhysicsConsole(notify:(message:string)=>void){
+ const settings=loadSettings();
+ const panel=document.getElementById('physics-console')!;
+ const toggleButton=document.getElementById('physics-toggle') as HTMLButtonElement;
+ const controls=document.getElementById('physics-controls')!;
+ const entries=new Map<keyof PhysicsTuning,{input:HTMLInputElement;output:HTMLOutputElement;unit:string}>();
+ const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));}catch{}};
+ function sync(key:keyof PhysicsTuning){
+  const entry=entries.get(key)!;
+  entry.input.value=String(settings[key]);
+  entry.output.value=Number(settings[key].toFixed(2))+(entry.unit?' '+entry.unit:'');
+ }
+ for(const section of physicsSections){
+  const group=document.createElement('fieldset');
+  const heading=document.createElement('legend');heading.textContent=section.name;group.append(heading);
+  for(const control of section.controls){
+   const row=document.createElement('div');row.className='physics-row';
+   const label=document.createElement('label');label.htmlFor='tuning-'+control.key;label.textContent=control.label;
+   const output=document.createElement('output');output.htmlFor=label.htmlFor;
+   const input=document.createElement('input');input.type='range';input.id=label.htmlFor;
+   input.min=String(control.min);input.max=String(control.max);input.step=String(control.step);
+   entries.set(control.key,{input,output,unit:control.unit});
+   sync(control.key);
+   input.addEventListener('input',()=>{settings[control.key]=input.valueAsNumber;sync(control.key);save();});
+   row.append(label,output,input);group.append(row);
+  }
+  controls.append(group);
+ }
+ function setOpen(open:boolean){
+  panel.hidden=!open;toggleButton.setAttribute('aria-expanded',String(open));
+  if(!open&&panel.contains(document.activeElement))toggleButton.focus();
+ }
+ function toggle(){setOpen(panel.hidden);}
+ toggleButton.addEventListener('click',toggle);
+ document.getElementById('physics-close')!.addEventListener('click',()=>setOpen(false));
+ document.getElementById('physics-reset')!.addEventListener('click',()=>{
+  Object.assign(settings,DEFAULT_PHYSICS);
+  for(const key of entries.keys())sync(key);
+  save();notify('DEFAULT PHYSICS RESTORED');
+ });
+ document.getElementById('physics-copy')!.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('PHYSICS SETTINGS COPIED');}
+  catch{notify('COULD NOT COPY SETTINGS');}
+ });
+ return {settings,toggle,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
+}

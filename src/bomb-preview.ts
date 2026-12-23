@@ -1,0 +1,38 @@
+import * as T from 'three';
+import {BLAST_RADIUS,traceBomb,type Bomb} from './bomb';
+import type {Block} from './physics';
+
+export class BombPreview {
+ readonly group=new T.Group();
+ private pathGeometry=new T.BufferGeometry();
+ private positions=new T.BufferAttribute(new Float32Array(80*3),3);
+ private distances=new T.BufferAttribute(new Float32Array(80),1);
+ private pathMaterial=new T.LineDashedMaterial({color:0xb6ffdf,dashSize:.18,gapSize:.13,transparent:true,opacity:.96,depthTest:false,depthWrite:false,toneMapped:false});
+ private endMaterial=new T.MeshBasicMaterial({color:0xb6ffdf,transparent:true,opacity:.87,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide});
+ private blastMaterial=new T.MeshBasicMaterial({color:0x8cebc7,transparent:true,opacity:.28,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide});
+ private endRing=new T.Mesh(new T.RingGeometry(.27,.33,32),this.endMaterial);
+ private blastRing=new T.Mesh(new T.RingGeometry(BLAST_RADIUS-.045,BLAST_RADIUS,80),this.blastMaterial);
+ constructor(){
+  this.pathGeometry.setAttribute('position',this.positions);
+  this.pathGeometry.setAttribute('lineDistance',this.distances);
+  const line=new T.Line(this.pathGeometry,this.pathMaterial);line.frustumCulled=false;
+  this.group.add(line,this.endRing,this.blastRing);
+  this.group.visible=false;
+ }
+ hide(){this.group.visible=false;}
+ show(initial:Bomb,blocks:Block[],canThrow:boolean,directHit:(bomb:Bomb)=>boolean){
+  const {points,end}=traceBomb(initial,blocks,directHit);
+  let distance=0;
+  points.forEach((point,i)=>{
+   if(i)distance+=Math.hypot(point.x-points[i-1].x,point.y-points[i-1].y);
+   this.positions.setXYZ(i,point.x,point.y+.23,3.3);this.distances.setX(i,distance);
+  });
+  this.positions.needsUpdate=true;this.distances.needsUpdate=true;
+  this.pathGeometry.setDrawRange(0,points.length);
+  this.endRing.position.set(end.x,end.y+.23,3.35);
+  this.blastRing.position.set(end.x,end.y,3.28);
+  const color=canThrow?0xb6ffdf:0xffa16c;
+  this.pathMaterial.color.setHex(color);this.endMaterial.color.setHex(color);this.blastMaterial.color.setHex(color);
+  this.group.visible=true;
+ }
+}

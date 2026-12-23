@@ -21,3 +21,24 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 .bottom{z-index:2}#padstatus{pointer-events:auto;cursor:pointer;border-radius:3px}#padstatus:hover{border-color:#d6fa57;color:#d6fa57}#padstatus:disabled{cursor:wait;opacity:.7}#padstatus:focus-visible{outline:2px solid #d6fa57}
 
 #damage-veil{position:absolute;inset:0;z-index:1;pointer-events:none;cursor:default}#bossbox{z-index:2}
+#physics-toggle{font-size:11px;letter-spacing:.8px;padding:10px 9px;color:#91efdf;border-color:#77baa8}
+#physics-toggle[aria-expanded="true"]{color:#152f39;background:#79e8ce}
+#physics-console{position:absolute;z-index:4;right:24px;top:85px;bottom:90px;width:min(350px,calc(100vw - 32px));display:flex;flex-direction:column;gap:12px;padding:17px 18px;background:#132c3bf5;border:2px solid #d5b876;box-shadow:5px 6px 0 #b76d40,0 12px 50px #07131caa;color:#f2e8d4;pointer-events:auto;overflow:hidden}
+#physics-console[hidden]{display:none}
+#physics-console header{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #55756f;padding-bottom:10px}
+#physics-console header small{font-size:10px;letter-spacing:2px;color:#70dfc8;font-weight:800}
+#physics-console h2{font-size:20px;letter-spacing:.5px;font-style:italic;margin:3px 0 0}
+#physics-console p{font-size:12px;line-height:1.4;margin:0;color:#b7c8c6}
+#physics-controls{min-height:0;flex:1;overflow:auto;padding-right:5px;scrollbar-color:#618b84 #152b36}
+#physics-console fieldset{border:0;margin:0 0 16px;padding:0;min-width:0}
+#physics-console legend{padding:0 0 8px;color:#f4c781;font-size:11px;letter-spacing:1.5px;font-weight:900;text-transform:uppercase}
+.physics-row{display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin-bottom:10px}
+.physics-row label{font-size:12px;letter-spacing:0;margin:0;color:#f3e8d4}
+.physics-row output{font-size:12px;font-variant-numeric:tabular-nums;color:#83ead3;font-weight:800}
+.physics-row input{grid-column:1/-1;width:100%;height:16px;margin:0;accent-color:#69dfc2;cursor:pointer}
+#physics-console footer{display:flex;gap:8px;border-top:1px solid #55756f;padding-top:10px}
+#physics-console button{font:inherit;font-size:11px;font-weight:800;color:#f9e8be;background:#203f4a;border:1px solid #819990;border-radius:2px;padding:8px;cursor:pointer}
+#physics-console button:hover{background:#315a5b;color:#b0ffe7}
+#physics-close{font-size:20px!important;line-height:1;padding:3px 8px!important}
+#physics-console footer button{flex:1}
+@media(max-width:900px){#physics-console{top:120px;right:16px;bottom:76px}}
