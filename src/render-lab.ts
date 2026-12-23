@@ -1,4 +1,4 @@
-import {InklingAtlas,runnerFrame,pixelWeaponAnchor} from './inkling-atlas';
+import {InklingAtlas} from './inkling-atlas';
 import {FriendAliasRoll} from './friendalias-roll';
 import {inklingLabFrame} from './inkling-motion';
 import {labIllustration} from './sprite-frames';
@@ -19,7 +19,7 @@ const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);
 camera.position.set(0,.8,5);
 
 const anime=new AnimeAtlas();scene.add(anime.mesh);
-const guest=new InklingAtlas(true),squid=new InklingAtlas();
+const guest=new InklingAtlas(),squid=new InklingAtlas();
 const weapon=new WeaponRig();scene.add(weapon.group,squid.mesh);
 scene.add(guest.mesh);
 const rollArt=new FriendAliasRoll();scene.add(rollArt.mesh);
@@ -32,7 +32,7 @@ function apply(style:Mode){
  const guestMode=style==='inkling';
  $('styleTitle').textContent=guestMode?'FRIENDALIAS / ORIGINAL PIXEL ART':'ANIME / FRAME SPRITE';
  $('sourceLabel').textContent=guestMode?'ART BY FRIENDALIAS':'16 ORIGINAL ANIME MOTION FRAMES';
- $('modeHint').textContent=guestMode?'Original source frames · independent weapon aim.':'Idle, fire, run, jump, landing and squid · independent weapon aim.';
+ $('modeHint').textContent=guestMode?'Original source frames · fixed weapon poses.':'Idle, fire, run, jump, landing and squid · independent weapon aim.';
  $('guestCredit').hidden=!guestMode;
  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  document.querySelectorAll<HTMLOptionElement>('[data-atlas-only]').forEach(o=>{o.hidden=!guestMode;o.disabled=!guestMode;});
@@ -59,15 +59,8 @@ function frame(now:number){
   rollArt.show(Math.min(1,phase*1.7),0,Math.atan2(.75*Math.PI*Math.cos(phase*Math.PI),2.3));
   rollArt.mesh.position.set(-.95+phase*1.9,.31+Math.sin(phase*Math.PI)*.85,0);
  }else if(mode==='inkling'){
-  const frame=inklingLabFrame(motion.value,time,fps);
-  if(frame.row==='squid')squid.show(frame,undefined,0);
-  else{
-   const body=runnerFrame(frame),lift=motion.value==='jump'?Math.max(0,Math.sin(((time*10)%11)/11*Math.PI))*.40:0;
-   guest.show(body,undefined,0);guest.mesh.position.y+=lift;
-   const anchor=pixelWeaponAnchor(body,1);anchor.y+=lift;
-   const angle=Number($<HTMLInputElement>('aim-angle').value)*Math.PI/180;
-   weapon.show(anchor,Math.cos(angle),Math.sin(angle),true,.1);
-  }
+  guest.show(inklingLabFrame(motion.value,time,fps),undefined,0);
+  if(motion.value==='jump')guest.mesh.position.y+=Math.max(0,Math.sin(((time*10)%11)/11*Math.PI))*.40;
  }else{
   const m=motion.value;
   const index=m==='squid'?ANIME_FLUID_FRAME:m==='shoot'?1:m==='runshoot'?8+Math.floor(t*12)%2:animeFrame(labIllustration(m,time,fps),false,m==='run',m!=='jump');

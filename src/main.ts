@@ -191,9 +191,14 @@ function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=f
  if(m){m.position.set(x,y,2.1);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,vx,vy,age:0,life:enemy?3:INK_LIFETIME,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
-function playerMuzzle(facing:number){
- const offset=actors.muzzle(facing,aim.x,aim.y);
+function playerMuzzle(facing:number,preparing=false){
+ const offset=actors.muzzle(facing,aim.x,aim.y,preparing,Math.abs(p.vx)>.3);
  return {x:p.x+offset.x,y:p.y+offset.y};
+}
+function playerShotDirection(origin:{x:number;y:number}){
+ if(gameStyle!=='inkling'||inputMode!=='keyboard'||p.rollDirection!==null||centerAimDirection!==null)return aim;
+ const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
+ return direction.lengthSq()>.0001?direction.normalize():aim;
 }
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean){
  const before=hit.b.ink[hit.face].join('');
@@ -203,7 +208,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
 }
 function firePlayer(){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
- const origin=playerMuzzle(facing),direction=aim;
+ const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
  const blocked=hitBlock(bs,p.x,p.y+.73,origin.x,origin.y);
  if(blocked)paintImpact(blocked,false,false);
  else fire(origin.x,origin.y,direction.x,direction.y);
@@ -258,7 +263,7 @@ function hurtEnemy(e:Enemy,amount:number){
  }
 }
 function aimedBomb(){
- const direction=aim;
+ const direction=playerShotDirection(playerMuzzle(combatPose(p.facing,aim.x,aim.y,true).facing));
  return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings);
 }
 function directBombHit(b:Bomb){
@@ -554,7 +559,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  if(active&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit);else bombPreview.hide();
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
- const direction=aim;
+ const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&cooldown>.035?{...origin,dx:direction.x,dy:direction.y,amount:(cooldown-.035)/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
 requestAnimationFrame(frame);

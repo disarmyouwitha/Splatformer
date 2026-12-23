@@ -1,6 +1,6 @@
-import {InklingAtlas,pixelWeaponAnchor,runnerFrame} from './inkling-atlas';
+import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
-import type {MuzzleOffset} from './muzzle';
+import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
 import {WeaponRig,weaponPose} from './weapon-rig';
 import {FriendAliasRoll} from './friendalias-roll';
 import {IllustratedMotion} from './sprite-frames';
@@ -28,7 +28,7 @@ export function avatar(){
 
  const anime=new AnimeAtlas(),animeSwim=new AnimeAtlas();
  runner.add(anime.mesh);fluid.add(animeSwim.mesh);
- const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(true),inklingSwim=new InklingAtlas();
+ const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas();
  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
  const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
  const motion=new IllustratedMotion();
@@ -50,10 +50,14 @@ export function avatar(){
    fluid.position.x+=wallX-edge+(face==='left'?-.015:.015);
   },
   weaponAnchor(facing:number):MuzzleOffset{
-   return useGuest()?pixelWeaponAnchor(lastGuestFrame,facing):animeWeaponAnchor(lastAnimeFrame,facing);
+   return useGuest()?{x:0,y:.73}:animeWeaponAnchor(lastAnimeFrame,facing);
   },
-  muzzle(facing:number,aimX:number,aimY:number):MuzzleOffset{
-   return weaponPose(this.weaponAnchor(facing),aimX,aimY,useGuest()).muzzle;
+  muzzle(facing:number,aimX:number,aimY:number,preparing=false,moving=false):MuzzleOffset{
+   if(useGuest()){
+    const frame=preparing&&['idle','walk','squid'].includes(lastGuestFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastGuestFrame;
+    return friendAliasMuzzle(frame,facing);
+   }
+   return weaponPose(this.weaponAnchor(facing),aimX,aimY,false).muzzle;
   },
   animate(input:CharacterInput,charging:boolean){
    const {time,vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
@@ -64,7 +68,7 @@ export function avatar(){
    anime.mesh.visible=false;animeSwim.mesh.visible=false;
    if(guest){
     const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
-    if(input.visible){lastGuestFrame=runnerFrame(frame);inklingArt.show(lastGuestFrame);}
+    if(input.visible){lastGuestFrame=frame;inklingArt.show(lastGuestFrame);}
     else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
     else inklingSwim.show(frame);
    }else{
@@ -77,7 +81,7 @@ export function avatar(){
      if(charging)animeSwim.mesh.scale.y*=.78;
     }
    }
-   if(input.visible)weapon.show(this.weaponAnchor(facing),input.aimX,input.aimY,guest);
+   if(input.visible&&!guest)weapon.show(this.weaponAnchor(facing),input.aimX,input.aimY,guest);
   }
  };
 }
