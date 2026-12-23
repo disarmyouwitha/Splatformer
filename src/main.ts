@@ -10,6 +10,7 @@ import './style.css';
 import {PadTracker,isSwitch2ProRaw,EMPTY_PAD,type PadInput} from './gamepad';
 import {JumpInput,MouseChord,combatPose} from './input';
 import {basic} from './art';
+import {connectSwitch2,type Switch2Usb} from './switch2-usb';
 import {courses,courseBlocks,type EnemyKind} from './maps';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
@@ -291,11 +292,32 @@ function sim(dt:number){
  }
 
 }
+const connectButton=el('padstatus') as HTMLButtonElement;
+let connectingController=false,controllerReadyUntil=0;
+connectButton.addEventListener('click',async()=>{
+ if(connectingController)return;
+ const usb=(navigator as Navigator&{usb?:Switch2Usb}).usb;
+ if(!usb){toast('USB setup requires Chrome or Edge. Connect your controller and press a button.');return;}
+ connectingController=true;connectButton.disabled=true;clearInput();
+ try{
+  await connectSwitch2(usb);
+  controllerReadyUntil=performance.now()+15000;
+  toast('USB READY — PRESS B ON YOUR CONTROLLER');
+ }catch(error){
+  const message=error instanceof Error?error.message:String(error);
+  if(error instanceof DOMException&&error.name==='NotFoundError')toast('No controller selected. Plug in your USB controller and try again.');
+  else{console.warn('Controller USB setup:',error);toast('USB setup failed: '+message);}
+ }finally{
+  connectingController=false;connectButton.disabled=false;connectButton.blur();
+ }
+});
 function controlsHud(){
- const connected=el('padstatus');connected.textContent=padConnected?(padMapping==='standard'?'CONTROLLER CONNECTED':'CONTROLLER • CHECK MAPPING'):'CONTROLLER NOT CONNECTED';
- connected.dataset.connected=String(padConnected);connected.title=padConnected?padId:'Connect a controller, then press any button.';
+ const ready=performance.now()<controllerReadyUntil;
+ connectButton.textContent=connectingController?'INITIALIZING USB…':padConnected?(padMapping==='standard'?'CONTROLLER CONNECTED':'CONTROLLER • CHECK MAPPING'):ready?'USB READY • PRESS B':'CONNECT CONTROLLER';
+ connectButton.dataset.connected=String(padConnected);
+ connectButton.title=(padConnected?padId+' · ':'')+'Click to initialize or reconnect a Switch 2 Pro Controller via USB.';
  const gp=inputMode==='gamepad';el('keyboardkeys').hidden=gp;el('gamepadkeys').hidden=!gp;
- const subtitle=el('controls-note');subtitle.textContent=padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Press a controller button to connect';
+ const subtitle=el('controls-note');subtitle.textContent=padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
 function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=p.health+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/13)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':p.rollRecovery>0&&p.fluid&&p.ground?'ROLL RECOVERY':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
