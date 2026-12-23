@@ -20,8 +20,8 @@ export function submerged(p: State): boolean {
 
 // Track only visible players. While they hide, fire at the last visible position
 // for a short time before forgetting them. Movement beneath ink is unobservable.
-export function enemyTarget(attention: EnemyAttention, enemyX: number, enemyY: number, player: State, dt: number) {
-  if (!submerged(player) && Math.hypot(player.x - enemyX, player.y - enemyY) < DETECTION_RANGE) {
+export function enemyTarget(attention: EnemyAttention, enemyX: number, enemyY: number, player: State, dt: number, range=DETECTION_RANGE) {
+  if (!submerged(player) && Math.hypot(player.x - enemyX, player.y - enemyY) < range) {
     attention.lastSeen = {x: player.x, y: player.y + .5};
     attention.timeSinceSeen = 0;
   } else if (attention.lastSeen) {
