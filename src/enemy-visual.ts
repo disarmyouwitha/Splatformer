@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {enemyStats} from './combat-art';
+import {enemyStats,enemySpriteMaterial} from './combat-art';
 import {bossArtStage,enemyVertex} from './enemy-motion';
 import type {EnemyKind} from './maps';
 
@@ -13,7 +13,7 @@ function loadFrame(name:string){
  if(!material){
   const texture=loader.load('/characters/enemies/animated/'+name+'.png');
   texture.colorSpace=T.SRGBColorSpace;
-  material=new T.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.28,depthWrite:false,toneMapped:false});
+  material=enemySpriteMaterial(texture,.28);
   frameMaterials.set(name,material);
  }
  return material;

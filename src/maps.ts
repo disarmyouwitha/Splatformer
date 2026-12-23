@@ -33,7 +33,7 @@ export const courses:Course[]=[
  platforms:[[-4,0,16,2,'friendly'],[17,2,5,1,'friendly'],[27,4,4,1,'friendly'],[36,6,4,1,'friendly'],[45,6,11,2,'friendly'],[56,13,5,9,'wall'],[61,13,18,2,'hostile'],[86,13,22,2,'friendly']],
  puzzles:[
  {x:39,y:6,name:'01 / PRECISION STEPS',tip:'Carry swim momentum across the narrow suspended steps.'},
- {x:72,y:13,name:'02 / PRESSURE VALVE',tip:'Climb to the orange deck and bomb the yellow valve marker (hold R / E, then release).',ink:{block:6,at:11}},
+ {x:72,y:13,name:'02 / PRESSURE VALVE',tip:'Climb to the purple deck and bomb the yellow valve marker (hold R / E, then release).',ink:{block:6,at:11}},
  {x:98,y:13,name:'03 / PRESSURE CORE',tip:'Dodge the core’s volleys and mortar fire. Destroy it to escape.',guard:3}],
  enemies:[{kind:'sentry',x:51,y:6},{kind:'lobber',x:77,y:13},{kind:'rival',x:88,y:13,range:1.5},{kind:'boss',x:102,y:13,range:4}]}
 ];

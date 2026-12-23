@@ -1,3 +1,4 @@
+import {inkPalette,HOSTILE_INK} from './ink-palette';
 import * as T from 'three';
 import {texture,basic} from './art';
 import type {Block,Face} from './physics';
@@ -64,7 +65,7 @@ export function chamberPanel(index:number,w:number,h:number){
  draw();if(!tiles)pending.add(draw);
  return mat(t);
 }
-export const inkPalette=[null,{top:'#20edcf',body:'#079d9a',dark:'#064c64',light:'#bafbe0'},{top:'#ffb04e',body:'#ef652f',dark:'#772834',light:'#ffecc1'}] as const;
+
 /** Only physical paint runs are illustrated. No cosmetic decals can falsely imply climbable ink. */
 export function paintedFace(b:Block,cell:number){
  const W=Math.max(64,Math.min(2048,Math.ceil(b.w*104))),H=Math.max(64,Math.min(2048,Math.ceil(b.h*104)));
@@ -99,9 +100,9 @@ export function droneArt(){const [c,g]=canv(160,128);
  g.lineWidth=6;g.strokeStyle='#182938';g.fillStyle='#574467';g.beginPath();g.ellipse(83,62,49,43,0,0,Math.PI*2);g.fill();g.stroke();
  g.fillStyle='#a576a2';g.beginPath();g.ellipse(83,42,40,20,0,0,Math.PI*2);g.fill();
  g.fillStyle='#242b3b';g.fillRect(34,52,89,36);g.strokeRect(34,52,89,36);
- g.fillStyle='#ffc369';g.fillRect(48,63,19,13);g.fillRect(88,63,19,13);g.fillStyle='#fff2bd';g.fillRect(51,64,10,4);g.fillRect(91,64,10,4);
- g.fillStyle='#35465a';g.fillRect(4,56,39,23);g.strokeRect(4,56,39,23);g.fillStyle='#e87947';g.fillRect(3,61,10,12);
+ g.fillStyle=HOSTILE_INK.top;g.fillRect(48,63,19,13);g.fillRect(88,63,19,13);g.fillStyle=HOSTILE_INK.light;g.fillRect(51,64,10,4);g.fillRect(91,64,10,4);
+ g.fillStyle='#35465a';g.fillRect(4,56,39,23);g.strokeRect(4,56,39,23);g.fillStyle=HOSTILE_INK.body;g.fillRect(3,61,10,12);
  for(const x of [50,110]){g.fillStyle='#253648';g.beginPath();g.arc(x,104,14,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#c89161';g.beginPath();g.arc(x,104,5,0,Math.PI*2);g.fill();}
- g.fillStyle='#eea572';g.fillRect(68,8,23,10);g.strokeRect(68,8,23,10);
+ g.fillStyle=HOSTILE_INK.top;g.fillRect(68,8,23,10);g.strokeRect(68,8,23,10);
  return new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,toneMapped:false});
 }

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type {InkFlight} from './ink-flight';
+import {FRIENDLY_INK,glslInkColor} from './ink-palette';
 
 // The paint simulation supplies one position and velocity per shot. Render the
 // moving ink as a narrow, tapered liquid jet with a short-lived muzzle splash.
@@ -67,10 +68,10 @@ const fragmentShader=`
   float alpha=1.-smoothstep(0.,aa,d);
   if(alpha<.01)discard;
   float inner=1.-smoothstep(-.032,-.006,d);
-  vec3 edge=vec3(.025,.58,.47);
-  vec3 body=vec3(.08,.85,.69);
+  vec3 edge=vec3(${glslInkColor(FRIENDLY_INK.body)});
+  vec3 body=vec3(${glslInkColor(FRIENDLY_INK.top)});
   vec3 color=mix(edge,body,inner);
-  color=mix(color,vec3(.69,.99,.85),shine*.6);
+  color=mix(color,vec3(${glslInkColor(FRIENDLY_INK.light)}),shine*.6);
   gl_FragColor=vec4(color,alpha);
  }
 `;

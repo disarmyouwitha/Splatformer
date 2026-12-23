@@ -8,6 +8,7 @@ import {avatar,mesh,cube} from './actors';
 import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
+import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {createPhysicsConsole} from './physics-console';
 import {PadTracker,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,type PadInput} from './gamepad';
@@ -21,6 +22,7 @@ import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
+el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
 const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -36,7 +38,9 @@ function batch(g:T.Group){
  const sets=new Map<string,T.Mesh[]>();for(const child of [...g.children]){if(!(child instanceof T.Mesh)||Array.isArray(child.material))continue;const k=child.geometry.uuid+child.material.uuid;const a=sets.get(k)||[];a.push(child);sets.set(k,a);}
  for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
 }
-const teal=basic(0x17d8b9),orange=basic(0xf88e44),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);const inkMats=[null,teal,orange];
+const teal=basic(0x17d8b9),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
+const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
+const inkMats=[null,friendlyInkMat,hostileInkMat];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
 const chamber=new ChamberBackdrop();bg.add(chamber.root);
 const floorHaz=basic(0x142837);scene.add(cube(floorHaz,48,-5.3,-1,130,.4,10));
@@ -88,8 +92,8 @@ const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {x,y,kind,range=0}=spawn,stats=enemyStats[kind],e=new T.Group();
  const visual=createEnemyVisual(kind,kind==='drone'?droneMat:enemyMaterial(kind));
- const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),orange,0,stats.height+.14,1.8);
- const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xffa662,transparent:true,opacity:.75}));
+ const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),hostileInkMat,0,stats.height+.14,1.8);
+ const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
  warning.visible=false;e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
  return {kind,x,y,origin:x,range,hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false};
 }
@@ -440,9 +444,9 @@ canvas.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){e.prevent
 window.addEventListener('mouseup',e=>{if(active)mouseButtons(e);else mouseChord.clear();});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointercancel',()=>{mouseChord.clear();jumpInput.cancel('mouse');p.charge=0;});
-const reticle=new T.Group();const retMat=new T.MeshBasicMaterial({color:0xe0fff7,transparent:true,opacity:.75,depthTest:false});reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));reticle.position.z=2;scene.add(reticle);
+const reticle=new T.Group();const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));reticle.position.z=2;scene.add(reticle);
 const wake=new T.Group();scene.add(wake);
-const wakeMats=[new T.MeshBasicMaterial({color:0x087b78,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:0xb5ffdc,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
+const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
 for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
 
 function updateWake(now:number){
@@ -458,7 +462,7 @@ function updateWake(now:number){
 let surgeFlash=0;
 const speedFX=new T.Group();scene.add(speedFX);
 const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.13);speedFX.add(m);return m;});
-const surgeRing=new T.Mesh(new T.RingGeometry(.32,.40,32),new T.MeshBasicMaterial({color:0xbafbe0,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));scene.add(surgeRing);
+const surgeRing=new T.Mesh(new T.RingGeometry(.32,.40,32),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));scene.add(surgeRing);
 const rollShield=new T.Mesh(new T.RingGeometry(.44,.49,40),new T.MeshBasicMaterial({color:0xffe4a3,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
 scene.add(rollShield);
 function kineticFX(dt:number,now:number){
@@ -486,7 +490,7 @@ function kineticFX(dt:number,now:number){
  rollShield.visible=p.rollArmor>0||p.surgeArmor>0;
  rollShield.position.set(p.x,p.y+.34,2.4);
  const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
- (rollShield.material as T.MeshBasicMaterial).color.setHex(p.surgeArmor>0?0xbafbe0:0xffe4a3);
+ (rollShield.material as T.MeshBasicMaterial).color.set(p.surgeArmor>0?FRIENDLY_INK.light:0xffe4a3);
  rollShield.scale.setScalar(1+(1-protection)*.35);
  (rollShield.material as T.MeshBasicMaterial).opacity=.25+.7*protection;
 }

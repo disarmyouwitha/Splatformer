@@ -6,7 +6,7 @@
 .renderlab{pointer-events:auto;color:#d6fa57;text-decoration:none;background:#382b48;border:1px solid #d6fa57;padding:9px 11px;font-size:10px;font-weight:900;letter-spacing:1px;white-space:nowrap}.renderlab:hover{background:#514360}
 .style-control{display:flex;flex-direction:column;gap:4px;margin:0;pointer-events:auto;font-size:10px;letter-spacing:1px;white-space:nowrap;flex-shrink:0;color:#fff0df}.style-control select{font:inherit;font-size:12px;letter-spacing:0;background:#382b48;color:#f9f2de;border:1px solid #c2accc;padding:7px 8px;border-radius:3px;max-width:145px;cursor:pointer}.style-control select:focus-visible{outline:2px solid #d6fa57}.top{z-index:2}.overlay{z-index:1}.mission{z-index:1}#toast{z-index:3}#game[data-style=manga] .top,#game[data-style=manga] .mission,#game[data-style=manga] .bottom,#game[data-style=manga] .overlay,#game[data-style=manga] #toast,#game[data-style=manga] #chargebox{filter:grayscale(1)}@media(max-width:900px){.top{flex-wrap:wrap;padding:12px}.brand{min-width:120px}.style-control select{max-width:122px}.mission{top:110px}.gauges{gap:7px}.top button{padding:5px 9px}}
 #sprite-credit{position:absolute;bottom:66px;right:28px;background:#292036df;color:#fff5df;border:1px solid #c2accc;padding:5px 9px;font-size:11px;pointer-events:none;z-index:1}#sprite-credit[hidden]{display:none}
-/* The illustrated chamber: restrained arcade HUD, warm hazard accents, teal ink. */
+/* The illustrated chamber: restrained arcade HUD, warm hazard accents, orange ink. */
 :root{--lime:#f3c76b;--aqua:#56ebcd;--plum:#142d40}
 .top{background:linear-gradient(180deg,#102735f2,#102735b7 62%,transparent);gap:14px;padding:17px 24px 30px}
 .brand b,h1{color:#ffedc8;text-shadow:3px 3px #102533,5px 5px #cf7958}
@@ -45,3 +45,5 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 .ink-track{position:relative}
 #bomb-ink-notch{position:absolute;top:0;bottom:0;width:4px;transform:translateX(-50%);background:#ffe59a;border-left:1px solid #20313b;border-right:1px solid #20313b;box-shadow:0 0 1px #251b12;pointer-events:none}
 #bomb-ink-notch::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:7px;height:4px;background:#ffe59a;clip-path:polygon(0 0,100% 0,50% 100%)}
+
+#ink{background:#ff9c23}#hp{background:#ee8394}#bosshealth{background:#bc76ff}
