@@ -1,11 +1,11 @@
 import {ChamberBackdrop,chamberPanel,paintedFace,inkEffect,droneArt} from './chamber-art';
-import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,type EnemyAttention} from './enemy';
+import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
 import {InkStream} from './ink-stream';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type InkFlight} from './ink-flight';
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,type Block,type Face,type State} from './physics';
+import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette';
@@ -61,6 +61,7 @@ const mapSelect=el('mapSelect') as HTMLSelectElement;
 const inkStream=new InkStream();scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
 let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,checkpoint=0,deaths=0,keys=new Set<string>();
+let hostileContact=false;
 const jumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire);
@@ -135,7 +136,7 @@ setStyle('inkling');
 
 function respawn(){
  const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
- p=player(cp.x,cp.y+.02);damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;invuln=1.2;cooldown=0;
+ p=player(cp.x,cp.y+.02);hostileContact=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;invuln=1.2;cooldown=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
@@ -335,7 +336,11 @@ function sim(dt:number){
  const keyboardMove=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
  const bomb=bombInput.consume();
  const input={move:keyboardMove||pad.move,up:pressed('KeyW','ArrowUp')||pad.up,down:pressed('KeyS','ArrowDown')||pad.down,fluid:(pressed('ShiftLeft','ShiftRight')||pad.fluid)&&!bomb.jump&&!bomb.jumpReleased,...jumpInput.consume()};
- const previousCharge=p.charge,previousRoll=p.rollDirection,previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);healInFriendlyInk(p,dt);
+ const previousCharge=p.charge,previousRoll=p.rollDirection,previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
+ const hostile=hostileInkContact(p);
+ if(damageInHostileInk(p,dt)&&!hostileContact){damageVeil.hit();burst(p.x,p.y+.1,true);}
+ hostileContact=hostile;
+ if(!hostile)healInFriendlyInk(p,dt);
  if(previousRoll===null&&p.rollDirection!==null){
   centerAimDirection=p.rollDirection;waitForStickNeutral=pad.aiming;
   burst(p.x,p.y+.12);toast('SQUID ROLL!');
@@ -348,7 +353,7 @@ function sim(dt:number){
   waitForStickNeutral=false;
  }
  if(!hadSurgeArmor&&p.surgeArmor>0){burst(p.x,p.y+.35);toast('SURGE ARMOR!');}
- if(input.jumpReleased&&previousCharge>0&&p.vy>9){burst(p.x,p.y+.3);surgeFlash=1;toast('SQUID SURGE!');}if(p.ground&&p.ground.ink.top[Math.floor((p.x-p.ground.x)/CELL)]===2){p.vx*=.96;}
+ if(input.jumpReleased&&previousCharge>0&&p.vy>9){burst(p.x,p.y+.3);surgeFlash=1;toast('SQUID SURGE!');}
  updateAim();
  if(firing()&&!bomb.jumpReleased&&!p.fluid&&cooldown<=0&&p.ink>=3.2){p.ink-=3.2;cooldown=.105;firePlayer();}
  if(bomb.jumpReleased)throwBomb();
@@ -409,7 +414,7 @@ function controlsHud(){
  const gp=inputMode==='gamepad';el('keyboardkeys').hidden=gp;el('gamepadkeys').hidden=!gp;
  const subtitle=el('controls-note');subtitle.textContent=padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=stage.ink&&bombObjectives.has(checkpoint)?(checkpoint===course().puzzles.length-1?'Target secured! Stand at the green beacon to finish this course.':'Target secured! Stand at the green beacon to save your checkpoint.'):stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=stage.ink&&bombObjectives.has(checkpoint)?(checkpoint===course().puzzles.length-1?'Target secured! Stand at the green beacon to finish this course.':'Target secured! Stand at the green beacon to save your checkpoint.'):stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}

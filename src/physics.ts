@@ -5,6 +5,7 @@ export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
+export const HOSTILE_SPEED_MULTIPLIER=.5;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number};
 const rollInput=():RollInput=>({reverseSpeed:0,reverseTime:0,wallJumpTime:0});
@@ -73,13 +74,17 @@ function touchesWall(p:State,height:number){
  return Math.abs(p.x-wallX)<=WALL_CONTACT_EPSILON
   &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y;
 }
-export function friendlyWallContact(p:State,height=SWIM_HEIGHT){
+function wallInkOwner(p:State,height:number){
  const wall=p.wall;
- if(!wall||!touchesWall(p,height))return false;
- // Use the midpoint of the actual overlap, so an inked cell at the end of a
- // wall cannot be sampled from outside that wall.
+ if(!wall||!touchesWall(p,height))return 0;
+ // Sample the midpoint of actual overlap to distinguish touching ink from
+ // moving near the end of a painted wall.
  const bottom=Math.max(p.y,wall.b.y),top=Math.min(p.y+height,wall.b.y+wall.b.h);
- return sample(wall.b,wall.face,(bottom+top)*.5-wall.b.y)===1;
+ return sample(wall.b,wall.face,(bottom+top)*.5-wall.b.y);
+}
+export function friendlyWallContact(p:State,height=SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
+export function hostileInkContact(p:State){
+ return (!!p.ground&&sample(p.ground,'top',p.x-p.ground.x)===2)||wallInkOwner(p,p.fluid?SWIM_HEIGHT:HEIGHT)===2;
 }
 // Remember a recent reversal only while grounded on friendly ink. Once a
 // normal jump or a fall leaves the surface, it cannot convert into a roll.
@@ -130,7 +135,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   p.rollArmor=0;
   p.rollInput=rollInput();
  }
- const coated=!!p.ground&&sample(p.ground,'top',p.x-p.ground.x)===1;
+ const groundInk=p.ground?sample(p.ground,'top',p.x-p.ground.x):0;
+ const coated=groundInk===1;
  if(p.wall&&!touchesWall(p,height))p.wall=null;
  const wall=p.wall;
  const wallInk=friendlyWallContact(p,height);
@@ -183,8 +189,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   }
  }else{
   p.charge=0;
-  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed);
-  const accel=swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
+  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed)*(groundInk===2?HOSTILE_SPEED_MULTIPLIER:1);
+  const accel=groundInk===2?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2):swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
   if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
   if(input.jumpPressed&&p.ground){

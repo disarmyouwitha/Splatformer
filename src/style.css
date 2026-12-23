@@ -47,3 +47,4 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #bomb-ink-notch::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:7px;height:4px;background:#ffe59a;clip-path:polygon(0 0,100% 0,50% 100%)}
 
 #ink{background:#ff9c23}#hp{background:#ee8394}#bosshealth{background:#bc76ff}
+#state[data-hostile="true"]{color:#ead0ff;border-color:#bc76ff;background:#39244c}

@@ -316,3 +316,18 @@ test('direct ink splash stops at a covered wall seam',()=>{
  paint(deck,'right',1,1,1,[deck,wall]);
  assert.ok(deck.ink.right.every(c=>c===0));
 });
+
+test('enemy ink halves ground movement speed and leaving it restores ordinary movement',()=>{
+ const floor=block(-80,-2,160,2);paint(floor,'top',80,100,2);
+ for(const fluid of [false,true]){
+  const p=player(0,0);p.ground=floor;
+  run(p,[floor],1,{...neutral,fluid,move:1});
+  assert.ok(Math.abs(p.vx-(fluid?1.1:3.2))<1e-8);
+ }
+ const p=player(0,0);p.ground=floor;p.vx=13;p.fluid=true;
+ run(p,[floor],.35,{...neutral,fluid:true,move:1});
+ assert.ok(p.vx<2);
+ paint(floor,'top',80,100,1);
+ run(p,[floor],.8,{...neutral,fluid:true,move:1});
+ assert.ok(p.vx>12);
+});

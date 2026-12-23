@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {block,paint,player} from '../src/physics.ts';
-import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,FORGET_AFTER} from '../src/enemy.ts';
+import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,HOSTILE_INK_DAMAGE_PER_SECOND,FORGET_AFTER} from '../src/enemy.ts';
 
 test('friendly ink conceals a fluid player and lets enemy shots pass',()=>{
  const ground=block(0,-2,10,2);
@@ -63,4 +63,26 @@ test('healing works on friendly wall ink while genuinely attached',()=>{
  const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};p.health=50;
  healInFriendlyInk(p,.5);assert.equal(p.health,65);
  p.x-=.2;healInFriendlyInk(p,1);assert.equal(p.health,65);
+});
+
+test('enemy ink drains health while walking or in fluid form and stops immediately on leaving',()=>{
+ const floor=block(0,-2,10,2);paint(floor,'top',4,4,2);
+ for(const fluid of [false,true]){
+  const p=player(4,0);p.ground=floor;p.fluid=fluid;
+  assert.ok(damageInHostileInk(p,1));assert.equal(p.health,100-HOSTILE_INK_DAMAGE_PER_SECOND);
+  p.ground=null;p.y=1;
+  assert.equal(damageInHostileInk(p,1),false);assert.equal(p.health,88);
+  p.ground=floor;p.y=0;paint(floor,'top',4,4);
+  assert.equal(damageInHostileInk(p,1),false);
+  paint(floor,'top',4,4,2);
+ }
+});
+
+test('hostile wall ink damages only actual wall contact and squid armor protects against it',()=>{
+ const wall=block(4,0,2,10);paint(wall,'left',3,2,2);
+ const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};
+ p.surgeArmor=.5;assert.equal(damageInHostileInk(p,.5),false);
+ p.surgeArmor=0;assert.equal(damageInHostileInk(p,.5),true);assert.equal(p.health,94);
+ p.x-=.2;assert.equal(damageInHostileInk(p,1),false);
+ p.x=3.61;p.health=5;assert.ok(damageInHostileInk(p,1)&&p.dead);assert.equal(p.health,0);
 });

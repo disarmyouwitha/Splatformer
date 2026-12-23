@@ -1,7 +1,8 @@
-import {HEIGHT, SWIM_HEIGHT, sample, friendlyWallContact, type State} from './physics.ts';
+import {HEIGHT, SWIM_HEIGHT, sample, friendlyWallContact, hostileInkContact, type State} from './physics.ts';
 
 export const DETECTION_RANGE = 11;
 export const FORGET_AFTER = 2.5;
+export const HOSTILE_INK_DAMAGE_PER_SECOND=12;
 
 export type EnemyAttention = {
   lastSeen: {x: number; y: number} | null;
@@ -20,7 +21,15 @@ export function submerged(p: State): boolean {
 
 /** Friendly ink replenishes the player's health while fully submerged. */
 export function healInFriendlyInk(p:State,dt:number){
-  if(!p.dead&&p.health<100&&submerged(p))p.health=Math.min(100,p.health+dt*30);
+  if(!p.dead&&p.health<100&&!hostileInkContact(p)&&submerged(p))p.health=Math.min(100,p.health+dt*30);
+}
+
+/** Sustained contact drains health independently of bullet-hit invulnerability. */
+export function damageInHostileInk(p:State,dt:number){
+ if(p.dead||!hostileInkContact(p)||p.rollArmor>0||p.surgeArmor>0)return false;
+ p.health=Math.max(0,p.health-dt*HOSTILE_INK_DAMAGE_PER_SECOND);
+ if(p.health<=0)p.dead=true;
+ return true;
 }
 
 // Track only visible players. While they hide, fire at the last visible position
