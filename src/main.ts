@@ -58,8 +58,9 @@ const inkStream=new InkStream();scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
 let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,checkpoint=0,deaths=0,keys=new Set<string>();
 const jumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
+let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire);
-function clearInput(){bombInput.cancel();bombPreview.hide();keys.clear();mouseChord.clear();jumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
+function clearInput(){bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
 const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'='keyboard',padConnected=false,padId='',padMapping='';
 let centerAimDirection:-1|1|null=null,waitForStickNeutral=false;
 let pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3(),cameraX=8,cameraY=3;
@@ -151,7 +152,15 @@ function updateAim(){
    target.set(p.x+direction*3.2,p.y+.73,0);return;
   }
  }
- if(inputMode==='gamepad'){aim.set(...padAimDirection(pad,p.facing)).normalize();target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;}
+ if(inputMode==='gamepad'){
+  if(bombInput.held&&pad.aiming){
+   bombAimDirection??=new T.Vector2();
+   bombAimDirection.set(pad.aimX,pad.aimY).normalize();
+  }
+  if(bombInput.held&&bombAimDirection)aim.copy(bombAimDirection);
+  else aim.set(...padAimDirection(pad,p.facing)).normalize();
+  target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
+ }
  const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const dir=camera.getWorldDirection(new T.Vector3());v.addScaledVector(dir,-v.z/dir.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
@@ -238,8 +247,10 @@ function directBombHit(b:Bomb){
  return enemies.some(e=>e.hp>0&&Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height);
 }
 function throwBomb(){
+ const previewed=bombPreview.takeLaunch();
+ bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
- const b=aimedBomb();p.ink-=BOMB_COST;
+ const b=previewed??aimedBomb();p.ink-=BOMB_COST;
  const m=new T.Mesh(bombGeometry,bombMat);m.position.set(b.x,b.y+.23,2.3);scene.add(m);bombs.push({...b,mesh:m});
 }
 function explode(x:number,y:number,hostile=false){
@@ -400,7 +411,7 @@ function pollController(){
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}
  const next=padTracker.update(device);
  padConnected=next.connected;padId=device?.id||'';padMapping=isSwitch2ProRaw(device)?'standard':device?.mapping||'';
- if(next.changed&&!next.connected){bombInput.cancel('pad');if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
+ if(next.changed&&!next.connected){bombInput.cancel('pad');if(!bombInput.held){bombPreview.cancel();bombAimDirection=null;}if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
  if(next.activity)inputMode='gamepad';
  pad=next;
  if(!document.hasFocus()){pad={...EMPTY_PAD};clearInput();return;}

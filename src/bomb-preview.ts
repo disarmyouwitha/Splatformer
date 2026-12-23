@@ -1,9 +1,10 @@
 import * as T from 'three';
-import {BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS,traceBomb,type Bomb} from './bomb';
-import type {Block} from './physics';
+import {BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS,traceBomb,type Bomb} from './bomb.ts';
+import type {Block} from './physics.ts';
 
 export class BombPreview {
  readonly group=new T.Group();
+ private displayedLaunch:Bomb|null=null;
  private pathGeometry=new T.BufferGeometry();
  private positions=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS*3),3);
  private distances=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS),1);
@@ -20,8 +21,16 @@ export class BombPreview {
   this.group.visible=false;
  }
  hide(){this.group.visible=false;}
+ cancel(){this.displayedLaunch=null;this.hide();}
+ /** Commit the last trajectory that was actually displayed, even if aim changes on release. */
+ takeLaunch(){
+  const launch=this.displayedLaunch;
+  this.cancel();
+  return launch?{...launch}:null;
+ }
  show(initial:Bomb,blocks:Block[],canThrow:boolean,directHit:(bomb:Bomb)=>boolean){
-  const {points,end}=traceBomb(initial,blocks,directHit);
+  this.displayedLaunch={...initial};
+  const {points,end}=traceBomb(this.displayedLaunch,blocks,directHit);
   let distance=0;
   points.forEach((point,i)=>{
    if(i)distance+=Math.hypot(point.x-points[i-1].x,point.y-points[i-1].y);
