@@ -103,7 +103,9 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(rollSpeed>0||rollOffWall){
   p.facing=input.move>0?1:-1;
-  p.vx=p.facing*(rollOffWall?10:Math.max(8.5,rollSpeed*.96));
+  // Ground rolls retain their momentum scaling relative to full swim speed.
+  const groundRollVelocity=tuning.rollVelocity*Math.max(8.5/DEFAULT_PHYSICS.rollVelocity,rollSpeed/tuning.swimSpeed);
+  p.vx=p.facing*(rollOffWall?tuning.wallRollVelocity:groundRollVelocity);
   p.vy=jumpVelocity(rollOffWall?tuning.wallRollJumpHeight:tuning.rollJumpHeight,tuning.gravity);
   p.ground=null;
   p.charge=0;

@@ -44,3 +44,17 @@ test('console values from old or invalid settings are clamped and missing values
  assert.equal(restored.rollMinSpeed,DEFAULT_PHYSICS.rollMinSpeed);
  assert.deepEqual(validatePhysics(null),DEFAULT_PHYSICS);
 });
+
+test('ground and wall roll velocity sliders change the corresponding launch speed',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ const p=player(0,0);p.ground=floor;p.fluid=true;p.vx=13;
+ const tuning={...DEFAULT_PHYSICS,rollVelocity:18,wallRollVelocity:15};
+ step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],dt,tuning);
+ assert.equal(p.vx,-18);
+ assert.ok(p.rollTime>0);
+ const wall=block(4,-2,4,12);paint(wall,'left',5,12);
+ const q=player(3.61,3);q.fluid=true;q.wall={b:wall,face:'left'};q.vy=6.7;
+ step(q,{...neutral,fluid:true,move:-1,jumpPressed:true,jump:true},[wall],dt,tuning);
+ assert.equal(q.vx,-15);
+ assert.ok(q.rollTime>0);
+});

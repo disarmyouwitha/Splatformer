@@ -12,7 +12,11 @@ export const DEFAULT_PHYSICS={
  rollJumpHeight:6.8**2/(2*22),
  wallRollJumpHeight:8**2/(2*22),
  rollMinSpeed:5.5,
- surgeSpeed:21
+ rollVelocity:13*.96,
+ wallRollVelocity:10,
+ surgeSpeed:21,
+ bombThrowSpeed:11,
+ bombFuse:1.1
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
@@ -35,7 +39,13 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
   {key:'rollJumpHeight',label:'Squid roll height',unit:'m',min:.3,max:3.5,step:.01},
   {key:'wallRollJumpHeight',label:'Wall roll height',unit:'m',min:.4,max:4,step:.01},
   {key:'rollMinSpeed',label:'Roll minimum speed',unit:'m/s',min:1,max:12,step:.1},
+  {key:'rollVelocity',label:'Squid roll velocity',unit:'m/s',min:4,max:25,step:.01},
+  {key:'wallRollVelocity',label:'Wall roll velocity',unit:'m/s',min:4,max:23,step:.1},
   {key:'surgeSpeed',label:'Full-charge surge speed',unit:'m/s',min:12,max:30,step:.1}
+ ]},
+ {name:'Bombs',controls:[
+  {key:'bombThrowSpeed',label:'Bomb throw velocity',unit:'m/s',min:3,max:24,step:.1},
+  {key:'bombFuse',label:'Bomb fuse after landing',unit:'s',min:0,max:4,step:.05}
  ]}
 ];
 export function validatePhysics(value:unknown):PhysicsTuning{

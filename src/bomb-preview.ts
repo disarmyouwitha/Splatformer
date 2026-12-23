@@ -1,12 +1,12 @@
 import * as T from 'three';
-import {BLAST_RADIUS,traceBomb,type Bomb} from './bomb';
+import {BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS,traceBomb,type Bomb} from './bomb';
 import type {Block} from './physics';
 
 export class BombPreview {
  readonly group=new T.Group();
  private pathGeometry=new T.BufferGeometry();
- private positions=new T.BufferAttribute(new Float32Array(80*3),3);
- private distances=new T.BufferAttribute(new Float32Array(80),1);
+ private positions=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS*3),3);
+ private distances=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS),1);
  private pathMaterial=new T.LineDashedMaterial({color:0xb6ffdf,dashSize:.18,gapSize:.13,transparent:true,opacity:.96,depthTest:false,depthWrite:false,toneMapped:false});
  private endMaterial=new T.MeshBasicMaterial({color:0xb6ffdf,transparent:true,opacity:.87,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide});
  private blastMaterial=new T.MeshBasicMaterial({color:0x8cebc7,transparent:true,opacity:.28,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide});

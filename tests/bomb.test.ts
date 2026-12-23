@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {block,sample} from '../src/physics.ts';
-import {advanceBomb,blastDamage,launchBomb,paintBlast,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS} from '../src/bomb.ts';
+import {advanceBomb,blastDamage,launchBomb,paintBlast,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS} from '../src/bomb.ts';
 import {courses,courseBlocks} from '../src/maps.ts';
 import {decodePad,PadTracker,type PadLike} from '../src/gamepad.ts';
 
@@ -80,4 +80,33 @@ test('projected bomb arc uses the live physics and includes its roll to detonati
  assert.ok(preview.points.some(p=>p.y>initial.y));
  const direct=traceBomb(initial,[floor],b=>b.x>2);
  assert.ok(direct.end.x<preview.end.x);
+});
+
+test('bomb throw velocity scales the arc, and a long fuse fully runs after landing',()=>{
+ const floor=block(-100,-2,200,2);
+ const initial=launchBomb(0,1,.8,.6,{bombThrowSpeed:22,bombFuse:4});
+ const standard=launchBomb(0,1,.8,.6);
+ assert.equal(initial.vx,standard.vx*2);
+ assert.equal(initial.vy,standard.vy*2);
+ const live={...initial};
+ let landedAt=0,detonated=false;
+ for(let i=0;i<1400&&!detonated;i++){
+  const wasLanded=live.landed;
+  detonated=advanceBomb(live,[floor],1/120);
+  if(!wasLanded&&live.landed)landedAt=live.age;
+ }
+ assert.ok(detonated&&landedAt>0);
+ assert.ok(Math.abs(live.age-landedAt-4)<.02);
+ const preview=traceBomb(initial,[floor]);
+ assert.deepEqual(preview.end,{x:live.x,y:live.y});
+ assert.ok(preview.points.length<=BOMB_PREVIEW_MAX_POINTS);
+});
+
+test('a zero-length fuse waits for ground contact before detonation',()=>{
+ const floor=block(-10,-2,30,2);
+ const bomb=launchBomb(0,1,1,0,{bombThrowSpeed:7,bombFuse:0});
+ let detonated=advanceBomb(bomb,[floor],1/120);
+ assert.equal(detonated,false);
+ for(let i=0;i<300&&!detonated;i++)detonated=advanceBomb(bomb,[floor],1/120);
+ assert.ok(detonated&&bomb.landed);
 });

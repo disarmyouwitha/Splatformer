@@ -42,3 +42,6 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #physics-close{font-size:20px!important;line-height:1;padding:3px 8px!important}
 #physics-console footer button{flex:1}
 @media(max-width:900px){#physics-console{top:120px;right:16px;bottom:76px}}
+.ink-track{position:relative}
+#bomb-ink-notch{position:absolute;top:0;bottom:0;width:4px;transform:translateX(-50%);background:#ffe59a;border-left:1px solid #20313b;border-right:1px solid #20313b;box-shadow:0 0 1px #251b12;pointer-events:none}
+#bomb-ink-notch::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:7px;height:4px;background:#ffe59a;clip-path:polygon(0 0,100% 0,50% 100%)}

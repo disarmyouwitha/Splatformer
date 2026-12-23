@@ -21,6 +21,7 @@ import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
+const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const gameStyles=['inkling','sprite'] as const;
@@ -231,7 +232,7 @@ function hurtEnemy(e:Enemy,amount:number){
 function aimedBomb(){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
  const direction=playerShotDirection(playerMuzzle(facing));
- return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y);
+ return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings);
 }
 function directBombHit(b:Bomb){
  return enemies.some(e=>e.hp>0&&Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height);

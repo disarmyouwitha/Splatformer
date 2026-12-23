@@ -1,8 +1,13 @@
 import {hitBlock,paint,type Block,type Face} from './physics.ts';
+import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
-export type Bomb={x:number;y:number;vx:number;vy:number;age:number;fuse:number;roll:number;landed:boolean};
-export function launchBomb(x:number,y:number,dx:number,dy:number):Bomb{
- return {x,y,vx:dx*11,vy:Math.max(3,dy*8+5),age:0,fuse:1.1,roll:0,landed:false};
+export const BOMB_PREVIEW_MAX_POINTS=80;
+export type Bomb={x:number;y:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;landed:boolean};
+export function launchBomb(x:number,y:number,dx:number,dy:number,tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS):Bomb{
+ const speed=tuning.bombThrowSpeed,vy=Math.max(3,dy*8+5)*speed/DEFAULT_PHYSICS.bombThrowSpeed;
+ // Give high throws time to land. The selected fuse starts on first ground contact.
+ const flightTimeout=Math.max(3.1,2*vy/18+1.25);
+ return {x,y,vx:dx*speed,vy,age:0,fuse:tuning.bombFuse,flightTimeout,roll:0,landed:false};
 }
 export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
  b.age+=dt;
@@ -20,7 +25,7 @@ export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
  }else{b.x=nx;b.y=ny;}
  b.roll-=b.vx*dt*3;
  if(b.landed)b.fuse-=dt;
- return b.fuse<=0||b.age>=3.1;
+ return b.landed?b.fuse<=0:b.age>=b.flightTimeout;
 }
 export function blastDamage(distance:number,maxHp:number,boss=false){
  if(distance>BLAST_RADIUS)return 0;
@@ -58,9 +63,11 @@ export function blastReachesDeckMark(b:Block,at:number,x:number,y:number,radius=
 export function traceBomb(initial:Bomb,blocks:Block[],directHit:(bomb:Bomb)=>boolean=()=>false){
  const bomb={...initial};
  const points=[{x:bomb.x,y:bomb.y}];
- for(let i=0;i<400;i++){
+ const steps=Math.ceil((initial.flightTimeout+initial.fuse)*120)+2;
+ const sampleEvery=Math.max(6,Math.ceil(steps/(BOMB_PREVIEW_MAX_POINTS-2)));
+ for(let i=0;i<steps;i++){
   const detonates=advanceBomb(bomb,blocks,1/120)||directHit(bomb);
-  if(i%6===5||detonates)points.push({x:bomb.x,y:bomb.y});
+  if(i%sampleEvery===sampleEvery-1||detonates)points.push({x:bomb.x,y:bomb.y});
   if(detonates)break;
  }
  return {points,end:{x:bomb.x,y:bomb.y}};
