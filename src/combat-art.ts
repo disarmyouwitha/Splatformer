@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {INKLING_SOURCE} from './inkling-atlas';
-import type {EnemyKind} from './maps';
+import {INKLING_SOURCE} from './inkling-atlas.ts';
+import type {EnemyKind} from './maps.ts';
 
 export function bombMaterial(){
  const material=new T.MeshBasicMaterial({transparent:true,alphaTest:.15,depthWrite:false,toneMapped:false,color:0xffffff});
