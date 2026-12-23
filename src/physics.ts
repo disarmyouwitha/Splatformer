@@ -77,6 +77,7 @@ function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
 }
 
 export function step(p:State,input:Input,bs:Block[],dt:number){
+ const wasFluid=p.fluid;
  if(input.move!==0&&p.rollDirection===null)p.facing=input.move>0?1:-1;
  p.surgeFlight=Math.max(0,p.surgeFlight-dt);
  p.rollTime=Math.max(0,p.rollTime-dt);
@@ -154,6 +155,9 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
   }
   p.vy-=22*dt;
  }
+ // Coasting out of ink with a neutral stick keeps the direction of travel,
+ // even if a brief reversal changed the facing before momentum reversed.
+ if((wasFluid||p.fluid)&&p.rollDirection===null&&input.move===0&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
  const oldX=p.x,oldY=p.y;
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){

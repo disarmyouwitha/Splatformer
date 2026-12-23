@@ -298,3 +298,20 @@ test('the surge keeps its charge speed and halves the additional jump height at 
  }
  assert.ok(Math.abs(highest-crestY-crestSpeed*crestSpeed/44)<.25);
 });
+
+test('releasing the movement stick while swimming keeps actual momentum facing through emergence',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ for(const direction of [-1,1]){
+  const p=player(0,0);p.ground=floor;
+  run(p,[floor],.55,{...neutral,fluid:true,move:direction});
+  // A short opposite flick or joystick rebound changes requested direction
+  // without having enough time to reverse the swimmer’s momentum.
+  step(p,{...neutral,fluid:true,move:-direction},[floor],1/120);
+  assert.equal(p.facing,-direction);assert.ok(p.vx*direction>0);
+  step(p,{...neutral,fluid:true},[floor],1/120);
+  assert.equal(p.facing,direction);
+  run(p,[floor],.6,{...neutral,fluid:true});
+  step(p,neutral,[floor],1/120);
+  assert.equal(p.facing,direction);assert.equal(p.fluid,false);
+ }
+});
