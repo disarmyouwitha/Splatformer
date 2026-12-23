@@ -10,13 +10,18 @@ export function stick(x:number,y:number,deadzone=.18):[number,number]{
  x=axis(x);y=axis(y);const length=Math.hypot(x,y);if(length<=deadzone)return [0,0];
  const mag=Math.min(1,(length-deadzone)/(1-deadzone));return [x/length*mag,y/length*mag];
 }
+// Chrome on macOS exposes the Switch 2 Pro Controller's USB HID usages directly.
+export function isSwitch2ProRaw(pad:PadLike|null|undefined):boolean{
+ return !!pad&&pad.mapping===''&&/Vendor: 057e Product: 2069/i.test(pad.id)&&pad.axes.length>=6;
+}
 export function decodePad(pad:PadLike|null|undefined):PadInput{
  if(!pad?.connected)return {...EMPTY_PAD};
  const b=(i:number)=>!!pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.5);
- const [x,y]=stick(axis(pad.axes[0]),axis(pad.axes[1]));
- const [ax,ay]=stick(axis(pad.axes[2]),-axis(pad.axes[3]),.20);
- const move=b(14)?-1:b(15)?1:Math.abs(x)>.06?x:0;
- const up=y<-.25||b(12),down=y>.25||b(13),fluid=b(6),fire=b(7),jump=b(0),pause=b(9),checkpoint=b(8);
+ const raw=isSwitch2ProRaw(pad);
+ const [x,y]=stick(axis(pad.axes[0]),axis(pad.axes[1])*(raw?-1:1));
+ const [ax,ay]=stick(axis(pad.axes[raw?3:2]),axis(pad.axes[raw?5:3])*(raw?1:-1),.20);
+ const move=b(raw?10:14)?-1:b(raw?9:15)?1:Math.abs(x)>.06?x:0;
+ const up=y<-.25||b(raw?11:12),down=y>.25||b(raw?8:13),fluid=b(raw?13:6),fire=b(raw?5:7),jump=b(0),pause=b(raw?6:9),checkpoint=b(raw?14:8);
  const aiming=Math.hypot(ax,ay)>.03;
  return {move,up,down,fluid,fire,jump,pause,checkpoint,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||jump||pause||checkpoint||aiming};
 }

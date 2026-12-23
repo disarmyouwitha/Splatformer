@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {block,level,paint,sample,player,step,hitBlock} from '../src/physics.ts';
+import {block,level,paint,sample,player,step,hitBlock,friendlyWallContact} from '../src/physics.ts';
 const neutral={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const run=(p:ReturnType<typeof player>,bs:ReturnType<typeof level>,seconds:number,input=neutral)=>{for(let i=0;i<seconds*120;i++)step(p,input,bs,1/120)};
 test('paint is local, overwriteable, and shared by collision queries',()=>{const b=block(0,0,4,2);paint(b,'left',1,.4);assert.equal(sample(b,'left',1),1);assert.equal(sample(b,'top',1),0);paint(b,'left',1,.4,2);assert.equal(sample(b,'left',1),2);assert.equal(hitBlock([b],-2,1,2,1)?.face,'left');});
 test('fluid acceleration and momentum jump cross the runway gap',()=>{const bs=level(),p=player(2,0);run(p,bs,.1);run(p,bs,1,{...neutral,move:1,fluid:true});assert.ok(p.vx>12);while(p.x<14&&p.ground)step(p,{...neutral,move:1,fluid:true},bs,1/120);step(p,{...neutral,move:1,fluid:true,jumpPressed:true},bs,1/120);run(p,bs,.85,{...neutral,move:1,fluid:true});assert.ok(p.x>21);run(p,bs,.5,{...neutral,move:1,fluid:true});assert.ok(p.y>=0);});
-test('painted wall attaches, charges and surges above the lip',()=>{const b=block(4,-2,4,8);paint(b,'left',4,10);const ground=block(-8,-2,12,2);const bs=[ground,b];const p=player(3.61,0);run(p,bs,.04,{...neutral,fluid:true,move:1,up:true});run(p,bs,.6,{...neutral,fluid:true,move:1,up:true});assert.ok(p.y>2);run(p,bs,.75,{...neutral,fluid:true,up:true,jump:true});assert.ok(p.charge>.9);step(p,{...neutral,fluid:true,up:true,jumpReleased:true},bs,1/120);assert.ok(p.vy>18);run(p,bs,.7,{...neutral,fluid:true,up:true,move:1});assert.ok(p.y>6);});
+test('painted wall attaches, charges and surges above the lip',()=>{const b=block(4,-2,4,8);paint(b,'left',4,10);const ground=block(-8,-2,12,2);const bs=[ground,b];const p=player(3.61,0);run(p,bs,.04,{...neutral,fluid:true,move:1,up:true});run(p,bs,.6,{...neutral,fluid:true,move:1,up:true});assert.ok(p.y>1.5);run(p,bs,.75,{...neutral,fluid:true,up:true,jump:true});assert.ok(p.charge>.9);step(p,{...neutral,fluid:true,up:true,jumpReleased:true},bs,1/120);assert.ok(p.vy>18);run(p,bs,.7,{...neutral,fluid:true,up:true,move:1});assert.ok(p.y>6);});
 test('unpainted wall does not grant wall swimming',()=>{const b=block(4,-2,4,8), ground=block(-8,-2,12,2),p=player(3.61,0);run(p,[ground,b],.8,{...neutral,fluid:true,up:true,move:1});assert.ok(p.y<.1);});
 test('a fall flags player for reconstitution',()=>{const p=player(0,0);run(p,[],1.2);assert.equal(p.dead,true);});
 
@@ -32,13 +32,269 @@ test('holding toward an inked wall transitions directly from ground swim to wall
   const p=player(face==='left'?1:-1,0);
   run(p,[ground,wall],.05);
   run(p,[ground,wall],1.25,{...neutral,fluid:true,move:dir});
-  assert.ok(p.y>3,face+' should climb with horizontal input only');
+  assert.ok(p.y>1.5,face+' should climb with horizontal input only');
   assert.ok(p.wall);
  }
 });
 test('holding toward an unpainted wall cannot climb it; down still overrides auto climb',()=>{
  const wall=block(4,-2,4,9),ground=block(-8,-2,12,2),p=player(2,0);
  const bs=[ground,wall];run(p,bs,.8,{...neutral,fluid:true,move:1});assert.ok(p.y<.1);
- paint(wall,'left',4,10);run(p,bs,.6,{...neutral,fluid:true,move:1});const high=p.y;assert.ok(high>2);
- run(p,bs,.25,{...neutral,fluid:true,move:1,down:true});assert.ok(p.y<high-1);
+ paint(wall,'left',4,10);run(p,bs,.6,{...neutral,fluid:true,move:1});const high=p.y;assert.ok(high>1.5);
+ run(p,bs,.25,{...neutral,fluid:true,move:1,down:true});assert.ok(p.y<high-.5);
+});
+
+test('a fast reverse jump on friendly ink rolls into a backward arc with temporary armor',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ for(const dir of [1,-1]){
+  const p=player(0,0);
+  run(p,[floor],.1);
+  run(p,[floor],.55,{...neutral,fluid:true,move:dir});
+  assert.ok(Math.abs(p.vx)>12);
+  // A brief reversal before pressing jump is tolerated while momentum is high.
+  run(p,[floor],.06,{...neutral,fluid:true,move:-dir});
+  step(p,{...neutral,fluid:true,move:-dir,jumpPressed:true},[floor],1/120);
+  assert.ok(p.vx*dir < -8);
+  assert.ok(p.vy>6);
+  assert.ok(p.rollTime>0&&p.rollArmor>0&&!p.ground);
+  const x=p.x,y=p.y;
+  run(p,[floor],.15,{...neutral,fluid:true,move:-dir});
+  assert.ok((p.x-x)*dir < -1&&p.y>y);
+  assert.ok(p.rollArmor>0);
+  run(p,[floor],.19,{...neutral,fluid:true,move:-dir});
+  assert.equal(p.rollArmor,0);
+  assert.ok(p.rollTime>0);
+  run(p,[floor],.65,{...neutral,fluid:true,move:-dir});
+  assert.equal(p.rollTime,0);
+  assert.ok(p.ground);
+ }
+});
+
+test('ordinary jumps, slow reversals, enemy ink and exposed fluid do not trigger a roll',()=>{
+ const floor=block(-20,-2,40,2);
+ paint(floor,'top',20,30);
+ const attempt=(speed:number,move:number,fluid:boolean)=>{
+  const p=player();p.ground=floor;p.fluid=fluid;p.vx=speed;
+  step(p,{...neutral,fluid,move,jumpPressed:true},[floor],1/120);
+  assert.equal(p.rollTime,0);assert.equal(p.rollArmor,0);
+ };
+ attempt(13,1,true);
+ attempt(4,-1,true);
+ attempt(13,-1,false);
+ paint(floor,'top',20,30,2);
+ attempt(13,-1,true);
+});
+
+test('releasing fluid form cancels roll armor but preserves the launch direction',()=>{
+ const floor=block(-20,-2,40,2);paint(floor,'top',20,30);
+ const p=player();p.ground=floor;p.fluid=true;p.vx=13;
+ step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],1/120);
+ assert.ok(p.rollArmor>0);
+ step(p,{...neutral,fluid:false},[floor],1/120);
+ assert.equal(p.rollArmor,0);
+ assert.ok(p.rollTime>0&&p.vx<0&&p.facing===-1);
+ run(p,[floor],.8,{...neutral,fluid:false});
+ assert.ok(p.ground&&p.facing===-1);
+});
+
+test('a reverse flick remains eligible while braking, including a partial analog tilt',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ const p=player();p.ground=floor;p.fluid=true;p.vx=7;
+ // The flick begins at speed, but a slightly delayed B press should still roll.
+ run(p,[floor],.15,{...neutral,fluid:true,move:-.8});
+ assert.ok(p.vx<5.5);
+ step(p,{...neutral,fluid:true,move:-.4,jumpPressed:true},[floor],1/120);
+ assert.ok(p.rollTime>0&&p.rollArmor>0&&p.vx<=-8.5);
+});
+
+test('reversing after a normal jump has left friendly ink cannot activate a roll',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ const p=player();p.ground=floor;p.fluid=true;p.vx=10;
+ step(p,{...neutral,fluid:true,move:1,jumpPressed:true},[floor],1/120);
+ assert.ok(!p.ground&&p.rollTime===0);
+ run(p,[floor],.08,{...neutral,fluid:true,move:1});
+ step(p,{...neutral,fluid:true,move:-1},[floor],1/120);
+ assert.equal(p.rollTime,0);assert.equal(p.rollArmor,0);assert.ok(!p.ground);
+});
+
+test('rolls cannot be pre-queued and require a quarter-second swimming on friendly ground',()=>{
+ const floor=block(-100,-2,200,2);paint(floor,'top',100,150);
+ const p=player();p.ground=floor;p.fluid=true;p.vx=13;
+ step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],1/120);
+ assert.ok(p.rollArmor>0);
+ run(p,[floor],.43,{...neutral,fluid:true,move:-1});
+ assert.ok(!p.ground);
+ step(p,{...neutral,fluid:true,move:1,jumpPressed:true},[floor],1/120);
+ run(p,[floor],.24,{...neutral,fluid:true,move:-1});
+ assert.ok(p.ground);
+ assert.equal(p.rollTime,0);
+ assert.ok(p.rollRecovery>.1);
+ // Swim briefly and press jump early: this is an ordinary jump.
+ step(p,{...neutral,fluid:true,move:1,jumpPressed:true},[floor],1/120);
+ assert.equal(p.rollTime,0);
+ assert.equal(p.rollArmor,0);
+ while(!p.ground)step(p,{...neutral,fluid:true,move:1},[floor],1/120);
+ // A quarter-second swimming on friendly ground unlocks a fresh reverse jump.
+ run(p,[floor],.35,{...neutral,fluid:true,move:1});
+ assert.equal(p.rollRecovery,0);
+ step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],1/120);
+ assert.ok(p.rollTime>0&&p.rollArmor>0);
+});
+
+test('holding jump without a new press does not automatically chain a roll',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ const p=player();p.ground=floor;p.fluid=true;p.vx=13;
+ step(p,{...neutral,fluid:true,move:-1,jump:true,jumpPressed:true},[floor],1/120);
+ run(p,[floor],.43,{...neutral,fluid:true,move:-1,jump:true});
+ run(p,[floor],.5,{...neutral,fluid:true,move:1,jump:true});
+ assert.equal(p.rollTime,0);
+ assert.equal(p.rollArmor,0);
+ assert.ok(p.ground);
+});
+
+test('flicking away and pressing jump launches an armored roll off either painted wall',()=>{
+ for(const face of ['left','right'] as const){
+  const wall=block(face==='left'?4:-4,-2,4,12);
+  paint(wall,face,5,12);
+  const away=face==='left'?-1:1;
+  const p=player(face==='left'?3.61:.39,3);
+  p.fluid=true;p.wall={b:wall,face};p.vy=6.7;
+  step(p,{...neutral,fluid:true,move:away,jumpPressed:true,jump:true},[wall],1/120);
+  assert.ok(p.vx*away>=9&&p.vy>7);
+  assert.ok(p.rollTime>0&&p.rollArmor>0&&!p.ground);
+  const x=p.x;
+  run(p,[wall],.2,{...neutral,fluid:true,move:away});
+  assert.ok((p.x-x)*away>1);
+ }
+});
+
+test('wall roll requires painted wall contact, and B before flick works only while attached',()=>{
+ const wall=block(4,-2,4,12);
+ paint(wall,'left',5,12);
+ const prepare=()=>{
+  const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};p.vy=6.7;return p;
+ };
+ const a=prepare();
+ run(a,[wall],.09,{...neutral,fluid:true,move:-1});
+ assert.equal(a.wall,null);
+ step(a,{...neutral,fluid:true,move:-1,jumpPressed:true,jump:true},[wall],1/120);
+ assert.equal(a.rollTime,0);
+ assert.equal(a.rollArmor,0);
+ const b=prepare();
+ step(b,{...neutral,fluid:true,move:1,jumpPressed:true,jump:true},[wall],1/120);
+ run(b,[wall],.065,{...neutral,fluid:true,move:1,jump:true});
+ step(b,{...neutral,fluid:true,move:-1,jump:true},[wall],1/120);
+ assert.ok(b.rollTime>0&&b.vx<0);
+});
+
+test('unpainted wall and runner form cannot grant a wall roll',()=>{
+ const wall=block(4,-2,4,12);
+ const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};
+ step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[wall],1/120);
+ assert.equal(p.rollTime,0);
+ paint(wall,'left',5,12);
+ const runner=player(3.61,3);runner.wall={b:wall,face:'left'};
+ step(runner,{...neutral,move:-1,jumpPressed:true},[wall],1/120);
+ assert.equal(runner.rollTime,0);
+});
+
+test('charged surge grants one second of armor when cresting, and the armor survives changing form',()=>{
+ const wall=block(4,-2,4,8);paint(wall,'left',5,12);
+ const p=player(3.61,3);
+ p.fluid=true;p.wall={b:wall,face:'left'};p.charge=1;
+ step(p,{...neutral,fluid:true,move:1,jumpReleased:true},[wall],1/120);
+ assert.equal(p.surgeArmor,0);
+ assert.ok(p.surgeCrest!==null);
+ for(let i=0;i<120&&p.surgeArmor===0;i++)step(p,{...neutral,fluid:true,move:1},[wall],1/120);
+ assert.ok(p.y>=6&&p.surgeArmor>.99);
+ run(p,[wall],.5,{...neutral,move:1});
+ assert.ok(p.surgeArmor>.45&&p.surgeArmor<.55);
+ run(p,[wall],.6,{...neutral,move:1});
+ assert.equal(p.surgeArmor,0);
+});
+
+
+test('wall swimming returns to its default speed and short B taps do not boost it',()=>{
+ const wall=block(4,-2,4,26);
+ paint(wall,'left',10,20);
+ const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};
+ const toward={...neutral,fluid:true,move:1};
+ run(p,[wall],.24,toward);
+ assert.equal(p.vy,6.7);
+ const defaultSpeed=p.vy;
+ for(let i=0;i<3;i++){
+  step(p,{...toward,jump:true,jumpPressed:true},[wall],1/120);
+  run(p,[wall],.07,{...toward,jump:true});
+  step(p,{...toward,jumpReleased:true},[wall],1/120);
+  run(p,[wall],.10,toward);
+ }
+ assert.equal(p.vy,defaultSpeed);
+ assert.equal(p.surgeCrest,null);
+});
+
+test('holding B slides slowly down the wall, allows creeping, and keeps surge launch speed',()=>{
+ const wall=block(4,-2,4,26);paint(wall,'left',10,20);
+ const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};
+ const toward={...neutral,fluid:true,move:1};
+ run(p,[wall],.20,toward);
+ const y=p.y;
+ run(p,[wall],.4,{...toward,jump:true});
+ assert.ok(p.y-y<-.1&&p.y-y>-.25);
+ assert.equal(p.vy,-.45);
+ const bracedY=p.y;
+ run(p,[wall],.24,{...toward,jump:true,up:true});
+ assert.ok(p.y-bracedY>.05&&p.y-bracedY<.3);
+ const strength=p.charge;
+ step(p,{...toward,jumpReleased:true},[wall],1/120);
+ assert.equal(p.vy,10+11*strength);
+ assert.ok(p.surgeCrest!==null);
+});
+
+
+test('a cached reversal cannot activate a roll after falling off the inked floor',()=>{
+ const floor=block(-4,-2,4,2);paint(floor,'top',2,4);
+ const p=player(.6,1);p.fluid=true;p.vx=10;
+ p.rollInput.reverseSpeed=10;p.rollInput.reverseTime=.2;
+ step(p,{...neutral,fluid:true,move:-1,jumpPressed:true},[floor],1/120);
+ assert.equal(p.rollTime,0);
+ assert.equal(p.rollArmor,0);
+ assert.equal(p.rollInput.reverseTime,0);
+});
+
+
+test('wall swimming requires direct contact with a friendly painted wall segment',()=>{
+ const wall=block(4,-2,4,10);
+ paint(wall,'left',3,.6);
+ const p=player(3.61,1);
+ p.fluid=true;p.wall={b:wall,face:'left'};
+ assert.equal(friendlyWallContact(p),true);
+ p.x-=.04;
+ assert.equal(friendlyWallContact(p),false);
+ step(p,{...neutral,fluid:true,up:true},[wall],1/120);
+ assert.ok(p.vy<=0);
+ p.x=3.61;p.y=5;p.wall={b:wall,face:'left'};
+ assert.equal(friendlyWallContact(p),false);
+ paint(wall,'left',9.8,.6);
+ p.y=8.02;
+ assert.equal(friendlyWallContact(p),false);
+});
+
+test('the surge keeps its charge speed and halves the additional jump height at the ledge',()=>{
+ const wall=block(4,-2,4,8);paint(wall,'left',5,12);
+ const p=player(3.61,3);p.fluid=true;p.wall={b:wall,face:'left'};p.charge=1;
+ step(p,{...neutral,fluid:true,move:1,jumpReleased:true},[wall],1/120);
+ assert.equal(p.vy,21);
+ let incoming=0;
+ while(p.surgeCrest!==null){
+  incoming=p.vy;
+  step(p,{...neutral,fluid:true,move:1},[wall],1/120);
+ }
+ assert.ok(p.y>=6&&p.surgeArmor>.99);
+ assert.ok(Math.abs(p.vy-incoming*Math.SQRT1_2)<.25);
+ const crestY=p.y,crestSpeed=p.vy;
+ let highest=p.y;
+ while(p.vy>0){
+  step(p,{...neutral,fluid:true,move:1},[wall],1/120);
+  highest=Math.max(highest,p.y);
+ }
+ assert.ok(Math.abs(highest-crestY-crestSpeed*crestSpeed/44)<.25);
 });

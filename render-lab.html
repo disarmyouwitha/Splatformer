@@ -1,27 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Splat-Former • Render Lab</title></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Splat-Former • Render Lab</title>
+</head>
+<body>
 <main class="lab">
 <header><a href="/" class="return">‹ Movement lab</a><div class="mark">SPLAT<span>FORMER</span></div><div class="tag">CHARACTER RENDER LAB</div></header>
 <section class="workbench">
- <div class="viewport"><canvas id="preview" aria-label="Live 3D anime character comparison"></canvas><div class="viewportLabel"><b id="styleTitle">ANIME / MTOON</b><span id="sourceLabel">LIVE 3D · CC0 SAMPLE MODEL</span></div><div id="loading">Loading licensed character…</div><div class="hint" id="modeHint">Choose a style to compare the same model, lighting and pose.</div></div>
- <aside><div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Compare real-time 3D, 2D image treatments, and the illustrated motion sheet.</p></div>
- <div class="modes" role="group" aria-label="Rendering styles">
-  <button data-mode="pbr"><span class="modeindex">01</span><span><b>Soft 3D</b><small>Continuous physical shading</small></span><i class="swatch soft"></i></button>
-  <button data-mode="toon"><span class="modeindex">02</span><span><b>Cel shaded</b><small>Three hard lighting bands</small></span><i class="swatch toon"></i></button>
-  <button data-mode="anime" aria-pressed="true"><span class="modeindex">03</span><span><b>Anime / MToon</b><small>Designed shadow colors + ink outline</small></span><i class="swatch anime"></i></button>
- </div>
- <div class="mode-label">2D EXPERIMENTS</div><div class="modes twoD" role="group" aria-label="2D styles">
- <button data-mode="poster"><span><b>Graphic ink</b><small>Flat palette + drawn edges</small></span><i class="swatch poster"></i></button>
- <button data-mode="manga"><span><b>Manga</b><small>Monochrome screentones</small></span><i class="swatch manga"></i></button>
- <button data-mode="pixel"><span><b>Pixel sprite</b><small>Low-resolution live render</small></span><i class="swatch pixel"></i></button>
- <button data-mode="sprite"><span><b>Illustrated</b><small>Illustrated motion sheet</small></span><i class="swatch sprite"></i></button>
- </div>
- <div class="mode-label">GUEST SPRITE</div><div class="modes"><button data-mode="inkling"><span><b>FriendAlias Inkling</b><small>Original pixel sprites · 50 motion frames</small></span><i class="swatch guest"></i></button></div><div class="mode-label">MORE ART DIRECTIONS</div><div class="modes twoD" role="group" aria-label="Additional art styles">
- <button data-mode="riso"><span><b>Risograph</b><small>Two-color print</small></span><i class="swatch riso"></i></button>
- <button data-mode="noir"><span><b>Film Noir</b><small>High-contrast ink wash</small></span><i class="swatch noir"></i></button>
- <button data-mode="neon"><span><b>Neon Etching</b><small>Glowing electric contours</small></span><i class="swatch neon"></i></button>
- <button data-mode="storybook"><span><b>Storybook</b><small>Soft colors + paper grain</small></span><i class="swatch storybook"></i></button>
- </div>
- <div class="controls"><label>Animation <select id="motion"><option value="idle">Idle / breathing</option><option value="run">Run cycle</option><option value="jump">Jump loop</option><option value="pose">Neutral pose</option><option value="shoot" data-atlas-only hidden>Fire in place</option><option value="runshoot" data-atlas-only hidden>Run and fire</option><option value="squid" data-atlas-only hidden>Squid transformation</option></select></label><label>Pose cadence <select id="cadence"><option value="0">Smooth / every frame</option><option value="24">24 poses / sec</option><option value="12">12 poses / sec (anime)</option><option value="8">8 poses / sec</option></select></label><label>Camera angle <output id="angleValue">35°</output><input id="angle" aria-label="Camera angle" type="range" min="-180" max="180" value="35"/></label><div class="views"><button data-angle="0">Front</button><button data-angle="75">3/4 side</button><button data-angle="90">Side</button></div><label>Light angle <output id="lightValue">-35°</output><input id="light" aria-label="Light angle" type="range" min="-180" max="180" value="-35"/></label></div>
- <div class="credit" id="guestCredit" hidden>Inkling (Female) sprite sheet by FriendAlias. Artist permission supplied by Joshua. Original atlas preserved. </div><div class="credit">Test asset: <a href="https://vroid.pixiv.help/hc/en-us/articles/360012381793-%CE%B2-Ver-AvatarSample-1" target="_blank" rel="noopener">VRoid β AvatarSample 1 / Sendagaya Shibu</a> · pixiv · CC0. Not the final playable character.</div>
+ <div class="viewport"><canvas id="preview" aria-label="2D character animation preview"></canvas><div class="viewportLabel"><b id="styleTitle">FRIENDALIAS / ORIGINAL PIXEL ART</b><span id="sourceLabel">ART BY FRIENDALIAS</span></div><div class="hint" id="modeHint">Original source frames · fixed side view.</div></div>
+ <aside>
+  <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Preview the two playable anime and pixel-art styles.</p></div>
+  <div class="modes" role="group" aria-label="Character styles">
+   <button data-mode="inkling" aria-pressed="true"><span><b>FriendAlias</b><small>Original pixel sprites · 50 motion frames</small></span><i class="swatch guest"></i></button>
+   <button data-mode="sprite" aria-pressed="false"><span><b>Anime</b><small>Original anime motion sheet</small></span><i class="swatch sprite"></i></button>
+  </div>
+  <div class="controls">
+   <label>Animation <select id="motion"><option value="idle">Idle</option><option value="run">Run cycle</option><option value="jump">Jump loop</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place</option><option value="runshoot">Run and fire</option><option value="squid">Squid transformation</option><option value="roll" data-atlas-only>Squid roll · new frames</option></select></label>
+   <label>Pose cadence <select id="cadence"><option value="0">Every frame</option><option value="24">24 poses / sec</option><option value="12">12 poses / sec</option><option value="8">8 poses / sec</option></select></label>
+  </div>
+  <div class="credit" id="guestCredit">Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.</div>
  </aside>
-</section></main><script type="module" src="/src/render-lab.ts"></script></body></html>
+</section>
+</main>
+<script type="module" src="/src/render-lab.ts"></script>
+</body>
+</html>

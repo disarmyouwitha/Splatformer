@@ -1,6 +1,14 @@
 # Splat-Former — Movement Lab (v0.1)
 An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts and UI are original procedural assets. No Nintendo assets or names are embedded in the game art.
 
+## Current build
+- FriendAlias and Anime 2D art styles, with sprite previews in the Render Lab.
+- Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
+- Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
+- Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh roll requires a quarter-second swimming after landing; roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.
+- Wall swim: climb at regular speed; hold jump to slide slowly while charging or use vertical input to creep. A charged surge provides one second of armor at its crest and a reduced jump above the ledge.
+- The primary ink spray uses a velocity-shaped, smoothly merged fluid rendering; falling trail coverage is simulated on the existing paint cells.
+
 ## Run
 ```sh
 npm ci
@@ -15,12 +23,10 @@ A/D or arrows to move; Shift (or E) to enter fluid form; Space to jump; W/S to s
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.
 - `src/main.ts`: Three.js orthographic rendering, surface visualization, world and checkpoint data, enemies and projectiles, inputs, HUD.
-- `src/actors.ts`: replaceable procedural actor graphics and GLTFLoader interface.
+- `src/actors.ts`: Anime frame animation and FriendAlias sprite atlas.
 - `tests/physics.test.ts`: five deterministic mechanics tests.
 
 The Models Resource listing for Splatoon 2 Inkling (https://models.spriters-resource.com/nintendo_switch/splatoon2/asset/312535/) lists FBX, DAE and texture assets and a Nintendo copyright notice. It is not an open licensed asset pack. Neither the archive nor its assets are included. Rig/animation availability was not verified directly.
-
-For original or appropriately licensed assets, fit front-facing runner and fluid meshes to the 1.25 and 0.62 world-unit heights. Export GLB with embedded textures; keep models in ignored `public/local-models/` and preview in development using `?runner=/local-models/runner.glb&fluid=/local-models/fluid.glb`. The loader scales and centers them and returns animation clips, but model-specific animation retargeting is not implemented. Do not add copyrighted or unlicensed assets to distribution. The production build uses procedural defaults.
 
 Known limitations: desktop keyboard/mouse only, graybox level, single-player only, simple static enemies, discrete paint cells, procedural animations. Browser smoke test and deterministic physics tests do not replace a full playthrough or device performance testing.
 
@@ -61,5 +67,5 @@ The original user-supplied FriendAlias Inkling sprite sheet is preserved byte-fo
 ### v0.10 — Chroma Works: illustrated movement chamber
 The 2D sprite presentation is now the movement lab default, with the existing render-style options retained. Original generated industrial background and material textures are rendered on orthographic parallax planes; paint coverage uses the existing physics cells with new irregular ink edges, drips and printed highlights. Foreground geometry, enemy art, particles, aim effects and the HUD use a consistent graphic industrial style. The course and movement simulation are unchanged. Twenty-six regression tests pass; the browser smoke test is not a substitute for a full gameplay or controller test.
 
-### GitHub checkout
+### v0.10 GitHub checkout (historical)
 The complete v0.10 Chroma Works source and assets are included here, with the FriendAlias sheet credited and used with written permission as represented by the repository owner. The CC0 VRM is stored in three binary parts solely due to transfer size limits; npm ci, npm run dev and npm run build automatically reconstruct the byte-identical asset. No separate download is required. The live private Site remains unchanged.

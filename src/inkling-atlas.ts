@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {atlasRows,type InklingFrame} from './inkling-motion';
-export const INKLING_SOURCE='/characters/friendalias/original.webp';
-export const INKLING_UNIT=1.49/46;
+export const INKLING_SOURCE='/characters/friendalias/source.png';
+const SOURCE_WIDTH=844,SOURCE_HEIGHT=681;
+export const INKLING_UNIT=1.49/(46*SOURCE_HEIGHT/673);
 /** Render-time chroma key and UV selection only. The artist's source file is not modified. */
 let pending:Promise<T.CanvasTexture>|undefined;
 function loadAtlas(){
@@ -11,8 +12,8 @@ function loadAtlas(){
    const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
    const ctx=canvas.getContext('2d')!;ctx.drawImage(image,0,0);
    const frame=ctx.getImageData(0,0,canvas.width,canvas.height),p=frame.data;
-   // Key the uniform cyan backing, including light WebP compression fringes.
-   for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];if(r<90&&g-r>15&&b-g>12&&b>90)p[i+3]=0;}
+   // Key only the lossless source sheet’s exact cyan background.
+   for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];if(r===0&&g===174&&b===240)p[i+3]=0;}
    ctx.putImageData(frame,0,0);
    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
    resolve(tex);
@@ -34,12 +35,13 @@ export class InklingAtlas {
   if(key!==this.key){
    this.key=key;
    const uv=mesh.geometry.attributes.uv as T.BufferAttribute;
-   const x=r.x/835,x2=(r.x+r.w)/835,y=1-r.y/673,y2=1-(r.y+r.h)/673;
+   const x=Math.floor(r.x*SOURCE_WIDTH/835)/SOURCE_WIDTH,x2=Math.ceil((r.x+r.w)*SOURCE_WIDTH/835)/SOURCE_WIDTH;
+   const y=1-Math.floor(r.y*SOURCE_HEIGHT/673)/SOURCE_HEIGHT,y2=1-Math.ceil((r.y+r.h)*SOURCE_HEIGHT/673)/SOURCE_HEIGHT;
    uv.setXY(0,x,y);uv.setXY(1,x2,y);uv.setXY(2,x,y2);uv.setXY(3,x2,y2);uv.needsUpdate=true;
   }
-  mesh.scale.set(r.w*unit,r.h*unit,1);
+  mesh.scale.set(r.w*unit*SOURCE_WIDTH/835,r.h*unit*SOURCE_HEIGHT/673,1);
   const xOffset=(frame.row==='shoot'||frame.row==='walkshoot')?3*unit:0;
-  mesh.position.set(xOffset,(r.baseline-r.y-r.h/2)*unit,z);
+  mesh.position.set(xOffset,(r.baseline-r.y-r.h/2)*unit*SOURCE_HEIGHT/673,z);
   mesh.visible=true;
  }
 }

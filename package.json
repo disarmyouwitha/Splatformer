@@ -5,14 +5,9 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "assets:prepare": "node scripts/prepare-model.mjs",
-    "predev": "npm run assets:prepare",
-    "prebuild": "npm run assets:prepare",
-    "postinstall": "npm run assets:prepare"
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
-    "@pixiv/three-vrm": "^3.7.0",
     "three": "^0.180.0"
   },
   "devDependencies": {

@@ -1,6 +1,13 @@
 export type Face='top'|'left'|'right'|'bottom';
 export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
+export const ROLL_MIN_SPEED=5.5, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
+export const ROLL_RECOVERY=.25;
+const WALL_SWIM_SPEED=6.7, WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
+const WALL_CONTACT_EPSILON=.015;
+const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
+type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number};
+const rollInput=():RollInput=>({reverseSpeed:0,reverseTime:0,wallJumpTime:0});
 export function block(x:number,y:number,w:number,h:number,paintable=true):Block{
  const side=(n:number)=>Array(Math.ceil(n/CELL)).fill(0) as number[];
  return {x,y,w,h,paintable,ink:{top:side(w),bottom:side(w),left:side(h),right:side(h)}};
@@ -14,36 +21,125 @@ export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-
  for(let x=0;x<bs[0].w;x+=CELL)paint(bs[0],'top',x,.5);for(let x=0;x<bs[1].w;x+=CELL)paint(bs[1],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
-export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,charge:number,surgeFlight:number,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
+export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollArmor:number,rollDirection:-1|1|null,rollRecovery:number,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean};
-export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,charge:0,surgeFlight:0,facing:1,ink:100,health:100,checkpoint:0,dead:false};}
+export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollArmor:0,rollDirection:null,rollRecovery:0,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
 const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d);
+// A wall attachment has to be physically supported by the side of the block.
+function touchesWall(p:State,height:number){
+ const wall=p.wall;
+ if(!wall)return false;
+ const wallX=wall.face==='left'?wall.b.x-HALF:wall.b.x+wall.b.w+HALF;
+ return Math.abs(p.x-wallX)<=WALL_CONTACT_EPSILON
+  &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y;
+}
+export function friendlyWallContact(p:State,height=SWIM_HEIGHT){
+ const wall=p.wall;
+ if(!wall||!touchesWall(p,height))return false;
+ // Use the midpoint of the actual overlap, so an inked cell at the end of a
+ // wall cannot be sampled from outside that wall.
+ const bottom=Math.max(p.y,wall.b.y),top=Math.min(p.y+height,wall.b.y+wall.b.h);
+ return sample(wall.b,wall.face,(bottom+top)*.5-wall.b.y)===1;
+}
+// Remember a recent reversal only while grounded on friendly ink. Once a
+// normal jump or a fall leaves the surface, it cannot convert into a roll.
+function rollMomentum(p:State,input:Input,swim:boolean,dt:number){
+ const r=p.rollInput;
+ r.reverseTime=Math.max(0,r.reverseTime-dt);
+ if(!swim||p.rollRecovery>0||p.rollDirection!==null){
+  r.reverseTime=0;
+  return 0;
+ }
+ const deliberate=Math.abs(input.move)>=ROLL_STICK;
+ if(deliberate&&input.move*r.reverseSpeed>0)r.reverseTime=0;
+ if(deliberate&&Math.abs(p.vx)>=ROLL_MIN_SPEED&&input.move*p.vx<0&&r.reverseTime===0){
+  r.reverseSpeed=p.vx;
+  r.reverseTime=ROLL_REVERSE_WINDOW;
+ }
+ if(deliberate&&r.reverseTime>0&&input.move*r.reverseSpeed<0&&input.jumpPressed){
+  return Math.abs(r.reverseSpeed);
+ }
+ return 0;
+}
+
+// Jump-before-flick timing is allowed only while still physically attached to
+// the painted wall. Dropping from it immediately clears the jump intent.
+function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
+ const r=p.rollInput,wall=p.wall;
+ r.wallJumpTime=Math.max(0,r.wallJumpTime-dt);
+ if(!p.fluid||p.ground||!wall||!paintedWall||p.rollDirection!==null||p.rollRecovery>0){
+  r.wallJumpTime=0;
+  return false;
+ }
+ if(input.jumpPressed)r.wallJumpTime=ROLL_JUMP_WINDOW;
+ const away=wall.face==='left'?-1:1;
+ return input.move*away>=ROLL_STICK&&r.wallJumpTime>0&&!input.jumpReleased;
+}
+
 export function step(p:State,input:Input,bs:Block[],dt:number){
- if(input.move!==0)p.facing=input.move>0?1:-1;
+ if(input.move!==0&&p.rollDirection===null)p.facing=input.move>0?1:-1;
  p.surgeFlight=Math.max(0,p.surgeFlight-dt);
+ p.rollTime=Math.max(0,p.rollTime-dt);
+ p.rollArmor=Math.max(0,p.rollArmor-dt);
+ p.surgeArmor=Math.max(0,p.surgeArmor-dt);
  let height=input.fluid?SWIM_HEIGHT:HEIGHT;
  if(!input.fluid&&p.fluid&&bs.some(b=>p.x+HALF>b.x&&p.x-HALF<b.x+b.w&&p.y+HEIGHT>b.y&&p.y<b.y+b.h))height=SWIM_HEIGHT;
  p.fluid=height===SWIM_HEIGHT;
+ if(!p.fluid){
+  p.rollArmor=0;
+  p.rollInput=rollInput();
+ }
  const coated=!!p.ground&&sample(p.ground,'top',p.x-p.ground.x)===1;
+ if(p.wall&&!touchesWall(p,height))p.wall=null;
  const wall=p.wall;
- const wallInk=wall&&sample(wall.b,wall.face,p.y+height*.5-wall.b.y)===1;
+ const wallInk=friendlyWallContact(p,height);
  const swim=p.fluid&&coated;
+ if(p.rollRecovery>0){
+  p.rollRecovery=swim?Math.max(0,p.rollRecovery-dt):ROLL_RECOVERY;
+ }
+ const rollSpeed=rollMomentum(p,input,swim,dt);
+ const rollOffWall=wallRoll(p,input,wallInk,dt);
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
- const climbing=p.fluid&&wallInk&&p.surgeFlight<=0&&(towardWall||input.up||input.down||p.charge>0||input.jump);
+ const climbing=p.fluid&&p.rollTime<=0&&wallInk&&p.surgeFlight<=0&&(towardWall||input.up||input.down||p.charge>0||input.jump);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
- if(climbing&&wall){
+ if(rollSpeed>0||rollOffWall){
+  p.facing=input.move>0?1:-1;
+  p.vx=p.facing*(rollOffWall?10:Math.max(8.5,rollSpeed*.96));
+  p.vy=rollOffWall?8:6.8;
+  p.ground=null;
+  p.charge=0;
+  p.rollTime=ROLL_DURATION;
+  p.rollArmor=ROLL_ARMOR;
+  p.rollDirection=p.facing;
+  p.rollRecovery=ROLL_RECOVERY;
+  p.surgeCrest=null;
+  p.rollInput=rollInput();
+  p.vy-=22*dt;
+ }else if(p.rollTime>0){
+  p.charge=0;
+  p.vy-=22*dt;
+ }else if(climbing&&wall){
   const away=wall.face==='left'?-1:1;
-  if(input.jumpReleased&&p.charge>0){
+  if(input.jumpReleased&&p.charge>=SURGE_CHARGE_MIN){
    const strength=p.charge;
-   // Reverse surge intentionally disabled pending playtest tuning.
    p.vy=10+11*strength;
    p.vx=-away*2.4;
+   p.surgeCrest=wall.b.y+wall.b.h;
+   p.rollInput.wallJumpTime=0;
    p.surgeFlight=0;
    p.charge=0;
   }else{
-   if(input.jump){p.charge=Math.min(1,p.charge+dt*1.5);p.vy=0;}
-   else if(p.vy>9){p.vy-=9*dt;}else {p.vy=input.down?-5.5:6.7;p.charge=0;}
+   if(input.jump){
+    p.charge=Math.min(1,p.charge+dt*1.5);
+    // Charging slips gently downward; explicit vertical input allows creeping.
+    p.vy=input.down?-1:input.up?.55:-.45;
+   }else{
+    if(input.jumpReleased)p.rollInput.wallJumpTime=0;
+    if(p.vy>9)p.vy-=9*dt;
+    else p.vy=input.down?-WALL_DESCENT_SPEED:WALL_SWIM_SPEED;
+    p.charge=0;
+   }
    p.vx=-away*2;
   }
  }else{
@@ -52,7 +148,10 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
   const accel=swim?25:p.ground?38:9;
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
   if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
-  if(input.jumpPressed&&p.ground){p.vy=swim?9.8+Math.abs(p.vx)*.24:10.1;p.ground=null;}
+  if(input.jumpPressed&&p.ground){
+   p.vy=swim?9.8+Math.abs(p.vx)*.24:10.1;
+   p.ground=null;
+  }
   p.vy-=22*dt;
  }
  const oldX=p.x,oldY=p.y;
@@ -61,14 +160,29 @@ export function step(p:State,input:Input,bs:Block[],dt:number){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
   if(oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
   if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
-  if(Math.abs(p.x+HALF-b.x)<.035)p.wall={b,face:'left'};
-  if(Math.abs(p.x-HALF-(b.x+b.w))<.035)p.wall={b,face:'right'};
+  if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
+  if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
  }
  p.y+=p.vy*dt;p.ground=null;
  for(const b of bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h){p.y=b.y+b.h;p.vy=0;p.ground=b;p.surgeFlight=0;}
+  if(p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h){p.y=b.y+b.h;p.vy=0;p.ground=b;p.surgeFlight=0;p.rollTime=0;p.rollArmor=0;
+   if(p.rollDirection!==null){
+    p.facing=Math.abs(p.vx)>.05?(p.vx>0?1:-1):p.rollDirection;
+    p.rollDirection=null;
+    p.rollRecovery=ROLL_RECOVERY;
+   }}
   if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
+ }
+ // Wall contact can change during the vertical integration.
+ if(p.wall&&!touchesWall(p,height))p.wall=null;
+ // Keep the charged climb speed. At the ledge, reduce the remaining upward
+ // kinetic energy by half, yielding roughly half the extra ballistic height.
+ // A surge that cannot reach the lip still grants armor at its natural apex.
+ if(p.surgeCrest!==null&&(p.y>=p.surgeCrest||p.vy<=0)){
+  if(p.y>=p.surgeCrest&&p.vy>0)p.vy*=Math.SQRT1_2;
+  p.surgeArmor=SURGE_ARMOR;
+  p.surgeCrest=null;
  }
  // At the lip of a wall, retaining inward input carries the swimmer over.
  if(p.y < -10)p.dead=true;
