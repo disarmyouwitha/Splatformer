@@ -18,6 +18,11 @@ export function submerged(p: State): boolean {
   return friendlyWallContact(p) && p.surgeFlight <= 0;
 }
 
+/** Friendly ink replenishes the player's health while fully submerged. */
+export function healInFriendlyInk(p:State,dt:number){
+  if(!p.dead&&p.health<100&&submerged(p))p.health=Math.min(100,p.health+dt*30);
+}
+
 // Track only visible players. While they hide, fire at the last visible position
 // for a short time before forgetting them. Movement beneath ink is unobservable.
 export function enemyTarget(attention: EnemyAttention, enemyX: number, enemyY: number, player: State, dt: number, range=DETECTION_RANGE) {

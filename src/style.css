@@ -19,3 +19,5 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #sprite-credit{background:#132e3ad9;color:#e5d2af;border-color:#6e8b87}.instructions b{color:#e8bb71}
 #bossbox{position:absolute;top:165px;left:50%;transform:translateX(-50%);width:min(360px,65vw);text-align:center;font-size:12px;letter-spacing:2px;color:#ffd4a2;pointer-events:none}#bossbox .track{margin-top:7px}#bosshealth{background:#ff9b58}
 .bottom{z-index:2}#padstatus{pointer-events:auto;cursor:pointer;border-radius:3px}#padstatus:hover{border-color:#d6fa57;color:#d6fa57}#padstatus:disabled{cursor:wait;opacity:.7}#padstatus:focus-visible{outline:2px solid #d6fa57}
+
+#damage-veil{position:absolute;inset:0;z-index:1;pointer-events:none;cursor:default}#bossbox{z-index:2}
