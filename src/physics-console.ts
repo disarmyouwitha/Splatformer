@@ -1,9 +1,15 @@
-import {DEFAULT_PHYSICS,physicsSections,validatePhysics,type PhysicsTuning} from './physics-tuning';
+import {DEFAULT_PHYSICS,physicsSections,validatePhysics,migratePhysicsDefaults,type PhysicsTuning} from './physics-tuning';
 
-const STORAGE_KEY='splatformer.physics.v1';
+const STORAGE_KEY='splatformer.physics.v2';
+const LEGACY_STORAGE_KEY='splatformer.physics.v1';
 function loadSettings(){
- try{return validatePhysics(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'));}
- catch{return {...DEFAULT_PHYSICS};}
+ try{
+  const saved=localStorage.getItem(STORAGE_KEY);
+  if(saved!==null)return validatePhysics(JSON.parse(saved));
+  const settings=migratePhysicsDefaults(JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY)||'null'));
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));}catch{}
+  return settings;
+ }catch{return {...DEFAULT_PHYSICS};}
 }
 export function createPhysicsConsole(notify:(message:string)=>void){
  const settings=loadSettings();

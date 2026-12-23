@@ -16,7 +16,8 @@ test('bomb arcs, rolls on landing, then detonates after its fuse',()=>{
   if(!wasLanded&&bomb.landed)landX=bomb.x;
   if(exploded)break;
  }
- assert.ok(peak>1.5&&bomb.landed&&exploded);
+ assert.equal(launchBomb(0,1,1,0).vx,7);
+ assert.ok(peak>1.2&&bomb.landed&&exploded);
  assert.ok(bomb.x>landX+.5&&bomb.age>1.5);
 });
 test('blast kills ordinary enemies at its center, damages those near the edge, paints nearby faces',()=>{
@@ -85,7 +86,7 @@ test('projected bomb arc uses the live physics and includes its roll to detonati
 test('bomb throw velocity scales the arc, and a long fuse fully runs after landing',()=>{
  const floor=block(-100,-2,200,2);
  const initial=launchBomb(0,1,.8,.6,{bombThrowSpeed:22,bombFuse:4});
- const standard=launchBomb(0,1,.8,.6);
+ const standard=launchBomb(0,1,.8,.6,{bombThrowSpeed:11,bombFuse:1.1});
  assert.equal(initial.vx,standard.vx*2);
  assert.equal(initial.vy,standard.vy*2);
  const live={...initial};
@@ -109,4 +110,27 @@ test('a zero-length fuse waits for ground contact before detonation',()=>{
  assert.equal(detonated,false);
  for(let i=0;i<300&&!detonated;i++)detonated=advanceBomb(bomb,[floor],1/120);
  assert.ok(detonated&&bomb.landed);
+});
+
+test('both ink colors paint the exposed deck but never the underside or a seam through solid floor',()=>{
+ for(const owner of [1,2]){
+  const a=block(0,-2,4,2),b=block(4,-2,4,2);
+  const changed=paintBlast([a,b],4,0,3.3,owner);
+  assert.equal(changed.length,2);
+  assert.equal(sample(a,'top',3),owner);assert.equal(sample(b,'top',1),owner);
+  assert.ok(a.ink.bottom.every(c=>c===0)&&b.ink.bottom.every(c=>c===0));
+  assert.ok(a.ink.right.every(c=>c===0)&&b.ink.left.every(c=>c===0));
+  assert.ok(!blastReachesDeckMark(a,2,2,-2.1,3.3,[a,b]));
+ }
+});
+
+test('a solid wall blocks blast paint on the far side, but its own exposed face and an exposed underside can be painted',()=>{
+ const wall=block(4,0,1,4),deck=block(5,-1,4,1);
+ paintBlast([wall,deck],3,1,3.3,2);
+ assert.equal(sample(wall,'left',1),2);
+ assert.ok(deck.ink.top.every(c=>c===0));
+ const floating=block(0,3,8,2);
+ paintBlast([floating],4,2.5,3.3,1);
+ assert.equal(sample(floating,'bottom',4),1);
+ assert.ok(floating.ink.top.every(c=>c===0));
 });

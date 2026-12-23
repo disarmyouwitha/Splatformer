@@ -307,3 +307,12 @@ test('releasing the movement stick while swimming keeps actual momentum facing t
   assert.equal(p.facing,direction);assert.equal(p.fluid,false);
  }
 });
+
+test('direct ink splash stops at a covered wall seam',()=>{
+ const deck=block(0,-2,4,2),wall=block(4,-2,2,8);
+ paint(wall,'left',2.4,1.5,2,[deck,wall]);
+ assert.equal(sample(wall,'left',1.8),0);
+ assert.equal(sample(wall,'left',2.6),2);
+ paint(deck,'right',1,1,1,[deck,wall]);
+ assert.ok(deck.ink.right.every(c=>c===0));
+});

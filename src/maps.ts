@@ -1,4 +1,4 @@
-import {block,paint,type Block} from './physics.ts';
+import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss';
 type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number};
@@ -38,10 +38,16 @@ export const courses:Course[]=[
  enemies:[{kind:'sentry',x:51,y:6},{kind:'lobber',x:77,y:13},{kind:'rival',x:88,y:13,range:1.5},{kind:'boss',x:102,y:13,range:4}]}
 ];
 export function courseBlocks(course:Course):Block[]{
- return course.platforms.map(([x,top,width,height,coat])=>{
-  const b=block(x,top-height,width,height);
+ const blocks=course.platforms.map(([x,top,width,height])=>block(x,top-height,width,height));
+ course.platforms.forEach((platform,index)=>{
+  const coat=platform[4],b=blocks[index];
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
-  if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5);paint(b,'right',1,2.5);}
-  return b;
+  if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,blocks);paint(b,'right',1,2.5,1,blocks);}
+  // Prepainted areas also respect the surrounding geometry.
+  for(const face of Object.keys(b.ink) as Face[]){
+   const cells=b.ink[face];
+   for(let i=0;i<cells.length;i++)if(cells[i]&&!faceExposed(b,face,faceCellCenter(b,face,i),blocks))cells[i]=0;
+  }
  });
+ return blocks;
 }

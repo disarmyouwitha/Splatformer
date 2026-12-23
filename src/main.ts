@@ -182,7 +182,7 @@ function playerShotDirection(origin:{x:number;y:number}){
 }
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean){
  const before=hit.b.ink[hit.face].join('');
- paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1);
+ paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs);
  if(before!==hit.b.ink[hit.face].join(''))drawInk(hit.b);
  if(!droplet)burst(hit.x,hit.y,enemy);
 }
@@ -269,7 +269,7 @@ function explode(x:number,y:number,hostile=false){
  if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
  course().puzzles.forEach((goal,i)=>{
   if(!goal.ink)return;const b=bs[goal.ink.block];
-  if(blastReachesDeckMark(b,goal.ink.at,x,y))unlockBombMarker(i);
+  if(blastReachesDeckMark(b,goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
  });
  for(const e of enemies)if(e.hp>0){
   const stats=enemyStats[e.kind],distance=Math.hypot(Math.max(0,Math.abs(x-e.x)-stats.width*.32),Math.max(0,Math.abs(y-e.y-stats.height*.5)-stats.height*.36));

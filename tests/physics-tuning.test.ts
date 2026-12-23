@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {block,paint,player,step,type Input} from '../src/physics.ts';
-import {DEFAULT_PHYSICS,validatePhysics,jumpVelocity} from '../src/physics-tuning.ts';
+import {DEFAULT_PHYSICS,validatePhysics,migratePhysicsDefaults,jumpVelocity} from '../src/physics-tuning.ts';
 
 const neutral:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const dt=1/120;
@@ -57,4 +57,15 @@ test('ground and wall roll velocity sliders change the corresponding launch spee
  step(q,{...neutral,fluid:true,move:-1,jumpPressed:true,jump:true},[wall],dt,tuning);
  assert.equal(q.vx,-15);
  assert.ok(q.rollTime>0);
+});
+
+test('new movement and bomb defaults migrate previous unchanged settings without overwriting custom values',()=>{
+ assert.equal(DEFAULT_PHYSICS.bombThrowSpeed,7);
+ assert.equal(DEFAULT_PHYSICS.airAcceleration,15);
+ assert.equal(DEFAULT_PHYSICS.swimMomentumLift,.05);
+ const old=migratePhysicsDefaults({bombThrowSpeed:11,airAcceleration:9,swimMomentumLift:.24,swimSpeed:17});
+ assert.equal(old.bombThrowSpeed,7);assert.equal(old.airAcceleration,15);assert.equal(old.swimMomentumLift,.05);
+ assert.equal(old.swimSpeed,17);
+ const custom=migratePhysicsDefaults({bombThrowSpeed:8,airAcceleration:13,swimMomentumLift:.1});
+ assert.equal(custom.bombThrowSpeed,8);assert.equal(custom.airAcceleration,13);assert.equal(custom.swimMomentumLift,.1);
 });

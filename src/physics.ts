@@ -12,9 +12,49 @@ export function block(x:number,y:number,w:number,h:number,paintable=true):Block{
  const side=(n:number)=>Array(Math.ceil(n/CELL)).fill(0) as number[];
  return {x,y,w,h,paintable,ink:{top:side(w),bottom:side(w),left:side(h),right:side(h)}};
 }
-export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1){
+export function faceCellCenter(b:Block,face:Face,index:number){
+ const length=face==='top'||face==='bottom'?b.w:b.h;
+ const start=index*CELL;
+ return (start+Math.min(start+CELL,length))*.5;
+}
+export function facePoint(b:Block,face:Face,at:number){
+ switch(face){
+  case 'top':return {x:b.x+at,y:b.y+b.h,nx:0,ny:1};
+  case 'bottom':return {x:b.x+at,y:b.y,nx:0,ny:-1};
+  case 'left':return {x:b.x,y:b.y+at,nx:-1,ny:0};
+  case 'right':return {x:b.x+b.w,y:b.y+at,nx:1,ny:0};
+ }
+}
+/** Internal seams and faces buried in adjacent geometry cannot receive ink. */
+export function faceExposed(b:Block,face:Face,at:number,blocks:readonly Block[]){
+ const point=facePoint(b,face,at),x=point.x+point.nx*.001,y=point.y+point.ny*.001;
+ return !blocks.some(other=>other!==b&&x>other.x&&x<other.x+other.w&&y>other.y&&y<other.y+other.h);
+}
+/** Intersect the segment with a slightly inset solid, so grazing a surface does not block splash. */
+function crossesSolid(b:Block,x:number,y:number,nx:number,ny:number){
+ const epsilon=.00001;
+ let enter=0,exit=1;
+ for(const [origin,delta,min,max] of [[x,nx-x,b.x+epsilon,b.x+b.w-epsilon],[y,ny-y,b.y+epsilon,b.y+b.h-epsilon]]){
+  if(min>=max)return false;
+  if(Math.abs(delta)<epsilon){if(origin<=min||origin>=max)return false;continue;}
+  const a=(min-origin)/delta,c=(max-origin)/delta;
+  enter=Math.max(enter,Math.min(a,c));exit=Math.min(exit,Math.max(a,c));
+  if(enter>=exit)return false;
+ }
+ return enter<exit;
+}
+export function faceVisibleFrom(b:Block,face:Face,at:number,x:number,y:number,blocks:readonly Block[]){
+ const p=facePoint(b,face,at);
+ if((x-p.x)*p.nx+(y-p.y)*p.ny<-.00001||!faceExposed(b,face,at,blocks))return false;
+ return !blocks.some(solid=>crossesSolid(solid,x,y,p.x,p.y));
+}
+export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:readonly Block[]=[]){
  if(!b.paintable)return;
- const a=b.ink[face]; for(let i=0;i<a.length;i++)if(Math.abs((i+.5)*CELL-at)<=radius)a[i]=owner;
+ const a=b.ink[face];
+ for(let i=0;i<a.length;i++){
+  const center=faceCellCenter(b,face,i);
+  if(Math.abs(center-at)<=radius&&faceExposed(b,face,center,blocks))a[i]=owner;
+ }
 }
 export function sample(b:Block,face:Face,at:number){const a=b.ink[face];return a[Math.max(0,Math.min(a.length-1,Math.floor(at/CELL)))]||0;}
 export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-2,4,9),block(34,5,14,2),block(53,5,11,2),block(64,5,4,7),block(68,10,15,2),block(88,10,17,2),block(-6,-12,2,44)];

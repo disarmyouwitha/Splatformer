@@ -1,10 +1,11 @@
-import {hitBlock,paint,type Block,type Face} from './physics.ts';
+import {hitBlock,faceCellCenter,facePoint,faceVisibleFrom,type Block,type Face} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
 export const BOMB_PREVIEW_MAX_POINTS=80;
+const THROW_REFERENCE_SPEED=11; // Calibrates vertical lift independently of the selected default.
 export type Bomb={x:number;y:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;landed:boolean};
 export function launchBomb(x:number,y:number,dx:number,dy:number,tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS):Bomb{
- const speed=tuning.bombThrowSpeed,vy=Math.max(3,dy*8+5)*speed/DEFAULT_PHYSICS.bombThrowSpeed;
+ const speed=tuning.bombThrowSpeed,vy=Math.max(3,dy*8+5)*speed/THROW_REFERENCE_SPEED;
  // Give high throws time to land. The selected fuse starts on first ground contact.
  const flightTimeout=Math.max(3.1,2*vy/18+1.25);
  return {x,y,vx:dx*speed,vy,age:0,fuse:tuning.bombFuse,flightTimeout,roll:0,landed:false};
@@ -34,16 +35,18 @@ export function blastDamage(distance:number,maxHp:number,boss=false){
 }
 export function paintBlast(blocks:Block[],x:number,y:number,radius=BLAST_RADIUS,owner=1){
  const changed:Block[]=[];
+ const faces:Face[]=['top','bottom','left','right'];
  for(const b of blocks){
-  const faces:[Face,number,number,number][]=[
-   ['top',Math.abs(y-b.y-b.h),x-b.x,b.w],['bottom',Math.abs(y-b.y),x-b.x,b.w],
-   ['left',Math.abs(x-b.x),y-b.y,b.h],['right',Math.abs(x-b.x-b.w),y-b.y,b.h]];
+  if(!b.paintable)continue;
   let dirty=false;
-  for(const [face,distance,at,length] of faces){
-   if(distance>=radius)continue;
-   const span=Math.sqrt(radius*radius-distance*distance);
-   if(at+span<0||at-span>length)continue;
-   paint(b,face,at,span,owner);dirty=true;
+  for(const face of faces){
+   const cells=b.ink[face];
+   for(let i=0;i<cells.length;i++){
+    if(cells[i]===owner)continue;
+    const at=faceCellCenter(b,face,i),p=facePoint(b,face,at);
+    if(Math.hypot(p.x-x,p.y-y)>radius||!faceVisibleFrom(b,face,at,x,y,blocks))continue;
+    cells[i]=owner;dirty=true;
+   }
   }
   if(dirty)changed.push(b);
  }
@@ -52,11 +55,13 @@ export function paintBlast(blocks:Block[],x:number,y:number,radius=BLAST_RADIUS,
 
 export const BOMB_MARK_HALF_WIDTH=1.1;
 /** A marked deck segment is activated when the explosion reaches any part of it. */
-export function blastReachesDeckMark(b:Block,at:number,x:number,y:number,radius=BLAST_RADIUS){
- const start=b.x+Math.max(0,at-BOMB_MARK_HALF_WIDTH);
- const end=b.x+Math.min(b.w,at+BOMB_MARK_HALF_WIDTH);
- const dx=Math.max(0,start-x,x-end);
- return Math.hypot(dx,y-b.y-b.h)<=radius;
+export function blastReachesDeckMark(b:Block,at:number,x:number,y:number,radius=BLAST_RADIUS,blocks:readonly Block[]=[b]){
+ const start=Math.max(0,at-BOMB_MARK_HALF_WIDTH),end=Math.min(b.w,at+BOMB_MARK_HALF_WIDTH);
+ const nearest=Math.max(start,Math.min(end,x-b.x));
+ const visible=(offset:number)=>Math.hypot(x-b.x-offset,y-b.y-b.h)<=radius&&faceVisibleFrom(b,'top',offset,x,y,blocks);
+ if(visible(nearest)||visible(start)||visible(end))return true;
+ for(let offset=start;offset<end;offset+=.2)if(visible(offset))return true;
+ return false;
 }
 
 /** Preview the same fixed-step flight, surface collisions, rolling and fuse as the live bomb. */
