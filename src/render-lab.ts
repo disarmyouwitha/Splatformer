@@ -1,3 +1,4 @@
+import {squidJumpPose} from './squid-jump';
 import {RaivoSpawn} from './raivo-spawn';
 import {InklingAtlas} from './inkling-atlas';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
@@ -227,9 +228,9 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
- guest.mesh.visible=false;rollArt.mesh.visible=false;
+ guest.mesh.visible=false;guest.mesh.rotation.z=0;rollArt.mesh.visible=false;
  previewActor.group.visible=isLive;
  if(live&&!playing){
   live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;
@@ -271,6 +272,18 @@ function frame(now:number){
   blaster.visible=true;
  }else if(playing){
   if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval);
+ }else if(motion.value==='swimjump'&&model==='character'){
+  const phase=Math.min(1,(time%1.28)/.91);
+  const height=4*.92*phase*(1-phase);
+  const swim={...input,vy:10*(1-2*phase),grounded:phase===1,landingDistance:height};
+  if(realtime){
+   realtime.showSquid(swim,null,0);
+   realtime.fluidGroup.position.set(0,height,1.62);
+  }else{
+   guest.show(atlasFrame('squid',4+Math.floor(time*10)%4));
+   guest.mesh.rotation.z=squidJumpPose(swim).pitch;
+   guest.mesh.position.y+=height+Math.abs(guest.mesh.rotation.z)*.46;
+  }
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);

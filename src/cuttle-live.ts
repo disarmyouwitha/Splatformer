@@ -11,6 +11,7 @@ import {defaultCuttleLook} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
+import {squidJumpPose} from './squid-jump.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 
 type PoseRow=CuttleFrame['row'];
@@ -126,6 +127,10 @@ export class LiveCuttle{
  private readonly rig:CuttleRigMotion;
  private readonly squidBones:{bone:T.Bone;rest:T.Quaternion;depth:number;side:number}[]=[];
  private swimPhase=0;
+ private swimPitch=0;
+ private tailBend=0;
+ private readonly bendAxis=new T.Vector3();
+ private readonly parentRotation=new T.Quaternion();
  private readonly spin=new T.Quaternion();
  private readonly model:T.Group;
  private readonly originalBody:T.Object3D[]=[];
@@ -434,10 +439,16 @@ export class LiveCuttle{
   if(!this.squid)return false;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
   if(progress===null){
-   this.squid.position.set(0,.33+Math.sin(this.swimPhase)*.022,0);
+   const {pitch,tail,settle}=squidJumpPose(input);
+   const blend=1-Math.exp(-input.dt*(input.grounded?28:19));
+   this.swimPitch=T.MathUtils.lerp(this.swimPitch,pitch,blend);
+   this.tailBend=T.MathUtils.lerp(this.tailBend,tail,blend);
+   this.squid.position.set(0,.26+.13*Math.abs(this.swimPitch)+.012*Math.sin(this.swimPhase)*settle,0);
    // Point the mantle toward the side of the screen with the eyes toward the camera.
    this.squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
+   this.squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,this.swimPitch-.09*settle));
   }else{
+   this.swimPitch=this.tailBend=0;
    const spin=Math.min(1,progress/.8)*Math.PI*2;
    this.squid.position.set(0,.44,0);
    this.squid.quaternion.setFromAxisAngle(screenNormal,heading-Math.PI/2);
@@ -446,11 +457,24 @@ export class LiveCuttle{
   if(launch){
    this.squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,Math.sin(this.swimPhase)*.35));
    this.squid.scale.set(1.36,1.97,1.36);
+  }else if(progress===null){
+   // Stretch down the mantle and compress the cross-section as it slips back into ink.
+   const flat=1-Math.min(1,Math.abs(this.swimPitch)*2+Math.abs(this.tailBend));
+   this.squid.scale.set(1.36-.29*flat,1.87,1.45-.36*flat);
   }else this.squid.scale.setScalar(1.61);
-  const amplitude=launch?.28:progress===null?.14:.058;
+  const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;
   for(const part of this.squidBones){
    part.bone.quaternion.copy(part.rest).multiply(this.spin.setFromAxisAngle(squidWave,
     Math.sin(this.swimPhase-part.depth*.85+part.side*.75)*amplitude));
+   if(progress===null&&Math.abs(this.tailBend)>.001){
+    // Bend in the screen plane even where the tentacle joints have different rest axes.
+    this.parentRotation.identity();
+    for(let parent=part.bone.parent;parent&&parent!==this.fluidGroup;parent=parent.parent){
+     this.parentRotation.premultiply(parent.quaternion);
+    }
+    this.bendAxis.copy(screenNormal).applyQuaternion(this.parentRotation.invert());
+    part.bone.quaternion.premultiply(this.spin.setFromAxisAngle(this.bendAxis,this.tailBend*(part.depth===0?.12:.46)));
+   }
   }
   this.fluidGroup.visible=true;
   return true;

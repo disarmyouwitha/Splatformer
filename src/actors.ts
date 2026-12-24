@@ -1,3 +1,4 @@
+import {squidJumpPose} from './squid-jump';
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
@@ -97,7 +98,12 @@ export function avatar(){
    }
    else if(showLive&&live?.showSquid(input,rollProgress,rollHeading,input.launching))return;
    else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
-   else inklingSwim.show(frame);
+   else {
+    inklingSwim.show(frame);
+    const pose=squidJumpPose(input);
+    inklingSwim.mesh.rotation.z=frame.index>=4?pose.pitch:0;
+    if(frame.index>=4)inklingSwim.mesh.position.y+=Math.abs(pose.pitch)*.46;
+   }
   }
  };
 }
