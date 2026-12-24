@@ -5,6 +5,7 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
+import {characterStyles,characterNames,type CharacterStyle} from './cuttle-atlas';
 import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
@@ -143,7 +144,36 @@ function rebuild(){
 }
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
-el('sprite-credit').hidden=false;
+const styleSelect=el('gameStyle') as HTMLSelectElement;
+let gameStyle:CharacterStyle='friendalias';
+let bombThrown=false,localModelLoaded=false,localModelSelected=false;
+function setStyle(style:CharacterStyle,notice=true,local=false){
+ gameStyle=style;localModelSelected=local;styleSelect.value=local?'local':style;actors.setStyle(style,local);
+ el('sprite-credit').hidden=false;
+ el('sprite-credit').textContent=style==='friendalias'?'Inkling sprite sheet by FriendAlias · used with artist permission':'Cuttle by BunnyBunnyBar / Shiki';
+ if(notice)toast(local?'Cuttle 3D MToon':characterNames[style]);
+}
+const localModelInput=el('cuttleLocalModel') as HTMLInputElement;
+styleSelect.addEventListener('change',()=>{
+ const value=styleSelect.value;
+ styleSelect.blur();
+ if(value==='local'&&!localModelLoaded){
+  styleSelect.value=localModelSelected?'local':gameStyle;
+  localModelInput.click();
+ }else if(value==='local')setStyle('mtoon',true,true);
+ else setStyle(value as CharacterStyle);
+});
+localModelInput.addEventListener('change',async ()=>{
+ const file=localModelInput.files?.[0];
+ localModelInput.value='';
+ if(!file)return;
+ try{
+  await actors.loadLive(file);
+  localModelLoaded=true;
+  setStyle('mtoon',true,true);
+ }catch(error){toast('Could not load the local Cuttle export');console.warn(error);}
+});
+setStyle('friendalias',false);
 
 function respawn(){
  const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
@@ -266,7 +296,7 @@ function throwBomb(){
  const previewed=bombPreview.takeLaunch();
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
- const b=previewed??aimedBomb();p.ink-=BOMB_COST;
+ const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
  const m=new T.Mesh(bombGeometry,bombMat);m.position.set(b.x,b.y+.23,2.3);scene.add(m);bombs.push({...b,mesh:m});
 }
 function explode(x:number,y:number,hostile=false){
@@ -463,7 +493,7 @@ function pollController(){
 }
 function toggle(){if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
 el('start').addEventListener('click',()=>{if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-window.addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active){respawn();toast('CHECKPOINT RELOADED');return}if(e.code==='KeyE'&&active)bombInput.set('key',true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(characterStyles[(characterStyles.indexOf(gameStyle)+1)%characterStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active){respawn();toast('CHECKPOINT RELOADED');return}if(e.code==='KeyE'&&active)bombInput.set('key',true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE')bombInput.set('key',false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(inputMode!=='keyboard'&&!deliberate)return;
@@ -535,11 +565,11 @@ let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(active){acc+=dt;while(acc>=1/120){sim(1/120);acc-=1/120;}}else acc=0;
  const cx=p.x+p.facing*Math.min(3.1,viewW*.15),cy=p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!p.fluid;
- const combat=combatPose(p.facing,aim.x,aim.y,(firing()||bombInput.held)&&!p.fluid);actors.group.position.set(p.x,p.y,.35);actors.group.visible=invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,shooting:firing(),visible:!p.fluid,rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(p.rollTime>0){
+ const combat=combatPose(p.facing,aim.x,aim.y,(firing()||bombInput.held)&&!p.fluid);actors.group.position.set(p.x,p.y,.35);actors.group.visible=invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,shooting:firing(),bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
- actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
+ bombThrown=false;actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
  if(p.fluid&&p.wall&&!p.ground&&!submerged(p)&&p.rollTime<=0){
   const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face);
  }

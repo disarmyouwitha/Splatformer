@@ -23,6 +23,13 @@ npm run build
 ## Controls
 A/D or arrows to move; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Click **TUNE** (or press **T**) for live movement tuning. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
 
+## Cuttle character styles
+Use **Style** in the toolbar or **V** to switch among FriendAlias, the softly lit Cuttle sprites, and the Cuttle sprites baked with MToon shading. The two Cuttle atlases come from BunnyBunnyBar / Shiki’s purchased Cuttle and IKA rigs, with poses authored for the game.
+
+**Cuttle MToon 3D (local)** opens the locally exported `Splat-Former-Cuttle.glb`. The game reads that file in the browser tab and shades the humanoid in real time. Swim and roll use the MToon sprite atlas. Only the rendered WebP atlases ship in the public build.
+
+To regenerate the atlases, run Blender 4.5 in background mode with `scripts/render-cuttle.py -- PURCHASED_MODEL_DIRECTORY RENDER_DIRECTORY` and pack the result with `python3 scripts/pack-cuttle.py RENDER_DIRECTORY` (Pillow). Set `CUTTLE_LOCAL_GLB` to a private output path when exporting the optional local model.
+
 ## Level editor
 Open **EDITOR** from the game toolbar. Select a ledge to drag it or resize from its handles. Grid and Snap can be toggled independently. Drag spawn, enemy, and checkpoint markers between platforms. Save applies the layout to this browser, Playtest opens the selected course, and Export JSON creates a portable copy.
 

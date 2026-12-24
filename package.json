@@ -8,6 +8,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
+    "@pixiv/three-vrm-materials-mtoon": "3.5.2",
     "three": "^0.180.0"
   },
   "devDependencies": {

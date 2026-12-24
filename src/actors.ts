@@ -1,6 +1,8 @@
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
+import {CuttleAtlas,cuttleMuzzle,cuttleRoll,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
+import type {LiveCuttle} from './cuttle-live';
 import {FriendAliasRoll} from './friendalias-roll';
 import * as T from 'three';
 
@@ -14,7 +16,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 
 type CharacterInput = {
  dt:number; vx:number; vy:number; grounded:boolean;
- facing:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number;
+ facing:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
 export function avatar(){
@@ -25,11 +27,23 @@ export function avatar(){
  const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas();
  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
  const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
+ const cuttle=new CuttleAtlas(),cuttleFluid=new CuttleAtlas();
+ runner.add(cuttle.mesh);fluid.add(cuttleFluid.mesh);
  const fluidBounds=new T.Box3();
- let lastGuestFrame:InklingFrame=atlasFrame('idle',0);
+ let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastCuttleFrame:CuttleFrame=lastGuestFrame;
+ let live:LiveCuttle|null=null,showLive=false;
+ let style:CharacterStyle='friendalias',cuttleVisible=false,bombAimTime=0,bombAnimTime=0;
 
  return {
   group,runner,fluid,
+  async loadLive(file:File){
+   const model=await (await import('./cuttle-live')).loadLiveCuttle(file);
+   live?.dispose();live=model;runner.add(model.group);
+  },
+  setStyle(next:CharacterStyle,local=false){
+   style=next;showLive=local;cuttleVisible=false;
+   if(next!=='friendalias')cuttle.preload(next);
+  },
   alignFluidToWall(wallX:number,face:'left'|'right'){
    const sprite=fluid.children.find(child=>child.visible);
    if(!sprite)return;
@@ -41,14 +55,36 @@ export function avatar(){
   },
   muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
    const frame=preparing&&['idle','walk','squid'].includes(lastGuestFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastGuestFrame;
+   if(style!=='friendalias'&&cuttleVisible){
+    const pose=preparing&&['idle','walk','squid','bomb'].includes(lastCuttleFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastCuttleFrame;
+    return cuttleMuzzle(style,pose,facing);
+   }
    return friendAliasMuzzle(frame,facing);
   },
   animate(input:CharacterInput){
    const {vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    runner.scale.x=facing;
    inklingArt.mesh.visible=false;inklingSwim.mesh.visible=false;rollArt.mesh.visible=false;
+   if(live)live.group.visible=false;
+   cuttle.mesh.visible=false;cuttleFluid.mesh.visible=false;cuttleVisible=false;
    const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
-   if(input.visible){lastGuestFrame=frame;inklingArt.show(frame);}
+   if(input.bombHeld){bombAimTime+=input.dt;bombAnimTime=0;}
+   else bombAimTime=0;
+   if(input.bombThrown)bombAnimTime=.24;
+   else bombAnimTime=Math.max(0,bombAnimTime-input.dt);
+   if(input.visible){
+    lastGuestFrame=frame;
+    if(style!=='friendalias'){
+     lastCuttleFrame=frame;
+     if(input.bombHeld)lastCuttleFrame={row:'bomb',index:Math.min(2,Math.floor(bombAimTime*13))};
+     else if(bombAnimTime>0&&!shooting)lastCuttleFrame={row:'bomb',index:Math.min(5,3+Math.floor((.24-bombAnimTime)*13))};
+     else if(shooting&&frame.row==='squid')lastCuttleFrame=atlasFrame('shoot',0);
+     cuttleVisible=(showLive&&live?.show(lastCuttleFrame))||cuttle.show(style,lastCuttleFrame);
+     if(cuttleVisible)return;
+    }
+    inklingArt.show(frame);
+   }
+   else if(style!=='friendalias'&&cuttleFluid.show(style,rollProgress===null?frame:cuttleRoll(rollProgress),1.27,rollHeading))return;
    else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
    else inklingSwim.show(frame);
   }
