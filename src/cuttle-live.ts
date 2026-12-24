@@ -132,6 +132,7 @@ export class LiveCuttle{
      ...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
      transparent:source.transparent,toneMapped:false
     });
+    material.name=source.name;
     // Keep the renderer's light uniforms bound for lit scenes. The final
     // color uses the same independent key and shadow band as the 2D bake.
     Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
@@ -153,6 +154,18 @@ export class LiveCuttle{
       outlineWidthFactor:defaultCuttleLook.outline,outlineColorFactor:new T.Color('#442638'),
       outlineLightingMixFactor:0,toneMapped:false
      });
+     if(material.name==='face'||material.name==='face_trasparent'){
+      // The back-face shell can protrude through the lips and read as an open mouth.
+      // Mask it in the supplied head mesh's bind coordinates so it follows every pose.
+      outline.vertexShader='varying vec3 cuttleFacePosition;\n'+outline.vertexShader.replace(
+       'void main() {','void main() {\n  cuttleFacePosition=position;'
+      );
+      outline.fragmentShader='varying vec3 cuttleFacePosition;\n'+outline.fragmentShader.replace(
+       'void main() {',`void main() {
+        vec3 lip=(cuttleFacePosition-vec3(0.,1.027,.082))/vec3(.035,.020,.037);
+        if(dot(lip,lip)<1.) discard;`
+      );
+     }
      this.outlines.set(material,outline);
     }
     return outline;
@@ -180,8 +193,9 @@ export class LiveCuttle{
   this.heldBomb.group.position.set(0,.015,.02);
   this.bomb.add(this.heldBomb.group);
   const chest=model.getObjectByName('Chest')!;
-  this.inkTank.group.position.set(-.14,.055,-.125);
-  this.inkTank.group.rotation.set(-.14,0,-.20);
+  this.inkTank.group.position.set(0,.035,-.155);
+  this.inkTank.group.rotation.x=-.12;
+  this.inkTank.group.scale.setScalar(.84);
   chest.add(this.inkTank.group);
   this.rig=new CuttleRigMotion(model,this.gun);
   if(this.squid){
