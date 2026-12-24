@@ -75,7 +75,8 @@ export class LiveCuttle{
      color:source.color,...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
      transparent:source.transparent,toneMapped:false
     });
-    material.lights=false;
+    // Keep the renderer's light uniforms bound for lit scenes. The final
+    // color uses the same independent key and shadow band as the 2D bake.
     Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade});
     material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',bandColor+'  #if defined( OUTLINE )\n    col');
     this.materials.set(source,material);
@@ -95,7 +96,6 @@ export class LiveCuttle{
       outlineWidthFactor:defaultCuttleLook.outline,outlineColorFactor:new T.Color('#442638'),
       outlineLightingMixFactor:0,toneMapped:false
      });
-     outline.lights=false;
      this.outlines.set(material,outline);
     }
     return outline;
