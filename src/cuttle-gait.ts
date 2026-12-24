@@ -30,11 +30,16 @@ export function runPelvis(phase:number,speed:number){
 
 /** Position the knee forward of the hip-to-ankle line and keep both bone lengths. */
 export function solveKnee(hip:Vector3,target:Vector3,upper:number,lower:number){
+ return solveLimb(hip,target,upper,lower,new Vector3(0,0,1));
+}
+
+/** Solve a two-bone chain toward a target using the supplied bend direction. */
+export function solveLimb(hip:Vector3,target:Vector3,upper:number,lower:number,bendDirection:Vector3){
  const axis=target.clone().sub(hip);
  const distance=clamp(axis.length(),Math.abs(upper-lower)+.001,upper+lower-.005);
  axis.normalize();
  const ankle=hip.clone().addScaledVector(axis,distance);
- const pole=new Vector3(0,0,1).addScaledVector(axis,-axis.z).normalize();
+ const pole=bendDirection.clone().addScaledVector(axis,-axis.dot(bendDirection)).normalize();
  const along=(upper*upper-lower*lower+distance*distance)/(2*distance);
  const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
  return {ankle,knee:hip.clone().addScaledVector(axis,along).addScaledVector(pole,bend)};

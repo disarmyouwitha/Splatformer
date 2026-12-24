@@ -7,13 +7,41 @@ import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 const ranges={idle:[0,10],walk:[10,8],shoot:[18,5],walkshoot:[23,8],jump:[31,6],fall:[37,2],land:[39,3],squid:[42,2],bomb:[44,6]} as const;
 
 const squidAxis=new T.Vector3(0,1,0),screenNormal=new T.Vector3(0,0,1),squidWave=new T.Vector3(1,0,0);
-const squidSwim=new T.Quaternion().setFromEuler(new T.Euler(Math.PI*.41,Math.PI*.46,0,'YXZ'));
+const swimForward=new T.Vector3(.97,.12,-.15).normalize();
+const swimAcross=new T.Vector3().crossVectors(swimForward,screenNormal).normalize();
+const swimFace=new T.Vector3().crossVectors(swimAcross,swimForward);
+const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(swimAcross,swimForward,swimFace));
+const keyDirection=new T.Vector3(.24,.70,.62).normalize();
+const shadeColor=new T.Color(.52,.40,.56);
+export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
+type CuttleLook=typeof defaultCuttleLook;
+const bandLight=`
+ uniform vec3 cuttleKey;
+ uniform vec3 cuttleShade;
+`;
+const bandColor=`
+  float band = clamp((dot(normal, cuttleKey) + 0.115) / 0.20, 0.0, 1.0);
+  col = diffuseColor.rgb * mix(cuttleShade, vec3(1.0), band);
+`;
 
 export class LiveCuttle{
  private readonly mixer:T.AnimationMixer;
  private readonly gun:T.Object3D;
  private readonly bomb:T.Object3D;
  private readonly materials=new Map<T.Material,MToonMaterial>();
+ private readonly outlines=new Map<MToonMaterial,MToonMaterial>();
+ private readonly outlineShells:T.Mesh[]=[];
+ private readonly key={value:keyDirection.clone()};
+ private readonly shade={value:shadeColor.clone()};
+ private readonly muzzleMarker:T.Object3D;
+ private readonly gunGrips:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>;
+ private readonly muzzlePoint=new T.Vector3();
+ private readonly pitchRotation=new T.Quaternion();
+ private readonly gunPose=new T.Quaternion();
+ private aimPitch=0;
+ private preview:T.Object3D|undefined;
+ private idleClock=0;
+ private lastRow:CuttleFrame['row']|undefined;
  readonly group=new T.Group();
  readonly fluidGroup=new T.Group();
  private readonly squid:T.Object3D|null;
@@ -24,48 +52,82 @@ export class LiveCuttle{
  private readonly model:T.Group;
  constructor(model:T.Group,clip:T.AnimationClip){
   this.model=model;
-  this.squid=model.getObjectByName('Cuttle_Squid_Rig')??null;
+  this.squid=model.getObjectByName('Roll_Squid_Rig')??null;
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
   if(!this.gun||!this.bomb)throw new Error('The Cuttle model is missing its weapon rig.');
-  model.traverse(object=>{
-   if(!(object instanceof T.Mesh))return;
-   const convert=(source:T.MeshStandardMaterial)=>{
-    let result=this.materials.get(source);
-    if(!result){
-     const color=source.color.clone().multiplyScalar(.83);
-     result=new MToonMaterial({
-      color,...(source.map?{map:source.map,shadeMultiplyTexture:source.map}:{}),
-      shadeColorFactor:color.clone().multiply(new T.Color(.54,.42,.58)),
-      shadingToonyFactor:.89,shadingShiftFactor:-.02,giEqualizationFactor:1,
-      side:source.side,alphaTest:source.alphaTest,transparent:source.transparent,toneMapped:true
-     });
-     this.materials.set(source,result);
-    }
-    return result;
+  this.muzzleMarker=this.gun.getObjectByName('GunMuzzle')!;
+  this.gunGrips=['Support','Trigger'].map(name=>({
+   wrist:this.gun.getObjectByName(name+'Wrist')!,
+   palm:this.gun.getObjectByName(name+'Palm')!
+  }));
+  if(!this.muzzleMarker||this.gunGrips.some(({wrist,palm})=>!wrist||!palm))
+   throw new Error('The ink blaster is missing its grip or muzzle joints.');
+
+  const surfaces:T.Mesh[]=[];
+  model.traverse(object=>{if(object instanceof T.Mesh)surfaces.push(object);});
+  for(const surface of surfaces){
+   const convert=(source:T.Material)=>{
+    const existing=this.materials.get(source);
+    if(existing)return existing;
+    if(!(source instanceof T.MeshStandardMaterial))throw new Error('Expected a glTF surface material.');
+    const material=new MToonMaterial({
+     color:source.color,...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
+     transparent:source.transparent,toneMapped:false
+    });
+    material.lights=false;
+    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade});
+    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',bandColor+'  #if defined( OUTLINE )\n    col');
+    this.materials.set(source,material);
+    return material;
    };
-   object.material=Array.isArray(object.material)?object.material.map(convert):convert(object.material);
-   object.frustumCulled=false;
-  });
+   const materials=Array.isArray(surface.material)?surface.material.map(convert):convert(surface.material);
+   surface.material=materials;
+   surface.frustumCulled=false;
+   // The eye details and finger-sized hardware get their edges from the mesh itself.
+   if(/Eye|Cooling_rib|Trigger|Inset_bore|sight_strip/i.test(surface.name))continue;
+   const outlineFor=(material:MToonMaterial)=>{
+    let outline=this.outlines.get(material);
+    if(!outline){
+     outline=new MToonMaterial({
+      ...(material.map&&{map:material.map}),alphaTest:material.alphaTest,transparent:material.transparent,
+      side:T.BackSide,isOutline:true,outlineWidthMode:'worldCoordinates',
+      outlineWidthFactor:defaultCuttleLook.outline,outlineColorFactor:new T.Color('#442638'),
+      outlineLightingMixFactor:0,toneMapped:false
+     });
+     outline.lights=false;
+     this.outlines.set(material,outline);
+    }
+    return outline;
+   };
+   const shellMaterial=Array.isArray(materials)?materials.map(outlineFor):outlineFor(materials);
+   let shell:T.Mesh;
+   if(surface instanceof T.SkinnedMesh){
+    const skin=new T.SkinnedMesh(surface.geometry,shellMaterial);
+    skin.bindMode=surface.bindMode;
+    skin.bind(surface.skeleton,surface.bindMatrix);
+    shell=skin;
+   }else shell=new T.Mesh(surface.geometry,shellMaterial);
+   shell.morphTargetInfluences=surface.morphTargetInfluences;
+   shell.morphTargetDictionary=surface.morphTargetDictionary;
+   shell.frustumCulled=false;
+   shell.name='Cuttle outline';
+   surface.add(shell);
+   this.outlineShells.push(shell);
+  }
   this.rig=new CuttleRigMotion(model);
   if(this.squid){
-   const squidNodes=new Set<string>();
-   this.squid.traverse(object=>squidNodes.add(object.name));
-   const belongsToSquid=(track:T.KeyframeTrack)=>squidNodes.has(track.name.split('.')[0]);
-   const bindPose=new T.AnimationClip('Trailing squid pose',clip.duration,clip.tracks.filter(belongsToSquid));
-   const poseMixer=new T.AnimationMixer(model);
-   poseMixer.clipAction(bindPose).play();
-   poseMixer.setTime(1/24);
-   // Capture the posed tail before removing the squid from the human mixer.
-   clip.tracks=clip.tracks.filter(track=>!belongsToSquid(track));
+   const nodes=new Set<string>();
+   this.squid.traverse(object=>nodes.add(object.name));
+   clip.tracks=clip.tracks.filter(track=>!nodes.has(track.name.split('.')[0]));
    this.fluidGroup.add(this.squid);
    this.squid.traverse(object=>{
     if(!(object instanceof T.Bone))return;
-    const match=/^(?:tentacle|leg(?:front|back))([LR])(\d*)/.exec(object.name);
-    if(!match||object.name.includes('_end'))return;
-    this.squidBones.push({bone:object,rest:object.quaternion.clone(),depth:Number(match[2]||0)%4,side:match[1]==='L'?1:-1});
+    const match=/^(?:rollarm|outerarm|backarm)_([LR])(\d)$/.exec(object.name);
+    if(!match)return;
+    this.squidBones.push({bone:object,rest:object.quaternion.clone(),depth:Number(match[2]),side:match[1]==='L'?1:-1});
    });
-   this.squid.scale.setScalar(2.62);
+   this.squid.scale.setScalar(1.61);
    this.fluidGroup.position.z=1.62;
   }
   this.fluidGroup.visible=false;
@@ -74,10 +136,35 @@ export class LiveCuttle{
   action.setLoop(T.LoopRepeat,Infinity);
   action.play();
   this.mixer.setTime(1/24);
+  this.rig.capturePose();
+  this.gunPose.copy(this.gun.quaternion);
   model.rotation.y=Math.atan2(3.35,2.60);
   model.scale.setScalar(1.09);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
+ }
+ setLook(look:CuttleLook,wireframe=false){
+  this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,look.keyAngle);
+  this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
+  for(const material of this.materials.values())material.wireframe=wireframe;
+  for(const material of this.outlines.values())material.outlineWidthFactor=look.outline;
+  const showOutline=!wireframe&&look.outline>0;
+  for(const shell of this.outlineShells)shell.visible=showOutline;
+  this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
+ }
+ weaponPreview(){
+  const copy=this.gun.clone();
+  copy.quaternion.setFromAxisAngle(squidAxis,Math.PI*.34);
+  copy.scale.setScalar(2.65);
+  const center=new T.Vector3(0,.045,.145).multiplyScalar(copy.scale.x).applyQuaternion(copy.quaternion);
+  copy.position.set(0,.76,1.62).sub(center);
+  this.preview=copy;
+  return copy;
+ }
+ muzzle(facing:number){
+  if(!this.group.visible||!this.gun.visible)return null;
+  const point=this.group.worldToLocal(this.muzzleMarker.getWorldPosition(this.muzzlePoint));
+  return {x:point.x*facing,y:point.y};
  }
  show(frame:CuttleFrame,motion:RigMotionInput){
   if(frame.row==='roll'||(frame.row==='squid'&&frame.index>=2)){this.group.visible=false;return false;}
@@ -86,10 +173,23 @@ export class LiveCuttle{
   const row=frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
-  const index=stride?phase*length:frame.index;
+  if(this.lastRow!==row)this.idleClock=0;
+  this.lastRow=row;
+  this.idleClock=(this.idleClock+motion.dt*7.5)%length;
+  const index=stride?phase*length:row==='idle'?this.idleClock:frame.index;
+  this.rig.restorePose();
+  this.gun.quaternion.copy(this.gunPose);
   this.mixer.setTime((start+Math.min(length-1,index)+1)/24);
-  this.rig.apply(motion);
-  this.gun.visible=frame.row!=='bomb'&&frame.row!=='squid';
+  this.gunPose.copy(this.gun.quaternion);
+  this.rig.capturePose();
+  this.rig.apply(motion,row==='idle');
+  this.gun.visible=row!=='bomb'&&row!=='squid';
+  if(this.gun.visible){
+   const target=motion.aimY===undefined?0:T.MathUtils.clamp(-Math.atan2(motion.aimY,Math.max(.26,Math.abs(motion.aimX??1))),-.54,.55);
+   this.aimPitch=T.MathUtils.lerp(this.aimPitch,target,1-Math.exp(-24*motion.dt));
+   this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
+   this.rig.grip(this.gunGrips);
+  }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
@@ -98,9 +198,9 @@ export class LiveCuttle{
   if(!this.squid)return false;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
   if(progress===null){
-   this.squid.position.set(0,.37+Math.sin(this.swimPhase)*.027,0);
+   this.squid.position.set(0,.33+Math.sin(this.swimPhase)*.022,0);
    // Point the mantle toward the side of the screen with the eyes toward the camera.
-   this.squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.67));
+   this.squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
   }else{
    const spin=Math.min(1,progress/.8)*Math.PI*2;
    this.squid.position.set(0,.44,0);
@@ -121,13 +221,13 @@ export class LiveCuttle{
   for(const root of [this.model,this.fluidGroup])root.traverse(object=>{
    if(object instanceof T.Mesh)geometry.add(object.geometry);
   });
-  for(const material of this.materials.values()){
+  for(const material of [...this.materials.values(),...this.outlines.values()]){
    if(material.map)textures.add(material.map);
    material.dispose();
   }
   for(const mesh of geometry)mesh.dispose();
   for(const texture of textures)texture.dispose();
-  this.group.removeFromParent();this.fluidGroup.removeFromParent();
+  this.group.removeFromParent();this.fluidGroup.removeFromParent();this.preview?.removeFromParent();
  }
 }
 export async function fetchLiveCuttle(){

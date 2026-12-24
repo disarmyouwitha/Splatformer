@@ -1,11 +1,10 @@
 """Render Cuttle locally with Blender 4.5: blender -b -P this.py -- MODEL_DIRECTORY OUTPUT_DIRECTORY."""
 import bpy
-import bmesh
 import numpy as np
 from math import sin, cos, pi, radians, acos
 import sys
-import tarfile
 from pathlib import Path
+from os import environ
 from mathutils import Matrix, Vector, Quaternion
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -16,6 +15,7 @@ bpy.ops.import_scene.fbx(filepath=str(source/'fbx/cuttle.fbx'),use_image_search=
 scene=bpy.context.scene
 human=bpy.data.objects['Armature']
 human_objects=list(bpy.context.scene.objects)
+exporting_rig='CUTTLE_LOCAL_GLB' in environ
 
 def update():
     bpy.context.view_layer.update()
@@ -73,43 +73,75 @@ palette=[]
 for name,file in {'body':'cuttlebody','hair':'hair','face':'face','face_trasparent':'face','cloth2':'cloth','cloth2.001':'cloth'}.items():
     palette.append(material(name,png/(file+'.png'),socks=png/'sox.png' if name=='body' else None))
 
-with tarfile.open(source/'cuttle_v1.00.unitypackage') as package:
-    for member in package:
-        if member.name.endswith('/pathname') and package.extractfile(member).read().strip().endswith(b'/IKA.fbx'):
-            squid_source=output/'private-squid.fbx'
-            squid_source.write_bytes(package.extractfile(member.name.removesuffix('/pathname')+'/asset').read())
-            break
-    else:
-        raise RuntimeError('IKA.fbx is missing from the purchased Unity package.')
-bpy.ops.import_scene.fbx(filepath=str(squid_source),use_image_search=False)
-squid_source.unlink()
-squid=bpy.data.objects['IKA.001']
-squid.name='Cuttle Squid Rig'
-squid_mesh=bpy.data.objects['IKA']
-# IKA is packaged as a rigged mesh without a material. Give it simple ink
-# colors and dedicated cuttlefish eyes, leaving the humanoid face on Cuttle.
-ink=material('Squid orange',color=(.93,.25,.025,1))
-eye=material('Squid eyes',color=(.98,.87,.69,1))
-pupil=material('Squid pupil',color=(.06,.019,.045,1))
-tip_ink=material('Squid dark ink',color=(.58,.030,.115,1))
+# The squid is an original mesh and armature derived from the roll atlas silhouette.
+ink=material('Squid orange',color=(1,.19,.012,1))
+eye=material('Squid eyes',color=(1,.94,.83,1))
+pupil=material('Squid pupil',color=(.016,.006,.019,1))
+tip_ink=material('Squid dark ink',color=(.58,.028,.105,1))
 palette.extend([ink,eye,pupil,tip_ink])
-squid_mesh.data.materials.append(ink)
-# Replace the model's original club-ended arms with the tapered, skinned
-# volumes below. Keep the mantle and its native rig, and close the arm bases
-# with the new meshes.
-while squid_mesh.data.shape_keys:
-    squid_mesh.shape_key_remove(squid_mesh.data.shape_keys.key_blocks[-1])
-arm_groups={g.index for g in squid_mesh.vertex_groups if g.name.startswith(('tentacle.','leg.'))}
-arm_vertices={v.index for v in squid_mesh.data.vertices
-              if sum(g.weight for g in v.groups if g.group in arm_groups)>.73}
-squid_bmesh=bmesh.new()
-squid_bmesh.from_mesh(squid_mesh.data)
-faces=[f for f in squid_bmesh.faces if all(v.index in arm_vertices for v in f.verts)]
-bmesh.ops.delete(squid_bmesh,geom=faces,context='FACES_ONLY')
-bmesh.ops.delete(squid_bmesh,geom=[v for v in squid_bmesh.verts if not v.link_faces],context='VERTS')
-squid_bmesh.to_mesh(squid_mesh.data)
-squid_bmesh.free()
-squid_objects=[squid,squid_mesh]
+squid=bpy.data.objects.new('Roll Squid Rig',bpy.data.armatures.new('Roll squid skeleton'))
+scene.collection.objects.link(squid)
+squid_objects=[squid]
+
+# Each arm tapers from the mantle and curves into the wake. Use distinct
+# chains for the long front pair, the wide outer pair and the tucked back pair.
+chains=[]
+bpy.context.view_layer.objects.active=squid
+bpy.ops.object.mode_set(mode='EDIT')
+for side,sign in [('L',1),('R',-1)]:
+    profiles=[
+        ('rollarm',.031,[(.024,-.036,.005),(.028,-.041,-.059),(.042,-.043,-.121),(.048,-.013,-.183),(.035,.025,-.212)]),
+        ('outerarm',.028,[(.048,0,.014),(.085,-.003,-.037),(.126,.010,-.075),(.138,.042,-.114)]),
+        ('backarm',.024,[(.028,.040,.013),(.054,.049,-.046),(.071,.070,-.091),(.078,.106,-.154)])
+    ]
+    for family,radius,points in profiles:
+        names=[]
+        for i,(head,tail) in enumerate(zip(points,points[1:])):
+            bone=squid.data.edit_bones.new(f'{family}_{side}{i}')
+            bone.head=(sign*head[0],head[1],head[2])
+            bone.tail=(sign*tail[0],tail[1],tail[2])
+            if names:
+                bone.parent=squid.data.edit_bones[names[-1]]
+                bone.use_connect=True
+            names.append(bone.name)
+        chains.append((family,names,radius))
+bpy.ops.object.mode_set(mode='OBJECT')
+
+def mantle():
+    # A rounded, pointed crown with integrated, swept-back side fins.
+    sides=48
+    rings=[
+        (-.026,.028,.036),(-.012,.053,.055),(.015,.069,.071),
+        (.058,.087,.076),(.093,.098,.073),(.125,.137,.064),
+        (.148,.144,.057),(.175,.121,.048),(.220,.085,.038),
+        (.255,.049,.026),(.280,.012,.010),(.284,.002,.002)
+    ]
+    vertices=[]
+    for z,wide,deep in rings:
+        for j in range(sides):
+            theta=2*pi*j/sides
+            x,y=cos(theta),sin(theta)
+            # Extra width forms two solid fins, while the face stays rounded.
+            fin=max(0,wide-.080)*abs(x)**8
+            vertices.append(((min(wide,.080)*x+fin*(1 if x>0 else -1)),
+                             deep*y+fin*.50,z-fin*.12))
+    faces=[tuple(reversed(range(sides)))]
+    for i in range(len(rings)-1):
+        for j in range(sides):
+            a,b=i*sides+j,i*sides+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.append(tuple(range((len(rings)-1)*sides,len(rings)*sides)))
+    mesh=bpy.data.meshes.new('Pointed roll mantle')
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(mesh.name,mesh)
+    scene.collection.objects.link(obj)
+    obj.parent=squid
+    mesh.materials.append(ink)
+    for poly in mesh.polygons: poly.use_smooth=True
+    return obj
+
+squid_objects.append(mantle())
 def ellipsoid(name,center,scales,mat,parent):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8)
     ob=bpy.context.object
@@ -121,12 +153,19 @@ def ellipsoid(name,center,scales,mat,parent):
     for face in ob.data.polygons: face.use_smooth=True
     return ob
 for side in [-1,1]:
-    squid_objects.append(ellipsoid('Cuttlefish eye',(side*.040,-.055,.096),(.027,.019,.037),eye,squid))
-    squid_objects.append(ellipsoid('Cuttlefish pupil',(side*.040,-.068,.098),(.017,.010,.024),pupil,squid))
+    for name,center,scale,mat in [
+        ('Eye surround',(side*.043,-.052,.057),(.038,.025,.050),pupil),
+        ('Eye white',(side*.049,-.071,.057),(.025,.014,.036),eye),
+        ('Eye pupil',(side*.034,-.081,.058),(.015,.009,.024),pupil),
+        ('Eye catchlight',(side*.028,-.089,.068),(.006,.004,.007),eye)
+    ]:
+        obj=ellipsoid(name,center,scale,mat,squid)
+        obj.rotation_euler.y=side*.23
+        obj.rotation_euler.z=side*.27
+        squid_objects.append(obj)
 
 def arm_mesh(name,names,radius):
-    # Add sculpted arm volume to the licensed rig's existing arm chains. Each
-    # ring is blended across neighboring bones to keep the bends rounded.
+    # Blend each ring across adjoining bones for a smooth bend.
     bones=[squid.data.bones[n] for n in names]
     vertices,faces,weights=[],[],[]
     sides,segments=10,5
@@ -175,16 +214,11 @@ def arm_mesh(name,names,radius):
     for vid,influences in enumerate(weights):
         for index,weight in influences:
             groups[index].add([vid],weight,'REPLACE')
-    deform=obj.modifiers.new('Cuttle arm skin','ARMATURE');deform.object=squid
+    deform=obj.modifiers.new('Roll arm skin','ARMATURE');deform.object=squid
     return obj
 
-for side in ('L','R'):
-    long=[f'tentacle.{side}'+(f'.{i:03d}' if i else '') for i in range(4)]
-    squid_objects.append(arm_mesh('Broad tentacle '+side,long,.044))
-    for family in ('front','back'):
-        for first in (0,2):
-            names=[f'leg.{family}.{side}'+(f'.{i:03d}' if i else '') for i in (first,first+1)]
-            squid_objects.append(arm_mesh(f'{family} arm {side} {first}',names,.024 if first else .028))
+for name,names,radius in chains:
+    squid_objects.append(arm_mesh(name+' '+names[0],names,radius))
 
 gun=bpy.data.objects.new('Ink sprayer',None)
 scene.collection.objects.link(gun)
@@ -192,7 +226,8 @@ gun_objects=[gun]
 green=material('Sprayer lime',color=(.38,.64,.035,1))
 dark=material('Sprayer plum',color=(.07,.05,.10,1))
 orange=material('Sprayer orange',color=(1,.29,.024,1))
-palette.extend([green,dark,orange])
+cream=material('Sprayer warm white',color=(.94,.83,.58,1))
+palette.extend([green,dark,orange,cream])
 
 def box(name,center,size,mat,parent,bevel=.016):
     bpy.ops.mesh.primitive_cube_add(size=1)
@@ -223,15 +258,38 @@ def cylinder(name,center,radius,length,mat,parent):
     return ob
 
 gun_objects.extend([
-    box('Receiver',(0,-.115,.041),(.089,.248,.084),green,gun),
-    box('Grip',(0,0,-.018),(.040,.050,.076),dark,gun,.008),
-    box('Front grip',(0,-.192,-.020),(.050,.060,.048),green,gun,.009),
-    ellipsoid('Ink cartridge',(0,-.096,.110),(.049,.105,.047),orange,gun),
-    cylinder('Cartridge cap',(0,-.016,.110),.038,.028,dark,gun),
-    cylinder('Barrel',(0,-.260,.048),.029,.110,dark,gun),
-    cylinder('Muzzle collar',(0,-.307,.048),.038,.035,orange,gun),
-    cylinder('Muzzle opening',(0,-.326,.048),.024,.005,dark,gun)
+    box('Pump housing',(0,-.106,.045),(.098,.227,.087),green,gun,.023),
+    box('Raised side plate',(.049,-.099,.048),(.018,.142,.058),cream,gun,.010),
+    box('Raised side plate',(-.049,-.099,.048),(.018,.142,.058),cream,gun,.010),
+    box('Rear grip',(0,.003,-.018),(.039,.047,.084),dark,gun,.009),
+    box('Finger saddle',(0,-.162,-.012),(.062,.071,.044),orange,gun,.015),
+    box('Trigger',(0,-.031,-.011),(.020,.016,.032),orange,gun,.006),
+    ellipsoid('Ink cell',(0,-.102,.105),(.044,.099,.043),orange,gun),
+    ellipsoid('Ink cell sight strip',(.037,-.101,.117),(.009,.062,.013),cream,gun),
+    cylinder('Rear cell collar',(0,-.024,.103),.039,.025,dark,gun),
+    cylinder('Barrel',(0,-.252,.048),.027,.113,dark,gun),
+    cylinder('Pump collar',(0,-.217,.048),.040,.031,green,gun),
+    cylinder('Nozzle flare',(0,-.300,.048),.039,.033,orange,gun),
+    cylinder('Inset bore',(0,-.319,.048),.023,.006,dark,gun)
 ])
+for side in (-1,1):
+    for y in (-.069,-.103,-.137):
+        rib=box('Cooling rib',(side*.059,y,.051),(.009,.012,.031),dark,gun,.003)
+        rib.rotation_euler.x=.24
+        gun_objects.append(rib)
+
+for name,position in {
+    'TriggerWrist':(-.036,.053,-.006),
+    'TriggerPalm':(-.012,.005,-.018),
+    'SupportWrist':(.053,-.116,-.004),
+    'SupportPalm':(.015,-.168,-.015),
+    'GunMuzzle':(0,-.324,.048),
+}.items():
+    marker=bpy.data.objects.new(name,None)
+    scene.collection.objects.link(marker)
+    marker.parent=gun
+    marker.location=position
+    gun_objects.append(marker)
 bomb=bpy.data.objects.new('Held bomb',None)
 scene.collection.objects.link(bomb)
 bomb_objects=[bomb,ellipsoid('Orange capsule',(0,0,.018),(.063,.053,.060),orange,bomb),
@@ -362,18 +420,19 @@ def human_pose(row,i,count):
             rotate(human,'lower_leg.'+side,(1,0,0),knee)
             rotate(human,'foot.'+side,(1,0,0),-thigh-knee)
         travel=human.pose.bones['upper_leg.'+side].head.y-human.pose.bones['lower_leg.'+side].head.y
-        front=min(.54,max(0,(travel-.055)*2.65)) if running else max(0,.18*thigh)
-        rear=min(.46,max(0,(-travel-.055)*2.45)) if running else max(0,-.18*thigh)
-        rotate(human,'skirt.front.'+side,(1,0,0),front)
-        rotate(human,'skirt.back.'+side,(1,0,0),-rear)
+        front=min(.54,max(0,(travel-.045)*2.2)) if running else max(0,.18*thigh)
+        rear=min(.46,max(0,(-travel-.045)*2.15)) if running else max(0,-.18*thigh)
+        outward=-1 if exporting_rig else 1
+        rotate(human,'skirt.front.'+side,(1,0,0),outward*front)
+        rotate(human,'skirt.back.'+side,(1,0,0),-outward*rear)
         if running:
-            rotate(human,'skirt.front.'+side+'.001',(1,0,0),front*.29)
-            rotate(human,'skirt.back.'+side+'.001',(1,0,0),-rear*.25)
-        rotate(human,'tentacle.'+side,(1,0,0),-.19-(.39 if running else 0)+sin(phase)*.10)
+            rotate(human,'skirt.front.'+side+'.001',(1,0,0),outward*front*.19)
+            rotate(human,'skirt.back.'+side+'.001',(1,0,0),-outward*rear*.18)
+        rotate(human,'tentacle.'+side,(1,0,0),-.13-(.23 if running else 0)+sin(phase)*.068)
         rotate(human,'tentacle.'+side+'.001',(1,0,0),.09*cos(phase))
         rotate(human,'ribbon.hip.'+side+'.002',(1,0,0),-.19+sin(phase-.6)*.14)
     for name in ('skirt.front','skirt.back'):
-        rotate(human,name,(1,0,0),(.17 if 'front' in name else -.12) * (1 if running or crouching or airborne else .16))
+        rotate(human,name,(1,0,0),(-1 if exporting_rig else 1) * (.17 if 'front' in name else -.12) * (1 if running or crouching or airborne else .16))
     blink=bpy.data.objects['Body'].data.shape_keys.key_blocks['blink']
     blink.value=1 if row=='idle' and i==6 else .45 if row=='idle' and i==7 else 0
     grip=Vector((-.037,-.214,.864+hip_z+(.009*sin(t))))
@@ -418,20 +477,10 @@ def human_pose(row,i,count):
 def squid_pose(row,i):
     reset(squid)
     t=2*pi*i/(8 if row=='roll' else 4)
-    for side,sign in [('L',1),('R',-1)]:
-        ripple=sin(t+sign*.75)*.18
-        # In the upright rig the mantle axis is +Z. All arm chains point
-        # toward -Z, which becomes the wake side when the mantle tips forward.
-        for segment,spread in enumerate((.72,.46,.23,.10)):
-            suffix=f'.{segment:03d}' if segment else ''
-            orient(squid,'tentacle.'+side+suffix,(sign*spread,.11+ripple*(segment+1),-.86))
-        squid.pose.bones['tentacle.'+side].scale.y=.77
-        for prefix in ('leg.front.','leg.back.'):
-            for suffix in ('','.001','.002','.003'):
-                spread=.30 if suffix in ('','.001') else .61
-                orient(squid,prefix+side+suffix,(sign*spread,.08+ripple,-.94))
-            for suffix in ('','.002'):
-                squid.pose.bones[prefix+side+suffix].scale.y=2.65 if suffix else 2.28
+    for _,names,_ in chains:
+        for depth,name in enumerate(names):
+            squid.pose.bones[name].rotation_mode='XYZ'
+            squid.pose.bones[name].rotation_euler.x=sin(t-depth*.7+(.6 if '_L' in name else -.6))*(.09 if row!='rig' else 0)
     if row=='rig':
         squid.location=(0,0,0)
         squid.rotation_euler=(0,0,0)
@@ -440,7 +489,12 @@ def squid_pose(row,i):
         squid.rotation_euler=(0,0,t)
     else:
         squid.location=(0,0,.18)
-        squid.rotation_euler=(pi*.42,0,-.16)
+        view=camera.matrix_world.to_quaternion()
+        forward=view@Vector((.97,.12,-.15)).normalized()
+        face=view@Vector((0,0,1))
+        across=forward.cross(face).normalized()
+        front=across.cross(forward)
+        squid.rotation_euler=Matrix((across,-front,forward)).transposed().to_euler()
     update()
 
 def projection(pos):
@@ -448,13 +502,12 @@ def projection(pos):
     return [round(uv.x,6),round(1-uv.y,6)]
 
 import json
-from os import environ
 only_proof='CUTTLE_PROOF' in environ
 selected_style=environ.get('CUTTLE_STYLE')
 selected_rows=set(environ.get('CUTTLE_ROWS','').split(',')) if environ.get('CUTTLE_ROWS') else None
 rows={'idle':10,'walk':8,'shoot':5,'walkshoot':8,'jump':6,'fall':2,'land':3,'morph':2,'swim':4,'roll':8,'bomb':6}
 if 'CUTTLE_LOCAL_GLB' in environ:
-    # Keep both gameplay rigs in the runtime model.
+    # Export the humanoid and the original roll squid.
     squid_pose('rig',0)
     body_image=bpy.data.images.load(str(png/'cuttlebody.png'),check_existing=True)
     socks_image=bpy.data.images.load(str(png/'sox.png'),check_existing=True)

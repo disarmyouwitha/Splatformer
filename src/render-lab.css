@@ -5,3 +5,5 @@
 @media(min-width:781px){.viewport{position:sticky;top:20px}}
 .guest{background:linear-gradient(135deg,#ff8c13 50%,#42c843 50%);border:3px solid #17152a;image-rendering:pixelated;border-radius:3px}
 .credit[hidden]{display:none}
+
+.model-controls[hidden]{display:none}.model-controls input[type=checkbox]{accent-color:#d6fa57}.model-controls input[type=range]{margin:5px 0 2px}.model-controls{gap:8px}

@@ -16,7 +16,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 
 type CharacterInput = {
  dt:number; vx:number; vy:number; grounded:boolean;
- facing:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
+ facing:number; aimX:number; aimY:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
 export function avatar(){
@@ -56,6 +56,8 @@ export function avatar(){
   },
   muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
    const frame=preparing&&['idle','walk','squid'].includes(lastGuestFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastGuestFrame;
+   const modelMuzzle=showLive&&live?.muzzle(facing);
+   if(modelMuzzle)return modelMuzzle;
    if(style!=='friendalias'&&cuttleVisible){
     const pose=preparing&&['idle','walk','squid','bomb'].includes(lastCuttleFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastCuttleFrame;
     return cuttleMuzzle(style,pose,facing);

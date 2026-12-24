@@ -1,5 +1,6 @@
 """Pack the two rendered animation sets. Usage: python3 scripts/pack-cuttle.py RENDER_DIRECTORY."""
 import json
+import os
 import sys
 from pathlib import Path
 from PIL import Image, ImageFilter
@@ -8,7 +9,9 @@ renders=Path(sys.argv[1])
 root=Path(__file__).resolve().parents[1]
 destination=root/'public/characters/cuttle'
 destination.mkdir(parents=True,exist_ok=True)
-manifest={}
+manifest_path=root/'src/cuttle-frames.json'
+only_sheets=set(os.environ.get('CUTTLE_SHEETS','').split(',')) if os.environ.get('CUTTLE_SHEETS') else None
+manifest=json.loads(manifest_path.read_text()) if only_sheets else {}
 sets={
     'body':['idle','walk','jump','fall','land','morph'],
     'action':['shoot','walkshoot','bomb'],
@@ -16,8 +19,9 @@ sets={
 }
 for style in ('soft','mtoon'):
     projections=json.loads((renders/f'{style}-projection.json').read_text())
-    manifest[style]={}
+    manifest.setdefault(style,{})
     for sheet,rows in sets.items():
+        if only_sheets and sheet not in only_sheets: continue
         atlas=Image.new('RGBA',(1536,2048))
         x=y=4
         shelf=0
@@ -44,12 +48,12 @@ for style in ('soft','mtoon'):
             if y+h+4>atlas.height: raise ValueError(f'Atlas overflow: {style}/{sheet}')
             atlas.paste(im.crop(crop),(x,y))
             pivot_x,pivot_y=meta['pivot']
-            sx,sy=(2.78,2.05) if row=='swim' else (2.85,2.85) if row=='roll' else (1.09,1.09)
+            sx,sy=(1.61,1.61) if row in ('swim','roll') else (1.09,1.09)
             unit=1.8/im.width
             anchor_x=(left-pivot_x*im.width)*unit*sx
             anchor_y=(pivot_y*im.height-bottom)*unit*sy
             if row=='roll': anchor_y+=.40
-            if row=='swim': anchor_y+=.20
+            if row=='swim': anchor_y+=.03
             muzzle=None
             if meta['muzzle'] is not None:
                 u,v=meta['muzzle']
@@ -61,4 +65,4 @@ for style in ('soft','mtoon'):
         atlas=atlas.crop((0,0,atlas.width,y+shelf+4))
         atlas.save(destination/f'{style}-{sheet}.webp',quality=94,method=6,exact=True)
         manifest[style][sheet]={'width':atlas.width,'height':atlas.height,'frames':frames}
-(root/'src/cuttle-frames.json').write_text(json.dumps(manifest,separators=(',',':'))+'\n')
+manifest_path.write_text(json.dumps(manifest,separators=(',',':'))+'\n')

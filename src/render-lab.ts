@@ -1,6 +1,6 @@
 import {InklingAtlas} from './inkling-atlas';
 import {CuttleAtlas,cuttleRoll,characterNames,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
-import type {LiveCuttle} from './cuttle-live';
+import {defaultCuttleLook,type LiveCuttle} from './cuttle-live';
 import {FriendAliasRoll} from './friendalias-roll';
 import {inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
@@ -11,9 +11,6 @@ const canvas=$<HTMLCanvasElement>('preview');
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
-const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);
-const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);
-scene.add(new T.HemisphereLight(0xd7ecff,0x405074,2.3),key,rim);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
 const guest=new InklingAtlas(),rollArt=new FriendAliasRoll(),cuttle=new CuttleAtlas();
@@ -21,15 +18,27 @@ scene.add(guest.mesh,rollArt.mesh,cuttle.mesh);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const style=$<HTMLSelectElement>('style');
 let time=0,last=performance.now(),character:CharacterStyle='friendalias';
-let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined;
+let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined,blaster:T.Object3D|undefined;
+const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectElement>('modelView');
+const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
+const checked=(id:string)=>$<HTMLInputElement>(id).checked;
+const angle=(id:string)=>T.MathUtils.degToRad(value(id));
+const updateLook=()=>live?.setLook({
+ keyAngle:angle('keyAngle'),shade:value('shade'),outline:value('outline')
+},checked('wireframe'));
+modelControls.oninput=updateLook;
+modelControls.onreset=()=>requestAnimationFrame(updateLook);
+$<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
+
 style.onchange=()=>{
  const model3d=style.value==='mtoon3d';
  character=model3d?'mtoon':style.value as CharacterStyle;time=0;
+ modelControls.hidden=!model3d;
  const guest=character==='friendalias';
  $('styleTitle').textContent=model3d?'Cuttle MToon 3D':characterNames[character];
  $('sourceLabel').textContent=guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
  $('modeHint').textContent=guest?'Original source frames · fixed side view.':model3d?'Live leg, hair, skirt, bow, and squid rig.':'Animation rendered from the purchased Cuttle rig.';
- $('guestCredit').textContent=guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle model and squid by BunnyBunnyBar / Shiki.';
+ $('guestCredit').textContent=guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
  const bomb=motion.querySelector<HTMLOptionElement>('option[value=bomb]')!;
  bomb.disabled=bomb.hidden=guest;
  if(guest&&motion.value==='bomb')motion.value='idle';
@@ -37,7 +46,9 @@ style.onchange=()=>{
  if(model3d&&!liveLoad){
   liveLoad=import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(model=>{
    live=model;
-   scene.add(model.group,model.fluidGroup);
+   blaster=model.weaponPreview();
+   scene.add(model.group,model.fluidGroup,blaster);
+   updateLook();
   }).catch(error=>{
    liveLoad=undefined;
    console.warn(error);
@@ -47,21 +58,39 @@ style.onchange=()=>{
 };
 motion.onchange=()=>{time=0;};
 function frame(now:number){
- const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;
+ const isLive=style.value==='mtoon3d'&&!!live;
+ const dt=isLive&&checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
+ last=now;time+=dt;
+ const model=isLive?modelView.value:'character';
+ if(isLive){
+  const yaw=angle('orbit'),pitch=angle('tilt'),pivotZ=1.62;
+  const y=model==='squid'?.37:.76;
+  camera.position.set(5*Math.sin(yaw)*Math.cos(pitch),y+5*Math.sin(pitch),pivotZ+5*Math.cos(yaw)*Math.cos(pitch));
+  camera.lookAt(0,y,pivotZ);
+ }else{
+  camera.position.set(0,.8,5);
+  camera.lookAt(0,.8,0);
+ }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=motion.value==='jump'||motion.value==='roll'?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=model==='squid'?.64:model==='blaster'?.76:motion.value==='jump'||motion.value==='roll'?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  guest.mesh.visible=false;rollArt.mesh.visible=false;cuttle.mesh.visible=false;
  if(live){live.group.visible=false;live.fluidGroup.visible=false;}
+ if(blaster)blaster.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=style.value==='mtoon3d'?live:undefined;
  const run=motion.value==='run'||motion.value==='runshoot';
  const jump=motion.value==='jump',fall=motion.value==='fall';
  const jumpPhase=(time*10%11)/11;
  const lift=jump?Math.sin(jumpPhase*Math.PI)*.53:0;
- const input={dt,vx:run?7.4:0,vy:fall?-9:jump?Math.cos(jumpPhase*Math.PI)*8:0,grounded:!fall&&(!jump||jumpPhase>.83),facing:1};
- if(motion.value==='roll'){
+ const input={dt,vx:run?7.4:0,vy:fall?-9:jump?Math.cos(jumpPhase*Math.PI)*8:0,grounded:!fall&&(!jump||jumpPhase>.83),facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim'))};
+ if(realtime&&model==='blaster'&&blaster){
+  blaster.visible=true;
+ }else if(realtime&&model==='squid'){
+  realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
+  realtime.fluidGroup.position.set(0,0,1.62);
+ }else if(motion.value==='roll'){
   const phase=(t%1.25)/1.25;
   const heading=Math.atan2(.75*Math.PI*Math.cos(phase*Math.PI),2.3);
   const progress=Math.min(1,phase*1.7);
