@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {bombSupport,flatBombAngle} from '../src/bomb-shape.ts';
 import {block,sample} from '../src/physics.ts';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS} from '../src/bomb.ts';
 import {courses,courseBlocks} from '../src/maps.ts';
@@ -34,6 +35,8 @@ test('a hard landing rebounds, tumbles and settles onto the deck',()=>{
  assert.ok(bounced&&supported&&bomb.onSurface);
  assert.ok(Math.abs(bomb.roll-firstRoll)>1);
  assert.ok(Math.abs(bomb.spin)<.05&&Math.abs(bomb.vx)<.07);
+ assert.equal(bomb.roll,flatBombAngle(bomb.roll));
+ assert.notEqual(bombSupport(0).height,bombSupport(Math.PI).height);
 });
 test('blast kills ordinary enemies at its center, damages those near the edge, paints nearby faces',()=>{
  assert.equal(blastDamage(0,8),8);

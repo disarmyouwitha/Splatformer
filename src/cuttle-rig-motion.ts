@@ -2,7 +2,7 @@ import * as T from 'three';
 import type {CuttleFrame} from './cuttle-live.ts';
 import {runFoot,runPelvis,solveKnee,solveLimb} from './cuttle-gait.ts';
 
-export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;landingDistance?:number};
+export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;charge?:number;landingDistance?:number};
 type Leg={upper:T.Bone;shin:T.Bone;foot:T.Bone;ankleRest:T.Vector3;footRest:T.Quaternion};
 type Arm={upper:T.Bone;lower:T.Bone;hand:T.Bone;finger:T.Bone;pole:T.Vector3};
 type PoseTransform={position:T.Vector3;rotation:T.Quaternion};
@@ -133,7 +133,7 @@ export class CuttleRigMotion{
   const speed=Math.abs(input.vx);
   if(row==='squid')this.morphLegPose();
   else if(input.grounded&&row!=='land'&&this.runningWeight>.015)this.legPose(speed);
-  if(row==='idle'&&input.grounded)this.idlePose(gun);
+  if((row==='idle'||row==='shoot')&&input.grounded)this.plantedPose(gun,row==='shoot'?input:undefined);
   else if(row==='walk'||row==='walkshoot'){
    const twist=Math.sin(this.phase*2*Math.PI);
    this.spine.rotateX(.43*this.sprint);
@@ -143,10 +143,11 @@ export class CuttleRigMotion{
    this.head.rotateX(-.27*this.sprint);
    gun.position.x+=twist*(.016+.023*this.sprint);
    gun.position.y+=Math.cos(this.phase*4*Math.PI)*.034*this.sprint;
-  }else if(row==='shoot'){
-   const recoil=input.recoil??0;
-   this.chest.rotateX(-.09*recoil);
-   gun.position.z-=.045*recoil;
+   const recoil=clamp(input.recoil??0,0,1);
+   if(row==='walkshoot'){
+    this.chest.rotateX(-.15*recoil);
+    gun.position.z-=.065*recoil;
+   }
   }
   const velocity=input.vx*input.facing;
   const forwardAcceleration=dt>0?clamp((velocity-this.previousVx)/dt,-75,75):0;
@@ -238,27 +239,34 @@ export class CuttleRigMotion{
    aimBone(this.rig,hand,finger,palmPoint);
   }
  }
- private idlePose(gun:T.Object3D){
+ private plantedPose(gun:T.Object3D,firing?:RigMotionInput){
   const cycle=this.age*3.1;
   const sway=.72*Math.sin(cycle)+.28*Math.sin(cycle*2-.45);
   const plant=.5+.5*Math.sin(cycle-.6);
-  const drop=.030+.033*plant;
+  const charge=firing?.charge??0;
+  const raw=clamp(firing?.recoil??0,0,1);
+  const kick=raw**1.6;
+  const follow=Math.sin((1-raw)*Math.PI*2)*raw;
+  const drop=.030+.033*plant+(firing?.037:0)+.028*charge+.048*kick;
   const anchors=this.legs.map(({foot},index)=>{
    const target=armaturePoint(this.rig,foot);
-   target.x+=(index===0?.045:-.040);
-   target.z=index===0?.168:-.168;
+   target.x+=index===0?(firing?.063:.045):(firing?-.060:-.040);
+   target.z=index===0?(firing?.185:.168):(firing?-.195:-.168);
    return target;
   });
   this.hips.position.x+=.051*sway;
   this.hips.position.y-=drop;
-  this.hips.position.z+=.024*sway;
+  this.hips.position.z+=.024*sway+.032*charge-.048*kick;
   this.spine.rotateZ(.11*sway);
-  this.spine.rotateX(.105+.052*Math.sin(cycle-.6));
+  this.spine.rotateX(.105+.052*Math.sin(cycle-.6)+(firing?.16:0)+.08*charge-.24*kick);
   this.chest.rotateY(-.22*sway);
+  this.chest.rotateX(-.12*kick+.045*follow);
   this.head.rotateY(.17*Math.sin(cycle-.75));
   this.head.rotateZ(-.12*sway);
+  this.head.rotateX(.095*kick-.05*charge);
   gun.position.x+=.048*sway;
-  gun.position.y-=drop*.66;
+  gun.position.y+=-drop*.66+.038*kick;
+  gun.position.z+=.025*charge-.095*kick+.022*follow;
   gun.rotateX(.13*Math.sin(cycle-.65));
   for(const [i,{upper,shin,foot,footRest}] of this.legs.entries()){
    const hip=armaturePoint(this.rig,upper);

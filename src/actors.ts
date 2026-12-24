@@ -17,7 +17,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 
 type CharacterInput = {
  dt:number; vx:number; vy:number; grounded:boolean;
- facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
+ facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; charge?:number; launching?:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
 export function avatar(){

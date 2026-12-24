@@ -1,17 +1,8 @@
 import * as T from 'three';
 import {CUTTLE_INK} from './ink-palette.ts';
 
-const sides=3;
-const corners=Array.from({length:sides},(_,i)=>i*2*Math.PI/sides);
-// Each height is relative to the center the bomb tumbles around.
-const rings=[
- {y:-.215,radius:.265},
- {y:-.185,radius:.310},
- {y:-.115,radius:.296},
- {y:.152,radius:.105},
- {y:.199,radius:.069},
- {y:.226,radius:.038}
-];
+import {BOMB_REST_HEIGHT,bombSupport,bombCorners as corners,bombRings as rings} from './bomb-shape.ts';
+const sides=corners.length;
 const footCenters=corners.map(angle=>new T.Vector3(Math.sin(angle)*.245,-.223,Math.cos(angle)*.245));
 const shellMaterials=[
  new T.MeshBasicMaterial({color:CUTTLE_INK.dark,toneMapped:false}),
@@ -66,19 +57,10 @@ const foot=new T.CylinderGeometry(.049,.057,.048,6);
 const bulb=new T.SphereGeometry(.040,10,6);
 const chassis=new T.MeshBasicMaterial({color:'#35243b',toneMapped:false});
 const bright=new T.Color(CUTTLE_INK.light),dim=new T.Color(CUTTLE_INK.body);
-const floorContacts=[
- ...rings.flatMap(({radius,y})=>corners.map(angle=>new T.Vector3(Math.sin(angle)*radius,y,Math.cos(angle)*radius))),
- ...footCenters.flatMap(({x,z})=>Array.from({length:6},(_,i)=>{
-  const angle=i*Math.PI/3;
-  return new T.Vector3(x+Math.sin(angle)*.057,-.247,z+Math.cos(angle)*.057);
- }))
-];
-
 /** A three-sided ink canister with rubber feet and a visible fuse lamp. */
 export class SplatBombModel{
  readonly group=new T.Group();
  private readonly lamp=new T.MeshBasicMaterial({color:bright,toneMapped:false});
- private readonly contact=new T.Vector3();
  constructor(){
   this.group.name='Pink splat bomb';
   const casing=new T.Mesh(shell,shellMaterials);
@@ -93,15 +75,9 @@ export class SplatBombModel{
    this.group.add(pad);
   }
  }
- update(x:number,y:number,roll:number,age:number,landed:boolean,fuse:number,onSurface=landed){
-  const yaw=landed?this.group.rotation.y:.32+age*3.1;
-  this.group.rotation.set(landed?0:.22*Math.sin(age*8),yaw,roll);
-  let height=.247;
-  if(onSurface){
-   let low=0;
-   for(const contact of floorContacts)low=Math.min(low,this.contact.copy(contact).applyQuaternion(this.group.quaternion).y);
-   height=-low;
-  }
+ update(x:number,y:number,roll:number,landed:boolean,fuse:number,onSurface=landed){
+  this.group.rotation.set(0,0,roll);
+  const height=onSurface?bombSupport(roll).height:BOMB_REST_HEIGHT;
   this.group.position.set(x,y+height,2.3);
   const pulse=landed?.5+.5*Math.sin(Math.max(0,fuse)*(fuse<.35?50:21)):1;
   this.lamp.color.copy(dim).lerp(bright,pulse);

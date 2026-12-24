@@ -362,3 +362,38 @@ test('enemy ink halves ground movement speed and leaving it restores ordinary mo
  run(p,[floor],.8,{...neutral,fluid:true,move:1});
  assert.ok(p.vx>12);
 });
+
+test('a backward roll catches an inked wall, climbs on neutral and holds still for surge',()=>{
+ for(const direction of [-1,1] as const){
+  const floor=block(-10,-2,20,2),wall=block(direction===1?2.5:-4.5,0,2,10);
+  floor.ink.top.fill(1);
+  wall.ink[direction===1?'left':'right'].fill(1);
+  const p=player(0,0);p.ground=floor;p.fluid=true;p.vx=-direction*13;
+  const swim={...neutral,fluid:true};
+  step(p,{...swim,move:direction,jump:true,jumpPressed:true},[floor,wall],1/120);
+  assert.ok(isSquidRolling(p));
+  for(let i=0;i<48&&p.rollWall===null;i++)step(p,swim,[floor,wall],1/120);
+  assert.equal(p.rollWall,wall);
+  assert.equal(p.rollTime,0);
+  const caught=p.y;
+  run(p,[floor,wall],.12,swim);
+  assert.ok(p.y>caught+.5);
+  const chargingAt=p.y;
+  run(p,[floor,wall],.75,{...swim,jump:true});
+  assert.equal(p.y,chargingAt);
+  assert.ok(p.charge>.9);
+  step(p,{...swim,jumpReleased:true},[floor,wall],1/120);
+  assert.ok(p.vy>18);
+ }
+});
+
+test('a backward roll slides off a dry wall without acquiring a climb',()=>{
+ const wall=block(3,0,2,6),floor=block(-6,-2,12,2);
+ floor.ink.top.fill(1);
+ const p=player(0,0);p.ground=floor;p.fluid=true;p.vx=-13;
+ step(p,{...neutral,fluid:true,move:1,jumpPressed:true},[floor,wall],1/120);
+ run(p,[floor,wall],.8,{...neutral,fluid:true,jump:true});
+ assert.equal(p.rollWall,null);
+ assert.equal(p.charge,0);
+ assert.equal(p.y,0);
+});

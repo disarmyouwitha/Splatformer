@@ -1,3 +1,4 @@
+import {BOMB_REST_HEIGHT,bombSupport,flatBombAngle} from './bomb-shape.ts';
 import {hitBlock,faceCellCenter,facePoint,faceVisibleFrom,type Block,type Face} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
@@ -14,49 +15,58 @@ export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
  b.age+=dt;
  const wasOnSurface=b.onSurface;
  b.onSurface=false;
+ const previousRoll=b.roll;
+ let travel=b.vx*dt;
+ if(wasOnSurface){
+  const support=bombSupport(b.roll);
+  const flat=flatBombAngle(b.roll);
+  // A moving bomb pivots about the point in contact. Crossing an edge drops
+  // the next face onto the deck, losing momentum at the impact.
+  const rolling=Math.abs(b.vx)>.36;
+  const target=rolling?-b.vx/Math.max(.15,support.height):(flat-b.roll)*16;
+  b.spin+=(target-b.spin)*(1-Math.exp(-dt*(rolling?28:20)));
+  b.roll+=b.spin*dt;
+  const turn=b.roll-previousRoll;
+  // Keep the active corner fixed while the body rotates around it.
+  travel=support.x*(1-Math.cos(turn))-support.height*Math.sin(turn);
+  const next=bombSupport(b.roll);
+  const landedOnFace=Math.abs(next.x-support.x)>.14;
+  b.vx*=Math.exp(-dt*2.25)*(landedOnFace?.79:1);
+  if(Math.abs(b.vx)<.045)b.vx=0;
+  if(!rolling&&Math.abs(b.roll-flat)<.006&&Math.abs(b.spin)<.10){b.roll=flat;b.spin=0;}
+ }else b.roll+=b.spin*dt;
  b.vy-=18*dt;
- const nx=b.x+b.vx*dt,ny=b.y+b.vy*dt;
- const hit=hitBlock(blocks,b.x,b.y,nx,ny);
- if(hit){
-  b.x=hit.x;b.y=hit.y;
-  if(hit.face==='top'){
-   const impact=-b.vy;
-   b.y+=.008;
-   if(!b.landed)b.vx*=.70;
-   b.landed=true;
-   // Hard landings can tip and bounce. Ground friction couples linear and
-   // angular speeds so a slow toss settles instead of spinning in place.
-   b.vy=impact>2.3?Math.min(1.35,impact*.20):0;
-   b.onSurface=b.vy===0;
-  }else if(hit.face==='bottom'){
-   b.y-=.012;
-   b.vy=-Math.abs(b.vy)*.3;
-   b.spin*=.7;
+ const nx=b.x+travel,ny=b.y+b.vy*dt;
+ const start=bombSupport(previousRoll),end=bombSupport(b.roll);
+ const fromY=wasOnSurface?b.y:b.y+BOMB_REST_HEIGHT-start.height;
+ const toY=wasOnSurface?ny:ny+BOMB_REST_HEIGHT-end.height;
+ const hit=hitBlock(blocks,b.x+(wasOnSurface?start.x:0),fromY,nx+(wasOnSurface?end.x:0),toY);
+ if(hit?.face==='top'){
+  b.x=wasOnSurface?nx:hit.x;b.y=hit.y;
+  const impact=-b.vy;
+  if(!b.landed)b.vx*=.78;
+  b.landed=true;
+  b.vy=impact>2.3?Math.min(1.35,impact*.20):0;
+  b.onSurface=b.vy===0;
+  if(!b.onSurface)b.y+=end.height-BOMB_REST_HEIGHT+.008;
+ }else if(hit){
+  b.x=hit.x;
+  b.y=hit.y-(wasOnSurface?0:BOMB_REST_HEIGHT-end.height);
+  if(hit.face==='bottom'){
+   b.y-=.012;b.vy=-Math.abs(b.vy)*.3;b.spin*=.7;
   }else{
+   b.x-=wasOnSurface?end.x:0;
    b.x+=hit.face==='left'?-.012:.012;
-   b.vx*=-.45;
-   b.spin*=-.42;
+   b.vx*=-.45;b.spin*=-.42;
   }
  }else{
   b.x=nx;b.y=ny;
-  // A previous contact remains support between fixed steps until the center
-  // crosses the edge. The collision probe uses the same deck height as flight.
-  if(wasOnSurface&&b.vy<0){
-   const support=hitBlock(blocks,b.x,b.y+.025,b.x,b.y-.025);
-   if(support?.face==='top'){
-    b.y=support.y+.008;
-    b.vy=0;b.onSurface=true;
-   }
+  if(wasOnSurface){
+   const support=hitBlock(blocks,b.x+end.x,fromY+.025,b.x+end.x,toY-.025);
+   if(support?.face==='top'){b.y=support.y;b.vy=0;b.onSurface=true;}
+   else b.y+=end.height-BOMB_REST_HEIGHT;
   }
  }
- if(b.onSurface){
-  b.vx*=Math.exp(-3.7*dt);
-  const stable=Math.round(b.roll/(Math.PI*2/3))*(Math.PI*2/3);
-  const spinTarget=Math.abs(b.vx)>.33?-b.vx/.245:(stable-b.roll)*13;
-  b.spin+=(spinTarget-b.spin)*(1-Math.exp(-19*dt));
-  if(Math.abs(b.vx)<.06)b.vx=0;
- }
- b.roll+=b.spin*dt;
  if(b.landed)b.fuse-=dt;
  return b.landed?b.fuse<=0:b.age>=b.flightTimeout;
 }

@@ -297,10 +297,11 @@ export class LiveCuttle{
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;
   const morphing=row==='squid'||this.lastRow==='squid';
-  const blend=changed&&(morphing||isAirbornePose(row)||isAirbornePose(this.lastRow));
+  const fireTransition=row==='shoot'||this.lastRow==='shoot';
+  const blend=changed&&(morphing||fireTransition||isAirbornePose(row)||isAirbornePose(this.lastRow));
   if(changed){
    this.rowTime=0;
-   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:.115):0;
+   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:fireTransition?.055:.115):0;
    if(row==='jump')this.jumpSpeed=Math.max(0,motion.vy);
   }
   this.lastRow=row;

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
 
-export const launchChargeTime=3;
+export const launchChargeTime=1.5;
 export const launchLegTime=.68;
 export const landingSettleTime=.26;
 export function launchOffset(time:number,arriving:boolean){
