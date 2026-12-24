@@ -3,6 +3,7 @@ import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
 import {CuttleAtlas,cuttleMuzzle,cuttleRoll,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
 import type {LiveCuttle} from './cuttle-live';
+import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import * as T from 'three';
 
@@ -16,7 +17,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 
 type CharacterInput = {
  dt:number; vx:number; vy:number; grounded:boolean;
- facing:number; aimX:number; aimY:number; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
+ facing:number; aimX:number; aimY:number; aiming:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
 export function avatar(){
@@ -39,10 +40,11 @@ export function avatar(){
   async loadLive(){
    if(live)return;
    const model=await (await import('./cuttle-live')).fetchLiveCuttle();
-   live=model;runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
+   live=model;model.setScale(1.16);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
-  setStyle(next:CharacterStyle,model3d=false){
-   style=next;showLive=model3d;cuttleVisible=false;
+  setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
+  setStyle(next:CharacterStyle,model3d=false,pixels=false){
+   style=next;showLive=model3d;cuttleVisible=false;live?.setPixelated(pixels);
    if(next!=='friendalias')cuttle.preload(next);
   },
   alignFluidToWall(wallX:number,face:'left'|'right'){

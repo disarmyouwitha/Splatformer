@@ -7,3 +7,5 @@
 .credit[hidden]{display:none}
 
 .model-controls[hidden]{display:none}.model-controls input[type=checkbox]{accent-color:#d6fa57}.model-controls input[type=range]{margin:5px 0 2px}.model-controls{gap:8px}
+
+#spriteHeightControl[hidden]{display:none}

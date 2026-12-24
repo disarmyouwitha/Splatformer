@@ -3,6 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {CUTTLE_INK} from './ink-palette.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
+import {CUTTLE_PIXEL_LAYER} from './cuttle-pixel.ts';
+import type {CuttleWeapon} from './cuttle-weapons.ts';
 import type {CuttleFrame} from './cuttle-atlas.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 
@@ -24,6 +26,7 @@ const swimForward=new T.Vector3(.97,.12,-.15).normalize();
 const swimAcross=new T.Vector3().crossVectors(swimForward,screenNormal).normalize();
 const swimFace=new T.Vector3().crossVectors(swimAcross,swimForward);
 const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(swimAcross,swimForward,swimFace));
+const modelYaw=Math.atan2(3.35,2.60);
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
 export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
@@ -37,6 +40,20 @@ const bandColor=`
   col = diffuseColor.rgb * mix(cuttleShade, vec3(1.0), band);
 `;
 
+type WeaponModel={
+ mesh:T.Group; muzzle:T.Object3D; grips:{wrist:T.Object3D;palm:T.Object3D}[];
+};
+function weaponModel(mesh:T.Group,prefix=''):WeaponModel{
+ const muzzle=mesh.getObjectByName(prefix+'GunMuzzle');
+ const grips=['Support','Trigger'].map(name=>({
+  wrist:mesh.getObjectByName(prefix+name+'Wrist')!,
+  palm:mesh.getObjectByName(prefix+name+'Palm')!
+ }));
+ if(!muzzle||grips.some(({wrist,palm})=>!wrist||!palm))
+  throw new Error('The ink weapon is missing its grip or muzzle joints.');
+ return {mesh,muzzle,grips};
+}
+
 export class LiveCuttle{
  private readonly mixer:T.AnimationMixer;
  private readonly gun:T.Object3D;
@@ -46,8 +63,11 @@ export class LiveCuttle{
  private readonly outlineShells:T.Mesh[]=[];
  private readonly key={value:keyDirection.clone()};
  private readonly shade={value:shadeColor.clone()};
- private readonly muzzleMarker:T.Object3D;
- private readonly gunGrips:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>;
+ private readonly weapons:Record<CuttleWeapon,WeaponModel>;
+ private weapon:CuttleWeapon='blaster';
+ private pixelated=false;
+ private presentationScale=1;
+ private previewModels?:Record<CuttleWeapon,T.Object3D>;
  private readonly muzzlePoint=new T.Vector3();
  private readonly pitchRotation=new T.Quaternion();
  private poseBlendDuration=0;
@@ -73,13 +93,13 @@ export class LiveCuttle{
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
   if(!this.gun||!this.bomb)throw new Error('The Cuttle model is missing its weapon rig.');
-  this.muzzleMarker=this.gun.getObjectByName('GunMuzzle')!;
-  this.gunGrips=['Support','Trigger'].map(name=>({
-   wrist:this.gun.getObjectByName(name+'Wrist')!,
-   palm:this.gun.getObjectByName(name+'Palm')!
-  }));
-  if(!this.muzzleMarker||this.gunGrips.some(({wrist,palm})=>!wrist||!palm))
-   throw new Error('The ink blaster is missing its grip or muzzle joints.');
+  const rifle=this.gun.getObjectByName('Ink_rifle') as T.Group|undefined;
+  if(!rifle)throw new Error('The Cuttle model is missing the ink rifle.');
+  const sprayer=new T.Group();
+  for(const child of [...this.gun.children])if(child!==rifle)sprayer.add(child);
+  this.gun.add(sprayer);
+  this.weapons={blaster:weaponModel(sprayer),rifle:weaponModel(rifle,'Rifle')};
+  this.setWeapon('blaster');
 
   const surfaces:T.Mesh[]=[];
   model.traverse(object=>{if(object instanceof T.Mesh)surfaces.push(object);});
@@ -156,7 +176,7 @@ export class LiveCuttle{
   this.mixer.setTime(1/24);
   this.rig.capturePose();
   this.rig.blendPose(1,false);
-  model.rotation.y=Math.atan2(3.35,2.60);
+  model.rotation.y=modelYaw;
   model.scale.setScalar(1.09);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
@@ -170,19 +190,47 @@ export class LiveCuttle{
   for(const shell of this.outlineShells)shell.visible=showOutline;
   this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
  }
+ setScale(scale:number){this.presentationScale=scale;}
+ setPixelated(enabled:boolean){
+  this.pixelated=enabled;
+  const layer=enabled?CUTTLE_PIXEL_LAYER:0;
+  for(const root of [this.group,this.fluidGroup,this.morphGroup,this.preview]){
+   root?.traverse(node=>node.layers.set(layer));
+  }
+ }
+ setWeapon(weapon:CuttleWeapon){
+  this.weapon=weapon;
+  this.weapons.blaster.mesh.visible=weapon==='blaster';
+  this.weapons.rifle.mesh.visible=weapon==='rifle';
+  if(this.previewModels){
+   this.previewModels.blaster.visible=weapon==='blaster';
+   this.previewModels.rifle.visible=weapon==='rifle';
+  }
+ }
  weaponPreview(){
-  const copy=this.gun.clone();
-  copy.quaternion.setFromAxisAngle(squidAxis,Math.PI*.34);
-  copy.scale.setScalar(2.65);
-  const center=new T.Vector3(0,.045,.145).multiplyScalar(copy.scale.x).applyQuaternion(copy.quaternion);
-  copy.position.set(0,.76,1.62).sub(center);
-  this.preview=copy;
-  return copy;
+  if(this.preview)return this.preview;
+  const group=new T.Group();
+  this.previewModels={
+   blaster:this.weapons.blaster.mesh.clone(),
+   rifle:this.weapons.rifle.mesh.clone()
+  };
+  for(const [i,copy] of Object.values(this.previewModels).entries()){
+   copy.quaternion.setFromAxisAngle(squidAxis,Math.PI*.34);
+   copy.scale.setScalar(i===0?2.65:1.85);
+   const center=new T.Vector3(0,.045,i===0?.145:.182).multiplyScalar(copy.scale.x).applyQuaternion(copy.quaternion);
+   copy.position.set(0,.76,1.62).sub(center);
+   group.add(copy);
+  }
+  this.preview=group;
+  this.setWeapon(this.weapon);
+  this.setPixelated(this.pixelated);
+  return group;
  }
  muzzle(facing:number){
   if(!this.group.visible||!this.gun.visible)return null;
-  const point=this.group.worldToLocal(this.muzzleMarker.getWorldPosition(this.muzzlePoint));
-  return {x:point.x*facing,y:point.y};
+  const marker=this.weapons[this.weapon].muzzle;
+  const point=this.group.worldToLocal(marker.getWorldPosition(this.muzzlePoint));
+  return {x:point.x*facing*this.group.scale.x,y:point.y*this.group.scale.y};
  }
  showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0){
   if(!this.squid)return false;
@@ -190,19 +238,19 @@ export class LiveCuttle{
   this.showSquid(input,rollProgress,heading);
   const curl=T.MathUtils.smoothstep(amount,0,.61);
   const settle=T.MathUtils.smoothstep(amount,.35,1);
-  this.group.scale.set(1,1-.24*curl,1);
-  this.fluidGroup.scale.set(.67+.33*settle,.47+.53*settle,1);
+  this.group.scale.set(this.presentationScale,this.presentationScale*(1-.24*curl),this.presentationScale);
+  this.fluidGroup.scale.set(this.presentationScale*(.67+.33*settle),this.presentationScale*(.47+.53*settle),this.presentationScale);
   this.group.visible=amount<.58;
   this.fluidGroup.visible=amount>.37;
   if(amount<.31){
    this.gun.visible=true;
-   this.rig.grip(this.gun,this.gunGrips);
+   this.rig.grip(this.gun,this.weapons[this.weapon].grips,true);
   }
   this.morph.show(amount,toSquid?amount:1-amount,input.facing);
   return true;
  }
  show(frame:CuttleFrame,motion:RigMotionInput){
-  this.group.scale.set(1,1,1);
+  this.group.scale.setScalar(this.presentationScale);
   if(frame.row==='roll'||(frame.row==='squid'&&frame.index>=2)){this.group.visible=false;return false;}
   const running=motion.grounded&&Math.abs(motion.vx)>.55&&frame.row!=='land'&&frame.row!=='squid';
   const phase=this.rig.advance(motion,running);
@@ -234,19 +282,21 @@ export class LiveCuttle{
   this.rig.apply(motion,row);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
-   const target=motion.aimY===undefined?0:T.MathUtils.clamp(-Math.atan2(motion.aimY,Math.max(.26,Math.abs(motion.aimX??1))),-.54,.55);
-   // Keep the expressive gun arc until the player actually fires.
-   const aim=motion.shooting&&row==='jump'?target-this.gun.rotation.x:target;
-   this.aimPitch=T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-24*motion.dt));
+   const target=-Math.atan2((motion.aimY??0)*Math.sin(modelYaw),Math.max(.001,Math.abs(motion.aimX??1)));
+   // Local pitch projects into screen space through the character's three-quarter turn.
+   // Keep the authored gun gesture when the player isn't asking for a specific angle.
+   const aiming=motion.aiming||(motion.shooting??motion.aimY!==undefined);
+   const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
+   this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gun,this.gunGrips,row==='jump');
+   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
  }
  showSquid(input:RigMotionInput,progress:number|null,heading:number){
-  this.fluidGroup.scale.set(1,1,1);
+  this.fluidGroup.scale.setScalar(this.presentationScale);
   if(!this.squid)return false;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
   if(progress===null){

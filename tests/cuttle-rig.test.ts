@@ -89,6 +89,22 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.ok(Math.abs(rig.muzzle(1)!.y-raised.y)<.001);
  assert.equal(rig.muzzle(-1)!.x,-rig.muzzle(1)!.x);
 
+ rig.setWeapon('rifle');
+ rig.setPixelated(true);
+ assert.equal(rig.group.getObjectByName('Ink_rifle')!.layers.mask,2);
+ rig.show(heldPose,{...shoot,dt:0,aiming:true,aimX:1,aimY:0});
+ const rifleMuzzle=rig.muzzle(1)!;
+ assert.ok(rifleMuzzle.x>raised.x+.10);
+ for(const pitch of [-1.45,1.45]){
+  rig.show(heldPose,{...shoot,dt:0,aiming:true,aimX:Math.cos(pitch),aimY:Math.sin(pitch)});
+  assert.ok(joint('handL').distanceTo(joint('RifleSupportWrist'))<.025);
+  assert.ok(joint('handR').distanceTo(joint('RifleTriggerWrist'))<.025);
+  assert.ok((rig.muzzle(1)!.y-rifleMuzzle.y)*Math.sign(pitch)>.27);
+ }
+ rig.setWeapon('blaster');
+ rig.setPixelated(false);
+ assert.equal(rig.group.getObjectByName('Ink_rifle')!.layers.mask,1);
+
  assert.equal(rig.showSquid(movement,null,0),true);
  assert.ok(rig.fluidGroup.getObjectByName('Roll_Squid_Rig'));
  const mantle=rig.fluidGroup.getObjectByName('Pointed_roll_mantle');

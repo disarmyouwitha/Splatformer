@@ -98,3 +98,5 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
  #touch-action-circle{right:12px;width:100px;height:100px}
  #touch-bomb{width:53px;height:53px}
 }
+
+.style-control[hidden]{display:none}

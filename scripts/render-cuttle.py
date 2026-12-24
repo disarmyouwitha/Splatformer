@@ -290,6 +290,45 @@ for name,position in {
     marker.parent=gun
     marker.location=position
     gun_objects.append(marker)
+# The rifle and sprayer share the animated weapon anchor. Each has its own
+# support grip and muzzle so the live rig can swap without moving the body.
+if exporting_rig:
+    rifle=bpy.data.objects.new('Ink rifle',None)
+    scene.collection.objects.link(rifle)
+    rifle.parent=gun
+    rifle_shell=material('Rifle periwinkle',color=(.19,.28,.86,1))
+    rifle_ink=material('Rifle rose cell',color=(1,.19,.42,1))
+    palette.extend([rifle_shell,rifle_ink])
+    gun_objects.extend([
+        rifle,
+        box('Rifle receiver',(0,-.093,.043),(.084,.230,.066),rifle_shell,rifle,.015),
+        box('Rifle grip',(0,.004,-.020),(.042,.047,.079),dark,rifle,.008),
+        box('Rifle support',(0,-.175,-.006),(.061,.102,.037),cream,rifle,.009),
+        box('Rifle shoulder brace',(0,.089,.024),(.054,.126,.051),rifle_shell,rifle,.009),
+        box('Rifle stock pad',(0,.152,.005),(.061,.025,.101),dark,rifle,.009),
+        cylinder('Rifle ink cell',(0,-.160,.095),.032,.181,rifle_ink,rifle),
+        cylinder('Rifle ink cell band',(0,-.113,.095),.036,.018,cream,rifle),
+        cylinder('Rifle barrel',(0,-.347,.050),.017,.317,dark,rifle),
+        cylinder('Rifle barrel sleeve',(0,-.292,.050),.028,.145,cream,rifle),
+        cylinder('Rifle tip',(0,-.489,.050),.031,.057,rifle_ink,rifle),
+        cylinder('Rifle inset bore',(0,-.519,.050),.019,.009,dark,rifle),
+        box('Rifle sight mount',(0,-.038,.093),(.028,.052,.050),dark,rifle,.006),
+        cylinder('Rifle optic',(0,-.036,.126),.027,.093,dark,rifle),
+        cylinder('Rifle optic ring',(0,-.085,.126),.029,.014,rifle_shell,rifle)
+    ])
+    for name,position in {
+        'RifleTriggerWrist':(-.034,.049,-.005),
+        'RifleTriggerPalm':(-.010,.003,-.020),
+        'RifleSupportWrist':(.049,-.119,-.005),
+        'RifleSupportPalm':(.016,-.179,-.016),
+        'RifleGunMuzzle':(0,-.524,.050),
+    }.items():
+        marker=bpy.data.objects.new(name,None)
+        scene.collection.objects.link(marker)
+        marker.parent=rifle
+        marker.location=position
+        gun_objects.append(marker)
+
 bomb=bpy.data.objects.new('Held bomb',None)
 scene.collection.objects.link(bomb)
 bomb_objects=[bomb,ellipsoid('Orange capsule',(0,0,.018),(.063,.053,.060),orange,bomb),
