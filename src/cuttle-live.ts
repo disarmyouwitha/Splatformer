@@ -5,6 +5,7 @@ import {CUTTLE_INK} from './ink-palette.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import {CUTTLE_PIXEL_LAYER} from './cuttle-pixel.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
+import {SplatBombModel} from './splat-bomb-model.ts';
 import type {CuttleFrame} from './cuttle-atlas.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 
@@ -58,6 +59,7 @@ export class LiveCuttle{
  private readonly mixer:T.AnimationMixer;
  private readonly gun:T.Object3D;
  private readonly bomb:T.Object3D;
+ private readonly heldBomb:SplatBombModel;
  private readonly materials=new Map<T.Material,MToonMaterial>();
  private readonly outlines=new Map<MToonMaterial,MToonMaterial>();
  private readonly outlineShells:T.Mesh[]=[];
@@ -101,6 +103,8 @@ export class LiveCuttle{
   this.weapons={blaster:weaponModel(sprayer),rifle:weaponModel(rifle,'Rifle')};
   this.setWeapon('blaster');
 
+  this.bomb.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose();});
+  this.bomb.clear();
   const surfaces:T.Mesh[]=[];
   model.traverse(object=>{if(object instanceof T.Mesh)surfaces.push(object);});
   for(const surface of surfaces){
@@ -153,6 +157,13 @@ export class LiveCuttle{
    surface.add(shell);
    this.outlineShells.push(shell);
   }
+  // Keep the animated attachment point. The handheld and flying bomb use
+  // the same pyramid, at different scales.
+  this.heldBomb=new SplatBombModel();
+  this.heldBomb.group.scale.setScalar(.35);
+  this.heldBomb.group.rotation.y=.39;
+  this.heldBomb.group.position.set(0,.015,.02);
+  this.bomb.add(this.heldBomb.group);
   this.rig=new CuttleRigMotion(model,this.gun);
   if(this.squid){
    const nodes=new Set<string>();
@@ -320,6 +331,7 @@ export class LiveCuttle{
  dispose(){
   this.mixer.stopAllAction();
   this.morph.dispose();
+  this.heldBomb.dispose();
   const geometry=new Set<T.BufferGeometry>(),textures=new Set<T.Texture>();
   for(const root of [this.model,this.fluidGroup])root.traverse(object=>{
    if(object instanceof T.Mesh)geometry.add(object.geometry);

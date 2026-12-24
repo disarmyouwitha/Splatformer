@@ -11,7 +11,8 @@ import './style.css';
 import {DamageVeil} from './damage-fx';
 import {CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
-import {CuttlePixelPass} from './cuttle-pixel';
+import {CuttlePixelPass,CUTTLE_PIXEL_LAYER} from './cuttle-pixel';
+import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {createPhysicsConsole} from './physics-console';
 import {createTouchControls} from './touch-controls';
@@ -55,7 +56,7 @@ let group=new T.Group();scene.add(group);scene.add(actors.group);
 type Enemy={kind:EnemyKind;x:number;y:number;origin:number;range:number;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean};
 type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
-let bombs:(Bomb&{mesh:T.Mesh})[]=[];
+let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();scene.add(bombPreview.group);
 const bombMat=bombMaterial();const bombGeometry=new T.PlaneGeometry(.69,.63);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
@@ -137,7 +138,7 @@ function unlockBombMarker(index:number){
 }
 function clearProjectiles(){
  for(const s of shots)if(s.mesh)scene.remove(s.mesh);shots=[];
- for(const b of bombs)scene.remove(b.mesh);bombs=[];
+ for(const b of bombs)removeBomb(b);bombs=[];
 }
 function rebuild(){
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
@@ -155,11 +156,24 @@ let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
 let pixelStyle=false,liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const weaponSelect=el('gameWeapon') as HTMLSelectElement;
 function isLiveStyle(style:PlayableStyle):style is 'mtoon3d'|'pixel3d'{return style==='mtoon3d'||style==='pixel3d';}
+function setWeapon(weapon:CuttleWeapon){
+ gameWeapon=weapon;
+ weaponSelect.value=weapon;
+ actors.setWeapon(weapon);
+}
 weaponSelect.onchange=()=>{
- gameWeapon=weaponSelect.value==='rifle'?'rifle':'blaster';
- actors.setWeapon(gameWeapon);
+ setWeapon(weaponSelect.value==='rifle'?'rifle':'blaster');
  weaponSelect.blur();
 };
+function cycleWeapon(){
+ if(!liveStyle){toast('Weapon swapping is available in the live Cuttle styles.');return;}
+ const weapon=gameWeapon==='blaster'?'rifle':'blaster';
+ setWeapon(weapon);
+ toast(cuttleWeapons[weapon].name);
+}
+function syncBombLayers(){
+ for(const {model} of bombs)model?.group.traverse(node=>node.layers.set(pixelStyle?CUTTLE_PIXEL_LAYER:0));
+}
 
 let bombThrown=false;
 function setStyle(style:PlayableStyle,notice=true){
@@ -171,11 +185,13 @@ function setStyle(style:PlayableStyle,notice=true){
   liveLoad.then(()=>{
    if(gameStyle!==style)return;
    pixelStyle=style==='pixel3d';
+   syncBombLayers();
    liveStyle=true;
    actors.setStyle('mtoon',true,pixelStyle);
    actors.setWeapon(gameWeapon);
    setInkPalette(CUTTLE_INK);
    el('weaponControl').hidden=false;
+   el('weaponPadHint').hidden=false;
    if(closeView)resize();
    el('sprite-credit').textContent='Cuttle by BunnyBunnyBar / Shiki';
    toast(title);
@@ -186,8 +202,10 @@ function setStyle(style:PlayableStyle,notice=true){
   return;
  }
  pixelStyle=false;
+ syncBombLayers();
  liveStyle=false;
  el('weaponControl').hidden=true;
+ el('weaponPadHint').hidden=true;
  setInkPalette(FRIENDLY_INK);
  actors.setStyle(style);
  if(closeView)resize();
@@ -323,7 +341,14 @@ function throwBomb(){
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
- const m=new T.Mesh(bombGeometry,bombMat);m.position.set(b.x,b.y+.23,2.3);scene.add(m);bombs.push({...b,mesh:m});
+ const model=liveStyle?new SplatBombModel():undefined;
+ const mesh=model?.group??new T.Mesh(bombGeometry,bombMat);
+ if(model){
+  model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse);
+  if(pixelStyle)mesh.traverse(node=>node.layers.set(CUTTLE_PIXEL_LAYER));
+ }else mesh.position.set(b.x,b.y+.23,2.3);
+ scene.add(mesh);
+ bombs.push({...b,mesh,model});
 }
 function explode(x:number,y:number,hostile=false){
  paintBlast(bs,x,y,hostile?2.2:BLAST_RADIUS,hostile?2:1).forEach(drawInk);
@@ -344,12 +369,20 @@ function explode(x:number,y:number,hostile=false){
   const amount=blastDamage(distance,stats.hp,e.kind==='boss');if(amount)hurtEnemy(e,amount);
  }
 }
+function removeBomb(b:(typeof bombs)[number]){
+ if(b.model)b.model.dispose();
+ else scene.remove(b.mesh);
+}
 function updateBombs(dt:number){
  for(let i=bombs.length-1;i>=0;i--){
   const b=bombs[i],expired=advanceBomb(b,bs,dt);
-  b.mesh.position.set(b.x,b.y+.23,2.3);b.mesh.rotation.z=b.roll;
+  if(b.model)b.model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse);
+  else{
+   b.mesh.position.set(b.x,b.y+.23,2.3);
+   b.mesh.rotation.z=b.roll;
+  }
   const direct=directBombHit(b);
-  if(expired||direct){explode(b.x,b.y);scene.remove(b.mesh);bombs.splice(i,1);}
+  if(expired||direct){explode(b.x,b.y);removeBomb(b);bombs.splice(i,1);}
  }
 }
 function updateEnemies(dt:number){
@@ -517,6 +550,7 @@ function pollController(){
  if(document.hidden||(!document.hasFocus()&&inputMode!=='touch')){pad={...EMPTY_PAD};clearInput();return;}
  if(next.pausePressed){toggle();return;}
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
+ if(next.swapWeaponPressed)cycleWeapon();
  if(next.connected)bombInput.set('pad',next.bomb);
  if(next.checkpointPressed){respawn();toast('CHECKPOINT RELOADED');}
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');

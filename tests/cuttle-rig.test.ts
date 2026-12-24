@@ -142,5 +142,13 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  rig.showSquid(movement,null,0);
  assert.equal(rig.group.scale.y,1);
  assert.equal(rig.fluidGroup.scale.y,1);
+ const heldBomb=rig.group.getObjectByName('Held_bomb')!;
+ const pyramid=heldBomb.getObjectByName('Triangular pyramid shell');
+ assert.ok(pyramid instanceof Mesh&&Array.isArray(pyramid.material));
+ assert.ok(pyramid.material.some(material=>material.color.equals(new Color(CUTTLE_INK.top))));
+ rig.show({row:'bomb',index:1},movement);
+ assert.ok(heldBomb.visible);
+ rig.show({row:'bomb',index:4},movement);
+ assert.equal(heldBomb.visible,false);
  rig.dispose();
 });

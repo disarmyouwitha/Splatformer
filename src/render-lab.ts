@@ -1,7 +1,8 @@
 import {InklingAtlas} from './inkling-atlas';
 import {CuttleAtlas,cuttleRoll,characterNames,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
 import {defaultCuttleLook,type LiveCuttle} from './cuttle-live';
-import {CuttlePixelPass,CUTTLE_SPRITE_HEIGHT} from './cuttle-pixel';
+import {CuttlePixelPass,CUTTLE_SPRITE_HEIGHT,CUTTLE_PIXEL_LAYER} from './cuttle-pixel';
+import {SplatBombModel} from './splat-bomb-model';
 import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
@@ -17,7 +18,11 @@ const scene=new T.Scene();scene.background=new T.Color(0x51435f);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
 const guest=new InklingAtlas(),rollArt=new FriendAliasRoll(),cuttle=new CuttleAtlas();
-scene.add(guest.mesh,rollArt.mesh,cuttle.mesh);
+const bombDisplay=new SplatBombModel();
+bombDisplay.group.position.set(0,.76,1.62);
+bombDisplay.group.scale.setScalar(1.45);
+bombDisplay.group.visible=false;
+scene.add(guest.mesh,rollArt.mesh,cuttle.mesh,bombDisplay.group);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const style=$<HTMLSelectElement>('style');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
@@ -44,6 +49,7 @@ style.onchange=()=>{
  const pixel=style.value==='pixel3d';
  $('spriteHeightControl').hidden=!pixel;
  live?.setPixelated(pixel);
+ bombDisplay.group.traverse(node=>node.layers.set(pixel?CUTTLE_PIXEL_LAYER:0));
  character=model3d?'mtoon':style.value as CharacterStyle;time=0;
  modelControls.hidden=!model3d;
  const guest=character==='friendalias';
@@ -86,11 +92,12 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=model==='squid'?.64:model==='blaster'?.76:['jump','roll','drop'].includes(motion.value)?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=model==='squid'?.64:model==='bomb'?.56:model==='blaster'?.76:['jump','roll','drop'].includes(motion.value)?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  guest.mesh.visible=false;rollArt.mesh.visible=false;cuttle.mesh.visible=false;
  if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
  if(blaster)blaster.visible=false;
+ bombDisplay.group.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=isLive?live:undefined;
  const run=motion.value==='run'||motion.value==='runshoot';
@@ -108,7 +115,10 @@ function frame(now:number){
   landingDistance:drop?dropHeight:jump?lift:undefined,
   facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim')),aiming:true
  };
- if(realtime&&model==='blaster'&&blaster){
+ if(realtime&&model==='bomb'){
+  bombDisplay.group.visible=true;
+  bombDisplay.group.rotation.set(.16,time*.85+.15,.04);
+ }else if(realtime&&model==='blaster'&&blaster){
   blaster.visible=true;
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);

@@ -19,6 +19,24 @@ test('Switch 2 USB raw HID mapping uses the actual trigger, D-pad and stick indi
  assert.equal(decodePad(raw([0,0,0,0,0,0],[8])).down,true);
 });
 
+test('R3 swaps once per click on standard and raw Switch 2 controllers',()=>{
+ for(const raw of [false,true]){
+  const controller=(pressed:number[])=>{
+   const device=pad(raw?[0,0,0,0,0,0]:[0,0,0,0],pressed);
+   return raw?{...device,id:'Switch 2 Pro Controller (Vendor: 057e Product: 2069)',mapping:''}:device;
+  };
+  const r3=raw?7:11,l3=raw?15:10;
+  const tracker=new PadTracker();
+  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,false);
+  assert.equal(tracker.update(controller([])).swapWeaponPressed,false);
+  assert.equal(tracker.update(controller([l3])).swapWeapon,false);
+  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,true);
+  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,false);
+  assert.equal(tracker.update(controller([])).swapWeaponPressed,false);
+  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,true);
+ }
+});
+
 test('releasing right stick immediately centers aim in the current facing direction',()=>{
  const deflected=decodePad(pad([0,0,.7,-.8]));
  assert.ok(padAimDirection(deflected,-1)[0]>0&&padAimDirection(deflected,-1)[1]>0);
