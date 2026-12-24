@@ -675,6 +675,9 @@ async function setupController(){
  }
 }
 connectButton.onclick=setupButton.onclick=setupController;
+connectButton.disabled=setupButton.disabled=false;
+connectButton.textContent='CONNECT CONTROLLER';
+setupButton.textContent='CONNECT SWITCH 2 PRO · USB';
 const instructions=Array.from(el('overlay').querySelectorAll('.instructions span'));
 const touchInstructions=[
  'Drag the left thumb to move. Tilt down to swim through your ink.',
