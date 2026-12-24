@@ -157,17 +157,18 @@ function updateCharacter(){
  const inkForm=style.value==='inkform';
  $('labOutfitControl').hidden=!inkForm;
  const isRanna=style.value==='ranna';
- live?.setCharacter(inkForm,cuttleOutfit(outfit.value),isRanna);
- if(isRanna&&live)live.loadRanna().then(()=>{
-  if(style.value!=='ranna')return;
-  live?.setCharacter(false,'athletic',true);
+ const isInkling=style.value==='inkling';
+ live?.setCharacter(inkForm,cuttleOutfit(outfit.value),isRanna,isInkling);
+ if((isRanna||isInkling)&&live)(isInkling?live.loadInkling():live.loadRanna()).then(()=>{
+  if(style.value!==(isInkling?'inkling':'ranna'))return;
+  live?.setCharacter(false,'athletic',isRanna,isInkling);
   updateLook();
  }).catch(error=>{
   console.warn(error);
-  if(style.value==='ranna'){style.value='mtoon3d';applyStyle();$('modeHint').textContent='Ranna unavailable.';}
+  if(style.value===(isInkling?'inkling':'ranna')){style.value='mtoon3d';applyStyle();$('modeHint').textContent='Character unavailable.';}
  });
- bombDisplay.setPalette(characterInk(inkForm||isRanna));
- tankDisplay.setPalette(characterInk(inkForm||isRanna));
+ bombDisplay.setPalette(characterInk(inkForm||isRanna||isInkling));
+ tankDisplay.setPalette(characterInk(inkForm||isRanna||isInkling));
 }
 outfit.onchange=updateCharacter;
 function applyStyle(){
@@ -176,11 +177,12 @@ function applyStyle(){
  modelControls.hidden=!model3d;
  refreshPlay();
  const guest=!model3d;
+ const isInkling=style.value==='inkling';
  updateCharacter();
  $('styleTitle').textContent=cuttleStyleNames[style.value as CuttleStyle];
- $('sourceLabel').textContent=style.value==='ranna'?'RANNA / TRIPO':guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
- $('modeHint').textContent=style.value==='ranna'?'Ranna · live humanoid rig':guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
- $('guestCredit').textContent=style.value==='ranna'?'Ranna · Tripo. Animation rig adapted from Cuttle.':guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
+ $('sourceLabel').textContent=isInkling?'INKLING GIRL':style.value==='ranna'?'RANNA / TRIPO':guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
+ $('modeHint').textContent=isInkling?'Live hair and squid tentacles.':style.value==='ranna'?'Ranna · live humanoid rig':guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
+ $('guestCredit').textContent=isInkling?'Inkling Girl and squid from supplied assets.':style.value==='ranna'?'Ranna · Tripo. Animation rig adapted from Cuttle.':guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
  const bomb=motion.querySelector<HTMLOptionElement>('option[value=bomb]')!;
  bomb.disabled=bomb.hidden=guest;
  if(guest&&motion.value==='bomb')motion.value='idle';

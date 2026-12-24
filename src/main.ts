@@ -226,7 +226,7 @@ let bombThrown=false;
 function updateCharacter(){
  const inkForm=gameStyle==='inkform';
  el('gameOutfitControl').hidden=!inkForm;
- actors.setCharacter(inkForm,cuttleOutfit(outfitSelect.value),gameStyle==='ranna');
+ actors.setCharacter(inkForm,cuttleOutfit(outfitSelect.value),gameStyle==='ranna',gameStyle==='inkling');
 }
 outfitSelect.onchange=()=>{
  updateCharacter();
@@ -240,6 +240,7 @@ function setStyle(style:CuttleStyle,notice=true){
   if(notice&&!liveStyle)toast('Loading '+title+'…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
   liveLoad.then(async()=>{
+   if(style==='inkling')await actors.loadInkling();
    if(style==='ranna')await actors.loadRanna();
    if(gameStyle!==style)return;
    liveStyle=true;
@@ -247,14 +248,14 @@ function setStyle(style:CuttleStyle,notice=true){
    updateCharacter();
    actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
-   setInkPalette(characterInk(style==='inkform'||style==='ranna'));
+   setInkPalette(characterInk(style==='inkform'||style==='ranna'||style==='inkling'));
    el('lookControl').hidden=false;
    el('weaponControl').hidden=false;
    el('weaponPadHint').hidden=false;
    el('lookPadHint').hidden=false;
    if(closeView)resize();
    el('sprite-credit').hidden=false;
-   el('sprite-credit').textContent=style==='ranna'?'Ranna · Tripo':'Cuttle by BunnyBunnyBar / Shiki';
+   el('sprite-credit').textContent=style==='inkling'?'Inkling Girl · supplied rig':style==='ranna'?'Ranna · Tripo':'Cuttle by BunnyBunnyBar / Shiki';
    toast(title);
   }).catch(error=>{
    console.warn(error);

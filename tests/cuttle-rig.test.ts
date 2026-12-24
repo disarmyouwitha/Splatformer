@@ -225,3 +225,38 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.equal(heldBomb.visible,false);
  rig.dispose();
 });
+
+test('Inkling Girl follows the live poses and switches to her own articulated squid',async()=>{
+ Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
+ const read=async(path:string)=>readFile(new URL('../public/characters/'+path,import.meta.url));
+ const model=await read('cuttle/cuttle.glb');
+ const rig=await loadLiveCuttle(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength));
+ const fetchAsset=globalThis.fetch;
+ try{
+  globalThis.fetch=async path=>String(path).startsWith('/characters/')
+   ?new Response(await read(String(path).replace('/characters/','')))
+   :fetchAsset(path);
+  await rig.loadInkling();
+ }finally{globalThis.fetch=fetchAsset;}
+ rig.setCharacter(false,'athletic',false,true);
+ const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
+ const tip=rig.group.getObjectByName('Hair_4_L')!;
+ const point=()=>tip.getWorldPosition(new Vector3());
+ for(let i=0;i<50;i++)rig.show({row:'idle',index:0},input);
+ const idle=point();
+ for(let i=0;i<65;i++)rig.show({row:'walk',index:0},{...input,vx:8});
+ assert.ok(point().distanceTo(idle)>.15);
+ const run=point();
+ for(let i=0;i<38;i++)rig.show({row:'jump',index:0},{...input,grounded:false,vy:6});
+ assert.ok(point().distanceTo(run)>.05);
+ const arm=rig.fluidGroup.getObjectByName('Sqd_arm3_L')!;
+ rig.showSquid(input,null,0);
+ const rest=arm.getWorldPosition(new Vector3());
+ for(let i=0;i<24;i++)rig.showSquid({...input,grounded:false,vy:7},null,0);
+ assert.ok(arm.getWorldPosition(new Vector3()).distanceTo(rest)>.05);
+ assert.ok(rig.fluidGroup.getObjectByName('Squid__M_Body'));
+ assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig')!.visible,false);
+ rig.setCharacter(false,'athletic');
+ assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig')!.visible,true);
+ rig.dispose();
+});

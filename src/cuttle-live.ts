@@ -11,6 +11,7 @@ import {defaultCuttleLook} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
+import {InklingRig} from './inkling-rig.ts';
 import {squidJumpPose} from './squid-jump.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 
@@ -134,6 +135,8 @@ export class LiveCuttle{
  private readonly spin=new T.Quaternion();
  private readonly model:T.Group;
  private readonly originalBody:T.Object3D[]=[];
+ private inkling?:InklingRig;
+ private inklingLoad?:Promise<void>;
  private ranna?:T.SkinnedMesh;
  private rannaLoad?:Promise<void>;
  private readonly originalHair:T.Object3D[]=[];
@@ -225,7 +228,7 @@ export class LiveCuttle{
     // Keep the renderer's light uniforms bound for lit scenes. The final
     // color uses the same independent key and shadow band as the 2D bake.
     Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
-    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name==='Ranna'?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
+    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name==='Ranna'||surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
     this.materials.set(source,material);
     return material;
    };
@@ -275,6 +278,26 @@ export class LiveCuttle{
    this.outlineShells.push(shell);
   }
 
+ loadInkling(){
+  this.inklingLoad??=Promise.all(['Girl','Squid'].map(async name=>{
+   const response=await fetch('/characters/inkling/Inkling-'+name+'.glb');
+   if(!response.ok)throw new Error('Could not load Inkling '+name+' ('+response.status+').');
+   return new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+  })).then(([girl,squid])=>{
+   const rig=new InklingRig(girl.scene,squid.scene,this.model);
+   for(const root of [rig.girl,rig.squid]){
+    const meshes:T.Mesh[]=[];
+    root.traverse(obj=>{if(obj instanceof T.Mesh)meshes.push(obj);});
+    for(const mesh of meshes)this.styleSurface(mesh);
+    root.visible=false;
+   }
+   this.model.add(rig.girl);
+   this.fluidGroup.add(rig.squid);
+   this.inkling=rig;
+  }).catch(error=>{this.inklingLoad=undefined;throw error;});
+  return this.inklingLoad;
+ }
+
  loadRanna(){
   this.rannaLoad??=new GLTFLoader().loadAsync('/characters/cuttle/ranna.glb').then(({scene})=>{
    const source=scene.children[0];
@@ -291,31 +314,36 @@ export class LiveCuttle{
   }).catch(error=>{this.rannaLoad=undefined;throw error;});
   return this.rannaLoad;
  }
- setCharacter(inkForm:boolean,outfit:CuttleOutfit,isRanna=false){
+ setCharacter(inkForm:boolean,outfit:CuttleOutfit,isRanna=false,isInkling=false){
   const athletic=inkForm&&outfit==='athletic';
-  const palette=characterInk(inkForm||isRanna);
+  const palette=characterInk(inkForm||isRanna||isInkling);
   this.inkTank.setPalette(palette);
   this.heldBomb.setPalette(palette);
   this.morph.setPalette(palette);
-  this.accent.value.copy(inkForm||isRanna?orangeAccent:pinkAccent);
+  this.accent.value.copy(inkForm||isRanna||isInkling?orangeAccent:pinkAccent);
   for(const [source,material] of this.materials){
    if(source.name==='Squid orange')material.color.set(palette.top);
    else if(source.name==='Squid dark ink')material.color.set(palette.dark);
    else if(source instanceof T.MeshStandardMaterial){
     const alternate=inkFormWeaponColors[source.name];
-    if(alternate)material.color.copy(inkForm||isRanna?alternate:source.color);
+    if(alternate)material.color.copy(inkForm||isRanna||isInkling?alternate:source.color);
    }
   }
   // Match Ink Form's standing height and align Ranna's boot soles with the deck.
   this.model.scale.setScalar(modelScale*(isRanna?.81:1));
   this.model.position.y=isRanna?-.011:0;
   if(this.ranna)this.ranna.visible=isRanna;
-  for(const part of this.originalBody)part.visible=!isRanna;
-  this.inkTank.group.visible=!isRanna;
-  if(this.hat)this.hat.visible=!inkForm&&!isRanna;
-  for(const part of this.originalHair)part.visible=!inkForm&&!isRanna;
+  if(this.inkling){
+   this.inkling.girl.visible=isInkling;
+   this.inkling.squid.visible=isInkling;
+  }
+  if(this.squid)this.squid.visible=!isInkling;
+  for(const part of this.originalBody)part.visible=!isRanna&&!isInkling;
+  this.inkTank.group.visible=!isRanna&&!isInkling;
+  if(this.hat)this.hat.visible=!inkForm&&!isRanna&&!isInkling;
+  for(const part of this.originalHair)part.visible=!inkForm&&!isRanna&&!isInkling;
   for(const part of this.inkHair)part.visible=inkForm;
-  for(const part of this.originalClothes)part.visible=!athletic&&!isRanna;
+  for(const part of this.originalClothes)part.visible=!athletic&&!isRanna&&!isInkling;
   for(const part of this.inkClothes)part.visible=athletic;
  }
  setLook(look:CuttleLook,wireframe=false){
@@ -324,7 +352,7 @@ export class LiveCuttle{
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);
   for(const material of this.materials.values())material.wireframe=wireframe;
   for(const [surface,material] of this.outlines){
-   material.outlineWidthFactor=look.outline*(surface.name==='Ranna'?.18:1);
+   material.outlineWidthFactor=look.outline*(surface.name==='Ranna'||surface.name.includes('__M_')?.18:1);
   }
   const showOutline=!wireframe&&look.outline>0;
   for(const shell of this.outlineShells)shell.visible=showOutline;
@@ -430,40 +458,47 @@ export class LiveCuttle{
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
    this.rig.grip(this.gun,this.weapons[this.weapon].grips,this.ranna?.visible||aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
+  if(this.inkling?.girl.visible)this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined);
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
  }
  showSquid(input:RigMotionInput,progress:number|null,heading:number,launch=false){
   this.fluidGroup.scale.setScalar(this.presentationScale);
-  if(!this.squid)return false;
+  const inkling=this.inkling?.girl.visible?this.inkling:undefined;
+  const squid=inkling?.squid??this.squid;
+  if(!squid)return false;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
   if(progress===null){
    const {pitch,tail,settle}=squidJumpPose(input);
    const blend=1-Math.exp(-input.dt*(input.grounded?28:19));
    this.swimPitch=T.MathUtils.lerp(this.swimPitch,pitch,blend);
    this.tailBend=T.MathUtils.lerp(this.tailBend,tail,blend);
-   this.squid.position.set(0,.26+.13*Math.abs(this.swimPitch)+.012*Math.sin(this.swimPhase)*settle,0);
+   squid.position.set(0,.26+.13*Math.abs(this.swimPitch)+.012*Math.sin(this.swimPhase)*settle,0);
    // Point the mantle toward the side of the screen with the eyes toward the camera.
-   this.squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
-   this.squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,this.swimPitch-.09*settle));
+   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
+   squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,this.swimPitch-.09*settle));
   }else{
    this.swimPitch=this.tailBend=0;
    const spin=Math.min(1,progress/.8)*Math.PI*2;
-   this.squid.position.set(0,.44,0);
-   this.squid.quaternion.setFromAxisAngle(screenNormal,heading-Math.PI/2);
-   this.squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,spin-.45));
+   squid.position.set(0,.44,0);
+   squid.quaternion.setFromAxisAngle(screenNormal,heading-Math.PI/2);
+   squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,spin-.45));
   }
   if(launch){
-   this.squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,Math.sin(this.swimPhase)*.35));
-   this.squid.scale.set(1.36,1.97,1.36);
+   squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,Math.sin(this.swimPhase)*.35));
+   squid.scale.set(1.36,1.97,1.36);
   }else if(progress===null){
    // Stretch down the mantle and compress the cross-section as it slips back into ink.
    const flat=1-Math.min(1,Math.abs(this.swimPitch)*2+Math.abs(this.tailBend));
-   this.squid.scale.set(1.36-.29*flat,1.87,1.45-.36*flat);
-  }else this.squid.scale.setScalar(1.61);
+   squid.scale.set(1.36-.29*flat,1.87,1.45-.36*flat);
+  }else squid.scale.setScalar(1.61);
+  if(inkling){
+   squid.scale.multiplyScalar(.52);
+   squid.position.y-=.055;
+  }
   const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;
-  for(const part of this.squidBones){
+  for(const part of inkling?.tentacles??this.squidBones){
    part.bone.quaternion.copy(part.rest).multiply(this.spin.setFromAxisAngle(squidWave,
     Math.sin(this.swimPhase-part.depth*.85+part.side*.75)*amplitude));
    if(progress===null&&Math.abs(this.tailBend)>.001){
