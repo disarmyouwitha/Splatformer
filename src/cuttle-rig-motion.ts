@@ -1,10 +1,14 @@
 import * as T from 'three';
+import type {CuttleFrame} from './cuttle-atlas.ts';
 import {runFoot,runPelvis,solveKnee,solveLimb} from './cuttle-gait.ts';
 
-export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number};
+export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;landingDistance?:number};
 type Leg={upper:T.Bone;shin:T.Bone;foot:T.Bone;ankleRest:T.Vector3;footRest:T.Quaternion};
 type Arm={upper:T.Bone;lower:T.Bone;hand:T.Bone;finger:T.Bone;pole:T.Vector3};
-type Secondary={bone:T.Bone;kind:'hair'|'bow'|'skirt';depth:number;side:number;panel:number;angle:number;velocity:number};
+type PoseTransform={position:T.Vector3;rotation:T.Quaternion};
+type PoseJoint={node:T.Object3D;sample:PoseTransform;previous:PoseTransform;from:PoseTransform};
+const transform=():PoseTransform=>({position:new T.Vector3(),rotation:new T.Quaternion()});
+type Secondary={bone:T.Bone;kind:'lobe'|'hair'|'bow'|'skirt';depth:number;side:number;panel:number;angle:number;velocity:number};
 const {clamp,lerp}=T.MathUtils;
 const xAxis=new T.Vector3(1,0,0),zAxis=new T.Vector3(0,0,1);
 const world=new T.Vector3(),inverse=new T.Matrix4(),relative=new T.Matrix4();
@@ -36,14 +40,13 @@ export class CuttleRigMotion{
  private readonly chest:T.Bone;
  private readonly head:T.Bone;
  private readonly cloth:Secondary[]=[];
- private readonly animatedJoints:{bone:T.Bone;rotation:T.Quaternion}[];
- private hipPosition=new T.Vector3();
+ private readonly animatedJoints:PoseJoint[];
  private previousVx=0;
  private previousVy=0;
  private runningWeight=0;
  private phase=0;
  private age=0;
- constructor(model:T.Group){
+ constructor(model:T.Group,gun:T.Object3D){
   this.rig=model.getObjectByName('Armature')!;
   this.hips=model.getObjectByName('Hips') as T.Bone;
   if(!this.rig||!this.hips)throw new Error('The Cuttle model is missing the humanoid rig.');
@@ -70,7 +73,7 @@ export class CuttleRigMotion{
    if(!(object instanceof T.Bone))return;
    const match=/^(tentacle|Hairback|Hairside|ribbonhip|skirt(?:back|side|front))([LR]?)(\d*)$/.exec(object.name);
    if(!match)return;
-   const kind=match[1].startsWith('skirt')?'skirt':match[1]==='ribbonhip'?'bow':'hair';
+   const kind=match[1].startsWith('skirt')?'skirt':match[1]==='ribbonhip'?'bow':match[1]==='tentacle'?'lobe':'hair';
    const parent=object.parent&&accessoryBones.get(object.parent);
    const depth=parent?.kind===kind?parent.depth+1:0;
    const panel=match[1]==='skirtfront'?1:match[1]==='skirtback'?-1:0;
@@ -80,11 +83,11 @@ export class CuttleRigMotion{
    accessoryBones.set(object,part);
   });
   this.animatedJoints=[
-   this.chest,this.head,
+   this.rig,this.hips,model.getObjectByName('Spine')!,this.chest,this.head,gun,
    ...this.legs.flatMap(({upper,shin,foot})=>[upper,shin,foot]),
    ...this.arms.flatMap(({upper,lower,hand})=>[upper,lower,hand]),
    ...this.cloth.map(({bone})=>bone)
-  ].map(bone=>({bone,rotation:bone.quaternion.clone()}));
+  ].map(node=>({node,sample:transform(),previous:transform(),from:transform()}));
  }
  advance(input:RigMotionInput,running:boolean){
   const dt=clamp(input.dt,0,.06),speed=Math.abs(input.vx);
@@ -96,18 +99,36 @@ export class CuttleRigMotion{
  restorePose(){
   // AnimationMixer skips identical samples. Put back the sampled pose before
   // applying any new procedural offsets so those offsets never accumulate.
-  this.hips.position.copy(this.hipPosition);
-  for(const {bone,rotation} of this.animatedJoints)bone.quaternion.copy(rotation);
+  for(const {node,sample} of this.animatedJoints){
+   node.position.copy(sample.position);
+   node.quaternion.copy(sample.rotation);
+  }
  }
  capturePose(){
-  this.hipPosition.copy(this.hips.position);
-  for(const {bone,rotation} of this.animatedJoints)rotation.copy(bone.quaternion);
+  for(const {node,sample} of this.animatedJoints){
+   sample.position.copy(node.position);
+   sample.rotation.copy(node.quaternion);
+  }
  }
- apply(input:RigMotionInput,idle=false){
+ blendPose(weight:number,begin:boolean){
+  for(const {node,sample,previous,from} of this.animatedJoints){
+   if(begin){
+    from.position.copy(previous.position);
+    from.rotation.copy(previous.rotation);
+   }
+   if(weight<1){
+    node.position.lerpVectors(from.position,sample.position,weight);
+    node.quaternion.slerpQuaternions(from.rotation,sample.rotation,weight);
+   }
+   previous.position.copy(node.position);
+   previous.rotation.copy(node.quaternion);
+  }
+ }
+ apply(input:RigMotionInput,row:CuttleFrame['row']){
   const dt=clamp(input.dt,0,.06);
   const speed=Math.abs(input.vx);
-  if(input.grounded&&this.runningWeight>.015)this.legPose(speed);
-  if(idle&&input.grounded){
+  if(input.grounded&&row!=='land'&&this.runningWeight>.015)this.legPose(speed);
+  if(row==='idle'&&input.grounded){
    this.chest.rotateZ(Math.sin(this.age*2.4)*.036);
    this.chest.rotateX(Math.sin(this.age*3.8)*.027);
    this.head.rotateY(Math.sin(this.age*2.4-.65)*.08);
@@ -125,11 +146,13 @@ export class CuttleRigMotion{
   const wind=clamp(velocity/10,-1,1);
   for(const part of this.cloth){
    const {bone,kind,depth,side,panel}=part;
-   const airflow=kind==='skirt'?.44:kind==='bow'?.51:.56;
+   const lobe=kind==='lobe';
+   const airflow=lobe?[1.16,.79,.49,.24][Math.min(3,depth)]:kind==='skirt'?.44:kind==='bow'?.51:.56;
    const travel=kind==='skirt'?.05:.12;
-   const target=(fall*airflow+wind*travel-upwardAcceleration*.0013+forwardAcceleration*.0009)/(1+depth*1.8)
-    +Math.sin(this.age*(kind==='skirt'?6.1:5.3)+side*.82-depth*.72)*(.033+Math.abs(fall)*.042);
-   const limit=(kind==='hair'?.47:kind==='bow'?.40:.33)/(1+depth*1.8);
+   const target=fall*(lobe?airflow:airflow/(1+depth*1.8))
+    +(wind*travel-upwardAcceleration*.0013+forwardAcceleration*.0009)/(1+depth*1.8)
+    +Math.sin(this.age*(lobe?8.2:kind==='skirt'?6.1:5.3)+side*1.28-depth*.86)*(.033+Math.abs(fall)*(lobe?.091:.042));
+   const limit=lobe?[1.23,.84,.54,.28][Math.min(3,depth)]:(kind==='hair'?.47:kind==='bow'?.40:.33)/(1+depth*1.8);
    const stiffness=kind==='skirt'?144:105,damping=kind==='skirt'?22:18;
    const steps=Math.max(1,Math.ceil(dt*120)),step=dt/steps;
    for(let i=0;i<steps;i++){
@@ -141,7 +164,7 @@ export class CuttleRigMotion{
    const isSkirt=kind==='skirt';
    const lift=isSkirt&&panel?-panel*part.angle:part.angle;
    let angle=lift;
-   let flare=Math.max(0,fall)*side*(isSkirt?.085:.040)/(1+depth*2);
+   let flare=side*(lobe?Math.max(0,part.angle)*.35:Math.max(0,fall)*(isSkirt?.085:.040)/(1+depth*2));
    const parent=parentInRig(this.rig,bone).invert();
    if(isSkirt&&depth===0){
     const thigh=side?thighAngle[side===1?0:1]:panel*Math.max(...thighAngle.map(value=>panel*value));

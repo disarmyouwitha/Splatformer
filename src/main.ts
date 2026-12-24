@@ -1,4 +1,4 @@
-import {ChamberBackdrop,chamberPanel,paintedFace,inkEffect,droneArt} from './chamber-art';
+import {ChamberBackdrop,chamberPanel,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
 import {InkStream} from './ink-stream';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type InkFlight} from './ink-flight';
@@ -6,10 +6,10 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
 import {characterStyles,characterNames} from './cuttle-atlas';
-import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
+import {player,step,paint,hitBlock,CELL,HALF,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
-import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette';
+import {CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {createPhysicsConsole} from './physics-console';
 import {createTouchControls} from './touch-controls';
@@ -39,6 +39,7 @@ function batch(g:T.Group){
  for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
 }
 const teal=basic(0x17d8b9),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
+let friendlyPalette:InkPalette=FRIENDLY_INK;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const inkMats=[null,friendlyInkMat,hostileInkMat];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
@@ -97,7 +98,7 @@ function drawInk(b:Block){const g=paintGroups.get(b)!;for(const obj of g.childre
  if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,2.9));}
  else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,2.9));}
  i=j;}}batch(g);
- const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
+ const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 function makeBlock(b:Block){
  const ix=bs.indexOf(b);group.add(cube(steel,b.x+b.w/2,b.y+b.h/2,0,b.w,b.h,2.9));
@@ -152,6 +153,7 @@ let bombThrown=false;
 function setStyle(style:PlayableStyle,notice=true){
  gameStyle=style;styleSelect.value=style;
  const model3d=style==='mtoon3d';
+ setInkPalette(model3d?CUTTLE_INK:FRIENDLY_INK);
  actors.setStyle(model3d?'mtoon':style,model3d);
  el('sprite-credit').hidden=false;
  el('sprite-credit').textContent=style==='friendalias'?'Inkling sprite sheet by FriendAlias · used with artist permission':'Cuttle by BunnyBunnyBar / Shiki';
@@ -170,7 +172,6 @@ styleSelect.addEventListener('change',()=>{
  setStyle(styleSelect.value as PlayableStyle);
  styleSelect.blur();
 });
-setStyle('friendalias',false);
 
 function respawn(){
  const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
@@ -248,7 +249,7 @@ function shedInk(s:Shot,nx:number,ny:number){
  }
  s.distance=end;
 }
-function burst(x:number,y:number,enemy=false){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz);m.position.set(x,y,2.3);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
+function burst(x:number,y:number,enemy=false){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,friendlyPalette);m.position.set(x,y,2.3);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
 function damage(){if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return;}if(invuln>0)return;p.health=Math.max(0,p.health-25);damageVeil.hit();invuln=.85;burst(p.x,p.y+.5,true);if(p.health<=0)p.dead=true;}
 function enemyFlash(x:number,y:number,size=.65){
  const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
@@ -298,10 +299,10 @@ function throwBomb(){
 }
 function explode(x:number,y:number,hostile=false){
  paintBlast(bs,x,y,hostile?2.2:BLAST_RADIUS,hostile?2:1).forEach(drawInk);
- const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6);
+ const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
  flash.position.set(x,y+.35,2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
  for(let i=0;i<9;i++){
-  const angle=i*Math.PI/4,drop=inkEffect(hostile,'drop',.38+rand(i)*.45,.26+rand(i+7)*.24);
+  const angle=i*Math.PI/4,drop=inkEffect(hostile,'drop',.38+rand(i)*.45,.26+rand(i+7)*.24,friendlyPalette);
   drop.position.set(x,y+.3,2.4);drop.rotation.z=angle;scene.add(drop);
   particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
  }
@@ -529,6 +530,26 @@ const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.
 const surgeRing=new T.Mesh(new T.RingGeometry(.32,.40,32),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));scene.add(surgeRing);
 const rollShield=new T.Mesh(new T.RingGeometry(.44,.49,40),new T.MeshBasicMaterial({color:0xffe4a3,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
 scene.add(rollShield);
+function setInkPalette(palette:InkPalette){
+ if(friendlyPalette===palette)return;
+ friendlyPalette=palette;
+ el('ink').style.backgroundColor=palette.top;
+ friendlyInkMat.color.set(palette.top);
+ inkStream.setPalette(palette);
+ retMat.color.set(palette.light);
+ wakeMats[0].color.set(palette.dark);
+ wakeMats[1].color.set(palette.light);
+ surgeRing.material.color.set(palette.light);
+ const streakMap=inkEffectMap(palette,'speed');
+ for(const streak of streaks)(streak.material as T.MeshBasicMaterial).map=streakMap;
+ for(const [block,group] of paintGroups){
+  if(!Object.values(block.ink).some(face=>face.includes(1)))continue;
+  const front=group.children.find(child=>child.userData.inkFront) as T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;
+  front.material.map?.dispose();
+  front.material.dispose();
+  front.material=paintedFace(block,CELL,palette);
+ }
+}
 function kineticFX(dt:number,now:number){
  const velocity=Math.hypot(p.vx,p.vy);surgeFlash=Math.max(0,surgeFlash-dt*2.5);
  speedFX.visible=active&&(velocity>7||p.charge>.15||surgeFlash>0);
@@ -554,15 +575,27 @@ function kineticFX(dt:number,now:number){
  rollShield.visible=p.rollArmor>0||p.surgeArmor>0;
  rollShield.position.set(p.x,p.y+.34,2.4);
  const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
- (rollShield.material as T.MeshBasicMaterial).color.set(p.surgeArmor>0?FRIENDLY_INK.light:0xffe4a3);
+ (rollShield.material as T.MeshBasicMaterial).color.set(p.surgeArmor>0||friendlyPalette===CUTTLE_INK?friendlyPalette.light:0xffe4a3);
  rollShield.scale.setScalar(1+(1-protection)*.35);
  (rollShield.material as T.MeshBasicMaterial).opacity=.25+.7*protection;
+}
+function distanceToLanding(){
+ if(gameStyle!=='mtoon3d'||p.fluid||p.ground||p.vy>=0)return undefined;
+ // Look down the short portion of the path the character can cover before bracing.
+ const lead=p.x+p.vx*.09;
+ let nearest=Infinity;
+ for(const block of bs){
+  const distance=p.y-(block.y+block.h);
+  if(distance<0||lead+HALF<=block.x+.015||lead-HALF>=block.x+block.w-.015)continue;
+  nearest=Math.min(nearest,distance);
+ }
+ return nearest;
 }
 let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(active){acc+=dt;while(acc>=1/120){sim(1/120);acc-=1/120;}}else acc=0;
  const cx=p.x+p.facing*Math.min(3.1,viewW*.15),cy=p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!p.fluid;
- const combat=combatPose(p.facing,aim.x,aim.y,(firing()||bombInput.held)&&!p.fluid);actors.group.position.set(p.x,p.y,.35);actors.group.visible=invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,aimX:aim.x,aimY:aim.y,shooting:firing(),bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(p.rollTime>0){
+ const combat=combatPose(p.facing,aim.x,aim.y,(firing()||bombInput.held)&&!p.fluid);actors.group.position.set(p.x,p.y,.35);actors.group.visible=invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,aimX:aim.x,aimY:aim.y,landingDistance:distanceToLanding(),shooting:firing(),bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -575,9 +608,10 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
   reticle.position.set(target.x,target.y,3);
  }
- if(active&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit);else bombPreview.hide();
+ if(active&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&cooldown>.035?{...origin,dx:direction.x,dy:direction.y,amount:(cooldown-.035)/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
+setStyle('friendalias',false);
 requestAnimationFrame(frame);

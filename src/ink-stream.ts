@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {InkFlight} from './ink-flight';
-import {FRIENDLY_INK,glslInkColor} from './ink-palette';
+import {FRIENDLY_INK,type InkPalette} from './ink-palette';
 
 // The paint simulation supplies one position and velocity per shot. Render the
 // moving ink as a narrow, tapered liquid jet with a short-lived muzzle splash.
@@ -20,6 +20,9 @@ const fragmentShader=`
  uniform int count;
  uniform vec4 muzzle;
  uniform float muzzleAmount;
+ uniform vec3 inkEdge;
+ uniform vec3 inkBody;
+ uniform vec3 inkLight;
  varying vec2 world;
 
  float merge(float a,float b,float k){
@@ -68,26 +71,35 @@ const fragmentShader=`
   float alpha=1.-smoothstep(0.,aa,d);
   if(alpha<.01)discard;
   float inner=1.-smoothstep(-.032,-.006,d);
-  vec3 edge=vec3(${glslInkColor(FRIENDLY_INK.body)});
-  vec3 body=vec3(${glslInkColor(FRIENDLY_INK.top)});
-  vec3 color=mix(edge,body,inner);
-  color=mix(color,vec3(${glslInkColor(FRIENDLY_INK.light)}),shine*.6);
+  vec3 color=mix(inkEdge,inkBody,inner);
+  color=mix(color,inkLight,shine*.6);
   gl_FragColor=vec4(color,alpha);
  }
 `;
 
 export class InkStream{
  readonly mesh:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>;
+ private edge=new T.Color();
+ private body=new T.Color();
+ private light=new T.Color();
  private shots=Array.from({length:MAX_SHOTS},()=>new T.Vector4());
  constructor(){
   this.mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
    vertexShader,fragmentShader,
-   uniforms:{shots:{value:this.shots},count:{value:0},muzzle:{value:new T.Vector4()},muzzleAmount:{value:0}},
+   uniforms:{shots:{value:this.shots},count:{value:0},muzzle:{value:new T.Vector4()},muzzleAmount:{value:0},
+    inkEdge:{value:this.edge},inkBody:{value:this.body},inkLight:{value:this.light}},
    transparent:true,depthWrite:false,toneMapped:false
   }));
   this.mesh.visible=false;
   this.mesh.frustumCulled=false;
   this.mesh.renderOrder=2;
+  this.setPalette(FRIENDLY_INK);
+ }
+ setPalette(palette:InkPalette){
+  // The shader writes these colors directly as display RGB.
+  this.edge.set(palette.body).convertLinearToSRGB();
+  this.body.set(palette.top).convertLinearToSRGB();
+  this.light.set(palette.light).convertLinearToSRGB();
  }
  update(shots:readonly InkFlight[],cx:number,cy:number,viewWidth:number,viewHeight:number,muzzle:MuzzleSplash|null){
   let count=0,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;

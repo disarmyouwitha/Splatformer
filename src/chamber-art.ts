@@ -1,4 +1,4 @@
-import {inkPalette,HOSTILE_INK} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import * as T from 'three';
 import {texture,basic} from './art';
 import type {Block,Face} from './physics';
@@ -65,12 +65,12 @@ export function chamberPanel(index:number,w:number,h:number){
 }
 
 /** Only physical paint runs are illustrated. No cosmetic decals can falsely imply climbable ink. */
-export function paintedFace(b:Block,cell:number){
+export function paintedFace(b:Block,cell:number,friendly:InkPalette){
  const W=Math.max(64,Math.min(2048,Math.ceil(b.w*104))),H=Math.max(64,Math.min(2048,Math.ceil(b.h*104)));
  const [c,g]=canv(W,H),sx=W/b.w,sy=H/b.h;
  const faces:Face[]=['top','bottom','left','right'];
  for(const f of faces){const a=b.ink[f];let i=0;while(i<a.length){const owner=a[i];if(!owner){i++;continue;}let j=i+1;while(j<a.length&&a[j]===owner)j++;
-   const color=inkPalette[owner]!;const horizontal=f==='top'||f==='bottom';const len=Math.min(j*cell,horizontal?b.w:b.h)-i*cell;
+   const color=owner===1?friendly:HOSTILE_INK;const horizontal=f==='top'||f==='bottom';const len=Math.min(j*cell,horizontal?b.w:b.h)-i*cell;
    g.save();
    if(f==='top'){g.translate(i*cell*sx,0);g.scale(sx,sy);}
    if(f==='bottom'){g.translate(i*cell*sx,H);g.scale(sx,-sy);}
@@ -85,15 +85,25 @@ export function paintedFace(b:Block,cell:number){
  }}
  return new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,toneMapped:false});
 }
-function effectTexture(enemy:boolean,kind:'drop'|'hit'|'speed'){
- const [c,g]=canv(128,128),p=inkPalette[enemy?2:1]!;
+type InkEffectKind='drop'|'hit'|'speed';
+function effectTexture(p:InkPalette,kind:InkEffectKind){
+ const [c,g]=canv(128,128);
  if(kind==='drop'){g.fillStyle=p.dark;g.beginPath();g.moveTo(8,64);g.bezierCurveTo(28,20,105,18,115,64);g.bezierCurveTo(102,112,28,106,8,64);g.fill();g.fillStyle=p.top;g.beginPath();g.ellipse(77,60,34,27,0,0,Math.PI*2);g.fill();g.fillStyle=p.light;g.beginPath();g.ellipse(87,47,12,6,-.35,0,Math.PI*2);g.fill();}
  else if(kind==='hit'){g.fillStyle=p.dark;g.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2===0?54:21;g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);}g.closePath();g.fill();g.fillStyle=p.top;g.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2===0?45:16;g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);}g.closePath();g.fill();g.fillStyle=p.light;g.beginPath();g.arc(64,64,12,0,Math.PI*2);g.fill();}
  else{g.fillStyle=p.light;g.beginPath();g.moveTo(2,64);g.lineTo(117,48);g.lineTo(126,64);g.lineTo(117,80);g.closePath();g.fill();}
  return texture(c);
 }
-const effects=[false,true].map(enemy=>({drop:effectTexture(enemy,'drop'),hit:effectTexture(enemy,'hit'),speed:effectTexture(enemy,'speed')}));
-export function inkEffect(enemy:boolean,kind:'drop'|'hit'|'speed',w:number,h:number=w){const m=new T.MeshBasicMaterial({map:effects[enemy?1:0][kind],transparent:true,depthWrite:false,toneMapped:false});return plane(w,h,m);}
+const effects=new Map<InkPalette,Partial<Record<InkEffectKind,T.Texture>>>();
+export function inkEffectMap(palette:InkPalette,kind:InkEffectKind){
+ let maps=effects.get(palette);
+ if(!maps){maps={};effects.set(palette,maps);}
+ return maps[kind]??=effectTexture(palette,kind);
+}
+export function inkEffect(enemy:boolean,kind:InkEffectKind,w:number,h:number=w,friendly:InkPalette=FRIENDLY_INK){
+ const map=inkEffectMap(enemy?HOSTILE_INK:friendly,kind);
+ const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+ return plane(w,h,material);
+}
 export function droneArt(){const [c,g]=canv(160,128);
  g.lineWidth=6;g.strokeStyle='#182938';g.fillStyle='#574467';g.beginPath();g.ellipse(83,62,49,43,0,0,Math.PI*2);g.fill();g.stroke();
  g.fillStyle='#a576a2';g.beginPath();g.ellipse(83,42,40,20,0,0,Math.PI*2);g.fill();

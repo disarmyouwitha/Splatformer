@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {Vector3} from 'three';
+import {Color,Mesh,Vector3} from 'three';
+import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
+import {CUTTLE_INK} from '../src/ink-palette.ts';
 import {loadLiveCuttle} from '../src/cuttle-live.ts';
 import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
 
@@ -36,13 +38,27 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.ok(min>8&&min<65&&max>85&&max-min>35);
  const falling={...movement,vx:0,vy:-10,grounded:false};
  rig.show({row:'fall',index:0},{...falling,vy:0,dt:0});
- const tips=['tentacleL003','ribbonhipL003','skirtfrontL001'];
+ const tips=['tentacleL003','tentacleR003','ribbonhipL003','skirtbackL001'];
  const before=tips.map(name=>joint(name).y);
  for(let i=0;i<30;i++)rig.show({row:'fall',index:0},falling);
- tips.forEach((name,index)=>assert.ok(joint(name).y>before[index]+.016,name+' lifts in a fall'));
+ tips.forEach((name,index)=>assert.ok(joint(name).y>before[index]+(index<2?.22:.016),name+' lifts in a fall'));
  const settled=tips.map(name=>joint(name));
  for(let i=0;i<120;i++)rig.show({row:'fall',index:0},falling);
- tips.forEach((name,index)=>assert.ok(joint(name).distanceTo(settled[index])<.08,name+' stays bounded'));
+ tips.forEach((name,index)=>assert.ok(joint(name).distanceTo(settled[index])<.17,name+' stays bounded'));
+
+ const fallingFoot=joint('footL').y;
+ for(let i=0;i<30;i++)rig.show({row:'fall',index:0},{...falling,landingDistance:.02});
+ assert.ok(joint('footL').y<fallingFoot-.08,'reaches for the floor before impact');
+ const bracedHip=joint('Hips').y;
+ const contact={...falling,vy:0,grounded:true};
+ rig.show({row:'land',index:0},contact);
+ assert.ok(Math.abs(joint('Hips').y-bracedHip)<.045,'blends into the landing');
+ for(let i=0;i<6;i++)rig.show({row:'land',index:0},contact);
+ assert.ok(joint('Hips').y<bracedHip-.057,'compresses on impact');
+ const plantedFoot=joint('footL').y;
+ for(let i=0;i<24;i++)rig.show({row:'land',index:2},contact);
+ assert.ok(joint('Hips').y>bracedHip+.05,'rises out of the landing');
+ assert.ok(Math.abs(joint('footL').y-plantedFoot)<.02,'keeps the foot planted');
 
  const shoot={...movement,vx:0,aimX:1};
  const heldPose={row:'shoot',index:2} as const;
@@ -59,6 +75,9 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
 
  assert.equal(rig.showSquid(movement,null,0),true);
  assert.ok(rig.fluidGroup.getObjectByName('Roll_Squid_Rig'));
+ const mantle=rig.fluidGroup.getObjectByName('Pointed_roll_mantle');
+ assert.ok(mantle instanceof Mesh&&mantle.material instanceof MToonMaterial);
+ assert.ok(mantle.material.color.equals(new Color(CUTTLE_INK.top)));
  for(const side of ['L','R']){
   const root=rig.fluidGroup.getObjectByName('rollarm_'+side+'0')!;
   const tip=rig.fluidGroup.getObjectByName('rollarm_'+side+'3')!;

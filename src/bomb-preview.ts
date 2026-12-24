@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS,traceBomb,type Bomb} from './bomb.ts';
 import type {Block} from './physics.ts';
-import {FRIENDLY_INK} from './ink-palette.ts';
+import {FRIENDLY_INK,type InkPalette} from './ink-palette.ts';
 
 export class BombPreview {
  readonly group=new T.Group();
@@ -29,7 +29,7 @@ export class BombPreview {
   this.cancel();
   return launch?{...launch}:null;
  }
- show(initial:Bomb,blocks:Block[],canThrow:boolean,directHit:(bomb:Bomb)=>boolean){
+ show(initial:Bomb,blocks:Block[],canThrow:boolean,directHit:(bomb:Bomb)=>boolean,palette:InkPalette=FRIENDLY_INK){
   this.displayedLaunch={...initial};
   const {points,end}=traceBomb(this.displayedLaunch,blocks,directHit);
   let distance=0;
@@ -41,8 +41,8 @@ export class BombPreview {
   this.pathGeometry.setDrawRange(0,points.length);
   this.endRing.position.set(end.x,end.y+.23,3.35);
   this.blastRing.position.set(end.x,end.y,3.28);
-  const color=canThrow?FRIENDLY_INK.light:'#ff7287';
-  this.pathMaterial.color.set(color);this.endMaterial.color.set(color);this.blastMaterial.color.set(canThrow?FRIENDLY_INK.top:color);
+  const color=canThrow?palette.light:'#ff7287';
+  this.pathMaterial.color.set(color);this.endMaterial.color.set(color);this.blastMaterial.color.set(canThrow?palette.top:color);
   this.group.visible=true;
  }
 }

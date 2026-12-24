@@ -73,7 +73,7 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=model==='squid'?.64:model==='blaster'?.76:motion.value==='jump'||motion.value==='roll'?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=model==='squid'?.64:model==='blaster'?.76:['jump','roll','drop'].includes(motion.value)?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  guest.mesh.visible=false;rollArt.mesh.visible=false;cuttle.mesh.visible=false;
  if(live){live.group.visible=false;live.fluidGroup.visible=false;}
@@ -81,10 +81,18 @@ function frame(now:number){
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=style.value==='mtoon3d'?live:undefined;
  const run=motion.value==='run'||motion.value==='runshoot';
- const jump=motion.value==='jump',fall=motion.value==='fall';
+ const jump=motion.value==='jump',fall=motion.value==='fall',drop=motion.value==='drop';
  const jumpPhase=(time*10%11)/11;
- const lift=jump?Math.sin(jumpPhase*Math.PI)*.53:0;
- const input={dt,vx:run?7.4:0,vy:fall?-9:jump?Math.cos(jumpPhase*Math.PI)*8:0,grounded:!fall&&(!jump||jumpPhase>.83),facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim'))};
+ const dropTime=time%1.35,contactTime=.49,hasLanded=dropTime>=contactTime;
+ const dropHeight=hasLanded?0:.92*(1-(dropTime/contactTime)**2);
+ const lift=drop?dropHeight:jump?Math.sin(jumpPhase*Math.PI)*.53:0;
+ const input={
+  dt,vx:run?7.4:0,
+  vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump?Math.cos(jumpPhase*Math.PI)*8:0,
+  grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=8/11),
+  landingDistance:drop?dropHeight:jump?lift:undefined,
+  facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim'))
+ };
  if(realtime&&model==='blaster'&&blaster){
   blaster.visible=true;
  }else if(realtime&&model==='squid'){
@@ -104,7 +112,11 @@ function frame(now:number){
    cuttle.mesh.position.y+=Math.sin(phase*Math.PI)*.85;
   }
  }else{
-  const source=inklingLabFrame(motion.value,t,0);
+  const source=drop
+   ? hasLanded
+    ? dropTime<contactTime+.24?{row:'land' as const,index:Math.min(2,Math.floor((dropTime-contactTime)*13))}:inklingLabFrame('idle',t,0)
+    : inklingLabFrame('fall',t,0)
+   : inklingLabFrame(motion.value,t,0);
   const frame:CuttleFrame=motion.value==='bomb'?{row:'bomb',index:Math.floor(t*9)%6}:source;
   if(realtime&&motion.value==='squid'&&source.index>=2&&realtime.showSquid({...input,vx:5},null,0)){
    realtime.fluidGroup.position.set(0,0,1.62);

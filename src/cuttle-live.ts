@@ -1,8 +1,12 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
+import {CUTTLE_INK} from './ink-palette.ts';
 import type {CuttleFrame} from './cuttle-atlas.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
+
+type PoseRow=CuttleFrame['row'];
+const isAirbornePose=(row:PoseRow|undefined)=>row==='jump'||row==='fall'||row==='land';
 
 const ranges={idle:[0,10],walk:[10,8],shoot:[18,5],walkshoot:[23,8],jump:[31,6],fall:[37,2],land:[39,3],squid:[42,2],bomb:[44,6]} as const;
 
@@ -37,11 +41,12 @@ export class LiveCuttle{
  private readonly gunGrips:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>;
  private readonly muzzlePoint=new T.Vector3();
  private readonly pitchRotation=new T.Quaternion();
- private readonly gunPose=new T.Quaternion();
+ private poseBlendDuration=0;
  private aimPitch=0;
  private preview:T.Object3D|undefined;
- private idleClock=0;
- private lastRow:CuttleFrame['row']|undefined;
+ private rowTime=0;
+ private landingBrace=0;
+ private lastRow:PoseRow|undefined;
  readonly group=new T.Group();
  readonly fluidGroup=new T.Group();
  private readonly squid:T.Object3D|null;
@@ -72,7 +77,8 @@ export class LiveCuttle{
     if(existing)return existing;
     if(!(source instanceof T.MeshStandardMaterial))throw new Error('Expected a glTF surface material.');
     const material=new MToonMaterial({
-     color:source.color,...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
+     color:source.name==='Squid orange'?new T.Color(CUTTLE_INK.top):source.name==='Squid dark ink'?new T.Color(CUTTLE_INK.dark):source.color,
+     ...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
      transparent:source.transparent,toneMapped:false
     });
     // Keep the renderer's light uniforms bound for lit scenes. The final
@@ -115,7 +121,7 @@ export class LiveCuttle{
    surface.add(shell);
    this.outlineShells.push(shell);
   }
-  this.rig=new CuttleRigMotion(model);
+  this.rig=new CuttleRigMotion(model,this.gun);
   if(this.squid){
    const nodes=new Set<string>();
    this.squid.traverse(object=>nodes.add(object.name));
@@ -137,7 +143,7 @@ export class LiveCuttle{
   action.play();
   this.mixer.setTime(1/24);
   this.rig.capturePose();
-  this.gunPose.copy(this.gun.quaternion);
+  this.rig.blendPose(1,false);
   model.rotation.y=Math.atan2(3.35,2.60);
   model.scale.setScalar(1.09);
   this.group.position.z=1.62;
@@ -173,16 +179,25 @@ export class LiveCuttle{
   const row=frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
-  if(this.lastRow!==row)this.idleClock=0;
+  const changed=this.lastRow!==row;
+  const blend=changed&&(isAirbornePose(row)||isAirbornePose(this.lastRow));
+  if(changed){
+   this.rowTime=0;
+   this.poseBlendDuration=blend?(row==='land'?.062:.115):0;
+  }
   this.lastRow=row;
-  this.idleClock=(this.idleClock+motion.dt*7.5)%length;
-  const index=stride?phase*length:row==='idle'?this.idleClock:frame.index;
+  this.rowTime+=motion.dt;
+  const reach=Math.max(.58,-motion.vy*.18);
+  const brace=1-T.MathUtils.smoothstep(motion.landingDistance??Infinity,.08,reach);
+  this.landingBrace=T.MathUtils.lerp(this.landingBrace,brace,1-Math.exp(-23*motion.dt));
+  const index=stride?phase*length:row==='idle'?(this.rowTime*7.5)%length
+   :row==='fall'?this.landingBrace:row==='land'?Math.max(0,this.rowTime-.045)*13:frame.index;
   this.rig.restorePose();
-  this.gun.quaternion.copy(this.gunPose);
   this.mixer.setTime((start+Math.min(length-1,index)+1)/24);
-  this.gunPose.copy(this.gun.quaternion);
   this.rig.capturePose();
-  this.rig.apply(motion,row==='idle');
+  const mix=this.poseBlendDuration?1-(1-Math.min(1,this.rowTime/this.poseBlendDuration))**2:1;
+  this.rig.blendPose(mix,blend);
+  this.rig.apply(motion,row);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
    const target=motion.aimY===undefined?0:T.MathUtils.clamp(-Math.atan2(motion.aimY,Math.max(.26,Math.abs(motion.aimX??1))),-.54,.55);

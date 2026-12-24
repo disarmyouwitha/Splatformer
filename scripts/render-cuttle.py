@@ -362,8 +362,11 @@ def running_leg(side,phase):
         lift=.195*arc**1.4
         pitch=.48*(1-t)**2-.36*arc
     upper=human.pose.bones['upper_leg.'+side]
+    pose_leg(side,Vector((upper.head.x,-forward,.071+lift+max(pitch,0)*.066)),pitch)
+
+def pose_leg(side,target,pitch):
+    upper=human.pose.bones['upper_leg.'+side]
     shin=human.pose.bones['lower_leg.'+side]
-    target=Vector((upper.head.x,-forward,.071+lift+max(pitch,0)*.066))
     delta=target-upper.head
     axis=delta.normalized()
     distance=min(delta.length,upper.length+shin.length-.005)
@@ -389,13 +392,18 @@ def human_pose(row,i,count):
     if row=='morph': hip_z=-.085-.052*i; lean=.25+.18*i
     if airborne: hip_z=-.023
     if throwing: hip_z=-.043 if i<3 else -.025
+    bracing=exporting_rig and row in ('fall','land')
+    if bracing:
+        lean=([.23,.43] if row=='fall' else [.71,.40,.10])[i]
+        hip_z=([-.070,-.105] if row=='fall' else [-.205,-.128,-.043])[i]
     hips=human.pose.bones['Hips']
     mat=hips.matrix.copy()
+    if bracing: mat.translation.y+=lean*.08
     mat.translation.z+=hip_z+.008*cos(t)
     hips.matrix=mat
     update()
     rotate(human,'Spine',(1,0,0),lean)
-    rotate(human,'Head',(1,0,0),-.07+sin(t)*.035)
+    rotate(human,'Head',(1,0,0),(.12 if bracing else -.07)+sin(t)*.035)
     rotate(human,'Head',(0,0,1),-.12)
     rotate(human,'Chest',(0,0,1),.09*cos(t) if running else -.035)
     for side,sign in [('L',1),('R',-1)]:
@@ -415,13 +423,25 @@ def human_pose(row,i,count):
             knee=-.11- max(0,sign)*.08
         if running:
             running_leg(side,phase/(2*pi))
+        elif bracing:
+            joint=human.pose.bones['upper_leg.'+side]
+            if row=='fall':
+                # Draw both knees up, then reach down in a staggered stance.
+                height=([.248,.132] if side=='L' else [.181,.102])[i]
+                forward=([.174,.175] if side=='L' else [-.048,-.088])[i]
+                pitch=([.13,.025] if side=='L' else [-.30,-.10])[i]
+            else:
+                height=.071
+                forward=([.175,.161,.145] if side=='L' else [-.088,-.105,-.122])[i]
+                pitch=0
+            pose_leg(side,Vector((joint.head.x+sign*.026,-forward,height)),pitch)
         else:
             rotate(human,'upper_leg.'+side,(1,0,0),thigh)
             rotate(human,'lower_leg.'+side,(1,0,0),knee)
             rotate(human,'foot.'+side,(1,0,0),-thigh-knee)
         travel=human.pose.bones['upper_leg.'+side].head.y-human.pose.bones['lower_leg.'+side].head.y
-        front=min(.54,max(0,(travel-.045)*2.2)) if running else max(0,.18*thigh)
-        rear=min(.46,max(0,(-travel-.045)*2.15)) if running else max(0,-.18*thigh)
+        front=min(.64,max(0,(travel-.030)*2.6)) if running or bracing else max(0,.18*thigh)
+        rear=min(.48,max(0,(-travel-.045)*2.15)) if running or bracing else max(0,-.18*thigh)
         outward=-1 if exporting_rig else 1
         rotate(human,'skirt.front.'+side,(1,0,0),outward*front)
         rotate(human,'skirt.back.'+side,(1,0,0),-outward*rear)
@@ -442,6 +462,15 @@ def human_pose(row,i,count):
     if airborne: angle=.19 if row=='jump' else -.13
     if row=='land': angle=-.22+.075*i
     if row=='morph': angle=-.50
+    if bracing:
+        if row=='fall':
+            grip.y+=.038
+            grip.z+=.057-.032*i
+            angle=-.26+.39*i
+        else:
+            grip.y-=.022
+            grip.z-=.048*(2-i)
+            angle=.46-.19*i
     gun.location=grip
     gun.rotation_euler=(angle,0,0)
     if throwing:
