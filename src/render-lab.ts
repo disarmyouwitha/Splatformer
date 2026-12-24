@@ -1,5 +1,6 @@
 import {InklingAtlas} from './inkling-atlas';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
+import {cuttleOutfit,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {InkTank} from './ink-tank';
@@ -33,7 +34,8 @@ scene.add(guest.mesh,rollArt.mesh,bombDisplay.group,tankDisplay.group);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const style=$<HTMLSelectElement>('style');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
-const isLiveStyle=()=>style.value==='mtoon3d';
+const outfit=$<HTMLSelectElement>('labOutfit');
+const isLiveStyle=()=>style.value!=='friendalias';
 let time=0,last=performance.now();
 let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined,blaster:T.Object3D|undefined;
 const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectElement>('modelView');
@@ -136,13 +138,20 @@ $<HTMLButtonElement>('applyLook').onclick=()=>{
 };
 modelView.onchange=refreshPlay;
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
+function updateCharacter(){
+ const inkForm=style.value==='inkform';
+ $('labOutfitControl').hidden=!inkForm;
+ live?.setCharacter(inkForm,cuttleOutfit(outfit.value));
+}
+outfit.onchange=updateCharacter;
 function applyStyle(){
  const model3d=isLiveStyle();
  time=0;
  modelControls.hidden=!model3d;
  refreshPlay();
  const guest=!model3d;
- $('styleTitle').textContent=model3d?'Cuttle MToon 3D':'FriendAlias 2D';
+ updateCharacter();
+ $('styleTitle').textContent=cuttleStyleNames[style.value as CuttleStyle];
  $('sourceLabel').textContent=guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
  $('modeHint').textContent=guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
  $('guestCredit').textContent=guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
@@ -156,6 +165,7 @@ function applyStyle(){
    previewActor.attachLive(model);
    previewActor.setLiveStyle(true);
    scene.add(blaster);
+   updateCharacter();
    updateLook();
    setLookHint();
    refreshPlay();

@@ -6,6 +6,7 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
+import type {CuttleOutfit} from './cuttle-character.ts';
 import {defaultCuttleLook} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
@@ -104,8 +105,23 @@ export class LiveCuttle{
  private swimPhase=0;
  private readonly spin=new T.Quaternion();
  private readonly model:T.Group;
+ private readonly originalHair:T.Object3D[]=[];
+ private readonly originalClothes:T.Object3D[]=[];
+ private readonly inkHair:T.Object3D[]=[];
+ private readonly inkClothes:T.Object3D[]=[];
+ private readonly hat:T.Object3D|null;
  constructor(model:T.Group,clip:T.AnimationClip){
   this.model=model;
+  this.hat=model.getObjectByName('cap')??null;
+  const hairNames=new Set(['hair','hairbase','tentacle']);
+  const clothesNames=new Set(['bigribbon','camisole','outer','ribbon','shoes','skirt','tops','underwear']);
+  model.traverse(object=>{
+   if(hairNames.has(object.name))this.originalHair.push(object);
+   if(clothesNames.has(object.name))this.originalClothes.push(object);
+   if(object.name.startsWith('InkHair_'))this.inkHair.push(object);
+   if(object.name.startsWith('InkSport_'))this.inkClothes.push(object);
+  });
+  this.setCharacter(false,'athletic');
   this.squid=model.getObjectByName('Roll_Squid_Rig')??null;
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
@@ -224,6 +240,14 @@ export class LiveCuttle{
   model.scale.setScalar(1.09);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
+ }
+ setCharacter(inkForm:boolean,outfit:CuttleOutfit){
+  const athletic=inkForm&&outfit==='athletic';
+  if(this.hat)this.hat.visible=!inkForm;
+  for(const part of this.originalHair)part.visible=!inkForm;
+  for(const part of this.inkHair)part.visible=inkForm;
+  for(const part of this.originalClothes)part.visible=!athletic;
+  for(const part of this.inkClothes)part.visible=athletic;
  }
  setLook(look:CuttleLook,wireframe=false){
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
@@ -379,7 +403,7 @@ export class LiveCuttle{
  }
 }
 export async function fetchLiveCuttle(){
- const response=await fetch('/characters/cuttle/cuttle.glb',{cache:'no-cache'});
+ const response=await fetch('/characters/cuttle/cuttle.glb?v=ink-form',{cache:'no-cache'});
  if(!response.ok)throw new Error('Could not fetch the Cuttle model ('+response.status+').');
  return loadLiveCuttle(await response.arrayBuffer());
 }

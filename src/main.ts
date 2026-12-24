@@ -27,6 +27,7 @@ import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
+import {cuttleOutfit,cuttleStyles,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 const courses=playableCourses();
@@ -173,9 +174,8 @@ function rebuild(){
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
 const styleSelect=el('gameStyle') as HTMLSelectElement;
-const playableStyles=['mtoon3d','friendalias'] as const;
-type PlayableStyle=typeof playableStyles[number];
-let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
+const outfitSelect=el('gameOutfit') as HTMLSelectElement;
+let gameStyle:CuttleStyle='friendalias',liveLoad:Promise<void>|undefined;
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
@@ -205,16 +205,27 @@ function cycleWeapon(){
  toast(cuttleWeapons[weapon].name);
 }
 let bombThrown=false;
-function setStyle(style:PlayableStyle,notice=true){
+function updateCharacter(){
+ const inkForm=gameStyle==='inkform';
+ el('gameOutfitControl').hidden=!inkForm;
+ actors.setCharacter(inkForm,cuttleOutfit(outfitSelect.value));
+}
+outfitSelect.onchange=()=>{
+ updateCharacter();
+ outfitSelect.blur();
+};
+function setStyle(style:CuttleStyle,notice=true){
  gameStyle=style;styleSelect.value=style;
- if(style==='mtoon3d'){
-  const title='Cuttle MToon 3D';
-  if(notice)toast('Loading '+title+'…');
+ updateCharacter();
+ if(style!=='friendalias'){
+  const title=cuttleStyleNames[style];
+  if(notice&&!liveStyle)toast('Loading '+title+'…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
   liveLoad.then(()=>{
    if(gameStyle!==style)return;
    liveStyle=true;
    actors.setLiveStyle(true);
+   updateCharacter();
    actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
    setInkPalette(CUTTLE_INK);
@@ -243,7 +254,7 @@ function setStyle(style:PlayableStyle,notice=true){
  if(notice)toast('FriendAlias 2D');
 }
 styleSelect.addEventListener('change',()=>{
- setStyle(styleSelect.value as PlayableStyle);
+ setStyle(styleSelect.value as CuttleStyle);
  styleSelect.blur();
 });
 
@@ -700,7 +711,7 @@ function pollController(){
 }
 function toggle(){if(launch)return;if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
 el('start').addEventListener('click',()=>{if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-window.addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(playableStyles[(playableStyles.indexOf(gameStyle)+1)%playableStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch){respawn();toast('CHECKPOINT RELOADED');return}if(e.code==='KeyE'&&active)bombInput.set('key',true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(cuttleStyles[(cuttleStyles.indexOf(gameStyle)+1)%cuttleStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch){respawn();toast('CHECKPOINT RELOADED');return}if(e.code==='KeyE'&&active)bombInput.set('key',true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE')bombInput.set('key',false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(inputMode!=='keyboard'&&!deliberate)return;

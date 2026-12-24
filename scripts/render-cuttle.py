@@ -631,6 +631,123 @@ def projection(pos):
     uv=world_to_camera_view(scene,camera,Vector(pos))
     return [round(uv.x,6),round(1-uv.y,6)]
 
+def ink_form_meshes():
+    """Build alternate skinned meshes on the same armature as standard Cuttle."""
+    import bmesh
+
+    new_objects=[]
+    paint=material('Ink Form tangerine',color=(1,.16,.044,1))
+    shell=material('Ink Form racer top',color=(.055,.16,.31,1))
+    skort=material('Ink Form fitted shorts',color=(.028,.045,.087,1))
+    piping=material('Ink Form reflective lime',color=(.59,.90,.11,1))
+    sole=material('Ink Form chalk sole',color=(.89,.93,.92,1))
+    boot=material('Ink Form blue sneaker',color=(.055,.21,.56,1))
+    dark_trim=material('Ink Form sneaker trim',color=(.022,.045,.11,1))
+    palette.extend([paint,shell,skort,piping,sole,boot,dark_trim])
+
+    def setmat(obj,mat):
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+        for poly in obj.data.polygons: poly.material_index=0
+
+    def variant_mesh(source,name,mat):
+        original=bpy.data.objects[source]
+        obj=original.copy()
+        obj.data=original.data.copy()
+        obj.name=name
+        scene.collection.objects.link(obj)
+        setmat(obj,mat)
+        new_objects.append(obj)
+        return obj
+
+    variant_mesh('hair','InkHair_Head',paint)
+    variant_mesh('hairbase','InkHair_Base',paint)
+    tentacle=variant_mesh('tentacle','InkHair_Tentacles',paint)
+    variant_mesh('tops','InkSport_Top',shell)
+    update()
+    mw=tentacle.matrix_world.copy()
+    inv=mw.inverted()
+    rig_inv=human.matrix_world.inverted()
+    for v in tentacle.data.vertices:
+        p=rig_inv@mw@v.co
+        if p.z>1.105:continue
+        side='L' if p.x>=0 else 'R'
+        nearest=None
+        for i in range(5):
+            n='tentacle.'+side+(f'.{i:03d}' if i else '')
+            chain=human.data.bones[n]
+            a,b=chain.head_local,chain.tail_local
+            axis=b-a
+            u=max(0,min(1,(p-a).dot(axis)/axis.length_squared))
+            closest=a+axis*u
+            if nearest is None or (p-closest).length<(p-nearest).length:nearest=closest
+        factor=1.23+.34*max(0,min(1,(1.105-p.z)/.28))
+        p=nearest+(p-nearest)*factor
+        v.co=inv@human.matrix_world@p
+
+    # Tailor a clean, fitted pair of shorts from a copy of Cuttle's skinned mesh.
+    body=bpy.data.objects['Bodybase']
+    shorts=body.copy()
+    shorts.data=body.data.copy()
+    scene.collection.objects.link(shorts)
+    shorts.name='InkSport_Shorts'
+    shorts.hide_render=False
+    if shorts.data.shape_keys: shorts.shape_key_clear()
+    world=shorts.matrix_world.copy()
+    inverse=world.inverted()
+    mesh=bmesh.new()
+    mesh.from_mesh(shorts.data)
+    normal=(world.to_3x3().transposed()@Vector((0,0,1))).normalized()
+    for z,lower in [(.545,True),(.760,False)]:
+        cut=list(mesh.verts)+list(mesh.edges)+list(mesh.faces)
+        bmesh.ops.bisect_plane(mesh,geom=cut,dist=.000001,plane_co=inverse@Vector((0,0,z)),plane_no=normal,clear_inner=lower,clear_outer=not lower)
+    mesh.normal_update()
+    for vert in mesh.verts:
+        p=world@(vert.co+vert.normal*.006)
+        center=0 if p.z>.666 else (.048 if p.x>0 else -.048)
+        p.x=center+(p.x-center)*1.055
+        p.y=(p.y+.012)*1.085-.021
+        vert.co=inverse@p
+    mesh.to_mesh(shorts.data)
+    mesh.free()
+    setmat(shorts,skort)
+    new_objects.append(shorts)
+
+    def skin_to(obj,bone_name):
+        transform=obj.matrix_world.copy()
+        obj.name='InkSport_'+obj.name.replace(' ','_')
+        obj.parent=human
+        obj.parent_type='BONE'
+        obj.parent_bone=bone_name
+        obj.matrix_world=transform
+        update()
+        new_objects.append(obj)
+        return obj
+
+    def attached_ell(name,loc,size,mat,bone):
+        o=ellipsoid(name,loc,size,mat,None,24,14)
+        update()
+        return skin_to(o,bone)
+
+    def attached_box(name,loc,size,mat,bone,bevel=.009):
+        o=box(name,loc,size,mat,None,bevel)
+        update()
+        return skin_to(o,bone)
+
+    for side,sign in [('L',1),('R',-1)]:
+        x=sign*.050
+        attached_box('Oversize skate sole '+side,(x,-.027,.027),(.114,.223,.044),sole,'foot.'+side,.017)
+        attached_ell('Tapered skate upper '+side,(x,-.033,.066),(.057,.103,.053),boot,'foot.'+side)
+        attached_ell('Padded ankle collar '+side,(x,.024,.092),(.054,.051,.060),dark_trim,'foot.'+side)
+        attached_box('Lime heel cage '+side,(x,.061,.057),(.083,.053,.042),piping,'foot.'+side,.014)
+        for i in range(3):
+            attached_box('Speed lace '+side,(x,-.072+i*.025,.100+i*.003),(.065,.011,.007),sole,'foot.'+side,.003)
+        attached_box('Shoulder tab '+side,(sign*.063,-.059,.995),(.038,.051,.015),piping,'Chest',.006)
+    attached_box('Asymmetric zip patch',(.045,-.137,.919),(.040,.014,.023),piping,'Chest',.004)
+    attached_box('Belt snap',(-.034,-.089,.749),(.035,.017,.029),sole,'Hips',.005)
+    return new_objects
+
+
 import json
 only_proof='CUTTLE_PROOF' in environ
 selected_style=environ.get('CUTTLE_STYLE')
@@ -653,10 +770,11 @@ if 'CUTTLE_LOCAL_GLB' in environ:
     body_composite.file_format='PNG'
     body_composite.save()
     body_composite.pack()
-    keep=set(human_objects+gun_objects+bomb_objects+squid_objects)
+    ink_form=ink_form_meshes()
+    keep=set(human_objects+gun_objects+bomb_objects+squid_objects+ink_form)
     for obj in list(scene.objects):
         if obj not in keep: bpy.data.objects.remove(obj,do_unlink=True)
-    for obj in human_objects:
+    for obj in human_objects+ink_form:
         if obj.type!='MESH' or not obj.data.shape_keys: continue
         for key in list(obj.data.shape_keys.key_blocks)[::-1]:
             if key.name not in ('Basis','blink','high_heel','breast_yose'):

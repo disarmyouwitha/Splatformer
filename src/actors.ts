@@ -1,6 +1,7 @@
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
+import type {CuttleOutfit} from './cuttle-character';
 import type {SavedLook} from './render-looks';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
@@ -43,6 +44,7 @@ export function avatar(){
   attachLive(model:LiveCuttle,scale=1){
    live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
+  setCharacter(inkForm:boolean,outfit:CuttleOutfit){live?.setCharacter(inkForm,outfit);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){showLive=enabled;},
