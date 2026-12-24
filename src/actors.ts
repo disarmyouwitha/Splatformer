@@ -26,9 +26,13 @@ export function avatar(){
  group.add(runner,fluid);
  fluid.visible=false;
 
- const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas();
- runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
- const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
+ const inklingMotion=new InklingMotion();
+ let sprites:{inklingArt:InklingAtlas;inklingSwim:InklingAtlas;rollArt:FriendAliasRoll}|undefined;
+ function loadSprites(){
+  const inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas(),rollArt=new FriendAliasRoll();
+  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh,rollArt.mesh);
+  return {inklingArt,inklingSwim,rollArt};
+ }
  const fluidBounds=new T.Box3();
  let lastGuestFrame:InklingFrame=atlasFrame('idle',0);
  let live:LiveCuttle|null=null,showLive=false,morphAmount=0;
@@ -53,7 +57,10 @@ export function avatar(){
   },
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
-  setLiveStyle(enabled:boolean){showLive=enabled;},
+  setLiveStyle(enabled:boolean){
+   if(!enabled)sprites??=loadSprites();
+   showLive=enabled;
+  },
   alignFluidToWall(wallX:number,face:'left'|'right'){
    const sprite=fluid.children.find(child=>child.visible);
    if(!sprite)return;
@@ -73,7 +80,11 @@ export function avatar(){
    const {vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    runner.scale.x=facing;
    if(input.ink!==undefined)live?.setInk(input.ink);
-   inklingArt.mesh.visible=false;inklingSwim.mesh.visible=false;rollArt.mesh.visible=false;
+   if(sprites){
+    sprites.inklingArt.mesh.visible=false;
+    sprites.inklingSwim.mesh.visible=false;
+    sprites.rollArt.mesh.visible=false;
+   }
    if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
    const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
    if(input.bombHeld){bombAimTime+=input.dt;bombAnimTime=0;}
@@ -98,11 +109,12 @@ export function avatar(){
      }
      if(live.show(liveFrame,input))return;
     }
-    inklingArt.show(frame);
+    if(!showLive)sprites?.inklingArt.show(frame);
    }
    else if(showLive&&live?.showSquid(input,rollProgress,rollHeading,input.launching))return;
-   else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
-   else {
+   else if(!showLive&&sprites){
+    const {rollArt,inklingSwim}=sprites;
+    if(rollProgress!==null&&rollArt.ready){rollArt.show(rollProgress,1.27,rollHeading);return;}
     inklingSwim.show(frame);
     const pose=squidJumpPose(input);
     inklingSwim.mesh.rotation.z=frame.index>=4?pose.pitch:0;

@@ -63,7 +63,7 @@ type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gra
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();scene.add(bombPreview.group);
-const bombMat=bombMaterial();const bombGeometry=new T.PlaneGeometry(.69,.63);
+let bombMat:T.MeshBasicMaterial|undefined;const bombGeometry=new T.PlaneGeometry(.69,.63);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
 let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
 const bombObjectives=new Set<number>();
@@ -178,7 +178,15 @@ function rebuild(){
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
 const styleSelect=el('gameStyle') as HTMLSelectElement;
-let gameStyle:CuttleStyle='friendalias',liveLoad:Promise<void>|undefined;
+const startButton=el('start') as HTMLButtonElement;
+let gameStyle:CuttleStyle='inkling',liveLoad:Promise<void>|undefined;
+let characterReady=false;
+function readyToPlay(){
+ if(characterReady)return;
+ characterReady=true;
+ startButton.textContent='ENTER CHROMA WORKS';
+ startButton.disabled=false;
+}
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
@@ -234,6 +242,7 @@ function setStyle(style:CuttleStyle,notice=true){
    liveStyle=true;
    actors.setLiveStyle(true);
    actors.setCharacter(style==='inkling');
+   readyToPlay();
    actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
    setInkPalette(characterInk(style==='inkling'));
@@ -247,7 +256,15 @@ function setStyle(style:CuttleStyle,notice=true){
    toast(title);
   }).catch(error=>{
    console.warn(error);
-   if(gameStyle===style){setStyle('friendalias',false);toast('Live rig unavailable. Using FriendAlias 2D.');}
+   if(gameStyle!==style)return;
+   if(!characterReady){
+    startButton.textContent='Retry loading '+title;
+    startButton.disabled=false;
+    toast('Could not load '+title+'. Try again or choose another style.');
+   }else{
+    setStyle('friendalias',false);
+    toast('Live rig unavailable. Using FriendAlias 2D.');
+   }
   });
   return;
  }
@@ -258,6 +275,8 @@ function setStyle(style:CuttleStyle,notice=true){
  el('lookPadHint').hidden=true;
  setInkPalette(FRIENDLY_INK);
  actors.setLiveStyle(false);
+ bombMat??=bombMaterial();
+ readyToPlay();
  if(closeView)resize();
  el('sprite-credit').hidden=false;
  el('sprite-credit').textContent='Inkling sprite sheet by FriendAlias · used with artist permission';
@@ -365,7 +384,7 @@ function respawn(){
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
-function reset(){launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
+function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){if(courseIndex<courses.length-1)courseIndex++;else courseIndex=0;reset();}
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(gameStyle==='friendalias'?7.6:8.8):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
@@ -491,7 +510,7 @@ function throwBomb(){
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
  const model=liveStyle?new SplatBombModel(friendlyPalette):undefined;
- const mesh=model?.group??new T.Mesh(bombGeometry,bombMat);
+ const mesh=model?.group??new T.Mesh(bombGeometry,bombMat??=bombMaterial());
  if(model){
   model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
  }else mesh.position.set(b.x,b.y+.23,2.3);
@@ -732,6 +751,7 @@ function pollController(){
  if(document.hidden||(!document.hasFocus()&&inputMode!=='touch')){pad={...EMPTY_PAD};clearInput();return;}
  if(launch)return;
  if(next.pausePressed){toggle();return;}
+ if(!characterReady)return;
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
  if(next.swapWeaponPressed)cycleWeapon();
  if(next.cycleLookPressed)cycleRenderLook();
@@ -739,8 +759,15 @@ function pollController(){
  if(next.checkpointPressed){respawn();toast('CHECKPOINT RELOADED');}
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
 }
-function toggle(){if(launch)return;if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
-el('start').addEventListener('click',()=>{if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
+function toggle(){if(launch||!characterReady)return;if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
+startButton.addEventListener('click',()=>{
+ if(!characterReady){
+  startButton.disabled=true;
+  startButton.textContent='Loading '+cuttleStyleNames[gameStyle]+'…';
+  setStyle(gameStyle);
+  return;
+ }
+ if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
 window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(cuttleStyles[(cuttleStyles.indexOf(gameStyle)+1)%cuttleStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
@@ -880,5 +907,5 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);spawnEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
-setStyle('mtoon3d');
+setStyle('inkling',false);
 requestAnimationFrame(frame);
