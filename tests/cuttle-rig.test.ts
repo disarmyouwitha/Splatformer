@@ -30,6 +30,24 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  const joint=(name:string)=>rig.group.getObjectByName(name)!.getWorldPosition(new Vector3());
  const launch={...movement,vx:0};
  for(let i=0;i<24;i++)rig.show({row:'idle',index:0},launch);
+ const tank=rig.group.getObjectByName('Rose ink tank')!;
+ assert.equal(tank.parent?.name,'Chest');
+ const fill=tank.getObjectByName('Tank ink level')!;
+ rig.setInk(40);
+ assert.ok(Math.abs(fill.scale.y-.082)<.001);
+ const idleArmature=rig.group.getObjectByName('Armature')!;
+ const idlePoint=(name:string)=>idleArmature.worldToLocal(joint(name));
+ const stagger=Math.abs(idlePoint('footL').z-idlePoint('footR').z);
+ assert.ok(stagger>.25);
+ let minShift=Infinity,maxShift=-Infinity;
+ const sole=joint('footL').y;
+ for(let i=0;i<180;i++){
+  rig.show({row:'idle',index:0},launch);
+  minShift=Math.min(minShift,idlePoint('Hips').x);
+  maxShift=Math.max(maxShift,idlePoint('Hips').x);
+  assert.ok(Math.abs(joint('footL').y-sole)<.045);
+ }
+ assert.ok(maxShift-minShift>.06,'the idle visibly transfers weight');
  let headAtLaunch=0,headExtended=0,footExtended=0,windupHair=0;
  for(let i=0;i<55;i++){
   rig.show({row:'jump',index:0},{...launch,grounded:false,vy:10.1-i*22/120});

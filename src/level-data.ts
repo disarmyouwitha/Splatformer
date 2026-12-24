@@ -43,7 +43,7 @@ export type Marker={kind:'start'|'puzzle'|'enemy';index:number};
 export function courseMarkers(course:Course):{marker:Marker;x:number;y:number;label:string}[]{
  return [
   {marker:{kind:'start',index:0},...course.start,label:'SPAWN'},
-  ...course.puzzles.map((p,index)=>({marker:{kind:'puzzle' as const,index},x:p.x,y:p.y,label:'CHECKPOINT '+(index+1)})),
+  ...course.puzzles.map((p,index)=>({marker:{kind:'puzzle' as const,index},x:p.x,y:p.y,label:index===course.puzzles.length-1?'LAUNCH PAD':'CHECKPOINT '+(index+1)})),
   ...course.enemies.map((e,index)=>({marker:{kind:'enemy' as const,index},x:e.x,y:e.y,label:e.kind.toUpperCase()}))
  ];
 }

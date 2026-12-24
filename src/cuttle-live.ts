@@ -5,6 +5,7 @@ import {CUTTLE_INK} from './ink-palette.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import {CUTTLE_PIXEL_LAYER} from './cuttle-pixel.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
+import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
 import type {CuttleFrame} from './cuttle-atlas.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
@@ -60,6 +61,7 @@ export class LiveCuttle{
  private readonly gun:T.Object3D;
  private readonly bomb:T.Object3D;
  private readonly heldBomb:SplatBombModel;
+ private readonly inkTank=new InkTank();
  private readonly materials=new Map<T.Material,MToonMaterial>();
  private readonly outlines=new Map<MToonMaterial,MToonMaterial>();
  private readonly outlineShells:T.Mesh[]=[];
@@ -164,6 +166,10 @@ export class LiveCuttle{
   this.heldBomb.group.rotation.y=.39;
   this.heldBomb.group.position.set(0,.015,.02);
   this.bomb.add(this.heldBomb.group);
+  const chest=model.getObjectByName('Chest')!;
+  this.inkTank.group.position.set(-.14,.055,-.125);
+  this.inkTank.group.rotation.set(-.14,0,-.20);
+  chest.add(this.inkTank.group);
   this.rig=new CuttleRigMotion(model,this.gun);
   if(this.squid){
    const nodes=new Set<string>();
@@ -201,6 +207,7 @@ export class LiveCuttle{
   for(const shell of this.outlineShells)shell.visible=showOutline;
   this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
  }
+ setInk(percent:number){this.inkTank.setInk(percent);}
  setScale(scale:number){this.presentationScale=scale;}
  setPixelated(enabled:boolean){
   this.pixelated=enabled;
@@ -290,7 +297,7 @@ export class LiveCuttle{
   this.rig.capturePose();
   const mix=this.poseBlendDuration?1-(1-Math.min(1,this.rowTime/this.poseBlendDuration))**2:1;
   this.rig.blendPose(mix,blend);
-  this.rig.apply(motion,row);
+  this.rig.apply(motion,row,this.gun);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
    const target=-Math.atan2((motion.aimY??0)*Math.sin(modelYaw),Math.max(.001,Math.abs(motion.aimX??1)));
@@ -300,13 +307,13 @@ export class LiveCuttle{
    const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump');
+   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
  }
- showSquid(input:RigMotionInput,progress:number|null,heading:number){
+ showSquid(input:RigMotionInput,progress:number|null,heading:number,launch=false){
   this.fluidGroup.scale.setScalar(this.presentationScale);
   if(!this.squid)return false;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
@@ -320,7 +327,11 @@ export class LiveCuttle{
    this.squid.quaternion.setFromAxisAngle(screenNormal,heading-Math.PI/2);
    this.squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,spin-.45));
   }
-  const amplitude=progress===null?.14:.058;
+  if(launch){
+   this.squid.quaternion.multiply(this.spin.setFromAxisAngle(squidAxis,Math.sin(this.swimPhase)*.35));
+   this.squid.scale.set(1.36,1.97,1.36);
+  }else this.squid.scale.setScalar(1.61);
+  const amplitude=launch?.28:progress===null?.14:.058;
   for(const part of this.squidBones){
    part.bone.quaternion.copy(part.rest).multiply(this.spin.setFromAxisAngle(squidWave,
     Math.sin(this.swimPhase-part.depth*.85+part.side*.75)*amplitude));
@@ -332,6 +343,7 @@ export class LiveCuttle{
   this.mixer.stopAllAction();
   this.morph.dispose();
   this.heldBomb.dispose();
+  this.inkTank.dispose();
   const geometry=new Set<T.BufferGeometry>(),textures=new Set<T.Texture>();
   for(const root of [this.model,this.fluidGroup])root.traverse(object=>{
    if(object instanceof T.Mesh)geometry.add(object.geometry);

@@ -18,7 +18,7 @@
    <label>Pose cadence <select id="cadence"><option value="0">Every frame</option><option value="24">24 poses / sec</option><option value="12">12 poses / sec</option><option value="8">8 poses / sec</option></select></label>
   </div>
   <form id="modelControls" class="controls model-controls" hidden>
-   <label>Model <select id="modelView"><option value="character">Character</option><option value="blaster">Weapon</option><option value="squid">Roll squid</option><option value="bomb">Splat bomb</option></select></label>
+   <label>Model <select id="modelView"><option value="character">Character</option><option value="blaster">Weapon</option><option value="squid">Roll squid</option><option value="bomb">Splat bomb</option><option value="tank">Ink tank</option></select></label>
    <label>Orbit <input id="orbit" type="range" min="-180" max="180" value="0"></label>
    <label>Camera tilt <input id="tilt" type="range" min="-45" max="65" value="0"></label>
    <label>Weapon <select id="labWeapon"><option value="blaster">Ink blaster</option><option value="rifle">Ink rifle</option></select></label>
@@ -27,6 +27,7 @@
    <label>Key light angle <input id="keyAngle" type="range" min="-180" max="180" value="0"></label>
    <label>Shadow strength <input id="shade" type="range" min="0" max="1" step=".01" value="1"></label>
    <label>Outline width <input id="outline" type="range" min="0" max=".018" step=".001" value=".007"></label>
+   <label>Tank fill <input id="tankInk" type="range" min="0" max="100" value="100"></label>
    <label>Wireframe <input id="wireframe" type="checkbox"></label>
    <label>Pause animation <input id="pauseModel" type="checkbox"></label>
    <div class="views"><button type="reset">Reset 3D view</button></div>
