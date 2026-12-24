@@ -1,0 +1,41 @@
+import {MathUtils,Vector3} from 'three';
+
+const {clamp,lerp}=MathUtils;
+const stance=.43;
+const cycle=(phase:number)=>((phase%1)+1)%1;
+
+/** Contact, loaded stance, toe-off, swing clearance, and reach for contact. */
+export function runFoot(phase:number,speed:number){
+ const p=cycle(phase),drive=clamp(speed/8,0,1);
+ const reach=lerp(.14,.24,drive),trail=lerp(.15,.26,drive);
+ if(p<stance){
+  const t=p/stance;
+  return {forward:lerp(reach,-trail,t),lift:0,pitch:.48*t*t*t,grounded:true};
+ }
+ const t=(p-stance)/(1-stance);
+ const recovery=Math.sin(Math.PI*t);
+ const carry=t*t*(3-2*t);
+ return {
+  forward:lerp(-trail,reach,carry)-recovery*.045,
+  lift:recovery**1.4*lerp(.139,.195,drive),
+  pitch:.48*(1-t)**2-.36*recovery,
+  grounded:false
+ };
+}
+
+export function runPelvis(phase:number,speed:number){
+ const drive=clamp(speed/8,0,1);
+ return lerp(.649,.633,drive)-.016*Math.sin(phase*Math.PI*4);
+}
+
+/** Position the knee forward of the hip-to-ankle line and keep both bone lengths. */
+export function solveKnee(hip:Vector3,target:Vector3,upper:number,lower:number){
+ const axis=target.clone().sub(hip);
+ const distance=clamp(axis.length(),Math.abs(upper-lower)+.001,upper+lower-.005);
+ axis.normalize();
+ const ankle=hip.clone().addScaledVector(axis,distance);
+ const pole=new Vector3(0,0,1).addScaledVector(axis,-axis.z).normalize();
+ const along=(upper*upper-lower*lower+distance*distance)/(2*distance);
+ const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
+ return {ankle,knee:hip.clone().addScaledVector(axis,along).addScaledVector(pole,bend)};
+}

@@ -69,9 +69,9 @@ export class CuttleAtlas{
   const [w,h]=art.size;
   const [x,y]=art.position;
   const angle=frame.row==='roll'?heading-Math.PI/2:0;
-  const cx=x+w/2,cy=y+h/2-(frame.row==='roll'?.32:0);
+  const cx=x+w/2,cy=y+h/2-(frame.row==='roll'?.40:0);
   this.mesh.scale.set(w,h,1);
-  this.mesh.position.set(cx*Math.cos(angle)-cy*Math.sin(angle),cx*Math.sin(angle)+cy*Math.cos(angle)+(frame.row==='roll'?.32:0),z);
+  this.mesh.position.set(cx*Math.cos(angle)-cy*Math.sin(angle),cx*Math.sin(angle)+cy*Math.cos(angle)+(frame.row==='roll'?.40:0),z);
   this.mesh.rotation.z=angle;
   this.mesh.visible=true;
   return true;

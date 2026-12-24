@@ -44,12 +44,12 @@ for style in ('soft','mtoon'):
             if y+h+4>atlas.height: raise ValueError(f'Atlas overflow: {style}/{sheet}')
             atlas.paste(im.crop(crop),(x,y))
             pivot_x,pivot_y=meta['pivot']
-            sx,sy=(2.3,1.64) if row=='swim' else (2.5,2.5) if row=='roll' else (1.09,1.09)
+            sx,sy=(2.78,2.05) if row=='swim' else (2.85,2.85) if row=='roll' else (1.09,1.09)
             unit=1.8/im.width
             anchor_x=(left-pivot_x*im.width)*unit*sx
             anchor_y=(pivot_y*im.height-bottom)*unit*sy
-            if row=='roll': anchor_y+=.32
-            if row=='swim': anchor_y+=.12
+            if row=='roll': anchor_y+=.40
+            if row=='swim': anchor_y+=.20
             muzzle=None
             if meta['muzzle'] is not None:
                 u,v=meta['muzzle']

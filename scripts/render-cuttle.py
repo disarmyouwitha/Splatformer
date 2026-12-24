@@ -1,5 +1,6 @@
 """Render Cuttle locally with Blender 4.5: blender -b -P this.py -- MODEL_DIRECTORY OUTPUT_DIRECTORY."""
 import bpy
+import bmesh
 import numpy as np
 from math import sin, cos, pi, radians, acos
 import sys
@@ -83,14 +84,31 @@ with tarfile.open(source/'cuttle_v1.00.unitypackage') as package:
 bpy.ops.import_scene.fbx(filepath=str(squid_source),use_image_search=False)
 squid_source.unlink()
 squid=bpy.data.objects['IKA.001']
+squid.name='Cuttle Squid Rig'
 squid_mesh=bpy.data.objects['IKA']
 # IKA is packaged as a rigged mesh without a material. Give it simple ink
 # colors and dedicated cuttlefish eyes, leaving the humanoid face on Cuttle.
 ink=material('Squid orange',color=(.93,.25,.025,1))
 eye=material('Squid eyes',color=(.98,.87,.69,1))
 pupil=material('Squid pupil',color=(.06,.019,.045,1))
-palette.extend([ink,eye,pupil])
+tip_ink=material('Squid dark ink',color=(.58,.030,.115,1))
+palette.extend([ink,eye,pupil,tip_ink])
 squid_mesh.data.materials.append(ink)
+# Replace the model's original club-ended arms with the tapered, skinned
+# volumes below. Keep the mantle and its native rig, and close the arm bases
+# with the new meshes.
+while squid_mesh.data.shape_keys:
+    squid_mesh.shape_key_remove(squid_mesh.data.shape_keys.key_blocks[-1])
+arm_groups={g.index for g in squid_mesh.vertex_groups if g.name.startswith(('tentacle.','leg.'))}
+arm_vertices={v.index for v in squid_mesh.data.vertices
+              if sum(g.weight for g in v.groups if g.group in arm_groups)>.73}
+squid_bmesh=bmesh.new()
+squid_bmesh.from_mesh(squid_mesh.data)
+faces=[f for f in squid_bmesh.faces if all(v.index in arm_vertices for v in f.verts)]
+bmesh.ops.delete(squid_bmesh,geom=faces,context='FACES_ONLY')
+bmesh.ops.delete(squid_bmesh,geom=[v for v in squid_bmesh.verts if not v.link_faces],context='VERTS')
+squid_bmesh.to_mesh(squid_mesh.data)
+squid_bmesh.free()
 squid_objects=[squid,squid_mesh]
 def ellipsoid(name,center,scales,mat,parent):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8)
@@ -103,8 +121,70 @@ def ellipsoid(name,center,scales,mat,parent):
     for face in ob.data.polygons: face.use_smooth=True
     return ob
 for side in [-1,1]:
-    squid_objects.append(ellipsoid('Cuttlefish eye',(side*.040,-.055,.096),(.025,.017,.033),eye,squid))
-    squid_objects.append(ellipsoid('Cuttlefish pupil',(side*.040,-.068,.098),(.016,.009,.022),pupil,squid))
+    squid_objects.append(ellipsoid('Cuttlefish eye',(side*.040,-.055,.096),(.027,.019,.037),eye,squid))
+    squid_objects.append(ellipsoid('Cuttlefish pupil',(side*.040,-.068,.098),(.017,.010,.024),pupil,squid))
+
+def arm_mesh(name,names,radius):
+    # Add sculpted arm volume to the licensed rig's existing arm chains. Each
+    # ring is blended across neighboring bones to keep the bends rounded.
+    bones=[squid.data.bones[n] for n in names]
+    vertices,faces,weights=[],[],[]
+    sides,segments=10,5
+    for k,bone in enumerate(bones):
+        start=bone.head_local
+        finish=bones[k+1].head_local if k+1<len(bones) else bone.tail_local
+        tangent=(finish-start).normalized()
+        across=Vector((0,1,0)).cross(tangent).normalized()
+        around=tangent.cross(across)
+        for step in range(segments+(1 if k==len(bones)-1 else 0)):
+            t=step/segments
+            progress=(k+t)/len(bones)
+            taper=max(.09,(1-progress)**.60)
+            girth=radius*taper*(.86+.14*sin(pi*min(1,progress*2)))
+            center=start.lerp(finish,t)
+            for j in range(sides):
+                angle=2*pi*j/sides
+                radial=across*cos(angle)+around*sin(angle)*.78
+                vertices.append(center+girth*radial)
+                neighbor=k-1 if t<.5 else k+1
+                influence=.86*abs(t-.5)
+                if 0<=neighbor<len(bones):
+                    weights.append(([(k,1-influence),(neighbor,influence)]))
+                else:
+                    weights.append([(k,1)])
+    ring_count=len(vertices)//sides
+    for ring in range(ring_count-1):
+        start=ring*sides
+        for j in range(sides):
+            a,b=start+j,start+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.extend([tuple(reversed(range(sides))),tuple(range((ring_count-1)*sides,ring_count*sides))])
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    scene.collection.objects.link(obj)
+    obj.parent=squid
+    mesh.materials.append(ink)
+    mesh.materials.append(tip_ink)
+    for poly in mesh.polygons:
+        poly.use_smooth=True
+        if poly.index<((ring_count-1)*sides) and poly.index//sides>=ring_count*.70:
+            poly.material_index=1
+    groups=[obj.vertex_groups.new(name=n) for n in names]
+    for vid,influences in enumerate(weights):
+        for index,weight in influences:
+            groups[index].add([vid],weight,'REPLACE')
+    deform=obj.modifiers.new('Cuttle arm skin','ARMATURE');deform.object=squid
+    return obj
+
+for side in ('L','R'):
+    long=[f'tentacle.{side}'+(f'.{i:03d}' if i else '') for i in range(4)]
+    squid_objects.append(arm_mesh('Broad tentacle '+side,long,.044))
+    for family in ('front','back'):
+        for first in (0,2):
+            names=[f'leg.{family}.{side}'+(f'.{i:03d}' if i else '') for i in (first,first+1)]
+            squid_objects.append(arm_mesh(f'{family} arm {side} {first}',names,.024 if first else .028))
 
 gun=bpy.data.objects.new('Ink sprayer',None)
 scene.collection.objects.link(gun)
@@ -209,6 +289,34 @@ def aim_arm(side,wrist,bend,hand):
 def visibility(objects,shown):
     for obj in objects: obj.hide_render=not shown
 
+def running_leg(side,phase):
+    # The same four phases as the live rig: load, toe-off, fold and reach.
+    p=phase%1
+    if p<.43:
+        t=p/.43
+        forward=.24-.50*t
+        lift=0
+        pitch=.48*t**3
+    else:
+        t=(p-.43)/.57
+        arc=sin(pi*t)
+        forward=-.26+.50*t*t*(3-2*t)-arc*.045
+        lift=.195*arc**1.4
+        pitch=.48*(1-t)**2-.36*arc
+    upper=human.pose.bones['upper_leg.'+side]
+    shin=human.pose.bones['lower_leg.'+side]
+    target=Vector((upper.head.x,-forward,.071+lift+max(pitch,0)*.066))
+    delta=target-upper.head
+    axis=delta.normalized()
+    distance=min(delta.length,upper.length+shin.length-.005)
+    reach=(upper.length**2-shin.length**2+distance**2)/(2*distance)
+    pole=(Vector((0,-1,0))+axis*axis.y).normalized()
+    knee=upper.head+axis*reach+pole*(max(0,upper.length**2-reach**2)**.5)
+    ankle=upper.head+axis*distance
+    orient(human,'upper_leg.'+side,knee-upper.head)
+    orient(human,'lower_leg.'+side,ankle-shin.head)
+    orient(human,'foot.'+side,Quaternion(Vector((1,0,0)),pitch)@Vector((0,-.078,-.046)))
+
 def human_pose(row,i,count):
     reset(human)
     t=2*pi*i/count
@@ -218,7 +326,7 @@ def human_pose(row,i,count):
     throwing=row=='bomb'
     lean= .12 if running else .035
     hip_z=0
-    if running: hip_z=-.036+.025*abs(sin(t))
+    if running: hip_z=-.048-.016*sin(2*t)
     if row=='land': hip_z=[-.135,-.089,-.026][i]
     if row=='morph': hip_z=-.085-.052*i; lean=.25+.18*i
     if airborne: hip_z=-.023
@@ -247,12 +355,20 @@ def human_pose(row,i,count):
         else:
             thigh=sign*.24+.023*sin(t)
             knee=-.11- max(0,sign)*.08
-        rotate(human,'upper_leg.'+side,(1,0,0),thigh)
-        rotate(human,'lower_leg.'+side,(1,0,0),knee)
-        rotate(human,'foot.'+side,(1,0,0),-thigh-knee+(.19*max(0,-stride) if running else 0))
-        skirt=.18*thigh
-        rotate(human,'skirt.front.'+side,(1,0,0),max(0,skirt))
-        rotate(human,'skirt.back.'+side,(1,0,0),min(0,skirt))
+        if running:
+            running_leg(side,phase/(2*pi))
+        else:
+            rotate(human,'upper_leg.'+side,(1,0,0),thigh)
+            rotate(human,'lower_leg.'+side,(1,0,0),knee)
+            rotate(human,'foot.'+side,(1,0,0),-thigh-knee)
+        travel=human.pose.bones['upper_leg.'+side].head.y-human.pose.bones['lower_leg.'+side].head.y
+        front=min(.54,max(0,(travel-.055)*2.65)) if running else max(0,.18*thigh)
+        rear=min(.46,max(0,(-travel-.055)*2.45)) if running else max(0,-.18*thigh)
+        rotate(human,'skirt.front.'+side,(1,0,0),front)
+        rotate(human,'skirt.back.'+side,(1,0,0),-rear)
+        if running:
+            rotate(human,'skirt.front.'+side+'.001',(1,0,0),front*.29)
+            rotate(human,'skirt.back.'+side+'.001',(1,0,0),-rear*.25)
         rotate(human,'tentacle.'+side,(1,0,0),-.19-(.39 if running else 0)+sin(phase)*.10)
         rotate(human,'tentacle.'+side+'.001',(1,0,0),.09*cos(phase))
         rotate(human,'ribbon.hip.'+side+'.002',(1,0,0),-.19+sin(phase-.6)*.14)
@@ -301,19 +417,30 @@ def human_pose(row,i,count):
 
 def squid_pose(row,i):
     reset(squid)
-    squid.location=(0,0,.17)
     t=2*pi*i/(8 if row=='roll' else 4)
-    if row=='roll':
-        squid.rotation_euler=(0,0,t)
-        squid.location.z=.75
-    else:
-        # The mantle points forward while the arm fins fan out behind it.
-        squid.rotation_euler=(pi*.34,0,-.24 if row=='swim' else 0)
-    for idx,side in enumerate(('L','R')):
-        rotate(squid,'tentacle.'+side,(0,1,0),sin(t+idx*pi)*.19)
-        rotate(squid,'tentacle.'+side+'.002',(0,1,0),sin(t-.8+idx*pi)*.25)
+    for side,sign in [('L',1),('R',-1)]:
+        ripple=sin(t+sign*.75)*.18
+        # In the upright rig the mantle axis is +Z. All arm chains point
+        # toward -Z, which becomes the wake side when the mantle tips forward.
+        for segment,spread in enumerate((.72,.46,.23,.10)):
+            suffix=f'.{segment:03d}' if segment else ''
+            orient(squid,'tentacle.'+side+suffix,(sign*spread,.11+ripple*(segment+1),-.86))
+        squid.pose.bones['tentacle.'+side].scale.y=.77
         for prefix in ('leg.front.','leg.back.'):
-            rotate(squid,prefix+side,(1,0,0),.34*sin(t+idx*pi))
+            for suffix in ('','.001','.002','.003'):
+                spread=.30 if suffix in ('','.001') else .61
+                orient(squid,prefix+side+suffix,(sign*spread,.08+ripple,-.94))
+            for suffix in ('','.002'):
+                squid.pose.bones[prefix+side+suffix].scale.y=2.65 if suffix else 2.28
+    if row=='rig':
+        squid.location=(0,0,0)
+        squid.rotation_euler=(0,0,0)
+    elif row=='roll':
+        squid.location=(0,0,.75)
+        squid.rotation_euler=(0,0,t)
+    else:
+        squid.location=(0,0,.18)
+        squid.rotation_euler=(pi*.42,0,-.16)
     update()
 
 def projection(pos):
@@ -324,9 +451,11 @@ import json
 from os import environ
 only_proof='CUTTLE_PROOF' in environ
 selected_style=environ.get('CUTTLE_STYLE')
+selected_rows=set(environ.get('CUTTLE_ROWS','').split(',')) if environ.get('CUTTLE_ROWS') else None
 rows={'idle':10,'walk':8,'shoot':5,'walkshoot':8,'jump':6,'fall':2,'land':3,'morph':2,'swim':4,'roll':8,'bomb':6}
 if 'CUTTLE_LOCAL_GLB' in environ:
-    # Export the humanoid gameplay rig; swim and roll use rendered frames.
+    # Keep both gameplay rigs in the runtime model.
+    squid_pose('rig',0)
     body_image=bpy.data.images.load(str(png/'cuttlebody.png'),check_existing=True)
     socks_image=bpy.data.images.load(str(png/'sox.png'),check_existing=True)
     base=np.empty(len(body_image.pixels),dtype=np.float32)
@@ -341,7 +470,7 @@ if 'CUTTLE_LOCAL_GLB' in environ:
     body_composite.file_format='PNG'
     body_composite.save()
     body_composite.pack()
-    keep=set(human_objects+gun_objects+bomb_objects)
+    keep=set(human_objects+gun_objects+bomb_objects+squid_objects)
     for obj in list(scene.objects):
         if obj not in keep: bpy.data.objects.remove(obj,do_unlink=True)
     for obj in human_objects:
@@ -400,8 +529,10 @@ for style in ('soft','mtoon'):
         ramp.inputs['From Min'].default_value=-1+toony-shift
         ramp.inputs['From Max'].default_value=1-toony-shift
         nodes['Shade color'].inputs[2].default_value=(.52,.40,.56,1) if style=='mtoon' else (.86,.74,.79,1)
-    metadata={}
+    projection_file=output/f'{style}-projection.json'
+    metadata=json.loads(projection_file.read_text()) if selected_rows else {}
     for row,count in rows.items():
+        if selected_rows and row not in selected_rows: continue
         for i in range(count):
             if only_proof and (row,i) not in [('idle',0),('walk',2),('walk',4),('shoot',0),('land',0),('swim',0),('roll',1),('bomb',2)]: continue
             is_squid=row in ('swim','roll')
@@ -417,4 +548,4 @@ for style in ('soft','mtoon'):
             metadata[name]={'pivot':projection(pivot),'muzzle':projection(muzzle) if not is_squid else None}
             scene.render.filepath=str(output/f'{style}-{name}.png')
             bpy.ops.render.render(write_still=True)
-    (output/f'{style}-projection.json').write_text(json.dumps(metadata))
+    projection_file.write_text(json.dumps(metadata))

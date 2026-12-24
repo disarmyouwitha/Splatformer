@@ -43,6 +43,7 @@ export function inklingLabFrame(motion:string,t:number,fps:number):InklingFrame{
  if(motion==='shoot')return atlasFrame('shoot',Math.floor(time*15)%5);
  if(motion==='runshoot')return atlasFrame('walkshoot',Math.floor(time*12)%8);
  if(motion==='squid')return atlasFrame('squid',Math.floor(time*10)%8);
+ if(motion==='fall')return atlasFrame('fall',Math.floor(time*9)%2);
  if(motion==='jump'){const p=(time*10)%11;if(p<6)return atlasFrame('jump',Math.floor(p));if(p<8)return atlasFrame('fall',Math.floor(p-6));return atlasFrame('land',Math.floor(p-8));}
  return atlasFrame('idle',motion==='pose'?0:Math.floor(time*8)%10);
 }
