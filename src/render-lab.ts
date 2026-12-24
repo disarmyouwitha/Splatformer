@@ -6,12 +6,15 @@ import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
+import {effectDefaults,renderLooks} from './render-looks';
+import {RenderLookPass} from './render-look-pass';
 import './render-lab.css';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=$<HTMLCanvasElement>('preview');
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
+const lookPass=new RenderLookPass();
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
@@ -35,16 +38,53 @@ const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectEl
 const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
 const checked=(id:string)=>$<HTMLInputElement>(id).checked;
 const angle=(id:string)=>T.MathUtils.degToRad(value(id));
+const lookSelect=$<HTMLSelectElement>('renderLook');
+const lookSliders=$('lookSliders');
+const controls={
+ rim:'Rim light',gloss:'Gloss',bounce:'Color bounce',glow:'Ink glow',
+ ao:'Ambient occlusion',beams:'Light beams',pixels:'Pixel grid height',dither:'Dither'
+} as const;
+type Effect=keyof typeof controls;
+const effectKeys=Object.keys(controls) as Effect[];
+let effects={...effectDefaults};
+for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===2,index===2));
+for(const id of effectKeys){
+ const label=document.createElement('label');
+ label.textContent=controls[id];
+ const output=document.createElement('output');
+ label.append(output);
+ const slider=document.createElement('input');
+ slider.type='range';
+ slider.id=id;
+ slider.min='0';
+ slider.max=id==='pixels'?'240':'1';
+ slider.step=id==='pixels'?'1':'.01';
+ slider.defaultValue='0';
+ output.htmlFor=id;
+ label.append(slider);
+ lookSliders.append(label);
+}
 const updateLook=()=>{
- live?.setLook({
-  keyAngle:angle('keyAngle'),shade:value('shade'),outline:value('outline')
- },checked('wireframe'));
+ for(const id of effectKeys){
+  effects[id]=value(id);
+  const output=lookSliders.querySelector<HTMLOutputElement>(`output[for="${id}"]`)!;
+  output.value=id==='pixels'?(effects[id]?String(effects[id]):'Off'):`${Math.round(effects[id]*100)}%`;
+ }
+ live?.setLook({keyAngle:angle('keyAngle'),shade:value('shade'),outline:value('outline'),...effects},checked('wireframe'));
  live?.setWeapon(labWeapon.value as CuttleWeapon);
  live?.setInk(value('tankInk'));
  tankDisplay.setInk(value('tankInk'));
 };
+function selectLook(){
+ const preset=renderLooks[Number(lookSelect.value)]??renderLooks[2];
+ const values={...defaultCuttleLook,...effectDefaults,...preset};
+ for(const id of [...effectKeys,'keyAngle','shade','outline'] as const)$<HTMLInputElement>(id).value=String(values[id]);
+ if(live&&isLiveStyle())$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while Cuttle moves.';
+ updateLook();
+}
+lookSelect.onchange=selectLook;
 modelControls.oninput=updateLook;
-modelControls.onreset=()=>requestAnimationFrame(updateLook);
+modelControls.onreset=()=>requestAnimationFrame(selectLook);
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 function applyStyle(){
  const model3d=isLiveStyle();
@@ -64,7 +104,7 @@ function applyStyle(){
    blaster=model.weaponPreview();
    scene.add(model.group,model.fluidGroup,model.morphGroup,blaster);
    updateLook();
-   if(isLiveStyle())$('modeHint').textContent='Live leg, hair, skirt, bow, and squid rig.';
+   if(isLiveStyle())selectLook();
   }).catch(error=>{
    liveLoad=undefined;
    console.warn(error);
@@ -78,6 +118,7 @@ function applyStyle(){
 }
 style.onchange=applyStyle;
 applyStyle();
+selectLook();
 motion.onchange=()=>{time=0;};
 function frame(now:number){
  const isLive=isLiveStyle()&&!!live;
@@ -171,7 +212,8 @@ function frame(now:number){
    guest.mesh.position.y+=lift;
   }
  }
- renderer.render(scene,camera);
+ if(isLive)lookPass.render(renderer,scene,camera,effects);
+ else renderer.render(scene,camera);
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

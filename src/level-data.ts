@@ -22,6 +22,10 @@ export function validCourse(value:unknown):value is Course{
  const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)&&(e.range===undefined||(finite(e.range)&&e.range>=0))))return false;
+ if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
+  !c.crates.every(crate=>point(crate)&&onDeck(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
+ if(c.gate!==undefined&&(!point(c.gate)||!onDeck(c.gate)||!finite(c.gate.height)||
+  c.gate.height<1.2||!(c.crates??[]).some(crate=>crate.key)))return false;
  return c.puzzles.every(p=>point(p)&&onDeck(p)&&typeof p.name==='string'&&typeof p.tip==='string'&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
@@ -67,6 +71,9 @@ export function changePlatform(course:Course,index:number,next:Platform){
   point.x=mapX(entry.x);point.y=next[1];
   fitEnemy(c,entry.marker,next);
  }
+ for(const prop of [...(c.crates??[]),...(c.gate?[c.gate]:[])]){
+  if(markerOnPlatform(prop,old)){prop.x=mapX(prop.x);prop.y=next[1];}
+ }
  for(const puzzle of c.puzzles)if(puzzle.ink?.block===index)puzzle.ink.at=mapX(old[0]+puzzle.ink.at)-next[0];
  return c;
 }
@@ -88,7 +95,7 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number){
 }
 export function removePlatform(course:Course,index:number){
  const old=course.platforms[index];
- if(course.platforms.length<=1||courseMarkers(course).some(m=>markerOnPlatform(m,old))||course.puzzles.some(p=>p.ink?.block===index))return null;
+ if(course.platforms.length<=1||[...(course.crates??[]),...(course.gate?[course.gate]:[])].some(prop=>markerOnPlatform(prop,old))||courseMarkers(course).some(m=>markerOnPlatform(m,old))||course.puzzles.some(p=>p.ink?.block===index))return null;
  const c=cloneCourse(course);c.platforms.splice(index,1);
  for(const p of c.puzzles)if(p.ink&&p.ink.block>index)p.ink.block--;
  return c;

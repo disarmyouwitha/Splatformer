@@ -136,10 +136,11 @@ export class CuttleRigMotion{
   if(row==='idle'&&input.grounded)this.idlePose(gun);
   else if(row==='walk'||row==='walkshoot'){
    const twist=Math.sin(this.phase*2*Math.PI);
-   this.spine.rotateX(.20*this.sprint);
+   this.spine.rotateX(.43*this.sprint);
+   this.chest.rotateX(.09*this.sprint);
    this.chest.rotateY(twist*(.14+.17*this.sprint));
    this.head.rotateZ(twist*(-.07-.05*this.sprint));
-   this.head.rotateX(-.12*this.sprint);
+   this.head.rotateX(-.27*this.sprint);
    gun.position.x+=twist*(.016+.023*this.sprint);
    gun.position.y+=Math.cos(this.phase*4*Math.PI)*.034*this.sprint;
   }else if(row==='shoot'){

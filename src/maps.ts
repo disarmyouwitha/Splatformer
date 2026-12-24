@@ -4,7 +4,9 @@ export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss';
 export type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number};
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'];
-export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[]};
+export type CrateSpawn={x:number;y:number;key?:boolean};
+export type GateSpawn={x:number;y:number;height:number};
+export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];crates?:CrateSpawn[];gate?:GateSpawn};
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],
@@ -35,7 +37,19 @@ export const courses:Course[]=[
  {x:39,y:6,name:'01 / PRECISION STEPS',tip:'Carry swim momentum across the narrow suspended steps.'},
  {x:72,y:13,name:'02 / PRESSURE VALVE',tip:'Climb to the purple deck and bomb the yellow valve marker (hold R / E, then release).',ink:{block:6,at:11}},
  {x:98,y:13,name:'03 / PRESSURE CORE',tip:'Dodge the core’s volleys and mortar fire. Destroy it to escape.',guard:3}],
- enemies:[{kind:'sentry',x:51,y:6},{kind:'lobber',x:77,y:13},{kind:'rival',x:88,y:13,range:1.5},{kind:'boss',x:102,y:13,range:4}]}
+ enemies:[{kind:'sentry',x:51,y:6},{kind:'lobber',x:77,y:13},{kind:'rival',x:88,y:13,range:1.5},{kind:'boss',x:102,y:13,range:4}]},
+ {name:'05 · Lockbox Depot',start:{x:.35,y:0},
+  platforms:[[-9,0,69,2,'friendly'],[-9,8.8,69,2],[-10,8.8,1,11],[60,8.8,1,11],
+   [3,6.8,8,5.98],[15,2.0,7,.50,'friendly'],[24,3.7,7,1,'friendly'],
+   [33,4.65,7,1,'friendly'],[42,3.7,7,1,'friendly'],[51,1.8,7,.45,'friendly']],
+  crates:[{x:15,y:0},{x:28,y:0},{x:41,y:0},{x:54,y:0,key:true}],
+  gate:{x:-2.15,y:0,height:6.8},
+  puzzles:[
+   {x:12.4,y:0,name:'01 / LOW CLEARANCE',tip:'Hold ZL or Left Shift and swim through the low tunnel.'},
+   {x:54,y:0,name:'02 / LOCKBOX',tip:'Break the gold-marked crate at the far end and pick up the key.'},
+   {x:-6,y:0,name:'03 / RETURN TO THE LOCK',tip:'Take the upper catwalks back to the tunnel. Bring the key to the door by spawn.'}],
+  enemies:[{kind:'drone',x:27,y:3.7},{kind:'rival',x:39,y:0,range:2}]}
+
 ];
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height])=>block(x,top-height,width,height));

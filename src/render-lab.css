@@ -7,3 +7,5 @@
 .credit[hidden]{display:none}
 
 .model-controls[hidden]{display:none}.model-controls input[type=checkbox]{accent-color:#d6fa57}.model-controls input[type=range]{margin:5px 0 2px}.model-controls{gap:8px}
+
+.look-controls{border:1px solid #655372;border-radius:5px;margin:0;padding:9px 10px 11px}.look-controls legend{font-size:11px;color:#d6fa57;padding:0 5px;font-weight:700}#lookSliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}#lookSliders output{font-size:10px;color:#bca8c7;font-variant-numeric:tabular-nums}#renderLook{max-width:100%}

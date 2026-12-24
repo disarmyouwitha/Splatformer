@@ -10,6 +10,7 @@ import './style.css';
 import {DamageVeil} from './damage-fx';
 import {CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
+import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
@@ -60,6 +61,7 @@ const bombMat=bombMaterial();const bombGeometry=new T.PlaneGeometry(.69,.63);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
 let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
 const bombObjectives=new Set<number>();
+let courseProps:CourseProps;
 let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
 let launch:{x:number;y:number;time:number;arriving:boolean}|null=null;
 let launchCharge=0;
@@ -146,6 +148,7 @@ function clearProjectiles(){
 function rebuild(){
  launchPad?.dispose();spawnPad?.dispose();
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
+ courseProps=new CourseProps(course(),bs,group);
  spawnPad=new CourseLaunchPad(course().start.x,course().start.y);
  group.add(spawnPad.group);
  scene.add(spawnPad.trail);
@@ -229,7 +232,8 @@ styleSelect.addEventListener('change',()=>{
 
 function exitReady(){
  const goal=exitGoal();
- return (goal.guard===undefined||enemies[goal.guard]?.hp===0)
+ return (!course().gate||courseProps.gateOpen)
+  &&(goal.guard===undefined||enemies[goal.guard]?.hp===0)
   &&(!goal.ink||bombObjectives.has(course().puzzles.length-1));
 }
 function startLaunch(){
@@ -338,7 +342,25 @@ function playerShotDirection(origin:{x:number;y:number}){
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
-function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean){
+function crateDebris(body:Block){
+ const x=body.x+body.w/2,y=body.y+.45;
+ for(let i=0;i<8;i++){
+  const material=basic(i%2?0xac6144:0xe49a58);
+  const chip=mesh(new T.BoxGeometry(.13+rand(i+51)*.16,.08,.12),material,x,y,2.31);
+  chip.rotation.z=rand(i+21)*Math.PI;
+  scene.add(chip);
+  particles.push({mesh:chip,vx:(rand(i+61)-.5)*6,vy:1.5+rand(i+13)*3.5,life:.35+rand(i+71)*.21});
+ }
+}
+function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1){
+ if(courseProps.isCrate(hit.b)){
+  if(!enemy&&!droplet){
+   const broken=courseProps.damage(bs,hit.b,damage);
+   burst(hit.x,hit.y);
+   if(broken)crateDebris(hit.b);
+  }
+  return;
+ }
  const before=hit.b.ink[hit.face].join('');
  paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs);
  if(before!==hit.b.ink[hit.face].join(''))drawInk(hit.b);
@@ -348,7 +370,7 @@ function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
  const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
  const blocked=hitBlock(bs,p.x,p.y+.73,origin.x,origin.y);
- if(blocked)paintImpact(blocked,false,false);
+ if(blocked)paintImpact(blocked,false,false,weapon.damage);
  else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage);
 }
 function fire(x:number,y:number,dx:number,dy:number,enemy=false){
@@ -431,6 +453,7 @@ function explode(x:number,y:number,hostile=false){
   particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
  }
  if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
+ courseProps.blast(bs,x,y,BLAST_RADIUS,crateDebris);
  course().puzzles.forEach((goal,i)=>{
   if(!goal.ink)return;const b=bs[goal.ink.block];
   if(blastReachesDeckMark(b,goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
@@ -542,18 +565,23 @@ function sim(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;const hit=hitBlock(bs,s.x,s.y,nx,ny);
- if(hit){if(s.blast)explode(hit.x,hit.y,true);else paintImpact(hit,s.enemy,s.droplet);kill=true;}
+ if(hit){if(s.blast)explode(hit.x,hit.y,true);else paintImpact(hit,s.enemy,s.droplet,s.damage);kill=true;}
  if(!kill){if(s.enemy&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp>0&&Math.abs(nx-e.x)<enemyStats[e.kind].width*.45&&ny>=e.y&&ny<e.y+enemyStats[e.kind].height){hurtEnemy(e,s.damage);burst(nx,ny);kill=true;break;}}}}
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,2.1);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
  if(p.dead){deaths++;respawn();toast('RECONSTITUTED AT CHECKPOINT');}
+ const event=courseProps.update(bs,p.x,p.y,elapsed);
+ if(event==='key'){
+  checkpoint=Math.max(checkpoint,2);
+  toast('KEY FOUND — RETURN TO THE DOOR');
+ }else if(event==='gate')toast('DOOR OPEN — EXIT PAD READY');
  const exit=exitGoal();
  const onExit=!!p.ground&&exitReady()&&Math.abs(p.x-exit.x)<.86&&Math.abs(p.y-exit.y)<.15;
  launchCharge=onExit&&input.fluid?Math.min(launchChargeTime,launchCharge+dt):0;
  if(launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
  const goal=course().puzzles[checkpoint];
- if(goal&&goal!==exit&&p.ground&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
+ if(goal&&goal!==exit&&(!course().gate||checkpoint!==1||courseProps.hasKey)&&p.ground&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||enemies[goal.guard]?.hp===0)&&
     (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(checkpoint))){
   checkpoint++;
@@ -607,7 +635,7 @@ function controlsHud(){
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined)?'Hold ZL or Left Shift on the launch pad for 3 seconds.':stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=launchCharge<=0&&p.charge<=0;el('chargebox').querySelector('b')!.textContent=launchCharge>0?'SQUID JUMP CHARGE':'SURGE CHARGE';el('charge').style.width=(launchCharge>0?launchCharge/launchChargeTime:p.charge)*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?'Hold ZL or Left Shift on the launch pad for 3 seconds.':stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=launchCharge<=0&&p.charge<=0;el('chargebox').querySelector('b')!.textContent=launchCharge>0?'SQUID JUMP CHARGE':'SURGE CHARGE';el('charge').style.width=(launchCharge>0?launchCharge/launchChargeTime:p.charge)*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}

@@ -33,14 +33,25 @@ const modelYaw=Math.atan2(3.35,2.60);
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
 export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
-type CuttleLook=typeof defaultCuttleLook;
+type CuttleLook=typeof defaultCuttleLook&{rim?:number;gloss?:number;bounce?:number;glow?:number};
+const pinkAccent=new T.Color('#ff4795').multiplyScalar(.5);
 const bandLight=`
  uniform vec3 cuttleKey;
  uniform vec3 cuttleShade;
+ uniform vec4 cuttleEffects;
+ uniform vec3 cuttleAccent;
 `;
 const bandColor=`
   float band = clamp((dot(normal, cuttleKey) + 0.115) / 0.20, 0.0, 1.0);
   col = diffuseColor.rgb * mix(cuttleShade, vec3(1.0), band);
+  float cuttleRim = smoothstep(.49,.94,1.-abs(normal.z))*smoothstep(-.50,.66,dot(normal,normalize(vec3(-.72,.60,-.16))));
+  float gloss = smoothstep(.88,.973,dot(normal,normalize(vec3(-.38,.49,1.))));
+  float underside = max(0.,dot(normal,normalize(vec3(-.45,-.82,.32))));
+  float ink = smoothstep(.09,.26,diffuseColor.r-diffuseColor.g)*smoothstep(.08,.29,diffuseColor.r-diffuseColor.b);
+  col += cuttleRim*cuttleEffects.x*vec3(.78,.35,.25);
+  col += gloss*cuttleEffects.y*mix(.20,.63,ink);
+  col += underside*cuttleEffects.z*vec3(.45,.05,.15);
+  col += (ink*.75+cuttleRim*.64)*cuttleEffects.w*cuttleAccent;
 `;
 
 type WeaponModel={
@@ -68,6 +79,8 @@ export class LiveCuttle{
  private readonly outlineShells:T.Mesh[]=[];
  private readonly key={value:keyDirection.clone()};
  private readonly shade={value:shadeColor.clone()};
+ private readonly effects={value:new T.Vector4()};
+ private readonly accent={value:pinkAccent};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
  private presentationScale=1;
@@ -121,7 +134,7 @@ export class LiveCuttle{
     });
     // Keep the renderer's light uniforms bound for lit scenes. The final
     // color uses the same independent key and shadow band as the 2D bake.
-    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade});
+    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
     material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',bandColor+'  #if defined( OUTLINE )\n    col');
     this.materials.set(source,material);
     return material;
@@ -201,6 +214,7 @@ export class LiveCuttle{
  setLook(look:CuttleLook,wireframe=false){
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,look.keyAngle);
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
+  this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);
   for(const material of this.materials.values())material.wireframe=wireframe;
   for(const material of this.outlines.values())material.outlineWidthFactor=look.outline;
   const showOutline=!wireframe&&look.outline>0;
