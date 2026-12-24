@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {block,level,paint,sample,player,step,hitBlock,friendlyWallContact} from '../src/physics.ts';
+import {block,level,paint,sample,player,step,hitBlock,friendlyWallContact,isSquidRolling} from '../src/physics.ts';
+import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 const neutral={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const run=(p:ReturnType<typeof player>,bs:ReturnType<typeof level>,seconds:number,input=neutral)=>{for(let i=0;i<seconds*120;i++)step(p,input,bs,1/120)};
 test('paint is local, overwriteable, and shared by collision queries',()=>{const b=block(0,0,4,2);paint(b,'left',1,.4);assert.equal(sample(b,'left',1),1);assert.equal(sample(b,'top',1),0);paint(b,'left',1,.4,2);assert.equal(sample(b,'left',1),2);assert.equal(hitBlock([b],-2,1,2,1)?.face,'left');});
@@ -66,6 +67,36 @@ test('a fast reverse jump on friendly ink rolls into a backward arc with tempora
   run(p,[floor],.65,{...neutral,fluid:true,move:-dir});
   assert.equal(p.rollTime,0);
   assert.ok(p.ground);
+ }
+});
+
+test('the stick can turn against roll momentum on landing, animation end, or pop-out',()=>{
+ const floor=block(-30,-2,60,2);paint(floor,'top',30,40);
+ const dt=1/120;
+ for(const direction of [-1,1]){
+  for(const exit of ['landing','animation','pop-out']){
+   const p=player();p.ground=floor;p.fluid=true;p.vx=13*direction;
+   const tuning=exit==='landing'?{...DEFAULT_PHYSICS,rollJumpHeight:.44}:DEFAULT_PHYSICS;
+   step(p,{...neutral,fluid:true,move:-direction,jumpPressed:true},[floor],dt,tuning);
+   assert.equal(isSquidRolling(p),true);
+   const momentum=p.vx;
+   const turn={...neutral,fluid:true,move:.85*direction};
+   if(exit==='pop-out'){
+    step(p,{...turn,fluid:false},[floor],dt,tuning);
+    assert.equal(p.vx,momentum);
+   }else{
+    for(let i=0;i<85&&isSquidRolling(p);i++){
+     assert.equal(p.facing,-direction,'the active squid roll follows its launch');
+     step(p,turn,[floor],dt,tuning);
+    }
+    assert.equal(!!p.ground,exit==='landing');
+   }
+   assert.equal(isSquidRolling(p),false);
+   assert.equal(p.facing,direction);
+   assert.ok(p.vx*direction<-5,'turning leaves the residual roll momentum in place');
+   run(p,[floor],.12,{...neutral,fluid:exit!=='pop-out'});
+   assert.equal(p.facing,direction,'releasing the stick keeps the exit facing');
+  }
  }
 });
 

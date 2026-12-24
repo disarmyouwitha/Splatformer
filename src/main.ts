@@ -6,7 +6,7 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
 import {characterStyles,characterNames} from './cuttle-atlas';
-import {player,step,paint,hitBlock,CELL,HALF,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
+import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
 import {CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
@@ -72,7 +72,7 @@ const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'key
 let centerAimDirection:-1|1|null=null,waitForStickNeutral=false;
 let pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3(),cameraX=8,cameraY=3;
 const touchControls=createTouchControls({
- activate:()=>{inputMode='touch';if(p.rollDirection===null)centerAimDirection=null;},
+ activate:()=>{inputMode='touch';if(!isSquidRolling(p))centerAimDirection=null;},
  canAct:()=>active,
  onWall:()=>p.fluid&&!p.ground&&friendlyWallContact(p),
  jump:held=>jumpInput.set('touch',held),
@@ -191,12 +191,13 @@ function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setS
 window.addEventListener('resize',resize);resize();rebuild();respawn();
 function updateAim(){
  const directional=directionalInput();
- if(p.rollDirection===null&&directional){
+ const rollAim=isSquidRolling(p)?p.rollDirection:null;
+ if(rollAim===null&&directional){
   if(!directional.aiming){waitForStickNeutral=false;centerAimDirection=null;}
   else if(!waitForStickNeutral)centerAimDirection=null;
  }
- if(p.rollDirection!==null||centerAimDirection!==null){
-  const direction=p.rollDirection??centerAimDirection;
+ if(rollAim!==null||centerAimDirection!==null){
+  const direction=rollAim??centerAimDirection;
   if(direction!==null){
    aim.set(direction,0);
    target.set(p.x+direction*3.2,p.y+.73,0);return;
@@ -222,7 +223,7 @@ function playerMuzzle(facing:number,preparing=false){
  return {x:p.x+offset.x,y:p.y+offset.y};
 }
 function playerShotDirection(origin:{x:number;y:number}){
- if(inputMode!=='keyboard'||p.rollDirection!==null||centerAimDirection!==null)return aim;
+ if(inputMode!=='keyboard'||isSquidRolling(p)||centerAimDirection!==null)return aim;
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
@@ -381,17 +382,18 @@ function sim(dt:number){
  const bomb=bombInput.consume();
  const mobile=inputMode==='touch';
  const input={move:keyboardMove||pad.move||(mobile?touchControls.move:0),up:pressed('KeyW','ArrowUp')||pad.up,down:pressed('KeyS','ArrowDown')||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:(pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire))&&!bomb.jump&&!bomb.jumpReleased,...jumpInput.consume()};
- const previousCharge=p.charge,previousRoll=p.rollDirection,previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
+ const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
  const hostile=hostileInkContact(p);
  if(damageInHostileInk(p,dt)&&!hostileContact){damageVeil.hit();burst(p.x,p.y+.1,true);}
  hostileContact=hostile;
  if(!hostile)healInFriendlyInk(p,dt);
- if(previousRoll===null&&p.rollDirection!==null){
+ const rolling=isSquidRolling(p);
+ if(!wasRolling&&rolling){
   centerAimDirection=p.rollDirection;waitForStickNeutral=directionalInput()?.aiming??false;
-  burst(p.x,p.y+.12);toast('SQUID ROLL!');
- }else if(previousRoll!==null&&p.rollDirection===null){
+  if(p.rollDirection!==previousRollDirection){burst(p.x,p.y+.12);toast('SQUID ROLL!');}
+ }else if(wasRolling&&!rolling){
   centerAimDirection=p.facing;waitForStickNeutral=directionalInput()?.aiming??false;
- }else if(previousRoll===null&&p.rollDirection===null&&previousFacing!==p.facing&&(!directionalInput()?.aiming)){
+ }else if(!rolling&&previousFacing!==p.facing&&(!directionalInput()?.aiming)){
   // A turn restores the forward aim when the right stick is neutral.
   // An intentional right-stick deflection continues to control the weapon.
   centerAimDirection=p.facing;
@@ -504,7 +506,7 @@ function mousePosition(e:MouseEvent,deliberate=false){
  inputMode='keyboard';
  const r=canvas.getBoundingClientRect();
  const x=(e.clientX-r.left)/r.width*2-1,y=-(e.clientY-r.top)/r.height*2+1;
- if(p.rollDirection===null&&(switching||Math.abs(x-pointer.x)>.0001||Math.abs(y-pointer.y)>.0001))centerAimDirection=null;
+ if(!isSquidRolling(p)&&(switching||Math.abs(x-pointer.x)>.0001||Math.abs(y-pointer.y)>.0001))centerAimDirection=null;
  pointer.set(x,y);
 }
 function mouseButtons(e:MouseEvent){mouseChord.update(e.buttons,performance.now());jumpInput.set('mouse',mouseChord.jump);}
@@ -608,7 +610,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(p.fluid&&p.wall&&!p.ground&&!submerged(p)&&p.rollTime<=0){
   const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face);
  }
- if(!p.fluid&&(inputMode!=='keyboard'||centerAimDirection!==null||p.rollDirection!==null)){
+ if(!p.fluid&&(inputMode!=='keyboard'||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
   reticle.position.set(target.x,target.y,3);
