@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {Color,Mesh,Vector3} from 'three';
+import {Color,Group,Mesh,Vector3} from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {CUTTLE_INK,FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadLiveCuttle} from '../src/cuttle-live.ts';
@@ -32,22 +32,6 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.ok(part('cap').visible&&part('hair').visible);
  assert.equal(part('InkHair_Tentacles').visible,false);
  assert.equal(part('InkSport_Shorts').visible,false);
- rig.setCharacter(true,'athletic');
- assert.equal(part('cap').visible,false);
- assert.equal(part('hair').visible,false);
- assert.equal(part('outer').visible,false);
- assert.equal(part('InkHair_Tentacles').visible,true);
- assert.equal(part('InkSport_Shorts').visible,true);
- rig.setCharacter(true,'classic');
- assert.equal(part('cap').visible,false);
- assert.equal(part('InkHair_Tentacles').visible,true);
- assert.equal(part('outer').visible,true);
- assert.equal(part('shoes').visible,true);
- assert.equal(part('InkSport_Shorts').visible,false);
- rig.setCharacter(false,'classic');
- assert.equal(part('cap').visible,true);
- assert.equal(part('hair').visible,true);
- assert.equal(part('InkHair_Tentacles').visible,false);
  const launch={...movement,vx:0};
  for(let i=0;i<24;i++)rig.show({row:'idle',index:0},launch);
  const tank=rig.group.getObjectByName('Rose ink tank')!;
@@ -211,7 +195,7 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  };
  const originalPaint=blasterMaterial('Sprayer rose reservoir').clone();
  for(const orange of [true,false]){
-  rig.setCharacter(orange,'classic');
+  rig.setCharacter(orange);
   const expected=orange?FRIENDLY_INK:CUTTLE_INK;
   assert.ok(mantle.material.color.equals(new Color(expected.top)));
   assert.ok(fill instanceof Mesh&&fill.material.color.equals(new Color(expected.top)));
@@ -238,7 +222,7 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
    :fetchAsset(path);
   await rig.loadInkling();
  }finally{globalThis.fetch=fetchAsset;}
- rig.setCharacter(false,'athletic',false,true);
+ rig.setCharacter(true);
  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
  const tip=rig.group.getObjectByName('Hair_4_L')!;
  const point=()=>tip.getWorldPosition(new Vector3());
@@ -249,6 +233,21 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  const run=point();
  for(let i=0;i<38;i++)rig.show({row:'jump',index:0},{...input,grounded:false,vy:6});
  assert.ok(point().distanceTo(run)>.05);
+ const runner=new Group();
+ runner.add(rig.group);
+ for(const row of ['idle','walk','shoot','jump','fall'] as const){
+  const motion={...input,vx:row==='walk'?8:0,grounded:row!=='jump'&&row!=='fall',
+   vy:row==='jump'?6:row==='fall'?-8:0,shooting:row==='shoot',aimX:1,aimY:.35};
+  for(const facing of [1,-1]){
+   runner.scale.x=facing;
+   for(let i=0;i<20;i++)rig.show({row,index:0},{...motion,facing,aimX:facing});
+   const head=rig.group.getObjectByName('Head')!.getWorldPosition(new Vector3());
+   for(const side of ['L','R']){
+    const ankle=rig.group.getObjectByName('Ankle_'+side)!.getWorldPosition(new Vector3());
+    assert.ok(head.y>ankle.y+.35,row+' stays upright while facing '+facing);
+   }
+  }
+ }
  const arm=rig.fluidGroup.getObjectByName('Sqd_arm3_L')!;
  rig.showSquid(input,null,0);
  const rest=arm.getWorldPosition(new Vector3());
@@ -256,7 +255,7 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  assert.ok(arm.getWorldPosition(new Vector3()).distanceTo(rest)>.05);
  assert.ok(rig.fluidGroup.getObjectByName('Squid__M_Body'));
  assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig')!.visible,false);
- rig.setCharacter(false,'athletic');
+ rig.setCharacter(false);
  assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig')!.visible,true);
  rig.dispose();
 });

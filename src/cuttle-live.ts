@@ -6,7 +6,6 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
-import type {CuttleOutfit} from './cuttle-character.ts';
 import {defaultCuttleLook} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
@@ -40,7 +39,7 @@ const shadeColor=new T.Color(.52,.40,.56);
 type CuttleLook=typeof defaultCuttleLook&{rim?:number;gloss?:number;bounce?:number;glow?:number};
 const pinkAccent=new T.Color('#ff4795').multiplyScalar(.5);
 const orangeAccent=new T.Color('#ff7122').multiplyScalar(.5);
-const inkFormWeaponColors:Record<string,T.Color>={
+const inklingWeaponColors:Record<string,T.Color>={
  'Sprayer coral enamel':new T.Color('#2454a2'),
  'Sprayer rose reservoir':new T.Color('#ff922e'),
  'Sprayer plum':new T.Color('#223764'),
@@ -137,12 +136,8 @@ export class LiveCuttle{
  private readonly originalBody:T.Object3D[]=[];
  private inkling?:InklingRig;
  private inklingLoad?:Promise<void>;
- private ranna?:T.SkinnedMesh;
- private rannaLoad?:Promise<void>;
  private readonly originalHair:T.Object3D[]=[];
  private readonly originalClothes:T.Object3D[]=[];
- private readonly inkHair:T.Object3D[]=[];
- private readonly inkClothes:T.Object3D[]=[];
  private readonly hat:T.Object3D|null;
  constructor(model:T.Group,clip:T.AnimationClip){
   this.model=model;
@@ -153,8 +148,7 @@ export class LiveCuttle{
    if(object.name==='Body'||object.name==='Bodybase')this.originalBody.push(object);
    if(hairNames.has(object.name))this.originalHair.push(object);
    if(clothesNames.has(object.name))this.originalClothes.push(object);
-   if(object.name.startsWith('InkHair_'))this.inkHair.push(object);
-   if(object.name.startsWith('InkSport_'))this.inkClothes.push(object);
+   if(object.name.startsWith('InkHair_')||object.name.startsWith('InkSport_'))object.visible=false;
   });
   this.squid=model.getObjectByName('Roll_Squid_Rig')??null;
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
@@ -212,7 +206,7 @@ export class LiveCuttle{
   model.scale.setScalar(modelScale);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
-  this.setCharacter(false,'athletic');
+  this.setCharacter(false);
  }
  private styleSurface(surface:T.Mesh){
    const convert=(source:T.Material)=>{
@@ -228,7 +222,7 @@ export class LiveCuttle{
     // Keep the renderer's light uniforms bound for lit scenes. The final
     // color uses the same independent key and shadow band as the 2D bake.
     Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
-    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name==='Ranna'||surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
+    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
     this.materials.set(source,material);
     return material;
    };
@@ -298,53 +292,30 @@ export class LiveCuttle{
   return this.inklingLoad;
  }
 
- loadRanna(){
-  this.rannaLoad??=new GLTFLoader().loadAsync('/characters/cuttle/ranna.glb').then(({scene})=>{
-   const source=scene.children[0];
-   const body=this.model.getObjectByName('Bodybase');
-   if(!(source instanceof T.Mesh)||!(body instanceof T.SkinnedMesh))throw new Error('Missing Ranna geometry or skeleton.');
-   const ranna=new T.SkinnedMesh(source.geometry,source.material);
-   ranna.name='Ranna';
-   source.material.name=ranna.name;
-   ranna.bind(body.skeleton,body.bindMatrix);
-   ranna.visible=false;
-   this.styleSurface(ranna);
-   this.model.add(ranna);
-   this.ranna=ranna;
-  }).catch(error=>{this.rannaLoad=undefined;throw error;});
-  return this.rannaLoad;
- }
- setCharacter(inkForm:boolean,outfit:CuttleOutfit,isRanna=false,isInkling=false){
-  const athletic=inkForm&&outfit==='athletic';
-  const palette=characterInk(inkForm||isRanna||isInkling);
+ setCharacter(isInkling:boolean){
+  const palette=characterInk(isInkling);
   this.inkTank.setPalette(palette);
   this.heldBomb.setPalette(palette);
   this.morph.setPalette(palette);
-  this.accent.value.copy(inkForm||isRanna||isInkling?orangeAccent:pinkAccent);
+  this.accent.value.copy(isInkling?orangeAccent:pinkAccent);
   for(const [source,material] of this.materials){
    if(source.name==='Squid orange')material.color.set(palette.top);
    else if(source.name==='Squid dark ink')material.color.set(palette.dark);
    else if(source instanceof T.MeshStandardMaterial){
-    const alternate=inkFormWeaponColors[source.name];
-    if(alternate)material.color.copy(inkForm||isRanna||isInkling?alternate:source.color);
+    const alternate=inklingWeaponColors[source.name];
+    if(alternate)material.color.copy(isInkling?alternate:source.color);
    }
   }
-  // Match Ink Form's standing height and align Ranna's boot soles with the deck.
-  this.model.scale.setScalar(modelScale*(isRanna?.81:1));
-  this.model.position.y=isRanna?-.011:0;
-  if(this.ranna)this.ranna.visible=isRanna;
   if(this.inkling){
    this.inkling.girl.visible=isInkling;
    this.inkling.squid.visible=isInkling;
   }
   if(this.squid)this.squid.visible=!isInkling;
-  for(const part of this.originalBody)part.visible=!isRanna&&!isInkling;
-  this.inkTank.group.visible=!isRanna&&!isInkling;
-  if(this.hat)this.hat.visible=!inkForm&&!isRanna&&!isInkling;
-  for(const part of this.originalHair)part.visible=!inkForm&&!isRanna&&!isInkling;
-  for(const part of this.inkHair)part.visible=inkForm;
-  for(const part of this.originalClothes)part.visible=!athletic&&!isRanna&&!isInkling;
-  for(const part of this.inkClothes)part.visible=athletic;
+  for(const part of this.originalBody)part.visible=!isInkling;
+  this.inkTank.group.visible=!isInkling;
+  if(this.hat)this.hat.visible=!isInkling;
+  for(const part of this.originalHair)part.visible=!isInkling;
+  for(const part of this.originalClothes)part.visible=!isInkling;
  }
  setLook(look:CuttleLook,wireframe=false){
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
@@ -352,7 +323,7 @@ export class LiveCuttle{
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);
   for(const material of this.materials.values())material.wireframe=wireframe;
   for(const [surface,material] of this.outlines){
-   material.outlineWidthFactor=look.outline*(surface.name==='Ranna'||surface.name.includes('__M_')?.18:1);
+   material.outlineWidthFactor=look.outline*(surface.name.includes('__M_')?.18:1);
   }
   const showOutline=!wireframe&&look.outline>0;
   for(const shell of this.outlineShells)shell.visible=showOutline;
@@ -444,11 +415,6 @@ export class LiveCuttle{
   this.rig.apply(motion,row,this.gun);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
-   // Leave room for Ranna's larger head when she leans into a sprint.
-   if(this.ranna?.visible){
-    this.gun.position.y-=.075;
-    this.gun.position.z+=.045;
-   }
    const target=-Math.atan2((motion.aimY??0)*Math.sin(modelYaw),Math.max(.001,Math.abs(motion.aimX??1)));
    // Local pitch projects into screen space through the character's three-quarter turn.
    // Keep the authored gun gesture when the player isn't asking for a specific angle.
@@ -456,7 +422,7 @@ export class LiveCuttle{
    const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gun,this.weapons[this.weapon].grips,this.ranna?.visible||aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
+   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
   if(this.inkling?.girl.visible)this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined);
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;

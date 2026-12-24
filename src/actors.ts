@@ -2,7 +2,6 @@ import {squidJumpPose} from './squid-jump';
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
-import type {CuttleOutfit} from './cuttle-character';
 import type {SavedLook} from './render-looks';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
@@ -46,8 +45,7 @@ export function avatar(){
    live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   loadInkling(){return live?.loadInkling();},
-  loadRanna(){return live?.loadRanna();},
-  setCharacter(inkForm:boolean,outfit:CuttleOutfit,isRanna=false,isInkling=false){live?.setCharacter(inkForm,outfit,isRanna,isInkling);},
+  setCharacter(isInkling:boolean){live?.setCharacter(isInkling);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){showLive=enabled;},

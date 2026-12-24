@@ -2,7 +2,7 @@ import {squidJumpPose} from './squid-jump';
 import {RaivoSpawn} from './raivo-spawn';
 import {InklingAtlas} from './inkling-atlas';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
-import {cuttleOutfit,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
+import {cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {InkTank} from './ink-tank';
@@ -37,7 +37,6 @@ scene.add(guest.mesh,rollArt.mesh,bombDisplay.group,tankDisplay.group);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const style=$<HTMLSelectElement>('style');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
-const outfit=$<HTMLSelectElement>('labOutfit');
 const isLiveStyle=()=>style.value!=='friendalias';
 let time=0,last=performance.now();
 let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined,blaster:T.Object3D|undefined;
@@ -154,23 +153,19 @@ $<HTMLButtonElement>('applyLook').onclick=()=>{
 modelView.onchange=refreshPlay;
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 function updateCharacter(){
- const inkForm=style.value==='inkform';
- $('labOutfitControl').hidden=!inkForm;
- const isRanna=style.value==='ranna';
  const isInkling=style.value==='inkling';
- live?.setCharacter(inkForm,cuttleOutfit(outfit.value),isRanna,isInkling);
- if((isRanna||isInkling)&&live)(isInkling?live.loadInkling():live.loadRanna()).then(()=>{
-  if(style.value!==(isInkling?'inkling':'ranna'))return;
-  live?.setCharacter(false,'athletic',isRanna,isInkling);
+ if(isInkling&&live)live.loadInkling().then(()=>{
+  if(style.value!=='inkling')return;
+  live?.setCharacter(true);
   updateLook();
  }).catch(error=>{
   console.warn(error);
-  if(style.value===(isInkling?'inkling':'ranna')){style.value='mtoon3d';applyStyle();$('modeHint').textContent='Character unavailable.';}
+  if(style.value==='inkling'){style.value='mtoon3d';applyStyle();$('modeHint').textContent='Inkling Girl unavailable.';}
  });
- bombDisplay.setPalette(characterInk(inkForm||isRanna||isInkling));
- tankDisplay.setPalette(characterInk(inkForm||isRanna||isInkling));
+ else live?.setCharacter(false);
+ bombDisplay.setPalette(characterInk(isInkling));
+ tankDisplay.setPalette(characterInk(isInkling));
 }
-outfit.onchange=updateCharacter;
 function applyStyle(){
  const model3d=isLiveStyle();
  time=0;
@@ -180,9 +175,9 @@ function applyStyle(){
  const isInkling=style.value==='inkling';
  updateCharacter();
  $('styleTitle').textContent=cuttleStyleNames[style.value as CuttleStyle];
- $('sourceLabel').textContent=isInkling?'INKLING GIRL':style.value==='ranna'?'RANNA / TRIPO':guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
- $('modeHint').textContent=isInkling?'Live hair and squid tentacles.':style.value==='ranna'?'Ranna · live humanoid rig':guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
- $('guestCredit').textContent=isInkling?'Inkling Girl and squid from supplied assets.':style.value==='ranna'?'Ranna · Tripo. Animation rig adapted from Cuttle.':guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
+ $('sourceLabel').textContent=isInkling?'INKLING GIRL':guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
+ $('modeHint').textContent=isInkling?'Live hair and squid tentacles.':guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
+ $('guestCredit').textContent=isInkling?'Inkling Girl and squid from supplied assets.':guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
  const bomb=motion.querySelector<HTMLOptionElement>('option[value=bomb]')!;
  bomb.disabled=bomb.hidden=guest;
  if(guest&&motion.value==='bomb')motion.value='idle';

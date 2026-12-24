@@ -9,7 +9,16 @@ const right=new T.Vector3(1,0,0);
 const normal=new T.Vector3(0,0,1);
 const rotation=new T.Quaternion();
 const axis=new T.Vector3();
-const base=new T.Quaternion();
+// The runner mirrors its entire hierarchy with scale.x = -1. A reflected
+// world matrix cannot be represented by a quaternion. Read just the local
+// joint rotations, stopping before the mirrored presentation transform.
+function rigRotation(node:T.Object3D,root:T.Object3D,out:T.Quaternion){
+ out.identity();
+ for(let part:T.Object3D|null=node;part&&part!==root;part=part.parent){
+  out.premultiply(part.quaternion);
+ }
+ return out;
+}
 const position=new T.Vector3();
 
 function joint(root:T.Object3D,name:string){
@@ -97,10 +106,9 @@ export class InklingRig{
   parent.worldToLocal(this.driver.localToWorld(position));
   parent.worldToLocal(this.driver.localToWorld(axis.set(0,0,0)));
   this.hips.position.add(position.sub(axis));
-  this.driver.getWorldQuaternion(base).invert();
   for(const {source,target,inverseBind,rest} of this.joints){
-   source.getWorldQuaternion(rotation).premultiply(base).multiply(inverseBind).multiply(rest);
-   target.parent!.getWorldQuaternion(this.basis).premultiply(base).invert();
+   rigRotation(source,this.driver,rotation).multiply(inverseBind).multiply(rest);
+   rigRotation(target.parent!,this.driver,this.basis).invert();
    target.quaternion.copy(rotation).premultiply(this.basis);
   }
   for(const [i,arm] of this.arms.entries()){
@@ -127,8 +135,8 @@ export class InklingRig{
    for(const finger of fingers){
     finger.bone.quaternion.copy(finger.rest);
     if(!grip)continue;
-    finger.bone.parent!.getWorldQuaternion(this.basis).invert();
-    axis.copy(normal).applyQuaternion(wrist.getWorldQuaternion(rotation)).applyQuaternion(this.basis);
+    rigRotation(finger.bone.parent!,wrist,this.basis).invert();
+    axis.copy(normal).applyQuaternion(this.basis);
     finger.bone.quaternion.premultiply(rotation.setFromAxisAngle(axis,-side*[.42,.74,.64][finger.depth]));
    }
   }
@@ -154,7 +162,7 @@ export class InklingRig{
    }
    // Positive rotation about X sends the hanging hair behind the shoulders.
    const parent=bone.parent!;
-   parent.getWorldQuaternion(this.basis).premultiply(base).invert();
+   rigRotation(parent,this.driver,this.basis).invert();
    axis.copy(right).applyQuaternion(this.basis);
    bone.quaternion.copy(rest).premultiply(rotation.setFromAxisAngle(axis,part.angle*(depth===0?.85:.33)));
   }

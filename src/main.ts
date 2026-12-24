@@ -28,7 +28,7 @@ import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
-import {cuttleOutfit,cuttleStyles,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
+import {cuttleStyles,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 const courses=await playableCourses();
@@ -178,7 +178,6 @@ function rebuild(){
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
 const styleSelect=el('gameStyle') as HTMLSelectElement;
-const outfitSelect=el('gameOutfit') as HTMLSelectElement;
 let gameStyle:CuttleStyle='friendalias',liveLoad:Promise<void>|undefined;
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
@@ -217,45 +216,34 @@ weaponSelect.onchange=()=>{
  weaponSelect.blur();
 };
 function cycleWeapon(){
- if(!liveStyle){toast('Weapon swapping is available in the live Cuttle styles.');return;}
+ if(!liveStyle){toast('Weapon swapping is available in the 3D styles.');return;}
  const weapon=gameWeapon==='blaster'?'rifle':'blaster';
  setWeapon(weapon);
  toast(cuttleWeapons[weapon].name);
 }
 let bombThrown=false;
-function updateCharacter(){
- const inkForm=gameStyle==='inkform';
- el('gameOutfitControl').hidden=!inkForm;
- actors.setCharacter(inkForm,cuttleOutfit(outfitSelect.value),gameStyle==='ranna',gameStyle==='inkling');
-}
-outfitSelect.onchange=()=>{
- updateCharacter();
- outfitSelect.blur();
-};
 function setStyle(style:CuttleStyle,notice=true){
  gameStyle=style;styleSelect.value=style;
- updateCharacter();
  if(style!=='friendalias'){
   const title=cuttleStyleNames[style];
   if(notice&&!liveStyle)toast('Loading '+title+'…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
   liveLoad.then(async()=>{
    if(style==='inkling')await actors.loadInkling();
-   if(style==='ranna')await actors.loadRanna();
    if(gameStyle!==style)return;
    liveStyle=true;
    actors.setLiveStyle(true);
-   updateCharacter();
+   actors.setCharacter(style==='inkling');
    actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
-   setInkPalette(characterInk(style==='inkform'||style==='ranna'||style==='inkling'));
+   setInkPalette(characterInk(style==='inkling'));
    el('lookControl').hidden=false;
    el('weaponControl').hidden=false;
    el('weaponPadHint').hidden=false;
    el('lookPadHint').hidden=false;
    if(closeView)resize();
    el('sprite-credit').hidden=false;
-   el('sprite-credit').textContent=style==='inkling'?'Inkling Girl · supplied rig':style==='ranna'?'Ranna · Tripo':'Cuttle by BunnyBunnyBar / Shiki';
+   el('sprite-credit').textContent=style==='inkling'?'Inkling Girl · supplied rig':'Cuttle by BunnyBunnyBar / Shiki';
    toast(title);
   }).catch(error=>{
    console.warn(error);

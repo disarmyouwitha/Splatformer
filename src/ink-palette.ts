@@ -3,5 +3,5 @@ export type InkPalette={readonly top:string;readonly body:string;readonly dark:s
 /** Team ownership is still encoded as 1 (friendly) and 2 (hostile). */
 export const FRIENDLY_INK={top:'#ff9c23',body:'#ef6520',dark:'#8f3019',light:'#ffe3ad'} as const;
 export const CUTTLE_INK={top:'#ff86b2',body:'#eb4f88',dark:'#a6265b',light:'#ffe1ec'} as const;
-export const characterInk=(inkForm:boolean):InkPalette=>inkForm?FRIENDLY_INK:CUTTLE_INK;
+export const characterInk=(isInkling:boolean):InkPalette=>isInkling?FRIENDLY_INK:CUTTLE_INK;
 export const HOSTILE_INK={top:'#bc76ff',body:'#8840d9',dark:'#49216e',light:'#ead0ff'} as const;
