@@ -1,3 +1,4 @@
+import {RaivoSpawn} from './raivo-spawn';
 import {InklingAtlas} from './inkling-atlas';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import {cuttleOutfit,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
@@ -46,6 +47,18 @@ const angle=(id:string)=>T.MathUtils.degToRad(value(id));
 const previewActor=avatar();
 scene.add(previewActor.group);
 previewActor.group.visible=false;
+const effects = {raivo:new RaivoSpawn(canvas)};
+const effectSelect=$<HTMLSelectElement>('effect');
+const replay=$<HTMLButtonElement>('replayEffect');
+const origin=new T.Vector3();
+replay.onclick=()=>{
+ const effect=effects[effectSelect.value as keyof typeof effects];
+ origin.copy(previewActor.group.position);
+ origin.z=1.62;
+ origin.project(camera);
+ effect.play(origin.x*camera.right,origin.y*camera.top);
+ if(play.active)canvas.focus({preventScroll:true});
+};
 const playButton=$<HTMLButtonElement>('playPreview');
 const playAvailable=()=>!!live&&isLiveStyle()&&modelView.value==='character';
 const play=new RenderLabPlay(canvas,playAvailable,active=>{
@@ -296,6 +309,8 @@ function frame(now:number){
  }
  if(isLive)lookPass.render(renderer,scene,camera,currentLook);
  else renderer.render(scene,camera);
+ replay.disabled=model!=='character'||(isLiveStyle()&&!live);
+ for(const effect of Object.values(effects))effect.update(dt,0,0,hh*2);
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

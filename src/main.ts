@@ -1,3 +1,4 @@
+import {RaivoSpawn} from './raivo-spawn';
 import {ChamberBackdrop,chamberPanel,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
 import {InkStream} from './ink-stream';
@@ -33,6 +34,7 @@ import {RenderLookPass} from './render-look-pass';
 const courses=await playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
+const spawnEffect=new RaivoSpawn(canvas);
 el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
 const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
@@ -329,7 +331,7 @@ function updateLaunch(dt:number){
   return;
  }
  if(launch.arriving){
-  if(p.fluid&&launch.time-dt<launchLegTime)burst(p.x,p.y+.16);
+  if(p.fluid&&launch.time-dt<launchLegTime)spawnEffect.play(p.x,p.y);
   p.fluid=false;
   p.vx=p.vy=0;
   if(launch.time<launchLegTime+landingSettleTime)return;
@@ -352,6 +354,7 @@ function updateLaunch(dt:number){
 function respawn(){
  launchCharge=0;
  const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
+ spawnEffect.play(cp.x,cp.y);
  p=player(cp.x,cp.y+.02);hostileContact=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
@@ -869,6 +872,6 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);spawnEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
 setStyle('mtoon3d');
 requestAnimationFrame(frame);

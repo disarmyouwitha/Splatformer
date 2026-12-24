@@ -11,3 +11,6 @@
 .look-controls{border:1px solid #655372;border-radius:5px;margin:0;padding:9px 10px 11px}.look-controls legend{font-size:11px;color:#d6fa57;padding:0 5px;font-weight:700}#lookSliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}#lookSliders output{font-size:10px;color:#bca8c7;font-variant-numeric:tabular-nums}#renderLook{max-width:100%}
 .views button:disabled{opacity:.5;cursor:default}.views #applyLook,.views button[aria-pressed=true]{background:#d6fa57;color:#252232;border-color:#d6fa57;font-weight:800}.views #applyLook:hover{background:#e2ff93}.play-help{font-size:11px;line-height:1.55;margin:0;color:#d9c8de}#applyLookStatus:empty{display:none}.viewport canvas:focus-visible{outline:2px solid #d6fa57;outline-offset:-3px}
 #labOutfitControl[hidden]{display:none}
+
+.views{flex-wrap:wrap}
+.views #effect{max-width:100%}
