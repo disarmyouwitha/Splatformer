@@ -43,8 +43,8 @@ export function avatar(){
    live=model;model.setScale(1.16);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
-  setStyle(next:CharacterStyle,model3d=false,pixels=false){
-   style=next;showLive=model3d;cuttleVisible=false;live?.setPixelated(pixels);
+  setStyle(next:CharacterStyle,model3d=false){
+   style=next;showLive=model3d;cuttleVisible=false;
    if(next!=='friendalias')cuttle.preload(next);
   },
   alignFluidToWall(wallX:number,face:'left'|'right'){
@@ -96,13 +96,13 @@ export function avatar(){
      // the live morph has finished. Keep the humanoid rig on that side.
      const liveFrame=lastCuttleFrame.row==='squid'?
       grounded?atlasFrame('idle',0):atlasFrame(vy>=-.8?'jump':'fall',0):lastCuttleFrame;
-     cuttleVisible=(showLive&&live?.show(liveFrame,input))||cuttle.show(style,lastCuttleFrame);
+     cuttleVisible=(showLive&&live?.show(liveFrame,input))||cuttle.show(style,!showLive&&Math.abs(vx)>4.8&&['walk','walkshoot'].includes(lastCuttleFrame.row)?{...lastCuttleFrame,row:lastCuttleFrame.row==='walk'?'run':'runshoot'}:lastCuttleFrame);
      if(cuttleVisible)return;
     }
     inklingArt.show(frame);
    }
    else if(showLive&&live?.showSquid(input,rollProgress,rollHeading,input.launching))return;
-   else if(style!=='friendalias'&&cuttleFluid.show(style,rollProgress===null?frame:cuttleRoll(rollProgress),1.27,rollHeading))return;
+   else if(style!=='friendalias'&&cuttleFluid.show(style,input.launching?{row:'launch',index:Math.floor(input.vy*2+80)%8}:rollProgress===null?frame:cuttleRoll(rollProgress),1.27,rollHeading))return;
    else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
    else inklingSwim.show(frame);
   }

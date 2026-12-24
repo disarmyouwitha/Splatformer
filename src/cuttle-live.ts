@@ -3,7 +3,6 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {CUTTLE_INK} from './ink-palette.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
-import {CUTTLE_PIXEL_LAYER} from './cuttle-pixel.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
@@ -69,7 +68,6 @@ export class LiveCuttle{
  private readonly shade={value:shadeColor.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
- private pixelated=false;
  private presentationScale=1;
  private previewModels?:Record<CuttleWeapon,T.Object3D>;
  private readonly muzzlePoint=new T.Vector3();
@@ -209,13 +207,6 @@ export class LiveCuttle{
  }
  setInk(percent:number){this.inkTank.setInk(percent);}
  setScale(scale:number){this.presentationScale=scale;}
- setPixelated(enabled:boolean){
-  this.pixelated=enabled;
-  const layer=enabled?CUTTLE_PIXEL_LAYER:0;
-  for(const root of [this.group,this.fluidGroup,this.morphGroup,this.preview]){
-   root?.traverse(node=>node.layers.set(layer));
-  }
- }
  setWeapon(weapon:CuttleWeapon){
   this.weapon=weapon;
   this.weapons.blaster.mesh.visible=weapon==='blaster';
@@ -241,7 +232,6 @@ export class LiveCuttle{
   }
   this.preview=group;
   this.setWeapon(this.weapon);
-  this.setPixelated(this.pixelated);
   return group;
  }
  muzzle(facing:number){
@@ -269,10 +259,10 @@ export class LiveCuttle{
  }
  show(frame:CuttleFrame,motion:RigMotionInput){
   this.group.scale.setScalar(this.presentationScale);
-  if(frame.row==='roll'||(frame.row==='squid'&&frame.index>=2)){this.group.visible=false;return false;}
+  if(frame.row==='roll'||frame.row==='launch'||(frame.row==='squid'&&frame.index>=2)){this.group.visible=false;return false;}
   const running=motion.grounded&&Math.abs(motion.vx)>.55&&frame.row!=='land'&&frame.row!=='squid';
   const phase=this.rig.advance(motion,running);
-  const row=frame.row;
+  const row=frame.row==='run'?'walk':frame.row==='runshoot'?'walkshoot':frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;
@@ -307,7 +297,7 @@ export class LiveCuttle{
    const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle');
+   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;

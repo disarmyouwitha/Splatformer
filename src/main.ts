@@ -11,8 +11,7 @@ import './style.css';
 import {DamageVeil} from './damage-fx';
 import {CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
-import {CuttlePixelPass,CUTTLE_PIXEL_LAYER} from './cuttle-pixel';
-import {CourseLaunchPad,launchDuration,launchOffset,launchWindup} from './course-launch';
+import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {createPhysicsConsole} from './physics-console';
@@ -34,7 +33,6 @@ el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgrou
 const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-const pixelPass=new CuttlePixelPass();
 const scene=new T.Scene();scene.background=new T.Color(0x293d50);
 const camera=new T.OrthographicCamera(-14,14,8,-8,.1,140);let viewW=28,viewH=16,closeView=false;
 const ambient=new T.HemisphereLight(0xd7ecff,0x405074,2.3);scene.add(ambient);const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);scene.add(key);const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);scene.add(rim);
@@ -63,8 +61,9 @@ const bombMat=bombMaterial();const bombGeometry=new T.PlaneGeometry(.69,.63);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
 let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
 const bombObjectives=new Set<number>();
-let launchPad:CourseLaunchPad|undefined;
-let launch:{x:number;y:number;time:number}|null=null;
+let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
+let launch:{x:number;y:number;time:number;arriving:boolean}|null=null;
+let launchCharge=0;
 const exitGoal=()=>course().puzzles.at(-1)!;
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
@@ -146,8 +145,11 @@ function clearProjectiles(){
  for(const b of bombs)removeBomb(b);bombs=[];
 }
 function rebuild(){
- launchPad?.dispose();
+ launchPad?.dispose();spawnPad?.dispose();
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
+ spawnPad=new CourseLaunchPad(course().start.x,course().start.y);
+ group.add(spawnPad.group);
+ scene.add(spawnPad.trail);
  course().puzzles.forEach((stage,i)=>{
   if(stage===exitGoal()){
    launchPad=new CourseLaunchPad(stage.x,stage.y);
@@ -166,12 +168,12 @@ function rebuild(){
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
 const styleSelect=el('gameStyle') as HTMLSelectElement;
-const playableStyles=[...characterStyles,'mtoon3d','pixel3d'] as const;
+const playableStyles=[...characterStyles,'mtoon3d'] as const;
 type PlayableStyle=typeof playableStyles[number];
 let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
-let pixelStyle=false,liveStyle=false,gameWeapon:CuttleWeapon='blaster';
+let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const weaponSelect=el('gameWeapon') as HTMLSelectElement;
-function isLiveStyle(style:PlayableStyle):style is 'mtoon3d'|'pixel3d'{return style==='mtoon3d'||style==='pixel3d';}
+function isLiveStyle(style:PlayableStyle):style is 'mtoon3d'{return style==='mtoon3d';}
 function setWeapon(weapon:CuttleWeapon){
  gameWeapon=weapon;
  weaponSelect.value=weapon;
@@ -187,23 +189,17 @@ function cycleWeapon(){
  setWeapon(weapon);
  toast(cuttleWeapons[weapon].name);
 }
-function syncBombLayers(){
- for(const {model} of bombs)model?.group.traverse(node=>node.layers.set(pixelStyle?CUTTLE_PIXEL_LAYER:0));
-}
-
 let bombThrown=false;
 function setStyle(style:PlayableStyle,notice=true){
  gameStyle=style;styleSelect.value=style;
  if(isLiveStyle(style)){
-  const title=style==='pixel3d'?'Cuttle Pixel Rig':'Cuttle MToon 3D';
+  const title='Cuttle MToon 3D';
   if(notice)toast('Loading '+title+'…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
   liveLoad.then(()=>{
    if(gameStyle!==style)return;
-   pixelStyle=style==='pixel3d';
-   syncBombLayers();
    liveStyle=true;
-   actors.setStyle('mtoon',true,pixelStyle);
+   actors.setStyle('mtoon',true);
    actors.setWeapon(gameWeapon);
    setInkPalette(CUTTLE_INK);
    el('weaponControl').hidden=false;
@@ -217,12 +213,10 @@ function setStyle(style:PlayableStyle,notice=true){
   });
   return;
  }
- pixelStyle=false;
- syncBombLayers();
  liveStyle=false;
  el('weaponControl').hidden=true;
  el('weaponPadHint').hidden=true;
- setInkPalette(FRIENDLY_INK);
+ setInkPalette(style==='mtoon'?CUTTLE_INK:FRIENDLY_INK);
  actors.setStyle(style);
  if(closeView)resize();
  el('sprite-credit').hidden=false;
@@ -241,7 +235,8 @@ function exitReady(){
 }
 function startLaunch(){
  const goal=exitGoal();
- launch={x:goal.x,y:goal.y,time:0};
+ launch={x:goal.x,y:goal.y,time:0,arriving:false};
+ burst(goal.x,goal.y+.18);
  checkpoint=course().puzzles.length;
  clearInput();
  clearProjectiles();
@@ -250,19 +245,43 @@ function startLaunch(){
 function updateLaunch(dt:number){
  if(!launch)return;
  launch.time+=dt;
- const offset=launchOffset(launch.time);
+ const offset=launchOffset(launch.time,launch.arriving);
  p.x=launch.x+offset.x;
  p.y=launch.y+offset.y;
  p.vx=offset.vx;
- p.vy=launch.time>launchWindup?offset.vy:0;
+ p.vy=offset.vy;
  p.fluid=true;
  p.facing=1;
  p.ground=null;
  p.wall=null;
- if(launch.time<launchDuration)return;
+ const seam=launch.arriving?1-launch.time/.18:(launch.time-launchLegTime+.18)/.18;
+ el('launch-veil').style.opacity=String(.92*T.MathUtils.smoothstep(seam,0,1));
+ if(launch.time<launchLegTime)return;
+ if(!launch.arriving&&courseIndex<courses.length-1){
+  courseIndex++;
+  const {x,y}=course().start;
+  launch={x,y,time:0,arriving:true};
+  checkpoint=0;deaths=0;elapsed=0;launchCharge=0;
+  rebuild();
+  p=player(x-3.4,y+7.6);
+  p.fluid=true;
+  cameraX=p.x+.55;cameraY=p.y-.7;
+  return;
+ }
+ if(launch.arriving){
+  if(p.fluid&&launch.time-dt<launchLegTime)burst(p.x,p.y+.16);
+  p.fluid=false;
+  p.vx=p.vy=0;
+  if(launch.time<launchLegTime+landingSettleTime)return;
+  launch=null;
+  invuln=.6;
+  clearInput();
+  toast(course().name);
+  return;
+ }
  launch=null;
- if(courseIndex<courses.length-1){nextCourse();return;}
- launchPad!.trail.visible=false;
+ el('launch-veil').style.opacity='0';
+ launchPad?.showTrail(0,0,0,0);
  complete=true;
  active=false;
  el('overlay').hidden=false;
@@ -271,12 +290,13 @@ function updateLaunch(dt:number){
  el('start').textContent='PLAY AGAIN';
 }
 function respawn(){
+ launchCharge=0;
  const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
  p=player(cp.x,cp.y+.02);hostileContact=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
-function reset(){launch=null;checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
+function reset(){launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){if(courseIndex<courses.length-1)courseIndex++;else courseIndex=0;reset();}
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
@@ -394,11 +414,10 @@ function throwBomb(){
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
- const model=liveStyle?new SplatBombModel():undefined;
+ const model=gameStyle!=='friendalias'?new SplatBombModel():undefined;
  const mesh=model?.group??new T.Mesh(bombGeometry,bombMat);
  if(model){
-  model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse);
-  if(pixelStyle)mesh.traverse(node=>node.layers.set(CUTTLE_PIXEL_LAYER));
+  model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse,b.onSurface);
  }else mesh.position.set(b.x,b.y+.23,2.3);
  scene.add(mesh);
  bombs.push({...b,mesh,model});
@@ -429,7 +448,7 @@ function removeBomb(b:(typeof bombs)[number]){
 function updateBombs(dt:number){
  for(let i=bombs.length-1;i>=0;i--){
   const b=bombs[i],expired=advanceBomb(b,bs,dt);
-  if(b.model)b.model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse);
+  if(b.model)b.model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse,b.onSurface);
   else{
    b.mesh.position.set(b.x,b.y+.23,2.3);
    b.mesh.rotation.z=b.roll;
@@ -531,10 +550,9 @@ function sim(dt:number){
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
  if(p.dead){deaths++;respawn();toast('RECONSTITUTED AT CHECKPOINT');}
  const exit=exitGoal();
- if(p.ground&&exitReady()&&Math.abs(p.x-exit.x)<.86&&Math.abs(p.y-exit.y)<.15){
-  startLaunch();
-  return;
- }
+ const onExit=!!p.ground&&exitReady()&&Math.abs(p.x-exit.x)<.86&&Math.abs(p.y-exit.y)<.15;
+ launchCharge=onExit&&input.fluid?Math.min(launchChargeTime,launchCharge+dt):0;
+ if(launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
  const goal=course().puzzles[checkpoint];
  if(goal&&goal!==exit&&p.ground&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||enemies[goal.guard]?.hp===0)&&
@@ -590,7 +608,7 @@ function controlsHud(){
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined)?'Step onto the launch pad to squid jump out.':stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined)?'Hold ZL or Left Shift on the launch pad for 3 seconds.':stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=launchCharge<=0&&p.charge<=0;el('chargebox').querySelector('b')!.textContent=launchCharge>0?'SQUID JUMP CHARGE':'SURGE CHARGE';el('charge').style.width=(launchCharge>0?launchCharge/launchChargeTime:p.charge)*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}
@@ -715,11 +733,13 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active){acc+=dt;while(acc>=1/120&&active&&!launch){sim(1/120);acc-=1/120;}}else acc=0;
- const cx=p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?Math.min(p.y+1.1,launch.y+3.4):p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
+ const inFlight=!!launch&&launch.time<launchLegTime;
+ const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
+ if(inFlight){cameraX=cx;cameraY=cy;}
  camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!launch&&!p.fluid;
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||firing()||bombInput.held)&&!p.fluid);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!!launch||invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:!!launch&&launch.time>launchWindup,landingDistance:distanceToLanding(),shooting:firing(),bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:launch&&launch.time>launchWindup?.82:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!!launch||invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:firing(),bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=p.wall&&(pressed('KeyW','ArrowUp','KeyS','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)))?(p.wall.face==='left'?Math.PI/2:-Math.PI/2):Math.max(-.4,Math.min(.4,p.vy*.03));if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -732,12 +752,15 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
   reticle.position.set(target.x,target.y,3);
  }
- launchPad?.update(exitReady(),now,friendlyPalette);
- if(launch)launchPad?.showTrail(p.x,p.y,Math.atan2(p.vy,p.vx),launch.time,friendlyPalette);
+ launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
+ spawnPad?.update(true,now,friendlyPalette);
+ const heading=Math.atan2(p.vy,p.vx);
+ launchPad?.showTrail(p.x,p.y,heading,inFlight&&!launch?.arriving?Math.min(1,launch!.time*9):0);
+ spawnPad?.showTrail(p.x,p.y,heading,inFlight&&launch?.arriving?1:0);
  if(active&&!launch&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(pixelStyle)pixelPass.render(renderer,scene,camera);else renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
 setStyle('friendalias',false);
 requestAnimationFrame(frame);

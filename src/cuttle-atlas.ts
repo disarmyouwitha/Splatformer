@@ -3,11 +3,11 @@ import {rollFrame} from './friendalias-roll.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 import data from './cuttle-frames.json' with {type:'json'};
 
-export type CuttleStyle='soft'|'mtoon';
+export type CuttleStyle='mtoon';
 export type CharacterStyle='friendalias'|CuttleStyle;
-export type CuttleFrame={row:InklingFrame['row']|'roll'|'bomb';index:number};
-export const characterStyles=['friendalias','soft','mtoon'] as const;
-export const characterNames:Record<CharacterStyle,string>={friendalias:'FriendAlias 2D',soft:'Cuttle 2D',mtoon:'Cuttle MToon 2D'};
+export type CuttleFrame={row:InklingFrame['row']|'roll'|'bomb'|'run'|'runshoot'|'launch';index:number};
+export const characterStyles=['friendalias','mtoon'] as const;
+export const characterNames:Record<CharacterStyle,string>={friendalias:'FriendAlias 2D',mtoon:'Cuttle MToon 2D'};
 
 type Frame={
  rect:[number,number,number,number];position:[number,number];size:[number,number];muzzle:[number,number]|null
@@ -18,9 +18,9 @@ const atlases=data as unknown as Record<CuttleStyle,Record<SheetName,Sheet>>;
 
 function frameKey(frame:CuttleFrame):[SheetName,string]{
  const {row,index}=frame;
- if(row==='squid')return index<2?['body','morph-'+index]:['fluid','swim-'+Math.max(0,index-4)];
- if(row==='roll')return ['fluid','roll-'+index];
- return [row==='shoot'||row==='walkshoot'||row==='bomb'?'action':'body',row+'-'+index];
+ if(row==='squid')return index<4?['body','morph-'+index]:['fluid','swim-'+Math.max(0,index-4)];
+ if(row==='roll'||row==='launch')return ['fluid',row+'-'+index];
+ return [row==='shoot'||row==='walkshoot'||row==='runshoot'||row==='bomb'?'action':'body',row+'-'+index];
 }
 export function cuttleFrame(style:CuttleStyle,frame:CuttleFrame){
  const [sheet,key]=frameKey(frame),atlas=atlases[style];
@@ -69,10 +69,11 @@ export class CuttleAtlas{
   }
   const [w,h]=art.size;
   const [x,y]=art.position;
-  const angle=frame.row==='roll'?heading-Math.PI/2:0;
-  const cx=x+w/2,cy=y+h/2-(frame.row==='roll'?.40:0);
+  const spins=frame.row==='roll'||frame.row==='launch';
+  const angle=spins?heading-Math.PI/2:0;
+  const cx=x+w/2,cy=y+h/2-(spins?.40:0);
   this.mesh.scale.set(w,h,1);
-  this.mesh.position.set(cx*Math.cos(angle)-cy*Math.sin(angle),cx*Math.sin(angle)+cy*Math.cos(angle)+(frame.row==='roll'?.40:0),z);
+  this.mesh.position.set(cx*Math.cos(angle)-cy*Math.sin(angle),cx*Math.sin(angle)+cy*Math.cos(angle)+(spins?.40:0),z);
   this.mesh.rotation.z=angle;
   this.mesh.visible=true;
   return true;

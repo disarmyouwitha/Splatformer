@@ -100,3 +100,5 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 }
 
 .style-control[hidden]{display:none}
+
+#launch-veil{position:absolute;inset:0;background:#ffa9d2;opacity:0;pointer-events:none;z-index:1}

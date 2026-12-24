@@ -1,19 +1,27 @@
 import * as T from 'three';
 import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
 
-export const launchWindup=.24;
-export const launchDuration=1.04;
-
-export function launchOffset(time:number){
- const t=T.MathUtils.clamp((time-launchWindup)/(launchDuration-launchWindup),0,1);
- return {x:3.9*t*t,y:1.6*t+8.4*t*t,vx:9.75*t,vy:2+21*t};
+export const launchChargeTime=3;
+export const launchLegTime=.68;
+export const landingSettleTime=.26;
+export function launchOffset(time:number,arriving:boolean){
+ const t=T.MathUtils.clamp(time/launchLegTime,0,1);
+ return {
+  x:3.4*(arriving?t-1:t),
+  y:7.6*(arriving?1-t*t:2*t-t*t),
+  vx:3.4/launchLegTime,
+  vy:(arriving?-t:1-t)*15.2/launchLegTime
+ };
 }
 
 export class CourseLaunchPad{
  readonly group=new T.Group();
  private readonly light=new T.MeshBasicMaterial({color:0x697389,toneMapped:false});
  private readonly trailMaterial=new T.MeshBasicMaterial({color:CUTTLE_INK.top,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
- readonly trail=new T.Mesh(new T.PlaneGeometry(1,1),this.trailMaterial);
+ readonly trail=new T.Mesh(new T.ShapeGeometry(
+  new T.Shape().moveTo(0,-.11).quadraticCurveTo(-.6,-.22,-2.7,0)
+   .quadraticCurveTo(-.55,.21,0,.11).lineTo(0,-.11),8
+ ),this.trailMaterial);
  private readonly ring:T.Mesh;
  constructor(x:number,y:number){
   this.group.position.set(x,y,1.76);
@@ -35,22 +43,21 @@ export class CourseLaunchPad{
   this.ring=new T.Mesh(new T.RingGeometry(.22,.265,20),this.light);
   this.ring.position.y=.62;
   this.group.add(this.ring);
-  this.trail.geometry.translate(-.5,0,0);
   this.trail.visible=false;
  }
- update(ready:boolean,now:number,palette:InkPalette){
+ update(ready:boolean,now:number,palette:InkPalette,charge=0){
   this.light.color.set(ready?palette.top:'#697389');
   this.ring.visible=ready;
   this.ring.position.y=.51+Math.sin(now*.006)*.095;
-  this.ring.scale.setScalar(.9+.13*Math.sin(now*.008));
+  this.ring.scale.setScalar(.9+.13*Math.sin(now*.008)+charge*.9);
  }
- showTrail(x:number,y:number,heading:number,time:number,palette:InkPalette){
-  this.trail.visible=time>launchWindup;
-  this.trailMaterial.color.set(palette.light);
-  this.trailMaterial.opacity=.48;
+ showTrail(x:number,y:number,heading:number,strength:number){
+  this.trail.visible=strength>0;
+  this.trailMaterial.color.set(CUTTLE_INK.top);
+  this.trailMaterial.opacity=.82*strength;
   this.trail.position.set(x,y+.48,1.84);
   this.trail.rotation.z=heading;
-  this.trail.scale.set(Math.min(2.8,(time-launchWindup)*5),.092,1);
+  this.trail.scale.set(strength,1,1);
  }
  dispose(){
   this.group.traverse(node=>{

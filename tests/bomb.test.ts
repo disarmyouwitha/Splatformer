@@ -20,6 +20,21 @@ test('bomb arcs, rolls on landing, then detonates after its fuse',()=>{
  assert.ok(peak>1.2&&bomb.landed&&exploded);
  assert.ok(bomb.x>landX+.5&&bomb.age>1.5);
 });
+test('a hard landing rebounds, tumbles and settles onto the deck',()=>{
+ const floor=block(-10,-2,40,2);
+ const bomb=launchBomb(0,1,1,.3,{bombThrowSpeed:7,bombFuse:3});
+ let bounced=false,supported=false,firstRoll=0;
+ for(let i=0;i<420;i++){
+  const wasSupported=supported;
+  advanceBomb(bomb,[floor],1/120);
+  bounced ||= bomb.landed&&bomb.vy>0;
+  supported ||= bomb.onSurface;
+  if(!wasSupported&&supported)firstRoll=bomb.roll;
+ }
+ assert.ok(bounced&&supported&&bomb.onSurface);
+ assert.ok(Math.abs(bomb.roll-firstRoll)>1);
+ assert.ok(Math.abs(bomb.spin)<.05&&Math.abs(bomb.vx)<.07);
+});
 test('blast kills ordinary enemies at its center, damages those near the edge, paints nearby faces',()=>{
  assert.equal(blastDamage(0,8),8);
  assert.equal(blastDamage(0,42,true),9);

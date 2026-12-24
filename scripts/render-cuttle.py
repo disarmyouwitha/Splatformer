@@ -142,8 +142,8 @@ def mantle():
     return obj
 
 squid_objects.append(mantle())
-def ellipsoid(name,center,scales,mat,parent):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8)
+def ellipsoid(name,center,scales,mat,parent,segments=16,rings=8):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments,ring_count=rings)
     ob=bpy.context.object
     ob.name=name
     ob.parent=parent
@@ -223,11 +223,13 @@ for name,names,radius in chains:
 gun=bpy.data.objects.new('Ink sprayer',None)
 scene.collection.objects.link(gun)
 gun_objects=[gun]
-green=material('Sprayer lime',color=(.38,.64,.035,1))
+rose=material('Sprayer coral enamel',color=(.92,.042,.235,1))
+blush=material('Sprayer rose reservoir',color=(1,.142,.346,1))
+plum=material('Sprayer blackberry grip',color=(.116,.029,.141,1))
 dark=material('Sprayer plum',color=(.07,.05,.10,1))
 orange=material('Sprayer orange',color=(1,.29,.024,1))
 cream=material('Sprayer warm white',color=(.94,.83,.58,1))
-palette.extend([green,dark,orange,cream])
+palette.extend([rose,blush,plum,dark,orange,cream])
 
 def box(name,center,size,mat,parent,bevel=.016):
     bpy.ops.mesh.primitive_cube_add(size=1)
@@ -245,7 +247,7 @@ def box(name,center,size,mat,parent,bevel=.016):
     return ob
 
 def cylinder(name,center,radius,length,mat,parent):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=radius,depth=length)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=radius,depth=length)
     ob=bpy.context.object
     ob.name=name
     ob.parent=parent
@@ -258,32 +260,35 @@ def cylinder(name,center,radius,length,mat,parent):
     return ob
 
 gun_objects.extend([
-    box('Pump housing',(0,-.106,.045),(.098,.227,.087),green,gun,.023),
-    box('Raised side plate',(.049,-.099,.048),(.018,.142,.058),cream,gun,.010),
-    box('Raised side plate',(-.049,-.099,.048),(.018,.142,.058),cream,gun,.010),
-    box('Rear grip',(0,.003,-.018),(.039,.047,.084),dark,gun,.009),
-    box('Finger saddle',(0,-.162,-.012),(.062,.071,.044),orange,gun,.015),
-    box('Trigger',(0,-.031,-.011),(.020,.016,.032),orange,gun,.006),
-    ellipsoid('Ink cell',(0,-.102,.105),(.044,.099,.043),orange,gun),
-    ellipsoid('Ink cell sight strip',(.037,-.101,.117),(.009,.062,.013),cream,gun),
-    cylinder('Rear cell collar',(0,-.024,.103),.039,.025,dark,gun),
-    cylinder('Barrel',(0,-.252,.048),.027,.113,dark,gun),
-    cylinder('Pump collar',(0,-.217,.048),.040,.031,green,gun),
-    cylinder('Nozzle flare',(0,-.300,.048),.039,.033,orange,gun),
-    cylinder('Inset bore',(0,-.319,.048),.023,.006,dark,gun)
+    box('Rose pump chassis',(0,-.106,.034),(.091,.235,.074),rose,gun,.024),
+    box('Blackberry rear grip',(0,.004,-.019),(.041,.051,.084),plum,gun,.013),
+    box('Rose finger saddle',(0,-.166,-.019),(.058,.074,.042),rose,gun,.011),
+    box('Trigger',(0,-.035,-.008),(.023,.016,.032),cream,gun,.006),
+    ellipsoid('Rose reservoir',(0,-.117,.095),(.063,.113,.057),blush,gun,48,24),
+    cylinder('Reservoir rear seal',(0,-.033,.096),.045,.023,plum,gun),
+    cylinder('Reservoir front seal',(0,-.195,.093),.044,.020,rose,gun),
+    cylinder('Barrel',(0,-.263,.048),.022,.104,plum,gun),
+    cylinder('Pump collar',(0,-.217,.048),.038,.028,cream,gun),
+    cylinder('Rose nozzle flare',(0,-.305,.048),.039,.039,rose,gun),
+    cylinder('Cream nozzle rim',(0,-.324,.048),.036,.008,cream,gun),
+    cylinder('Inset bore',(0,-.329,.048),.024,.005,plum,gun),
 ])
 for side in (-1,1):
-    for y in (-.069,-.103,-.137):
-        rib=box('Cooling rib',(side*.059,y,.051),(.009,.012,.031),dark,gun,.003)
-        rib.rotation_euler.x=.24
-        gun_objects.append(rib)
+    gun_objects.append(box('Enamel side rail',(side*.046,-.107,.043),(.018,.137,.023),plum,gun,.006))
+    for i in range(4):
+        rivet=ellipsoid('Rail pin',(side*.056,-.057-.031*i,.044),(.005,.005,.005),cream,gun)
+        gun_objects.append(rivet)
+    for i in range(3):
+        panel=box('Reservoir shine',(side*(.063-.003*i),-.111-.019*i,.107),(.004,.009,.024-.004*i),cream,gun,.002)
+        panel.rotation_euler.x=-.18
+        gun_objects.append(panel)
 
 for name,position in {
     'TriggerWrist':(-.036,.053,-.006),
     'TriggerPalm':(-.012,.005,-.018),
     'SupportWrist':(.053,-.116,-.004),
     'SupportPalm':(.015,-.168,-.015),
-    'GunMuzzle':(0,-.324,.048),
+    'GunMuzzle':(0,-.335,.048),
 }.items():
     marker=bpy.data.objects.new(name,None)
     scene.collection.objects.link(marker)
@@ -583,7 +588,7 @@ def human_pose(row,i,count):
     gun.location.z+=human.location.z
     bomb.location.z+=human.location.z
     update()
-    return gun.matrix_world@Vector((0,-.328,.048))
+    return gun.matrix_world@Vector((0,-.335,.048))
 
 def squid_pose(row,i):
     reset(squid)

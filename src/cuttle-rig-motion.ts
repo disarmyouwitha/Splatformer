@@ -46,6 +46,7 @@ export class CuttleRigMotion{
  private previousVy=0;
  private runningWeight=0;
  private phase=0;
+ private sprint=0;
  private age=0;
  constructor(model:T.Group,gun:T.Object3D){
   this.rig=model.getObjectByName('Armature')!;
@@ -94,6 +95,7 @@ export class CuttleRigMotion{
  advance(input:RigMotionInput,running:boolean){
   const dt=clamp(input.dt,0,.06),speed=Math.abs(input.vx);
   this.age+=dt;
+  this.sprint=lerp(this.sprint,T.MathUtils.smoothstep(speed,3.2,5.8),1-Math.exp(-12*dt));
   this.runningWeight=lerp(this.runningWeight,running?1:0,1-Math.exp(-24*dt));
   if(running)this.phase=(this.phase+dt*lerp(1.65,3.7,clamp(speed/9,0,1)))%1;
   return this.phase;
@@ -134,9 +136,12 @@ export class CuttleRigMotion{
   if(row==='idle'&&input.grounded)this.idlePose(gun);
   else if(row==='walk'||row==='walkshoot'){
    const twist=Math.sin(this.phase*2*Math.PI);
-   this.chest.rotateY(twist*.14);
-   this.head.rotateZ(twist*-.07);
-   gun.position.x+=twist*.016;
+   this.spine.rotateX(.20*this.sprint);
+   this.chest.rotateY(twist*(.14+.17*this.sprint));
+   this.head.rotateZ(twist*(-.07-.05*this.sprint));
+   this.head.rotateX(-.12*this.sprint);
+   gun.position.x+=twist*(.016+.023*this.sprint);
+   gun.position.y+=Math.cos(this.phase*4*Math.PI)*.034*this.sprint;
   }else if(row==='shoot'){
    const recoil=input.recoil??0;
    this.chest.rotateX(-.09*recoil);
@@ -277,11 +282,11 @@ export class CuttleRigMotion{
  }
  private legPose(speed:number){
   const weight=this.runningWeight;
-  this.hips.position.y=lerp(this.hips.position.y,runPelvis(this.phase,speed),weight);
+  this.hips.position.y=lerp(this.hips.position.y,runPelvis(this.phase,speed,this.sprint),weight);
   this.hips.updateWorldMatrix(true,true);
   for(const [i,leg] of this.legs.entries()){
    const {upper,shin,foot,ankleRest,footRest}=leg;
-   const sample=runFoot(this.phase+i*.5,speed);
+   const sample=runFoot(this.phase+i*.5,speed,this.sprint);
    const hip=armaturePoint(this.rig,upper);
    // Cancel the authored root bob at contact so the shoe stays on the visual deck.
    const target=armaturePoint(this.rig,foot).lerp(new T.Vector3(

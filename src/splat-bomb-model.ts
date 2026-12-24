@@ -93,11 +93,11 @@ export class SplatBombModel{
    this.group.add(pad);
   }
  }
- update(x:number,y:number,roll:number,age:number,landed:boolean,fuse:number){
+ update(x:number,y:number,roll:number,age:number,landed:boolean,fuse:number,onSurface=landed){
   const yaw=landed?this.group.rotation.y:.32+age*3.1;
   this.group.rotation.set(landed?0:.22*Math.sin(age*8),yaw,roll);
   let height=.247;
-  if(landed){
+  if(onSurface){
    let low=0;
    for(const contact of floorContacts)low=Math.min(low,this.contact.copy(contact).applyQuaternion(this.group.quaternion).y);
    height=-low;

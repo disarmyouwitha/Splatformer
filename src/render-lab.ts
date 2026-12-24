@@ -1,7 +1,6 @@
 import {InklingAtlas} from './inkling-atlas';
 import {CuttleAtlas,cuttleRoll,characterNames,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
 import {defaultCuttleLook,type LiveCuttle} from './cuttle-live';
-import {CuttlePixelPass,CUTTLE_SPRITE_HEIGHT,CUTTLE_PIXEL_LAYER} from './cuttle-pixel';
 import {InkTank} from './ink-tank';
 import {SplatBombModel} from './splat-bomb-model';
 import type {CuttleWeapon} from './cuttle-weapons';
@@ -14,7 +13,6 @@ const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(
 const canvas=$<HTMLCanvasElement>('preview');
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
-const pixels=new CuttlePixelPass();
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
@@ -31,7 +29,7 @@ scene.add(guest.mesh,rollArt.mesh,cuttle.mesh,bombDisplay.group,tankDisplay.grou
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const style=$<HTMLSelectElement>('style');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
-const isLiveStyle=()=>style.value==='mtoon3d'||style.value==='pixel3d';
+const isLiveStyle=()=>style.value==='mtoon3d';
 let time=0,last=performance.now(),character:CharacterStyle='friendalias';
 let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined,blaster:T.Object3D|undefined;
 const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectElement>('modelView');
@@ -49,20 +47,14 @@ const updateLook=()=>{
 modelControls.oninput=updateLook;
 modelControls.onreset=()=>requestAnimationFrame(updateLook);
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
-$<HTMLInputElement>('spriteHeight').defaultValue=String(CUTTLE_SPRITE_HEIGHT);
-
 style.onchange=()=>{
  const model3d=isLiveStyle();
- const pixel=style.value==='pixel3d';
- $('spriteHeightControl').hidden=!pixel;
- live?.setPixelated(pixel);
- for(const prop of [bombDisplay.group,tankDisplay.group])prop.traverse(node=>node.layers.set(pixel?CUTTLE_PIXEL_LAYER:0));
  character=model3d?'mtoon':style.value as CharacterStyle;time=0;
  modelControls.hidden=!model3d;
  const guest=character==='friendalias';
- $('styleTitle').textContent=model3d?(pixel?'Cuttle Pixel Rig':'Cuttle MToon 3D'):characterNames[character];
+ $('styleTitle').textContent=model3d?'Cuttle MToon 3D':characterNames[character];
  $('sourceLabel').textContent=guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
- $('modeHint').textContent=guest?'Original source frames · fixed side view.':model3d?(pixel?'Live rig rendered on a pixel grid.':'Live leg, hair, skirt, bow, and squid rig.'):'Animation rendered from the purchased Cuttle rig.';
+ $('modeHint').textContent=guest?'Original source frames · fixed side view.':model3d?'Live leg, hair, skirt, bow, and squid rig.':'Animation rendered from the purchased Cuttle rig.';
  $('guestCredit').textContent=guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
  const bomb=motion.querySelector<HTMLOptionElement>('option[value=bomb]')!;
  bomb.disabled=bomb.hidden=guest;
@@ -72,7 +64,6 @@ style.onchange=()=>{
   liveLoad=import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(model=>{
    live=model;
    blaster=model.weaponPreview();
-   model.setPixelated(style.value==='pixel3d');
    scene.add(model.group,model.fluidGroup,model.morphGroup,blaster);
    updateLook();
   }).catch(error=>{
@@ -116,7 +107,7 @@ function frame(now:number){
  const dropHeight=hasLanded?0:.92*(1-(dropTime/contactTime)**2);
  const lift=drop?dropHeight:jump?4*.92*jumpPhase*(1-jumpPhase):0;
  const input={
-  dt,vx:run?7.4:0,
+  dt,vx:run?7.4:motion.value==='walk'?2.5:0,
   vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
   grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
   landingDistance:drop?dropHeight:jump?lift:undefined,
@@ -156,7 +147,7 @@ function frame(now:number){
    cuttle.mesh.position.y+=Math.sin(phase*Math.PI)*.85;
   }
  }else{
-  let source=inklingLabFrame(motion.value,t,0);
+  let source=inklingLabFrame(motion.value==='walk'?'run':motion.value,t,0);
   if(drop||jump){
    const landed=drop?hasLanded:jumpPhase>=1;
    const sinceContact=drop?dropTime-contactTime:jumpTime-jumpDuration;
@@ -175,12 +166,11 @@ function frame(now:number){
   }else{
    const art=character==='friendalias'?guest.mesh:cuttle.mesh;
    if(character==='friendalias')guest.show(source,undefined,0);
-   else cuttle.show(character,frame,0);
+   else cuttle.show(character,run?{...frame,row:motion.value==='runshoot'?'runshoot':'run'}:frame,0);
    art.position.y+=lift;
   }
  }
- if(realtime&&style.value==='pixel3d')pixels.render(renderer,scene,camera,value('spriteHeight'));
- else renderer.render(scene,camera);
+ renderer.render(scene,camera);
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
