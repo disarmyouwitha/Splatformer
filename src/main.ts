@@ -184,10 +184,24 @@ let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
 let gameLook=appliedGameLook;
-watchGameLook(look=>{appliedGameLook=gameLook=look??presetLook();actors.setLook(gameLook);});
+const lookSelect=el('gameLook') as HTMLSelectElement;
+for(const [index,look] of renderLooks.entries())lookSelect.add(new Option(look.name,String(index)));
+lookSelect.value=String(gameLook.preset);
+watchGameLook(look=>{
+ appliedGameLook=gameLook=look??presetLook();
+ lookSelect.value=String(gameLook.preset);
+ actors.setLook(gameLook);
+});
+lookSelect.onchange=()=>{
+ selectRenderLook(Number(lookSelect.value));
+ lookSelect.blur();
+};
 function cycleRenderLook(){
  if(!liveStyle){toast('Select Cuttle MToon 3D to cycle render looks.');return;}
- const preset=nextRenderPreset(gameLook.preset);
+ selectRenderLook(nextRenderPreset(gameLook.preset));
+}
+function selectRenderLook(preset:number){
+ lookSelect.value=String(preset);
  gameLook=preset===appliedGameLook.preset?appliedGameLook:presetLook(preset);
  actors.setLook(gameLook);
  toast(renderLooks[preset].name);
@@ -212,7 +226,7 @@ let bombThrown=false;
 function updateCharacter(){
  const inkForm=gameStyle==='inkform';
  el('gameOutfitControl').hidden=!inkForm;
- actors.setCharacter(inkForm,cuttleOutfit(outfitSelect.value));
+ actors.setCharacter(inkForm,cuttleOutfit(outfitSelect.value),gameStyle==='ranna');
 }
 outfitSelect.onchange=()=>{
  updateCharacter();
@@ -225,20 +239,22 @@ function setStyle(style:CuttleStyle,notice=true){
   const title=cuttleStyleNames[style];
   if(notice&&!liveStyle)toast('Loading '+title+'…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
-  liveLoad.then(()=>{
+  liveLoad.then(async()=>{
+   if(style==='ranna')await actors.loadRanna();
    if(gameStyle!==style)return;
    liveStyle=true;
    actors.setLiveStyle(true);
    updateCharacter();
    actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
-   setInkPalette(characterInk(style==='inkform'));
+   setInkPalette(characterInk(style==='inkform'||style==='ranna'));
+   el('lookControl').hidden=false;
    el('weaponControl').hidden=false;
    el('weaponPadHint').hidden=false;
    el('lookPadHint').hidden=false;
    if(closeView)resize();
    el('sprite-credit').hidden=false;
-   el('sprite-credit').textContent='Cuttle by BunnyBunnyBar / Shiki';
+   el('sprite-credit').textContent=style==='ranna'?'Ranna · Tripo':'Cuttle by BunnyBunnyBar / Shiki';
    toast(title);
   }).catch(error=>{
    console.warn(error);
@@ -247,6 +263,7 @@ function setStyle(style:CuttleStyle,notice=true){
   return;
  }
  liveStyle=false;
+ el('lookControl').hidden=true;
  el('weaponControl').hidden=true;
  el('weaponPadHint').hidden=true;
  el('lookPadHint').hidden=true;

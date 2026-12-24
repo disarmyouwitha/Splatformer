@@ -114,3 +114,14 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #usb-start[hidden],#pad-help[hidden]{display:none}
 #pad-help{position:absolute;bottom:74px;left:50%;transform:translateX(-50%);max-width:min(510px,90vw);width:max-content;z-index:12;display:flex;align-items:center;gap:10px;background:#132d3cf7;border:1px solid #efc574;color:#ffedc9;padding:10px 14px;font-size:13px;line-height:1.45}
 #pad-dismiss{background:transparent;color:inherit;font-size:21px;line-height:1;cursor:pointer;border:0}
+
+@media (min-width:901px) and (max-width:1550px){
+ .top{gap:8px;padding-inline:14px}
+ .top .gauges{gap:8px}
+ .top .style-control select{max-width:120px}
+ .top button,.top .renderlab{padding-inline:8px}
+}
+@media (min-width:901px) and (max-width:1230px){
+ .top{flex-wrap:wrap}
+ .mission{top:118px}
+}

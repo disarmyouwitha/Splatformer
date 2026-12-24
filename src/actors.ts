@@ -44,7 +44,8 @@ export function avatar(){
   attachLive(model:LiveCuttle,scale=1){
    live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
-  setCharacter(inkForm:boolean,outfit:CuttleOutfit){live?.setCharacter(inkForm,outfit);},
+  loadRanna(){return live?.loadRanna();},
+  setCharacter(inkForm:boolean,outfit:CuttleOutfit,isRanna=false){live?.setCharacter(inkForm,outfit,isRanna);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){showLive=enabled;},

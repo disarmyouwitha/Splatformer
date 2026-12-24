@@ -1,8 +1,9 @@
-export const cuttleStyles=['mtoon3d','inkform','friendalias'] as const;
+export const cuttleStyles=['mtoon3d','ranna','inkform','friendalias'] as const;
 export type CuttleStyle=typeof cuttleStyles[number];
 export type CuttleOutfit='athletic'|'classic';
 export const cuttleStyleNames:Record<CuttleStyle,string>={
  mtoon3d:'Cuttle MToon 3D',
+ ranna:'Ranna',
  inkform:'Cuttle Ink Form',
  friendalias:'FriendAlias 2D'
 };

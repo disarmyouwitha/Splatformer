@@ -50,6 +50,20 @@ const bandLight=`
  uniform vec4 cuttleEffects;
  uniform vec3 cuttleAccent;
 `;
+const softColor=`
+  vec3 n=normalize(normal);
+  vec3 light=normalize(cuttleKey);
+  float diffuse=dot(n,light)*.5+.5;
+  float falloff=mix(.59,1.08,diffuse);
+  vec3 fill=mix(vec3(.83,.85,.94),vec3(1.04,1.,.96),diffuse);
+  col=diffuseColor.rgb*mix(vec3(1.),fill*falloff,1.-cuttleShade.r);
+  float shine=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),32.);
+  float edge=pow(1.-abs(n.z),3.);
+  col+=shine*(.055+.32*cuttleEffects.y);
+  col+=edge*(.025+.3*cuttleEffects.x)*vec3(.85,.9,1.);
+  col+=max(0.,-n.y)*cuttleEffects.z*vec3(.17,.05,.06);
+  col+=edge*cuttleEffects.w*cuttleAccent;
+`;
 const bandColor=`
   float band = clamp((dot(normal, cuttleKey) + 0.115) / 0.20, 0.0, 1.0);
   col = diffuseColor.rgb * mix(cuttleShade, vec3(1.0), band);
@@ -113,6 +127,9 @@ export class LiveCuttle{
  private swimPhase=0;
  private readonly spin=new T.Quaternion();
  private readonly model:T.Group;
+ private readonly originalBody:T.Object3D[]=[];
+ private ranna?:T.SkinnedMesh;
+ private rannaLoad?:Promise<void>;
  private readonly originalHair:T.Object3D[]=[];
  private readonly originalClothes:T.Object3D[]=[];
  private readonly inkHair:T.Object3D[]=[];
@@ -124,6 +141,7 @@ export class LiveCuttle{
   const hairNames=new Set(['hair','hairbase','tentacle']);
   const clothesNames=new Set(['bigribbon','camisole','outer','ribbon','shoes','skirt','tops','underwear']);
   model.traverse(object=>{
+   if(object.name==='Body'||object.name==='Bodybase')this.originalBody.push(object);
    if(hairNames.has(object.name))this.originalHair.push(object);
    if(clothesNames.has(object.name))this.originalClothes.push(object);
    if(object.name.startsWith('InkHair_'))this.inkHair.push(object);
@@ -145,69 +163,7 @@ export class LiveCuttle{
   this.bomb.clear();
   const surfaces:T.Mesh[]=[];
   model.traverse(object=>{if(object instanceof T.Mesh)surfaces.push(object);});
-  for(const surface of surfaces){
-   const convert=(source:T.Material)=>{
-    const existing=this.materials.get(source);
-    if(existing)return existing;
-    if(!(source instanceof T.MeshStandardMaterial))throw new Error('Expected a glTF surface material.');
-    const material=new MToonMaterial({
-     color:source.color.clone(),
-     ...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
-     transparent:source.transparent,toneMapped:false
-    });
-    material.name=source.name;
-    // Keep the renderer's light uniforms bound for lit scenes. The final
-    // color uses the same independent key and shadow band as the 2D bake.
-    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
-    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',bandColor+'  #if defined( OUTLINE )\n    col');
-    this.materials.set(source,material);
-    return material;
-   };
-   const materials=Array.isArray(surface.material)?surface.material.map(convert):convert(surface.material);
-   surface.material=materials;
-   surface.frustumCulled=false;
-   // The eye details and finger-sized hardware get their edges from the mesh itself.
-   if(/Eye|Cooling_rib|Trigger|Inset_bore|sight_strip/i.test(surface.name))continue;
-   const outlineFor=(material:MToonMaterial)=>{
-    let outline=this.outlines.get(material);
-    if(!outline){
-     outline=new MToonMaterial({
-      ...(material.map&&{map:material.map}),alphaTest:material.alphaTest,transparent:material.transparent,
-      side:T.BackSide,isOutline:true,outlineWidthMode:'worldCoordinates',
-      outlineWidthFactor:defaultCuttleLook.outline,outlineColorFactor:new T.Color('#442638'),
-      outlineLightingMixFactor:0,toneMapped:false
-     });
-     if(material.name==='face'||material.name==='face_trasparent'){
-      // The back-face shell can protrude through the lips and read as an open mouth.
-      // Mask it in the supplied head mesh's bind coordinates so it follows every pose.
-      outline.vertexShader='varying vec3 cuttleFacePosition;\n'+outline.vertexShader.replace(
-       'void main() {','void main() {\n  cuttleFacePosition=position;'
-      );
-      outline.fragmentShader='varying vec3 cuttleFacePosition;\n'+outline.fragmentShader.replace(
-       'void main() {',`void main() {
-        vec3 lip=(cuttleFacePosition-vec3(0.,1.027,.082))/vec3(.035,.020,.037);
-        if(dot(lip,lip)<1.) discard;`
-      );
-     }
-     this.outlines.set(material,outline);
-    }
-    return outline;
-   };
-   const shellMaterial=Array.isArray(materials)?materials.map(outlineFor):outlineFor(materials);
-   let shell:T.Mesh;
-   if(surface instanceof T.SkinnedMesh){
-    const skin=new T.SkinnedMesh(surface.geometry,shellMaterial);
-    skin.bindMode=surface.bindMode;
-    skin.bind(surface.skeleton,surface.bindMatrix);
-    shell=skin;
-   }else shell=new T.Mesh(surface.geometry,shellMaterial);
-   shell.morphTargetInfluences=surface.morphTargetInfluences;
-   shell.morphTargetDictionary=surface.morphTargetDictionary;
-   shell.frustumCulled=false;
-   shell.name='Cuttle outline';
-   surface.add(shell);
-   this.outlineShells.push(shell);
-  }
+  for(const surface of surfaces)this.styleSurface(surface);
   // Keep the animated attachment point. The handheld and flying bomb use
   // the same pyramid, at different scales.
   this.heldBomb=new SplatBombModel();
@@ -249,25 +205,108 @@ export class LiveCuttle{
   this.group.add(model);this.group.visible=false;
   this.setCharacter(false,'athletic');
  }
- setCharacter(inkForm:boolean,outfit:CuttleOutfit){
+ private styleSurface(surface:T.Mesh){
+   const convert=(source:T.Material)=>{
+    const existing=this.materials.get(source);
+    if(existing)return existing;
+    if(!(source instanceof T.MeshStandardMaterial))throw new Error('Expected a glTF surface material.');
+    const material=new MToonMaterial({
+     color:source.color.clone(),
+     ...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
+     transparent:source.transparent,toneMapped:false
+    });
+    material.name=source.name;
+    // Keep the renderer's light uniforms bound for lit scenes. The final
+    // color uses the same independent key and shadow band as the 2D bake.
+    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
+    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name==='Ranna'?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
+    this.materials.set(source,material);
+    return material;
+   };
+   const materials=Array.isArray(surface.material)?surface.material.map(convert):convert(surface.material);
+   surface.material=materials;
+   surface.frustumCulled=false;
+   // The eye details and finger-sized hardware get their edges from the mesh itself.
+   if(/Eye|Cooling_rib|Trigger|Inset_bore|sight_strip/i.test(surface.name))return;
+   const outlineFor=(material:MToonMaterial)=>{
+    let outline=this.outlines.get(material);
+    if(!outline){
+     outline=new MToonMaterial({
+      ...(material.map&&{map:material.map}),alphaTest:material.alphaTest,transparent:material.transparent,
+      side:T.BackSide,isOutline:true,outlineWidthMode:'worldCoordinates',
+      outlineWidthFactor:defaultCuttleLook.outline,outlineColorFactor:new T.Color('#442638'),
+      outlineLightingMixFactor:0,toneMapped:false
+     });
+     if(material.name==='face'||material.name==='face_trasparent'){
+      // The back-face shell can protrude through the lips and read as an open mouth.
+      // Mask it in the supplied head mesh's bind coordinates so it follows every pose.
+      outline.vertexShader='varying vec3 cuttleFacePosition;\n'+outline.vertexShader.replace(
+       'void main() {','void main() {\n  cuttleFacePosition=position;'
+      );
+      outline.fragmentShader='varying vec3 cuttleFacePosition;\n'+outline.fragmentShader.replace(
+       'void main() {',`void main() {
+        vec3 lip=(cuttleFacePosition-vec3(0.,1.027,.082))/vec3(.035,.020,.037);
+        if(dot(lip,lip)<1.) discard;`
+      );
+     }
+     this.outlines.set(material,outline);
+    }
+    return outline;
+   };
+   const shellMaterial=Array.isArray(materials)?materials.map(outlineFor):outlineFor(materials);
+   let shell:T.Mesh;
+   if(surface instanceof T.SkinnedMesh){
+    const skin=new T.SkinnedMesh(surface.geometry,shellMaterial);
+    skin.bindMode=surface.bindMode;
+    skin.bind(surface.skeleton,surface.bindMatrix);
+    shell=skin;
+   }else shell=new T.Mesh(surface.geometry,shellMaterial);
+   shell.morphTargetInfluences=surface.morphTargetInfluences;
+   shell.morphTargetDictionary=surface.morphTargetDictionary;
+   shell.frustumCulled=false;
+   shell.name='Cuttle outline';
+   surface.add(shell);
+   this.outlineShells.push(shell);
+  }
+
+ loadRanna(){
+  this.rannaLoad??=new GLTFLoader().loadAsync('/characters/cuttle/ranna.glb').then(({scene})=>{
+   const source=scene.children[0];
+   const body=this.model.getObjectByName('Bodybase');
+   if(!(source instanceof T.Mesh)||!(body instanceof T.SkinnedMesh))throw new Error('Missing Ranna geometry or skeleton.');
+   const ranna=new T.SkinnedMesh(source.geometry,source.material);
+   ranna.name='Ranna';
+   source.material.name=ranna.name;
+   ranna.bind(body.skeleton,body.bindMatrix);
+   ranna.visible=false;
+   this.styleSurface(ranna);
+   this.model.add(ranna);
+   this.ranna=ranna;
+  }).catch(error=>{this.rannaLoad=undefined;throw error;});
+  return this.rannaLoad;
+ }
+ setCharacter(inkForm:boolean,outfit:CuttleOutfit,isRanna=false){
   const athletic=inkForm&&outfit==='athletic';
-  const palette=characterInk(inkForm);
+  const palette=characterInk(inkForm||isRanna);
   this.inkTank.setPalette(palette);
   this.heldBomb.setPalette(palette);
   this.morph.setPalette(palette);
-  this.accent.value.copy(inkForm?orangeAccent:pinkAccent);
+  this.accent.value.copy(inkForm||isRanna?orangeAccent:pinkAccent);
   for(const [source,material] of this.materials){
    if(source.name==='Squid orange')material.color.set(palette.top);
    else if(source.name==='Squid dark ink')material.color.set(palette.dark);
    else if(source instanceof T.MeshStandardMaterial){
     const alternate=inkFormWeaponColors[source.name];
-    if(alternate)material.color.copy(inkForm?alternate:source.color);
+    if(alternate)material.color.copy(inkForm||isRanna?alternate:source.color);
    }
   }
-  if(this.hat)this.hat.visible=!inkForm;
-  for(const part of this.originalHair)part.visible=!inkForm;
+  if(this.ranna)this.ranna.visible=isRanna;
+  for(const part of this.originalBody)part.visible=!isRanna;
+  this.inkTank.group.visible=!isRanna;
+  if(this.hat)this.hat.visible=!inkForm&&!isRanna;
+  for(const part of this.originalHair)part.visible=!inkForm&&!isRanna;
   for(const part of this.inkHair)part.visible=inkForm;
-  for(const part of this.originalClothes)part.visible=!athletic;
+  for(const part of this.originalClothes)part.visible=!athletic&&!isRanna;
   for(const part of this.inkClothes)part.visible=athletic;
  }
  setLook(look:CuttleLook,wireframe=false){
@@ -275,7 +314,9 @@ export class LiveCuttle{
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);
   for(const material of this.materials.values())material.wireframe=wireframe;
-  for(const material of this.outlines.values())material.outlineWidthFactor=look.outline;
+  for(const [surface,material] of this.outlines){
+   material.outlineWidthFactor=look.outline*(surface.name==='Ranna'?.18:1);
+  }
   const showOutline=!wireframe&&look.outline>0;
   for(const shell of this.outlineShells)shell.visible=showOutline;
   this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
@@ -366,6 +407,11 @@ export class LiveCuttle{
   this.rig.apply(motion,row,this.gun);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
+   // Leave room for Ranna's larger head when she leans into a sprint.
+   if(this.ranna?.visible){
+    this.gun.position.y-=.075;
+    this.gun.position.z+=.045;
+   }
    const target=-Math.atan2((motion.aimY??0)*Math.sin(modelYaw),Math.max(.001,Math.abs(motion.aimX??1)));
    // Local pitch projects into screen space through the character's three-quarter turn.
    // Keep the authored gun gesture when the player isn't asking for a specific angle.
@@ -373,7 +419,7 @@ export class LiveCuttle{
    const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
+   this.rig.grip(this.gun,this.weapons[this.weapon].grips,this.ranna?.visible||aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
