@@ -26,6 +26,8 @@ import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
+import {presetLook,readGameLook,watchGameLook} from './render-looks';
+import {RenderLookPass} from './render-look-pass';
 const courses=playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
@@ -174,6 +176,9 @@ const playableStyles=['mtoon3d','friendalias'] as const;
 type PlayableStyle=typeof playableStyles[number];
 let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
+const gameLookPass=new RenderLookPass();
+let gameLook=readGameLook()??presetLook();
+watchGameLook(look=>{gameLook=look??presetLook();actors.setLook(gameLook);});
 const weaponSelect=el('gameWeapon') as HTMLSelectElement;
 function setWeapon(weapon:CuttleWeapon){
  gameWeapon=weapon;
@@ -201,6 +206,7 @@ function setStyle(style:PlayableStyle,notice=true){
    if(gameStyle!==style)return;
    liveStyle=true;
    actors.setLiveStyle(true);
+   actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
    setInkPalette(CUTTLE_INK);
    el('weaponControl').hidden=false;
@@ -235,6 +241,33 @@ function exitReady(){
  return (!course().gate||courseProps.gateOpen)
   &&(goal.guard===undefined||enemies[goal.guard]?.hp===0)
   &&(!goal.ink||bombObjectives.has(course().puzzles.length-1));
+}
+const jumpPadCue=el('jump-pad-cue');
+const jumpPadTitle=el('jump-pad-title');
+const jumpPadInstruction=el('jump-pad-instruction');
+
+function jumpPadControl(){
+ return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
+}
+function updateJumpPadCue(){
+ const goal=exitGoal();
+ const x=.5+(goal.x-cameraX)/viewW;
+ const y=.5-(goal.y+1.65-cameraY)/viewH;
+ const show=active&&!launch&&exitReady()&&x>.025&&x<.975&&y>.07&&y<.93;
+ jumpPadCue.hidden=!show;
+ if(!show)return;
+ // Keep the whole hint readable near the edge of the screen.
+ jumpPadCue.style.left=`clamp(100px, ${x*100}%, calc(100% - 100px))`;
+ jumpPadCue.style.top=`${y*100}%`;
+ jumpPadCue.style.setProperty('--pad-charge',String(launchCharge/launchChargeTime));
+ const charging=launchCharge>0;
+ const title=charging?'CHARGING SQUID JUMP':courseIndex===courses.length-1?'JUMP PAD · FINISH':'JUMP PAD · NEXT LEVEL';
+ const control=jumpPadControl();
+ const instruction=charging
+  ?`Keep holding ${control} · ${Math.ceil(launchChargeTime-launchCharge)}s`
+  :`Hold ${control} for ${launchChargeTime}s`;
+ if(jumpPadTitle.textContent!==title)jumpPadTitle.textContent=title;
+ if(jumpPadInstruction.textContent!==instruction)jumpPadInstruction.textContent=instruction;
 }
 function startLaunch(){
  const goal=exitGoal();
@@ -635,7 +668,7 @@ function controlsHud(){
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?'Hold ZL or Left Shift on the launch pad for 3 seconds.':stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=launchCharge<=0&&p.charge<=0;el('chargebox').querySelector('b')!.textContent=launchCharge>0?'SQUID JUMP CHARGE':'SURGE CHARGE';el('charge').style.width=(launchCharge>0?launchCharge/launchChargeTime:p.charge)*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Stand on the jump pad and hold ${jumpPadControl()} for ${launchChargeTime} seconds.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected)??null;}catch{}
@@ -780,6 +813,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   reticle.position.set(target.x,target.y,3);
  }
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
+ updateJumpPadCue();
  spawnPad?.update(true,now,friendlyPalette);
  const heading=Math.atan2(p.vy,p.vx);
  launchPad?.showTrail(p.x,p.y,heading,inFlight&&!launch?.arriving?Math.min(1,launch!.time*9):0);
@@ -788,6 +822,6 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
 setStyle('mtoon3d');
 requestAnimationFrame(frame);

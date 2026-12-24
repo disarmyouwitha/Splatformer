@@ -6,6 +6,7 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
+import {defaultCuttleLook} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
@@ -32,7 +33,6 @@ const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBas
 const modelYaw=Math.atan2(3.35,2.60);
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
-export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
 type CuttleLook=typeof defaultCuttleLook&{rim?:number;gloss?:number;bounce?:number;glow?:number};
 const pinkAccent=new T.Color('#ff4795').multiplyScalar(.5);
 const bandLight=`
@@ -212,7 +212,7 @@ export class LiveCuttle{
   this.group.add(model);this.group.visible=false;
  }
  setLook(look:CuttleLook,wireframe=false){
-  this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,look.keyAngle);
+  this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);
   for(const material of this.materials.values())material.wireframe=wireframe;

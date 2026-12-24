@@ -17,6 +17,20 @@ human=bpy.data.objects['Armature']
 human_objects=list(bpy.context.scene.objects)
 exporting_rig='CUTTLE_LOCAL_GLB' in environ
 
+# Close the lips with the model's own mouth shapes. Apply the same offset to
+# every shape so expressions such as the blink remain relative to the new rest.
+face_keys=bpy.data.objects['Body'].data.shape_keys.key_blocks
+basis=face_keys['Basis']
+opening=face_keys['mouth_open']
+corners=face_keys['口角上げ']
+closed_lips=[
+    (opened.co-rest.co)*-.24+(raised.co-rest.co)*.35
+    for rest,opened,raised in zip(basis.data,opening.data,corners.data)
+]
+for shape in face_keys:
+    for vertex,offset in zip(shape.data,closed_lips):
+        vertex.co+=offset
+
 def update():
     bpy.context.view_layer.update()
 

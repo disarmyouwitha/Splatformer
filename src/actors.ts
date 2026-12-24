@@ -1,6 +1,7 @@
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
+import type {SavedLook} from './render-looks';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
@@ -37,8 +38,12 @@ export function avatar(){
   async loadLive(){
    if(live)return;
    const model=await (await import('./cuttle-live')).fetchLiveCuttle();
-   live=model;model.setScale(1.16);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
+   this.attachLive(model,1.16);
   },
+  attachLive(model:LiveCuttle,scale=1){
+   live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
+  },
+  setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){showLive=enabled;},
   alignFluidToWall(wallX:number,face:'left'|'right'){

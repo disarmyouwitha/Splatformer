@@ -9,13 +9,15 @@
 <main class="lab">
 <header><a href="/" class="return">‹ Movement lab</a><div class="mark">SPLAT<span>FORMER</span></div><div class="tag">CHARACTER RENDER LAB</div></header>
 <section class="workbench">
- <div class="viewport"><canvas id="preview" aria-label="Character animation preview"></canvas><div class="viewportLabel"><b id="styleTitle">FRIENDALIAS / ORIGINAL PIXEL ART</b><span id="sourceLabel">ART BY FRIENDALIAS</span></div><div class="hint" id="modeHint">Original source frames · fixed side view.</div></div>
+ <div class="viewport"><canvas id="preview" tabindex="0" aria-label="Character animation preview" aria-describedby="playHelp"></canvas><div class="viewportLabel"><b id="styleTitle">FRIENDALIAS / ORIGINAL PIXEL ART</b><span id="sourceLabel">ART BY FRIENDALIAS</span></div><div class="hint" id="modeHint">Original source frames · fixed side view.</div></div>
  <aside>
   <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Compare sprite animations with the live 3D rig.</p></div>
   <div class="controls">
    <label>Character style <select id="style"><option value="mtoon3d" selected>Cuttle MToon 3D</option><option value="friendalias">FriendAlias 2D</option></select></label>
    <label>Animation <select id="motion"><option value="idle">Idle</option><option value="walk">Walk cycle</option><option value="run">Run cycle</option><option value="jump">Jump loop</option><option value="fall">Fall</option><option value="drop">Drop and land</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place</option><option value="runshoot">Run and fire</option><option value="squid">Squid transformation</option><option value="roll">Squid roll</option><option value="bomb" hidden disabled>Bomb throw</option></select></label>
    <label>Pose cadence <select id="cadence"><option value="0">Every frame</option><option value="24">24 poses / sec</option><option value="12">12 poses / sec</option><option value="8">8 poses / sec</option></select></label>
+   <div class="views"><button type="button" id="playPreview" aria-pressed="false">Play controls</button></div>
+   <p id="playHelp" class="play-help">A/D or left stick to move · Space / B to jump · Left Shift / ZL to swim · Enter / ZR to fire · Hold E / R to aim a bomb, release to throw.</p>
   </div>
   <form id="modelControls" class="controls model-controls" hidden>
    <label>Model <select id="modelView"><option value="character">Character</option><option value="blaster">Weapon</option><option value="squid">Roll squid</option><option value="bomb">Splat bomb</option><option value="tank">Ink tank</option></select></label>
@@ -24,6 +26,8 @@
    <label>Weapon <select id="labWeapon"><option value="blaster">Ink blaster</option><option value="rifle">Ink rifle</option></select></label>
    <label>Weapon aim <input id="weaponAim" type="range" min="-180" max="180" value="0"></label>
    <label>Render look <select id="renderLook"></select></label>
+   <div class="views"><button type="button" id="applyLook">Apply to Game</button></div>
+   <p id="applyLookStatus" class="play-help" role="status"></p>
    <fieldset class="look-controls">
     <legend>Lighting &amp; finish</legend>
     <div id="lookSliders"></div>

@@ -102,3 +102,11 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 .style-control[hidden]{display:none}
 
 #launch-veil{position:absolute;inset:0;background:#ffa9d2;opacity:0;pointer-events:none;z-index:1}
+
+#jump-pad-cue{position:absolute;z-index:1;translate:-50% -100%;display:grid;gap:4px;width:max-content;max-width:196px;padding:8px 12px;color:#fff3e0;background:#142e3a;border:2px solid #d6fa57;box-shadow:3px 3px #0b1824;text-align:center;pointer-events:none}
+#jump-pad-cue[hidden]{display:none}
+#jump-pad-cue::after{content:"";position:absolute;bottom:-9px;left:50%;translate:-50% 0;border:7px solid transparent;border-top-color:#d6fa57;border-bottom:0}
+#jump-pad-title{font-size:10px;letter-spacing:.09em;color:#d6fa57}
+#jump-pad-instruction{font-size:13px;font-weight:800}
+#jump-pad-charge{height:4px;background:#ffffff30;overflow:hidden}
+#jump-pad-charge i{display:block;width:100%;height:100%;background:#d6fa57;transform:scaleX(var(--pad-charge,0));transform-origin:left}

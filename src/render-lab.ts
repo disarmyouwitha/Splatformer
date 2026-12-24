@@ -1,12 +1,14 @@
 import {InklingAtlas} from './inkling-atlas';
-import {defaultCuttleLook,type LiveCuttle,type CuttleFrame} from './cuttle-live';
+import type {LiveCuttle,CuttleFrame} from './cuttle-live';
+import {avatar} from './actors';
+import {RenderLabPlay} from './render-lab-play';
 import {InkTank} from './ink-tank';
 import {SplatBombModel} from './splat-bomb-model';
 import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
-import {effectDefaults,renderLooks} from './render-looks';
+import {defaultCuttleLook,defaultPreset,lookKeys,lookRanges,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 import './render-lab.css';
 
@@ -38,6 +40,27 @@ const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectEl
 const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
 const checked=(id:string)=>$<HTMLInputElement>(id).checked;
 const angle=(id:string)=>T.MathUtils.degToRad(value(id));
+const previewActor=avatar();
+scene.add(previewActor.group);
+previewActor.group.visible=false;
+const playButton=$<HTMLButtonElement>('playPreview');
+const playAvailable=()=>!!live&&isLiveStyle()&&modelView.value==='character';
+const play=new RenderLabPlay(canvas,playAvailable,active=>{
+ playButton.setAttribute('aria-pressed',String(active));
+ playButton.textContent=active?'Return to animation preview':'Play controls';
+ time=0;
+},()=>{
+ labWeapon.value=labWeapon.value==='blaster'?'rifle':'blaster';
+ updateLook();
+});
+playButton.onclick=()=>{
+ play.toggle(!play.active);
+ if(play.active)canvas.focus({preventScroll:true});
+};
+const refreshPlay=()=>{
+ playButton.disabled=!playAvailable();
+ if(playButton.disabled&&play.active)play.toggle(false);
+};
 const lookSelect=$<HTMLSelectElement>('renderLook');
 const lookSliders=$('lookSliders');
 const controls={
@@ -46,8 +69,8 @@ const controls={
 } as const;
 type Effect=keyof typeof controls;
 const effectKeys=Object.keys(controls) as Effect[];
-let effects={...effectDefaults};
-for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===2,index===2));
+let currentLook=readGameLook()??presetLook();
+for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===defaultPreset,index===defaultPreset));
 for(const id of effectKeys){
  const label=document.createElement('label');
  label.textContent=controls[id];
@@ -56,40 +79,65 @@ for(const id of effectKeys){
  const slider=document.createElement('input');
  slider.type='range';
  slider.id=id;
- slider.min='0';
- slider.max=id==='pixels'?'240':'1';
+ slider.min=String(lookRanges[id][0]);
+ slider.max=String(lookRanges[id][1]);
  slider.step=id==='pixels'?'1':'.01';
  slider.defaultValue='0';
  output.htmlFor=id;
  label.append(slider);
  lookSliders.append(label);
 }
-const updateLook=()=>{
+function updateLook(){
+ currentLook.preset=Number(lookSelect.value);
+ currentLook.wireframe=checked('wireframe');
+ for(const id of lookKeys)currentLook[id]=value(id);
  for(const id of effectKeys){
-  effects[id]=value(id);
   const output=lookSliders.querySelector<HTMLOutputElement>(`output[for="${id}"]`)!;
-  output.value=id==='pixels'?(effects[id]?String(effects[id]):'Off'):`${Math.round(effects[id]*100)}%`;
+  output.value=id==='pixels'?(currentLook[id]?String(currentLook[id]):'Off'):`${Math.round(currentLook[id]*100)}%`;
  }
- live?.setLook({keyAngle:angle('keyAngle'),shade:value('shade'),outline:value('outline'),...effects},checked('wireframe'));
+ live?.setLook(currentLook,currentLook.wireframe);
  live?.setWeapon(labWeapon.value as CuttleWeapon);
  live?.setInk(value('tankInk'));
  tankDisplay.setInk(value('tankInk'));
-};
-function selectLook(){
- const preset=renderLooks[Number(lookSelect.value)]??renderLooks[2];
- const values={...defaultCuttleLook,...effectDefaults,...preset};
- for(const id of [...effectKeys,'keyAngle','shade','outline'] as const)$<HTMLInputElement>(id).value=String(values[id]);
- if(live&&isLiveStyle())$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while Cuttle moves.';
+}
+function showLook(look:SavedLook){
+ lookSelect.value=String(look.preset);
+ for(const id of lookKeys)$<HTMLInputElement>(id).value=String(look[id]);
+ $<HTMLInputElement>('wireframe').checked=look.wireframe;
+ setLookHint();
  updateLook();
 }
-lookSelect.onchange=selectLook;
-modelControls.oninput=updateLook;
-modelControls.onreset=()=>requestAnimationFrame(selectLook);
+function setLookHint(){
+ const preset=renderLooks[Number(lookSelect.value)];
+ if(live&&isLiveStyle())$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while Cuttle moves.';
+}
+const applyStatus=$('applyLookStatus');
+lookSelect.onchange=()=>{
+ showLook(presetLook(Number(lookSelect.value)));
+ applyStatus.textContent='';
+};
+modelControls.oninput=event=>{
+ updateLook();
+ const target=event.target;
+ if(target instanceof HTMLInputElement&&(target.id==='wireframe'||lookKeys.some(key=>key===target.id)))applyStatus.textContent='';
+};
+modelControls.onreset=()=>requestAnimationFrame(()=>{
+ showLook(presetLook());
+ refreshPlay();
+ applyStatus.textContent='';
+});
+$<HTMLButtonElement>('applyLook').onclick=()=>{
+ applyStatus.textContent=saveGameLook(currentLook)
+  ?'Look applied and saved for this browser.'
+  :'Your browser blocked saving the look.';
+};
+modelView.onchange=refreshPlay;
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 function applyStyle(){
  const model3d=isLiveStyle();
  time=0;
  modelControls.hidden=!model3d;
+ refreshPlay();
  const guest=!model3d;
  $('styleTitle').textContent=model3d?'Cuttle MToon 3D':'FriendAlias 2D';
  $('sourceLabel').textContent=guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
@@ -102,9 +150,12 @@ function applyStyle(){
   liveLoad=import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(model=>{
    live=model;
    blaster=model.weaponPreview();
-   scene.add(model.group,model.fluidGroup,model.morphGroup,blaster);
+   previewActor.attachLive(model);
+   previewActor.setLiveStyle(true);
+   scene.add(blaster);
    updateLook();
-   if(isLiveStyle())selectLook();
+   setLookHint();
+   refreshPlay();
   }).catch(error=>{
    liveLoad=undefined;
    console.warn(error);
@@ -118,12 +169,14 @@ function applyStyle(){
 }
 style.onchange=applyStyle;
 applyStyle();
-selectLook();
-motion.onchange=()=>{time=0;};
+showLook(currentLook);
+motion.onchange=()=>{if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
  const isLive=isLiveStyle()&&!!live;
  const dt=isLive&&checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
  last=now;time+=dt;
+ play.poll();
+ const playing=isLive&&play.active;
  const model=isLive?modelView.value:'character';
  if(isLive){
   const yaw=angle('orbit'),pitch=angle('tilt'),pivotZ=1.62;
@@ -136,10 +189,19 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:['jump','roll','drop'].includes(motion.value)?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  guest.mesh.visible=false;rollArt.mesh.visible=false;
- if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
+ previewActor.group.visible=isLive;
+ if(live&&!playing){
+  live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;
+  live.group.position.y=0;
+ }
+ if(!playing){
+  previewActor.group.position.set(0,0,0);
+  previewActor.runner.visible=previewActor.fluid.visible=true;
+  previewActor.runner.scale.x=previewActor.fluid.scale.x=1;
+ }
  if(blaster)blaster.visible=false;
  bombDisplay.group.visible=false;tankDisplay.group.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
@@ -167,6 +229,8 @@ function frame(now:number){
   bombDisplay.group.rotation.set(.16,time*.85+.15,.04);
  }else if(realtime&&model==='blaster'&&blaster){
   blaster.visible=true;
+ }else if(playing){
+  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'));
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);
@@ -212,7 +276,7 @@ function frame(now:number){
    guest.mesh.position.y+=lift;
   }
  }
- if(isLive)lookPass.render(renderer,scene,camera,effects);
+ if(isLive)lookPass.render(renderer,scene,camera,currentLook);
  else renderer.render(scene,camera);
  requestAnimationFrame(frame);
 }
