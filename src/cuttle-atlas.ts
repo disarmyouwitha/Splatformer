@@ -23,8 +23,9 @@ function frameKey(frame:CuttleFrame):[SheetName,string]{
  return [row==='shoot'||row==='walkshoot'||row==='bomb'?'action':'body',row+'-'+index];
 }
 export function cuttleFrame(style:CuttleStyle,frame:CuttleFrame){
- const [sheet,key]=frameKey(frame);
- return {sheet,key,...atlases[style][sheet].frames[key]};
+ const [sheet,key]=frameKey(frame),atlas=atlases[style];
+ const art=atlas[sheet].frames[key];
+ return art?{sheet,key,...art}:{sheet:'body' as const,key:'idle-0',...atlas.body.frames['idle-0']};
 }
 export function cuttleMuzzle(style:CuttleStyle,frame:CuttleFrame,facing:number){
  const muzzle=cuttleFrame(style,frame).muzzle;

@@ -103,9 +103,24 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  for(const entering of [true,false]){
   assert.ok(rig.showMorph(movement,.5,entering));
   assert.ok(rig.group.visible&&rig.fluidGroup.visible&&rig.morphGroup.visible);
-  assert.ok(rig.group.scale.y<.6&&rig.fluidGroup.scale.y<.75);
+  assert.ok(rig.group.scale.y<.82&&rig.fluidGroup.scale.y<.75);
   const ink=rig.morphGroup.children.find(child=>child instanceof Mesh);
   assert.ok(ink instanceof Mesh&&ink.material.color.equals(new Color(CUTTLE_INK.top)));
+ }
+ const armature=rig.group.getObjectByName('Armature')!;
+ for(const entering of [true,false]){
+  for(const step of [1,2,3,4,5]){
+   const amount=entering?step*.095:(6-step)*.095;
+   rig.showMorph(movement,amount,entering);
+   for(const side of ['L','R']){
+    const hip=armature.worldToLocal(joint('upper_leg'+side));
+    const knee=armature.worldToLocal(joint('lower_leg'+side));
+    const foot=armature.worldToLocal(joint('foot'+side));
+    const axis=foot.sub(hip).normalize();
+    const forward=new Vector3(0,0,1).addScaledVector(axis,-axis.z).normalize();
+    assert.ok(knee.sub(hip).dot(forward)>.025,'the knee folds forward during the morph');
+   }
+  }
  }
  rig.show({row:'idle',index:0},movement);
  rig.showSquid(movement,null,0);

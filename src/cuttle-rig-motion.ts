@@ -127,7 +127,8 @@ export class CuttleRigMotion{
  apply(input:RigMotionInput,row:CuttleFrame['row']){
   const dt=clamp(input.dt,0,.06);
   const speed=Math.abs(input.vx);
-  if(input.grounded&&row!=='land'&&this.runningWeight>.015)this.legPose(speed);
+  if(row==='squid')this.morphLegPose();
+  else if(input.grounded&&row!=='land'&&this.runningWeight>.015)this.legPose(speed);
   if(row==='idle'&&input.grounded){
    this.chest.rotateZ(Math.sin(this.age*2.4)*.036);
    this.chest.rotateX(Math.sin(this.age*3.8)*.027);
@@ -222,6 +223,19 @@ export class CuttleRigMotion{
    aimBone(this.rig,lower,hand,result.ankle);
    const palmPoint=this.rig.worldToLocal(palm.getWorldPosition(new T.Vector3()));
    aimBone(this.rig,hand,finger,palmPoint);
+  }
+ }
+ private morphLegPose(){
+  // Blend the stance at the hips, then solve the knees in the same forward
+  // plane as the run cycle. Slerping two leg poses can otherwise flip a knee.
+  for(const {upper,shin,foot} of this.legs){
+   const hip=armaturePoint(this.rig,upper);
+   const target=armaturePoint(this.rig,foot);
+   const shoe=parentInRig(this.rig,foot).clone().multiply(foot.quaternion);
+   const {knee,ankle}=solveKnee(hip,target,shin.position.length(),foot.position.length());
+   aimBone(this.rig,upper,shin,knee);
+   aimBone(this.rig,shin,foot,ankle);
+   foot.quaternion.copy(parentInRig(this.rig,foot).invert().multiply(shoe));
   }
  }
  private legPose(speed:number){

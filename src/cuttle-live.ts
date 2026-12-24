@@ -190,7 +190,7 @@ export class LiveCuttle{
   this.showSquid(input,rollProgress,heading);
   const curl=T.MathUtils.smoothstep(amount,0,.61);
   const settle=T.MathUtils.smoothstep(amount,.35,1);
-  this.group.scale.set(1+.14*curl,1-.63*curl,1);
+  this.group.scale.set(1,1-.24*curl,1);
   this.fluidGroup.scale.set(.67+.33*settle,.47+.53*settle,1);
   this.group.visible=amount<.58;
   this.fluidGroup.visible=amount>.37;

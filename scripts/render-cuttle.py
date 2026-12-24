@@ -411,16 +411,19 @@ def human_pose(row,i,count):
     if airborne: hip_z=-.023
     if throwing: hip_z=-.043 if i<3 else -.025
     springing=exporting_rig and row=='jump'
+    morphing=exporting_rig and row=='morph'
     bracing=exporting_rig and row in ('fall','land')
     if bracing:
         lean=([.23,.43] if row=='fall' else [.71,.40,.10])[i]
         hip_z=([-.070,-.105] if row=='fall' else [-.205,-.128,-.043])[i]
+    if morphing:
+        lean,hip_z=[(.32,-.105),(.67,-.201)][i]
     if springing:
         lean,hip_z,head_pitch,twist,weapon_pitch,weapon_lift=JUMP_POSES[i]
     hips=human.pose.bones['Hips']
     mat=hips.matrix.copy()
     if springing: mat.translation.y+=max(0,lean)*.109
-    if bracing: mat.translation.y+=lean*.08
+    if bracing or morphing: mat.translation.y+=lean*.08
     mat.translation.z+=hip_z+.008*cos(t)
     hips.matrix=mat
     update()
@@ -452,6 +455,10 @@ def human_pose(row,i,count):
             joint=human.pose.bones['upper_leg.'+side]
             forward,height,pitch=JUMP_ANKLES[side][i]
             pose_leg(side,Vector((joint.head.x+sign*.023,-forward,height)),pitch)
+        elif morphing:
+            joint=human.pose.bones['upper_leg.'+side]
+            forward=.139 if side=='L' else -.122
+            pose_leg(side,Vector((joint.head.x+sign*.019,-forward,.071)),0)
         elif bracing:
             joint=human.pose.bones['upper_leg.'+side]
             if row=='fall':
@@ -469,8 +476,8 @@ def human_pose(row,i,count):
             rotate(human,'lower_leg.'+side,(1,0,0),knee)
             rotate(human,'foot.'+side,(1,0,0),-thigh-knee)
         travel=human.pose.bones['upper_leg.'+side].head.y-human.pose.bones['lower_leg.'+side].head.y
-        front=min(.64,max(0,(travel-.030)*2.6)) if running or springing or bracing else max(0,.18*thigh)
-        rear=min(.48,max(0,(-travel-.045)*2.15)) if running or springing or bracing else max(0,-.18*thigh)
+        front=min(.64,max(0,(travel-.030)*2.6)) if running or springing or bracing or morphing else max(0,.18*thigh)
+        rear=min(.48,max(0,(-travel-.045)*2.15)) if running or springing or bracing or morphing else max(0,-.18*thigh)
         outward=-1 if exporting_rig else 1
         rotate(human,'skirt.front.'+side,(1,0,0),outward*front)
         rotate(human,'skirt.back.'+side,(1,0,0),-outward*rear)

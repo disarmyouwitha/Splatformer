@@ -152,21 +152,26 @@ let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
 let bombThrown=false;
 function setStyle(style:PlayableStyle,notice=true){
  gameStyle=style;styleSelect.value=style;
- const model3d=style==='mtoon3d';
- setInkPalette(model3d?CUTTLE_INK:FRIENDLY_INK);
- actors.setStyle(model3d?'mtoon':style,model3d);
- el('sprite-credit').hidden=false;
- el('sprite-credit').textContent=style==='friendalias'?'Inkling sprite sheet by FriendAlias · used with artist permission':'Cuttle by BunnyBunnyBar / Shiki';
- if(notice)toast(model3d?'Loading Cuttle MToon 3D…':characterNames[style]);
- if(model3d){
+ if(style==='mtoon3d'){
+  if(notice)toast('Loading Cuttle MToon 3D…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
   liveLoad.then(()=>{
-   if(gameStyle==='mtoon3d')toast('Cuttle MToon 3D');
+   if(gameStyle!=='mtoon3d')return;
+   actors.setStyle('mtoon',true);
+   setInkPalette(CUTTLE_INK);
+   el('sprite-credit').textContent='Cuttle by BunnyBunnyBar / Shiki';
+   toast('Cuttle MToon 3D');
   }).catch(error=>{
    console.warn(error);
    if(gameStyle==='mtoon3d'){setStyle('mtoon',false);toast('3D model unavailable. Using Cuttle MToon 2D.');}
   });
+  return;
  }
+ setInkPalette(FRIENDLY_INK);
+ actors.setStyle(style);
+ el('sprite-credit').hidden=false;
+ el('sprite-credit').textContent=style==='friendalias'?'Inkling sprite sheet by FriendAlias · used with artist permission':'Cuttle by BunnyBunnyBar / Shiki';
+ if(notice)toast(characterNames[style]);
 }
 styleSelect.addEventListener('change',()=>{
  setStyle(styleSelect.value as PlayableStyle);
