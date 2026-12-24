@@ -299,7 +299,7 @@ function respawn(){
 function reset(){launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){if(courseIndex<courses.length-1)courseIndex++;else courseIndex=0;reset();}
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(gameStyle==='friendalias'?7.6:8.8):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();rebuild();respawn();
 function updateAim(){
  const directional=directionalInput();

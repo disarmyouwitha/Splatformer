@@ -6,6 +6,7 @@ import data from './cuttle-frames.json' with {type:'json'};
 export type CuttleStyle='mtoon';
 export type CharacterStyle='friendalias'|CuttleStyle;
 export type CuttleFrame={row:InklingFrame['row']|'roll'|'bomb'|'run'|'runshoot'|'launch';index:number};
+export const CUTTLE_GAME_SCALE=1.16;
 export const characterStyles=['friendalias','mtoon'] as const;
 export const characterNames:Record<CharacterStyle,string>={friendalias:'FriendAlias 2D',mtoon:'Cuttle MToon 2D'};
 
@@ -27,9 +28,10 @@ export function cuttleFrame(style:CuttleStyle,frame:CuttleFrame){
  const art=atlas[sheet].frames[key];
  return art?{sheet,key,...art}:{sheet:'body' as const,key:'idle-0',...atlas.body.frames['idle-0']};
 }
-export function cuttleMuzzle(style:CuttleStyle,frame:CuttleFrame,facing:number){
+export function cuttleMuzzle(style:CuttleStyle,frame:CuttleFrame,facing:number,scale=1){
  const muzzle=cuttleFrame(style,frame).muzzle;
- return muzzle?{x:muzzle[0]*facing,y:muzzle[1]}:{x:.47*facing,y:.95};
+ const [x,y]=muzzle??[.47,.95];
+ return {x:x*facing*scale,y:y*scale};
 }
 export function cuttleRoll(progress:number):CuttleFrame{return {row:'roll',index:rollFrame(progress)};}
 
@@ -50,7 +52,8 @@ export class CuttleAtlas{
   side:T.DoubleSide,transparent:true,depthWrite:false,alphaTest:.13,toneMapped:false
  }));
  private frame='';
- constructor(){this.mesh.visible=false;}
+ private readonly presentationScale:number;
+ constructor(presentationScale=1){this.presentationScale=presentationScale;this.mesh.visible=false;}
  preload(style:CuttleStyle){for(const sheet of ['body','action','fluid'] as const)loadSheet(style,sheet);}
  show(style:CuttleStyle,frame:CuttleFrame,z=1.27,heading=Math.PI/2){
   const art=cuttleFrame(style,frame);
@@ -72,8 +75,9 @@ export class CuttleAtlas{
   const spins=frame.row==='roll'||frame.row==='launch';
   const angle=spins?heading-Math.PI/2:0;
   const cx=x+w/2,cy=y+h/2-(spins?.40:0);
-  this.mesh.scale.set(w,h,1);
-  this.mesh.position.set(cx*Math.cos(angle)-cy*Math.sin(angle),cx*Math.sin(angle)+cy*Math.cos(angle)+(spins?.40:0),z);
+  const scale=this.presentationScale;
+  this.mesh.scale.set(w*scale,h*scale,1);
+  this.mesh.position.set((cx*Math.cos(angle)-cy*Math.sin(angle))*scale,(cx*Math.sin(angle)+cy*Math.cos(angle)+(spins?.40:0))*scale,z);
   this.mesh.rotation.z=angle;
   this.mesh.visible=true;
   return true;

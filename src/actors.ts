@@ -1,7 +1,7 @@
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
-import {CuttleAtlas,cuttleMuzzle,cuttleRoll,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
+import {CuttleAtlas,CUTTLE_GAME_SCALE,cuttleMuzzle,cuttleRoll,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
 import type {LiveCuttle} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
@@ -28,7 +28,7 @@ export function avatar(){
  const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas();
  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
  const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
- const cuttle=new CuttleAtlas(),cuttleFluid=new CuttleAtlas();
+ const cuttle=new CuttleAtlas(CUTTLE_GAME_SCALE),cuttleFluid=new CuttleAtlas(CUTTLE_GAME_SCALE);
  runner.add(cuttle.mesh);fluid.add(cuttleFluid.mesh);
  const fluidBounds=new T.Box3();
  let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastCuttleFrame:CuttleFrame=lastGuestFrame;
@@ -40,7 +40,7 @@ export function avatar(){
   async loadLive(){
    if(live)return;
    const model=await (await import('./cuttle-live')).fetchLiveCuttle();
-   live=model;model.setScale(1.16);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
+   live=model;model.setScale(CUTTLE_GAME_SCALE);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setStyle(next:CharacterStyle,model3d=false){
@@ -62,7 +62,7 @@ export function avatar(){
    if(modelMuzzle)return modelMuzzle;
    if(style!=='friendalias'&&cuttleVisible){
     const pose=preparing&&['idle','walk','squid','bomb'].includes(lastCuttleFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastCuttleFrame;
-    return cuttleMuzzle(style,pose,facing);
+    return cuttleMuzzle(style,pose,facing,CUTTLE_GAME_SCALE);
    }
    return friendAliasMuzzle(frame,facing);
   },

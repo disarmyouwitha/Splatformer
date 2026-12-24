@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cuttleFrame,cuttleMuzzle,cuttleRoll,type CuttleFrame} from '../src/cuttle-atlas.ts';
+import {CUTTLE_GAME_SCALE,cuttleFrame,cuttleMuzzle,cuttleRoll,type CuttleFrame} from '../src/cuttle-atlas.ts';
 import {atlasRows} from '../src/inkling-motion.ts';
 
 test('MToon sprites contain all gameplay animation states',()=>{
@@ -25,6 +25,7 @@ test('rendered weapon uses a measured muzzle and mirrors with facing',()=>{
   const right=cuttleMuzzle(style,pose,1),left=cuttleMuzzle(style,pose,-1);
   assert.ok(right.x>.35&&right.y>.65);
   assert.deepEqual(left,{x:-right.x,y:right.y});
+  assert.deepEqual(cuttleMuzzle(style,pose,-1,CUTTLE_GAME_SCALE),{x:left.x*CUTTLE_GAME_SCALE,y:left.y*CUTTLE_GAME_SCALE});
   assert.equal(new Set(Array.from({length:8},(_,i)=>cuttleRoll(i/10).index)).size,8);
  }
 });
