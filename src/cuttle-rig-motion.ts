@@ -157,6 +157,8 @@ export class CuttleRigMotion{
    const leg=armaturePoint(this.rig,shin).sub(armaturePoint(this.rig,upper));
    return Math.atan2(leg.z,Math.max(.06,-leg.y));
   });
+  const frontLift=Math.max(...thighAngle);
+  const backLift=-Math.min(...thighAngle);
   const fall=input.grounded?0:clamp(-input.vy/9,-.43,1);
   const wind=clamp(velocity/10,-1,1);
   for(const part of this.cloth){
@@ -182,17 +184,27 @@ export class CuttleRigMotion{
    let flare=side*(lobe?Math.max(0,part.angle)*.35:Math.max(0,fall)*(isSkirt?.085:.040)/(1+depth*2));
    const parent=parentInRig(this.rig,bone).invert();
    if(isSkirt&&depth===0){
-    const thigh=side?thighAngle[side===1?0:1]:panel*Math.max(...thighAngle.map(value=>panel*value));
+    const thigh=thighAngle[side===1?0:1];
     if(panel){
      // Keep the front and back panels outside the active leg's arc. The
      // authored pose may already provide some of the needed clearance.
      axis.set(0,1,0).applyQuaternion(bone.quaternion).applyQuaternion(parent.clone().invert());
      const current=Math.atan2(axis.z,Math.max(.06,-axis.y));
-     const swing=Math.max(0,thigh*panel-.22);
-     const required=swing>.01?Math.min(.96,.15+swing*.98):0;
-     const clearance=clamp(required-panel*current,0,.56);
+     // The center pleat follows the highest thigh. Share some of its lift
+     // with the neighboring pleats so the fabric between them stays clear.
+     const peak=panel===1?frontLift:backLift;
+     const swing=Math.max(0,(side?lerp(thigh*panel,peak,.42):peak)-.1);
+     const required=Math.min(1.76,.42+swing*1.14)*T.MathUtils.smoothstep(swing,0,.18);
+     const clearance=clamp(required-panel*current,0,1.7);
      angle=panel*Math.min(lift*panel,-clearance);
     }else{
+     // Side chains share a name, but their roots sit at the front,
+     // middle and back of the hip. Only lift the leading edge with the knee.
+     const forward=bone.position.z>.02;
+     const rear=bone.position.z<-.02;
+     const swing=forward?Math.max(0,thigh):rear?Math.min(0,thigh):thigh*.25;
+     angle-=swing*(forward?1.35:.55);
+     if(forward)angle-=T.MathUtils.smoothstep(thigh,.45,1.3)*.33;
      flare+=side*clamp((Math.abs(thigh)-.27)*.56,0,.28);
     }
    }

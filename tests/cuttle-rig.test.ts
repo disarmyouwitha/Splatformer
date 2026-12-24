@@ -90,6 +90,21 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
   if(i>16){min=Math.min(min,bend);max=Math.max(max,bend);}
  }
  assert.ok(min>8&&min<65&&max>85&&max-min>35);
+ for(const row of ['shoot','walk','walkshoot'] as const){
+  let tested=0;
+  for(let i=0;i<120;i++){
+   rig.show({row,index:0},{...movement,vx:row==='shoot'?0:7.4,recoil:row==='walk'?0:Math.max(0,1-(i%12)/8)});
+   for(const side of ['L','R']){
+    const hip=idlePoint('upper_leg'+side),knee=idlePoint('lower_leg'+side);
+    if(knee.z-hip.z<.18)continue;
+    const hem=idlePoint('skirtfront'+side+'002_end');
+    assert.ok(hem.z-knee.z>.045, row+' front hem clears the forward knee');
+    if(knee.y>hip.y-.08)assert.ok(hem.y-knee.y>.06,row+' hem lifts above the high knee');
+    tested++;
+   }
+  }
+  assert.ok(tested>0);
+ }
  const falling={...movement,vx:0,vy:-10,grounded:false};
  for(let i=0;i<18;i++)rig.show({row:'fall',index:0},{...falling,vy:0});
  const tips=['tentacleL003','tentacleR003','ribbonhipL003','skirtbackL001'];
