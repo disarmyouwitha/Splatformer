@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {CUTTLE_INK} from './ink-palette.ts';
+import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleFrame} from './cuttle-atlas.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 
@@ -9,6 +10,14 @@ type PoseRow=CuttleFrame['row'];
 const isAirbornePose=(row:PoseRow|undefined)=>row==='jump'||row==='fall'||row==='land';
 
 const ranges={idle:[0,10],walk:[10,8],shoot:[18,5],walkshoot:[23,8],jump:[31,6],fall:[37,2],land:[39,3],squid:[42,2],bomb:[44,6]} as const;
+
+// The push-off is quick. The stretched poses last longer before the legs tuck.
+const jumpBeats=[0,.105,.32,.53,.76,1];
+function jumpIndex(progress:number){
+ const next=jumpBeats.findIndex(time=>time>progress);
+ if(next<0)return jumpBeats.length-1;
+ return next-1+(progress-jumpBeats[next-1])/(jumpBeats[next]-jumpBeats[next-1]);
+}
 
 const squidAxis=new T.Vector3(0,1,0),screenNormal=new T.Vector3(0,0,1),squidWave=new T.Vector3(1,0,0);
 const swimForward=new T.Vector3(.97,.12,-.15).normalize();
@@ -45,10 +54,13 @@ export class LiveCuttle{
  private aimPitch=0;
  private preview:T.Object3D|undefined;
  private rowTime=0;
+ private jumpSpeed=0;
  private landingBrace=0;
  private lastRow:PoseRow|undefined;
  readonly group=new T.Group();
  readonly fluidGroup=new T.Group();
+ private readonly morph=new CuttleMorph();
+ readonly morphGroup=this.morph.group;
  private readonly squid:T.Object3D|null;
  private readonly rig:CuttleRigMotion;
  private readonly squidBones:{bone:T.Bone;rest:T.Quaternion;depth:number;side:number}[]=[];
@@ -172,7 +184,25 @@ export class LiveCuttle{
   const point=this.group.worldToLocal(this.muzzleMarker.getWorldPosition(this.muzzlePoint));
   return {x:point.x*facing,y:point.y};
  }
+ showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0){
+  if(!this.squid)return false;
+  this.show({row:'squid',index:T.MathUtils.smoothstep(amount,0,.55)},input);
+  this.showSquid(input,rollProgress,heading);
+  const curl=T.MathUtils.smoothstep(amount,0,.61);
+  const settle=T.MathUtils.smoothstep(amount,.35,1);
+  this.group.scale.set(1+.14*curl,1-.63*curl,1);
+  this.fluidGroup.scale.set(.67+.33*settle,.47+.53*settle,1);
+  this.group.visible=amount<.58;
+  this.fluidGroup.visible=amount>.37;
+  if(amount<.31){
+   this.gun.visible=true;
+   this.rig.grip(this.gun,this.gunGrips);
+  }
+  this.morph.show(amount,toSquid?amount:1-amount,input.facing);
+  return true;
+ }
  show(frame:CuttleFrame,motion:RigMotionInput){
+  this.group.scale.set(1,1,1);
   if(frame.row==='roll'||(frame.row==='squid'&&frame.index>=2)){this.group.visible=false;return false;}
   const running=motion.grounded&&Math.abs(motion.vx)>.55&&frame.row!=='land'&&frame.row!=='squid';
   const phase=this.rig.advance(motion,running);
@@ -180,18 +210,22 @@ export class LiveCuttle{
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;
-  const blend=changed&&(isAirbornePose(row)||isAirbornePose(this.lastRow));
+  const morphing=row==='squid'||this.lastRow==='squid';
+  const blend=changed&&(morphing||isAirbornePose(row)||isAirbornePose(this.lastRow));
   if(changed){
    this.rowTime=0;
-   this.poseBlendDuration=blend?(row==='land'?.062:.115):0;
+   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:.115):0;
+   if(row==='jump')this.jumpSpeed=Math.max(0,motion.vy);
   }
   this.lastRow=row;
   this.rowTime+=motion.dt;
   const reach=Math.max(.58,-motion.vy*.18);
   const brace=1-T.MathUtils.smoothstep(motion.landingDistance??Infinity,.08,reach);
   this.landingBrace=T.MathUtils.lerp(this.landingBrace,brace,1-Math.exp(-23*motion.dt));
+  const jumpProgress=this.jumpSpeed>.8?1-T.MathUtils.clamp(motion.vy/this.jumpSpeed,0,1):1;
   const index=stride?phase*length:row==='idle'?(this.rowTime*7.5)%length
-   :row==='fall'?this.landingBrace:row==='land'?Math.max(0,this.rowTime-.045)*13:frame.index;
+   :row==='jump'?jumpIndex(jumpProgress):row==='fall'?this.landingBrace
+   :row==='land'?Math.max(0,this.rowTime-.045)*13:frame.index;
   this.rig.restorePose();
   this.mixer.setTime((start+Math.min(length-1,index)+1)/24);
   this.rig.capturePose();
@@ -201,15 +235,18 @@ export class LiveCuttle{
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
    const target=motion.aimY===undefined?0:T.MathUtils.clamp(-Math.atan2(motion.aimY,Math.max(.26,Math.abs(motion.aimX??1))),-.54,.55);
-   this.aimPitch=T.MathUtils.lerp(this.aimPitch,target,1-Math.exp(-24*motion.dt));
+   // Keep the expressive gun arc until the player actually fires.
+   const aim=motion.shooting&&row==='jump'?target-this.gun.rotation.x:target;
+   this.aimPitch=T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-24*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gunGrips);
+   this.rig.grip(this.gun,this.gunGrips,row==='jump');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
  }
  showSquid(input:RigMotionInput,progress:number|null,heading:number){
+  this.fluidGroup.scale.set(1,1,1);
   if(!this.squid)return false;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
   if(progress===null){
@@ -232,6 +269,7 @@ export class LiveCuttle{
  }
  dispose(){
   this.mixer.stopAllAction();
+  this.morph.dispose();
   const geometry=new Set<T.BufferGeometry>(),textures=new Set<T.Texture>();
   for(const root of [this.model,this.fluidGroup])root.traverse(object=>{
    if(object instanceof T.Mesh)geometry.add(object.geometry);

@@ -378,6 +378,24 @@ def pose_leg(side,target,pitch):
     orient(human,'lower_leg.'+side,ankle-shin.head)
     orient(human,'foot.'+side,Quaternion(Vector((1,0,0)),pitch)@Vector((0,-.078,-.046)))
 
+# FriendAlias's six jump silhouettes. Local ankle targets are (forward,
+# height, toe pitch). The tucked leg leads the change in silhouette.
+JUMP_POSES=[
+    # spine pitch, hip lift, head pitch, torso yaw, gun pitch, gun lift
+    (.52,-.153,.06,-.14,.40,-.09),
+    (-.11,.052,-.10,.15,.62,-.085),
+    (-.045,.044,-.06,.09,.53,-.068),
+    (.17,.013,.075,-.045,.28,-.024),
+    (.28,-.031,.15,-.12,.04,.014),
+    (.27,-.065,.13,-.065,-.22,.051),
+]
+JUMP_ANKLES={
+    'L':[(.149,.073,.05),(.046,.101,.65),(.103,.138,.47),
+         (.201,.233,.26),(.219,.310,.19),(.174,.248,.13)],
+    'R':[(-.164,.095,.36),(-.206,.147,.77),(-.162,.151,.64),
+         (-.165,.149,.68),(-.124,.179,.42),(-.048,.181,-.30)],
+}
+
 def human_pose(row,i,count):
     reset(human)
     t=2*pi*i/count
@@ -392,20 +410,27 @@ def human_pose(row,i,count):
     if row=='morph': hip_z=-.085-.052*i; lean=.25+.18*i
     if airborne: hip_z=-.023
     if throwing: hip_z=-.043 if i<3 else -.025
+    springing=exporting_rig and row=='jump'
     bracing=exporting_rig and row in ('fall','land')
     if bracing:
         lean=([.23,.43] if row=='fall' else [.71,.40,.10])[i]
         hip_z=([-.070,-.105] if row=='fall' else [-.205,-.128,-.043])[i]
+    if springing:
+        lean,hip_z,head_pitch,twist,weapon_pitch,weapon_lift=JUMP_POSES[i]
     hips=human.pose.bones['Hips']
     mat=hips.matrix.copy()
+    if springing: mat.translation.y+=max(0,lean)*.109
     if bracing: mat.translation.y+=lean*.08
     mat.translation.z+=hip_z+.008*cos(t)
     hips.matrix=mat
     update()
     rotate(human,'Spine',(1,0,0),lean)
-    rotate(human,'Head',(1,0,0),(.12 if bracing else -.07)+sin(t)*.035)
+    rotate(human,'Head',(1,0,0),head_pitch if springing else (.12 if bracing else -.07)+sin(t)*.035)
     rotate(human,'Head',(0,0,1),-.12)
-    rotate(human,'Chest',(0,0,1),.09*cos(t) if running else -.035)
+    rotate(human,'Chest',(0,0,1),twist if springing else .09*cos(t) if running else -.035)
+    if springing:
+        rotate(human,'Head',(0,0,1),-twist*.36)
+        rotate(human,'Chest',(0,1,0),[.02,-.075,-.06,.045,.068,.03][i])
     for side,sign in [('L',1),('R',-1)]:
         phase=t+(pi if side=='R' else 0)
         stride=sin(phase)
@@ -423,6 +448,10 @@ def human_pose(row,i,count):
             knee=-.11- max(0,sign)*.08
         if running:
             running_leg(side,phase/(2*pi))
+        elif springing:
+            joint=human.pose.bones['upper_leg.'+side]
+            forward,height,pitch=JUMP_ANKLES[side][i]
+            pose_leg(side,Vector((joint.head.x+sign*.023,-forward,height)),pitch)
         elif bracing:
             joint=human.pose.bones['upper_leg.'+side]
             if row=='fall':
@@ -440,17 +469,20 @@ def human_pose(row,i,count):
             rotate(human,'lower_leg.'+side,(1,0,0),knee)
             rotate(human,'foot.'+side,(1,0,0),-thigh-knee)
         travel=human.pose.bones['upper_leg.'+side].head.y-human.pose.bones['lower_leg.'+side].head.y
-        front=min(.64,max(0,(travel-.030)*2.6)) if running or bracing else max(0,.18*thigh)
-        rear=min(.48,max(0,(-travel-.045)*2.15)) if running or bracing else max(0,-.18*thigh)
+        front=min(.64,max(0,(travel-.030)*2.6)) if running or springing or bracing else max(0,.18*thigh)
+        rear=min(.48,max(0,(-travel-.045)*2.15)) if running or springing or bracing else max(0,-.18*thigh)
         outward=-1 if exporting_rig else 1
         rotate(human,'skirt.front.'+side,(1,0,0),outward*front)
         rotate(human,'skirt.back.'+side,(1,0,0),-outward*rear)
         if running:
             rotate(human,'skirt.front.'+side+'.001',(1,0,0),outward*front*.19)
             rotate(human,'skirt.back.'+side+'.001',(1,0,0),-outward*rear*.18)
-        rotate(human,'tentacle.'+side,(1,0,0),-.13-(.23 if running else 0)+sin(phase)*.068)
-        rotate(human,'tentacle.'+side+'.001',(1,0,0),.09*cos(phase))
-        rotate(human,'ribbon.hip.'+side+'.002',(1,0,0),-.19+sin(phase-.6)*.14)
+        hair_lag=([.48,.30,.15,-.05,-.13,-.16][i]*(1 if side=='L' else .72)) if springing else 0
+        rotate(human,'tentacle.'+side,(1,0,0),-.13-(.23 if running else 0)+sin(phase)*.068+hair_lag)
+        if springing:
+            rotate(human,'tentacle.'+side,(0,1,0),-sign*(.13+.18*max(0,hair_lag)))
+        rotate(human,'tentacle.'+side+'.001',(1,0,0),.09*cos(phase)+hair_lag*.43)
+        rotate(human,'ribbon.hip.'+side+'.002',(1,0,0),-.19+sin(phase-.6)*.14+hair_lag*.4)
     for name in ('skirt.front','skirt.back'):
         rotate(human,name,(1,0,0),(-1 if exporting_rig else 1) * (.17 if 'front' in name else -.12) * (1 if running or crouching or airborne else .16))
     blink=bpy.data.objects['Body'].data.shape_keys.key_blocks['blink']
@@ -462,6 +494,10 @@ def human_pose(row,i,count):
     if airborne: angle=.19 if row=='jump' else -.13
     if row=='land': angle=-.22+.075*i
     if row=='morph': angle=-.50
+    if springing:
+        grip.y-=[.052,0,0,.016,.028,-.038][i]
+        grip.z+=weapon_lift
+        angle=weapon_pitch
     if bracing:
         if row=='fall':
             grip.y+=.038
@@ -491,7 +527,7 @@ def human_pose(row,i,count):
                 if axis.length>.001:
                     rotate(human,bone.name,axis,amount*(.46 if digit=='Index' else 1))
     # Normalize ground contact at the lowest shoe, independent of pose.
-    if not airborne:
+    if not airborne or (springing and i==0):
         deps=bpy.context.evaluated_depsgraph_get()
         shoes=bpy.data.objects['shoes'].evaluated_get(deps)
         lowest=min((shoes.matrix_world@v.co).z for v in shoes.data.vertices)

@@ -2,7 +2,7 @@ import * as T from 'three';
 import type {CuttleFrame} from './cuttle-atlas.ts';
 import {runFoot,runPelvis,solveKnee,solveLimb} from './cuttle-gait.ts';
 
-export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;landingDistance?:number};
+export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;shooting?:boolean;landingDistance?:number};
 type Leg={upper:T.Bone;shin:T.Bone;foot:T.Bone;ankleRest:T.Vector3;footRest:T.Quaternion};
 type Arm={upper:T.Bone;lower:T.Bone;hand:T.Bone;finger:T.Bone;pole:T.Vector3};
 type PoseTransform={position:T.Vector3;rotation:T.Quaternion};
@@ -190,7 +190,29 @@ export class CuttleRigMotion{
    bone.updateWorldMatrix(false,false);
   }
  }
- grip(markers:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>){
+ grip(weapon:T.Object3D,markers:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,reachLimit=false){
+  if(reachLimit){
+   // Keep the authored dip of the barrel, but bring the whole weapon back
+   // inside both arms' reach before solving the wrist and elbow joints.
+   const center=new T.Vector3(),wrist=new T.Vector3(),offset=new T.Vector3();
+   for(let pass=0;pass<3;pass++){
+    let adjusted=false;
+    for(const [i,{upper,lower,hand}] of this.arms.entries()){
+     this.rig.worldToLocal(upper.getWorldPosition(center));
+     this.rig.worldToLocal(markers[i].wrist.getWorldPosition(wrist));
+     const reach=lower.position.length()+hand.position.length()-.008;
+     offset.subVectors(center,wrist);
+     const distance=offset.length();
+     if(distance<=reach)continue;
+     this.rig.worldToLocal(weapon.getWorldPosition(wrist));
+     wrist.addScaledVector(offset,1-reach/distance);
+     weapon.parent!.worldToLocal(this.rig.localToWorld(wrist));
+     weapon.position.copy(wrist);
+     adjusted=true;
+    }
+    if(!adjusted)break;
+   }
+  }
   for(const [i,{upper,lower,hand,finger,pole}] of this.arms.entries()){
    const {wrist,palm}=markers[i];
    const shoulder=armaturePoint(this.rig,upper);

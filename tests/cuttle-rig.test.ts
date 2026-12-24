@@ -28,6 +28,22 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  const rig=await loadLiveCuttle(bytes);
  const movement={dt:1/120,vx:8,vy:0,grounded:true,facing:1};
  const joint=(name:string)=>rig.group.getObjectByName(name)!.getWorldPosition(new Vector3());
+ const launch={...movement,vx:0};
+ for(let i=0;i<24;i++)rig.show({row:'idle',index:0},launch);
+ let headAtLaunch=0,headExtended=0,footExtended=0,windupHair=0;
+ for(let i=0;i<55;i++){
+  rig.show({row:'jump',index:0},{...launch,grounded:false,vy:10.1-i*22/120});
+  if(i===0){headAtLaunch=joint('Head').y;windupHair=joint('tentacleL003').z;}
+  if(i===7){headExtended=joint('Head').y;footExtended=joint('footL').y;}
+  if(i===38){
+   assert.ok(joint('footL').y>footExtended+.13);
+   assert.ok(joint('footL').y-joint('footR').y>.10);
+   assert.ok(Math.abs(joint('tentacleL003').z-windupHair)>.025);
+  }
+  assert.ok(joint('handL').distanceTo(joint('SupportWrist'))<.022);
+  assert.ok(joint('handR').distanceTo(joint('TriggerWrist'))<.022);
+ }
+ assert.ok(headExtended>headAtLaunch+.10);
  let min=180,max=0;
  for(let i=0;i<84;i++){
   rig.show({row:'walk',index:0},movement);
@@ -37,7 +53,7 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  }
  assert.ok(min>8&&min<65&&max>85&&max-min>35);
  const falling={...movement,vx:0,vy:-10,grounded:false};
- rig.show({row:'fall',index:0},{...falling,vy:0,dt:0});
+ for(let i=0;i<18;i++)rig.show({row:'fall',index:0},{...falling,vy:0});
  const tips=['tentacleL003','tentacleR003','ribbonhipL003','skirtbackL001'];
  const before=tips.map(name=>joint(name).y);
  for(let i=0;i<30;i++)rig.show({row:'fall',index:0},falling);
@@ -84,5 +100,16 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
   assert.ok(tip.getWorldPosition(new Vector3()).x<root.getWorldPosition(new Vector3()).x-.17);
  }
  assert.ok(rig.showSquid(movement,.4,.5));
+ for(const entering of [true,false]){
+  assert.ok(rig.showMorph(movement,.5,entering));
+  assert.ok(rig.group.visible&&rig.fluidGroup.visible&&rig.morphGroup.visible);
+  assert.ok(rig.group.scale.y<.6&&rig.fluidGroup.scale.y<.75);
+  const ink=rig.morphGroup.children.find(child=>child instanceof Mesh);
+  assert.ok(ink instanceof Mesh&&ink.material.color.equals(new Color(CUTTLE_INK.top)));
+ }
+ rig.show({row:'idle',index:0},movement);
+ rig.showSquid(movement,null,0);
+ assert.equal(rig.group.scale.y,1);
+ assert.equal(rig.fluidGroup.scale.y,1);
  rig.dispose();
 });

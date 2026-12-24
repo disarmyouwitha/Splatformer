@@ -31,7 +31,7 @@ export function avatar(){
  runner.add(cuttle.mesh);fluid.add(cuttleFluid.mesh);
  const fluidBounds=new T.Box3();
  let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastCuttleFrame:CuttleFrame=lastGuestFrame;
- let live:LiveCuttle|null=null,showLive=false;
+ let live:LiveCuttle|null=null,showLive=false,morphAmount=0;
  let style:CharacterStyle='friendalias',cuttleVisible=false,bombAimTime=0,bombAnimTime=0;
 
  return {
@@ -39,7 +39,7 @@ export function avatar(){
   async loadLive(){
    if(live)return;
    const model=await (await import('./cuttle-live')).fetchLiveCuttle();
-   live=model;runner.add(model.group);fluid.add(model.fluidGroup);
+   live=model;runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   setStyle(next:CharacterStyle,model3d=false){
    style=next;showLive=model3d;cuttleVisible=false;
@@ -68,13 +68,20 @@ export function avatar(){
    const {vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    runner.scale.x=facing;
    inklingArt.mesh.visible=false;inklingSwim.mesh.visible=false;rollArt.mesh.visible=false;
-   if(live){live.group.visible=false;live.fluidGroup.visible=false;}
+   if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
    cuttle.mesh.visible=false;cuttleFluid.mesh.visible=false;cuttleVisible=false;
    const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
    if(input.bombHeld){bombAimTime+=input.dt;bombAnimTime=0;}
    else bombAimTime=0;
    if(input.bombThrown)bombAnimTime=.24;
    else bombAnimTime=Math.max(0,bombAnimTime-input.dt);
+   const morphDelta=input.dt/.21;
+   morphAmount=input.visible?Math.max(0,morphAmount-morphDelta):Math.min(1,morphAmount+morphDelta);
+   if(showLive&&live&&morphAmount>0&&morphAmount<1&&live.showMorph(input,morphAmount,!input.visible,rollProgress,rollHeading)){
+    runner.visible=live.group.visible;
+    fluid.visible=live.fluidGroup.visible;
+    return;
+   }
    if(input.visible){
     lastGuestFrame=frame;
     if(style!=='friendalias'){
@@ -82,7 +89,11 @@ export function avatar(){
      if(input.bombHeld)lastCuttleFrame={row:'bomb',index:Math.min(2,Math.floor(bombAimTime*13))};
      else if(bombAnimTime>0&&!shooting)lastCuttleFrame={row:'bomb',index:Math.min(5,3+Math.floor((.24-bombAnimTime)*13))};
      else if(shooting&&frame.row==='squid')lastCuttleFrame=atlasFrame('shoot',0);
-     cuttleVisible=(showLive&&live?.show(lastCuttleFrame,input))||cuttle.show(style,lastCuttleFrame);
+     // The tail of the sprite timing can still be in a swim frame after
+     // the live morph has finished. Keep the humanoid rig on that side.
+     const liveFrame=lastCuttleFrame.row==='squid'?
+      grounded?atlasFrame('idle',0):atlasFrame(vy>=-.8?'jump':'fall',0):lastCuttleFrame;
+     cuttleVisible=(showLive&&live?.show(liveFrame,input))||cuttle.show(style,lastCuttleFrame);
      if(cuttleVisible)return;
     }
     inklingArt.show(frame);

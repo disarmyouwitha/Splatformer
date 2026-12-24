@@ -2,7 +2,7 @@ import {InklingAtlas} from './inkling-atlas';
 import {CuttleAtlas,cuttleRoll,characterNames,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
 import {defaultCuttleLook,type LiveCuttle} from './cuttle-live';
 import {FriendAliasRoll} from './friendalias-roll';
-import {inklingLabFrame} from './inkling-motion';
+import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
 import './render-lab.css';
 
@@ -47,7 +47,7 @@ style.onchange=()=>{
   liveLoad=import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(model=>{
    live=model;
    blaster=model.weaponPreview();
-   scene.add(model.group,model.fluidGroup,blaster);
+   scene.add(model.group,model.fluidGroup,model.morphGroup,blaster);
    updateLook();
   }).catch(error=>{
    liveLoad=undefined;
@@ -76,20 +76,22 @@ function frame(now:number){
  const hh=model==='squid'?.64:model==='blaster'?.76:['jump','roll','drop'].includes(motion.value)?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  guest.mesh.visible=false;rollArt.mesh.visible=false;cuttle.mesh.visible=false;
- if(live){live.group.visible=false;live.fluidGroup.visible=false;}
+ if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
  if(blaster)blaster.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=style.value==='mtoon3d'?live:undefined;
  const run=motion.value==='run'||motion.value==='runshoot';
  const jump=motion.value==='jump',fall=motion.value==='fall',drop=motion.value==='drop';
- const jumpPhase=(time*10%11)/11;
+ const jumpTime=time%1.28,jumpDuration=.91;
+ const jumpPhase=Math.min(1,jumpTime/jumpDuration);
+ const jumpVelocity=10*(1-2*jumpPhase);
  const dropTime=time%1.35,contactTime=.49,hasLanded=dropTime>=contactTime;
  const dropHeight=hasLanded?0:.92*(1-(dropTime/contactTime)**2);
- const lift=drop?dropHeight:jump?Math.sin(jumpPhase*Math.PI)*.53:0;
+ const lift=drop?dropHeight:jump?4*.92*jumpPhase*(1-jumpPhase):0;
  const input={
   dt,vx:run?7.4:0,
-  vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump?Math.cos(jumpPhase*Math.PI)*8:0,
-  grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=8/11),
+  vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
+  grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
   landingDistance:drop?dropHeight:jump?lift:undefined,
   facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim'))
  };
@@ -98,6 +100,15 @@ function frame(now:number){
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);
+ }else if(realtime&&motion.value==='squid'){
+  const beat=time%1.4;
+  const sink=beat<.72;
+  const amount=sink?T.MathUtils.clamp((beat-.2)/.21,0,1):1-T.MathUtils.clamp((beat-.72)/.21,0,1);
+  realtime.group.position.y=0;
+  realtime.fluidGroup.position.set(0,0,1.62);
+  if(amount===0)realtime.show(atlasFrame('idle',0),input);
+  else if(amount===1)realtime.showSquid({...input,vx:5},null,0);
+  else realtime.showMorph(input,amount,sink);
  }else if(motion.value==='roll'){
   const phase=(t%1.25)/1.25;
   const heading=Math.atan2(.75*Math.PI*Math.cos(phase*Math.PI),2.3);
@@ -112,15 +123,20 @@ function frame(now:number){
    cuttle.mesh.position.y+=Math.sin(phase*Math.PI)*.85;
   }
  }else{
-  const source=drop
-   ? hasLanded
-    ? dropTime<contactTime+.24?{row:'land' as const,index:Math.min(2,Math.floor((dropTime-contactTime)*13))}:inklingLabFrame('idle',t,0)
-    : inklingLabFrame('fall',t,0)
-   : inklingLabFrame(motion.value,t,0);
+  let source=inklingLabFrame(motion.value,t,0);
+  if(drop||jump){
+   const landed=drop?hasLanded:jumpPhase>=1;
+   const sinceContact=drop?dropTime-contactTime:jumpTime-jumpDuration;
+   if(landed){
+    source=sinceContact<.24?atlasFrame('land',Math.floor(sinceContact*13)):inklingLabFrame('idle',t,0);
+   }else if(drop||jumpVelocity<-.8){
+    source=inklingLabFrame('fall',t,0);
+   }else{
+    source=atlasFrame('jump',Math.floor(jumpPhase*11.1));
+   }
+  }
   const frame:CuttleFrame=motion.value==='bomb'?{row:'bomb',index:Math.floor(t*9)%6}:source;
-  if(realtime&&motion.value==='squid'&&source.index>=2&&realtime.showSquid({...input,vx:5},null,0)){
-   realtime.fluidGroup.position.set(0,0,1.62);
-  }else if(realtime?.show(frame,input)){
+  if(realtime?.show(frame,input)){
    realtime.group.position.y=lift;
   }else{
    const art=character==='friendalias'?guest.mesh:cuttle.mesh;
