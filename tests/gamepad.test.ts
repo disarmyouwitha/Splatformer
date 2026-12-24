@@ -19,7 +19,7 @@ test('Switch 2 USB raw HID mapping uses the actual trigger, D-pad and stick indi
  assert.equal(decodePad(raw([0,0,0,0,0,0],[8])).down,true);
 });
 
-test('R3 swaps once per click on standard and raw Switch 2 controllers',()=>{
+test('L3 and R3 have separate press edges on standard and raw Switch 2 controllers',()=>{
  for(const raw of [false,true]){
   const controller=(pressed:number[])=>{
    const device=pad(raw?[0,0,0,0,0,0]:[0,0,0,0],pressed);
@@ -29,7 +29,12 @@ test('R3 swaps once per click on standard and raw Switch 2 controllers',()=>{
   const tracker=new PadTracker();
   assert.equal(tracker.update(controller([r3])).swapWeaponPressed,false);
   assert.equal(tracker.update(controller([])).swapWeaponPressed,false);
-  assert.equal(tracker.update(controller([l3])).swapWeapon,false);
+  const leftClick=tracker.update(controller([l3]));
+  assert.equal(leftClick.swapWeapon,false);
+  assert.equal(leftClick.cycleLookPressed,true);
+  assert.equal(tracker.update(controller([l3])).cycleLookPressed,false);
+  assert.equal(tracker.update(controller([])).cycleLookPressed,false);
+  assert.equal(tracker.update(controller([l3])).cycleLookPressed,true);
   assert.equal(tracker.update(controller([r3])).swapWeaponPressed,true);
   assert.equal(tracker.update(controller([r3])).swapWeaponPressed,false);
   assert.equal(tracker.update(controller([])).swapWeaponPressed,false);

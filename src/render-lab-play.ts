@@ -23,7 +23,7 @@ export class RenderLabPlay {
  private rollingOffset=0;
  active=false;
 
- constructor(canvas:HTMLCanvasElement,available:()=>boolean,onToggle:(active:boolean)=>void,swapWeapon:()=>void){
+ constructor(canvas:HTMLCanvasElement,available:()=>boolean,onToggle:(active:boolean)=>void,swapWeapon:()=>void,cycleLook:()=>void){
   this.toggle=(enabled)=>{
    this.active=enabled;
    this.p=player(0);this.p.ground=floor;
@@ -66,7 +66,7 @@ export class RenderLabPlay {
    let device:Gamepad|null=null;
    try{device=Array.from(navigator.getGamepads?.()??[]).find(pad=>pad?.connected)??null;}catch{}
    const next=this.tracker.update(device);
-   if(next.activity){if(!this.active)this.toggle(true);this.usePad=true;}
+   if(next.activity&&(!next.cycleLook||this.active)){if(!this.active)this.toggle(true);this.usePad=true;}
    this.pad=next;
    if(device)this.jump.set('pad',next.jump);
    else if(next.changed){
@@ -74,6 +74,7 @@ export class RenderLabPlay {
     this.bombHeld=false;
    }
    if(this.active&&next.swapWeaponPressed)swapWeapon();
+   if(next.cycleLookPressed)cycleLook();
   };
  }
  readonly toggle:(enabled:boolean)=>void;

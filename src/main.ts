@@ -27,7 +27,7 @@ import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
-import {presetLook,readGameLook,watchGameLook} from './render-looks';
+import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 const courses=playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
@@ -178,8 +178,16 @@ type PlayableStyle=typeof playableStyles[number];
 let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
-let gameLook=readGameLook()??presetLook();
-watchGameLook(look=>{gameLook=look??presetLook();actors.setLook(gameLook);});
+let appliedGameLook=readGameLook()??presetLook();
+let gameLook=appliedGameLook;
+watchGameLook(look=>{appliedGameLook=gameLook=look??presetLook();actors.setLook(gameLook);});
+function cycleRenderLook(){
+ if(!liveStyle){toast('Select Cuttle MToon 3D to cycle render looks.');return;}
+ const preset=nextRenderPreset(gameLook.preset);
+ gameLook=preset===appliedGameLook.preset?appliedGameLook:presetLook(preset);
+ actors.setLook(gameLook);
+ toast(renderLooks[preset].name);
+}
 const weaponSelect=el('gameWeapon') as HTMLSelectElement;
 function setWeapon(weapon:CuttleWeapon){
  gameWeapon=weapon;
@@ -212,6 +220,7 @@ function setStyle(style:PlayableStyle,notice=true){
    setInkPalette(CUTTLE_INK);
    el('weaponControl').hidden=false;
    el('weaponPadHint').hidden=false;
+   el('lookPadHint').hidden=false;
    if(closeView)resize();
    el('sprite-credit').hidden=false;
    el('sprite-credit').textContent='Cuttle by BunnyBunnyBar / Shiki';
@@ -225,6 +234,7 @@ function setStyle(style:PlayableStyle,notice=true){
  liveStyle=false;
  el('weaponControl').hidden=true;
  el('weaponPadHint').hidden=true;
+ el('lookPadHint').hidden=true;
  setInkPalette(FRIENDLY_INK);
  actors.setLiveStyle(false);
  if(closeView)resize();
@@ -683,6 +693,7 @@ function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
  if(next.swapWeaponPressed)cycleWeapon();
+ if(next.cycleLookPressed)cycleRenderLook();
  if(next.connected)bombInput.set('pad',next.bomb);
  if(next.checkpointPressed){respawn();toast('CHECKPOINT RELOADED');}
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');

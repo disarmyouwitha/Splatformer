@@ -33,6 +33,10 @@ export function presetLook(preset=defaultPreset):SavedLook{
  return look;
 }
 
+export function nextRenderPreset(current:number){
+ return (current+1)%renderLooks.length;
+}
+
 export function readGameLook():SavedLook|null{
  try{
   const raw=localStorage.getItem(storageKey);

@@ -3,8 +3,8 @@
  * Chrome/Edge/Safari expose the standard mapping when supported by the OS.
  */
 export type PadLike = {index:number;id:string;mapping:string;connected:boolean;axes:readonly number[];buttons:readonly {pressed:boolean;value:number}[]};
-export type PadInput={move:number;up:boolean;down:boolean;fluid:boolean;fire:boolean;bomb:boolean;jump:boolean;pause:boolean;checkpoint:boolean;swapWeapon:boolean;aimX:number;aimY:number;aiming:boolean;activity:boolean};
-export const EMPTY_PAD:PadInput={move:0,up:false,down:false,fluid:false,fire:false,bomb:false,jump:false,pause:false,checkpoint:false,swapWeapon:false,aimX:0,aimY:0,aiming:false,activity:false};
+export type PadInput={move:number;up:boolean;down:boolean;fluid:boolean;fire:boolean;bomb:boolean;jump:boolean;pause:boolean;checkpoint:boolean;swapWeapon:boolean;cycleLook:boolean;aimX:number;aimY:number;aiming:boolean;activity:boolean};
+export const EMPTY_PAD:PadInput={move:0,up:false,down:false,fluid:false,fire:false,bomb:false,jump:false,pause:false,checkpoint:false,swapWeapon:false,cycleLook:false,aimX:0,aimY:0,aiming:false,activity:false};
 const axis=(n:number|undefined)=>Number.isFinite(n)?Math.max(-1,Math.min(1,n!)):0;
 export function stick(x:number,y:number,deadzone=.18):[number,number]{
  x=axis(x);y=axis(y);const length=Math.hypot(x,y);if(length<=deadzone)return [0,0];
@@ -21,9 +21,9 @@ export function decodePad(pad:PadLike|null|undefined):PadInput{
  const [x,y]=stick(axis(pad.axes[0]),axis(pad.axes[1])*(raw?-1:1));
  const [ax,ay]=stick(axis(pad.axes[raw?3:2]),axis(pad.axes[raw?5:3])*(raw?1:-1),.20);
  const move=b(raw?10:14)?-1:b(raw?9:15)?1:Math.abs(x)>.06?x:0;
- const up=y<-.25||b(raw?11:12),down=y>.25||b(raw?8:13),fluid=b(raw?13:6),fire=b(raw?5:7),bomb=b(raw?4:5),jump=b(0),pause=b(raw?6:9),checkpoint=b(raw?14:8),swapWeapon=b(raw?7:11);
+ const up=y<-.25||b(raw?11:12),down=y>.25||b(raw?8:13),fluid=b(raw?13:6),fire=b(raw?5:7),bomb=b(raw?4:5),jump=b(0),pause=b(raw?6:9),checkpoint=b(raw?14:8),swapWeapon=b(raw?7:11),cycleLook=b(raw?15:10);
  const aiming=Math.hypot(ax,ay)>.03;
- return {move,up,down,fluid,fire,bomb,jump,pause,checkpoint,swapWeapon,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||swapWeapon||aiming};
+ return {move,up,down,fluid,fire,bomb,jump,pause,checkpoint,swapWeapon,cycleLook,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||swapWeapon||cycleLook||aiming};
 }
 /** A released aim stick points straight along the character's facing direction. */
 export function padAimDirection(pad:Pick<PadInput,'aimX'|'aimY'|'aiming'>,facing:-1|1):[number,number]{
@@ -59,7 +59,7 @@ export class PadTracker{
   const current=decodePad(pad);const changed=this.index!==(pad?.index??null);
   const was=changed?EMPTY_PAD:this.previous;
   // Disconnects must never act like the player intentionally released a charged surge.
-  const edges={bombPressed:current.bomb&&!was.bomb,jumpPressed:current.jump&&!was.jump,jumpReleased:!!pad&&!changed&&!current.jump&&was.jump,pausePressed:current.pause&&!was.pause,checkpointPressed:current.checkpoint&&!was.checkpoint,swapWeaponPressed:!changed&&current.swapWeapon&&!was.swapWeapon};
+  const edges={bombPressed:current.bomb&&!was.bomb,jumpPressed:current.jump&&!was.jump,jumpReleased:!!pad&&!changed&&!current.jump&&was.jump,pausePressed:current.pause&&!was.pause,checkpointPressed:current.checkpoint&&!was.checkpoint,swapWeaponPressed:!changed&&current.swapWeapon&&!was.swapWeapon,cycleLookPressed:!changed&&current.cycleLook&&!was.cycleLook};
   if(changed)this.rebound.clear();
   const move=this.rebound.update(current.move,now,edges.jumpPressed);
   this.previous=current;this.index=pad?.index??null;

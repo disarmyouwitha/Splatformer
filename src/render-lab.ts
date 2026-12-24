@@ -8,7 +8,7 @@ import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
-import {defaultCuttleLook,defaultPreset,lookKeys,lookRanges,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
+import {defaultCuttleLook,defaultPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 import './render-lab.css';
 
@@ -52,6 +52,9 @@ const play=new RenderLabPlay(canvas,playAvailable,active=>{
 },()=>{
  labWeapon.value=labWeapon.value==='blaster'?'rifle':'blaster';
  updateLook();
+},()=>{
+ lookSelect.value=String(nextRenderPreset(currentLook.preset));
+ lookSelect.dispatchEvent(new Event('change'));
 });
 playButton.onclick=()=>{
  play.toggle(!play.active);
