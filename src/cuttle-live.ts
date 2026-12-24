@@ -6,7 +6,9 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
-import type {CuttleFrame} from './cuttle-atlas.ts';
+import type {InklingFrame} from './inkling-motion.ts';
+
+export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
 
 type PoseRow=CuttleFrame['row'];
@@ -259,10 +261,10 @@ export class LiveCuttle{
  }
  show(frame:CuttleFrame,motion:RigMotionInput){
   this.group.scale.setScalar(this.presentationScale);
-  if(frame.row==='roll'||frame.row==='launch'||(frame.row==='squid'&&frame.index>=2)){this.group.visible=false;return false;}
+  if(frame.row==='squid'&&frame.index>=2){this.group.visible=false;return false;}
   const running=motion.grounded&&Math.abs(motion.vx)>.55&&frame.row!=='land'&&frame.row!=='squid';
   const phase=this.rig.advance(motion,running);
-  const row=frame.row==='run'?'walk':frame.row==='runshoot'?'walkshoot':frame.row;
+  const row=frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;

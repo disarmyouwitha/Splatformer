@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type {CuttleFrame} from './cuttle-atlas.ts';
+import type {CuttleFrame} from './cuttle-live.ts';
 import {runFoot,runPelvis,solveKnee,solveLimb} from './cuttle-gait.ts';
 
 export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;landingDistance?:number};

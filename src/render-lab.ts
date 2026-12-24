@@ -1,6 +1,5 @@
 import {InklingAtlas} from './inkling-atlas';
-import {CuttleAtlas,cuttleRoll,characterNames,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
-import {defaultCuttleLook,type LiveCuttle} from './cuttle-live';
+import {defaultCuttleLook,type LiveCuttle,type CuttleFrame} from './cuttle-live';
 import {InkTank} from './ink-tank';
 import {SplatBombModel} from './splat-bomb-model';
 import type {CuttleWeapon} from './cuttle-weapons';
@@ -16,7 +15,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
-const guest=new InklingAtlas(),rollArt=new FriendAliasRoll(),cuttle=new CuttleAtlas();
+const guest=new InklingAtlas(),rollArt=new FriendAliasRoll();
 const bombDisplay=new SplatBombModel();
 bombDisplay.group.position.set(0,.76,1.62);
 bombDisplay.group.scale.setScalar(1.45);
@@ -25,12 +24,12 @@ const tankDisplay=new InkTank();
 tankDisplay.group.position.set(0,.76,1.62);
 tankDisplay.group.scale.setScalar(2.2);
 tankDisplay.group.visible=false;
-scene.add(guest.mesh,rollArt.mesh,cuttle.mesh,bombDisplay.group,tankDisplay.group);
+scene.add(guest.mesh,rollArt.mesh,bombDisplay.group,tankDisplay.group);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const style=$<HTMLSelectElement>('style');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
 const isLiveStyle=()=>style.value==='mtoon3d';
-let time=0,last=performance.now(),character:CharacterStyle='friendalias';
+let time=0,last=performance.now();
 let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined,blaster:T.Object3D|undefined;
 const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectElement>('modelView');
 const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
@@ -47,32 +46,38 @@ const updateLook=()=>{
 modelControls.oninput=updateLook;
 modelControls.onreset=()=>requestAnimationFrame(updateLook);
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
-style.onchange=()=>{
+function applyStyle(){
  const model3d=isLiveStyle();
- character=model3d?'mtoon':style.value as CharacterStyle;time=0;
+ time=0;
  modelControls.hidden=!model3d;
- const guest=character==='friendalias';
- $('styleTitle').textContent=model3d?'Cuttle MToon 3D':characterNames[character];
+ const guest=!model3d;
+ $('styleTitle').textContent=model3d?'Cuttle MToon 3D':'FriendAlias 2D';
  $('sourceLabel').textContent=guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
- $('modeHint').textContent=guest?'Original source frames · fixed side view.':model3d?'Live leg, hair, skirt, bow, and squid rig.':'Animation rendered from the purchased Cuttle rig.';
+ $('modeHint').textContent=guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
  $('guestCredit').textContent=guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
  const bomb=motion.querySelector<HTMLOptionElement>('option[value=bomb]')!;
  bomb.disabled=bomb.hidden=guest;
  if(guest&&motion.value==='bomb')motion.value='idle';
- if(character!=='friendalias')cuttle.preload(character);
  if(model3d&&!liveLoad){
   liveLoad=import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(model=>{
    live=model;
    blaster=model.weaponPreview();
    scene.add(model.group,model.fluidGroup,model.morphGroup,blaster);
    updateLook();
+   if(isLiveStyle())$('modeHint').textContent='Live leg, hair, skirt, bow, and squid rig.';
   }).catch(error=>{
    liveLoad=undefined;
    console.warn(error);
-   if(isLiveStyle())$('modeHint').textContent='3D unavailable. Showing the MToon sprites.';
+   if(isLiveStyle()){
+    style.value='friendalias';
+    applyStyle();
+    $('modeHint').textContent='Live rig unavailable. Showing FriendAlias 2D.';
+   }
   });
  }
-};
+}
+style.onchange=applyStyle;
+applyStyle();
 motion.onchange=()=>{time=0;};
 function frame(now:number){
  const isLive=isLiveStyle()&&!!live;
@@ -92,7 +97,7 @@ function frame(now:number){
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
  const hh=model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:['jump','roll','drop'].includes(motion.value)?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
- guest.mesh.visible=false;rollArt.mesh.visible=false;cuttle.mesh.visible=false;
+ guest.mesh.visible=false;rollArt.mesh.visible=false;
  if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
  if(blaster)blaster.visible=false;
  bombDisplay.group.visible=false;tankDisplay.group.visible=false;
@@ -139,12 +144,10 @@ function frame(now:number){
   const progress=Math.min(1,phase*1.7);
   if(realtime?.showSquid(input,progress,heading)){
    realtime.fluidGroup.position.set(-.95+phase*1.9,Math.sin(phase*Math.PI)*.85,1.62);
-  }else if(character==='friendalias'){
+  }else if(!isLiveStyle()){
    rollArt.show(progress,0,heading);
    rollArt.mesh.position.set(-.95+phase*1.9,.31+Math.sin(phase*Math.PI)*.85,0);
-  }else if(cuttle.show(character,cuttleRoll(progress),0,heading)){
-   cuttle.mesh.position.x+=-.95+phase*1.9;
-   cuttle.mesh.position.y+=Math.sin(phase*Math.PI)*.85;
+
   }
  }else{
   let source=inklingLabFrame(motion.value==='walk'?'run':motion.value,t,0);
@@ -163,11 +166,9 @@ function frame(now:number){
   if(realtime?.show(frame,input)){
    realtime.group.position.y=lift;
    if(input.aimX<0)realtime.group.scale.x*=-1;
-  }else{
-   const art=character==='friendalias'?guest.mesh:cuttle.mesh;
-   if(character==='friendalias')guest.show(source,undefined,0);
-   else cuttle.show(character,run?{...frame,row:motion.value==='runshoot'?'runshoot':'run'}:frame,0);
-   art.position.y+=lift;
+  }else if(!isLiveStyle()){
+   guest.show(source,undefined,0);
+   guest.mesh.position.y+=lift;
   }
  }
  renderer.render(scene,camera);

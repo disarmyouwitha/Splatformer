@@ -5,7 +5,6 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {characterStyles,characterNames} from './cuttle-atlas';
 import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
@@ -168,12 +167,11 @@ function rebuild(){
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
 const styleSelect=el('gameStyle') as HTMLSelectElement;
-const playableStyles=[...characterStyles,'mtoon3d'] as const;
+const playableStyles=['mtoon3d','friendalias'] as const;
 type PlayableStyle=typeof playableStyles[number];
 let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const weaponSelect=el('gameWeapon') as HTMLSelectElement;
-function isLiveStyle(style:PlayableStyle):style is 'mtoon3d'{return style==='mtoon3d';}
 function setWeapon(weapon:CuttleWeapon){
  gameWeapon=weapon;
  weaponSelect.value=weapon;
@@ -192,36 +190,37 @@ function cycleWeapon(){
 let bombThrown=false;
 function setStyle(style:PlayableStyle,notice=true){
  gameStyle=style;styleSelect.value=style;
- if(isLiveStyle(style)){
+ if(style==='mtoon3d'){
   const title='Cuttle MToon 3D';
   if(notice)toast('Loading '+title+'…');
   liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
   liveLoad.then(()=>{
    if(gameStyle!==style)return;
    liveStyle=true;
-   actors.setStyle('mtoon',true);
+   actors.setLiveStyle(true);
    actors.setWeapon(gameWeapon);
    setInkPalette(CUTTLE_INK);
    el('weaponControl').hidden=false;
    el('weaponPadHint').hidden=false;
    if(closeView)resize();
+   el('sprite-credit').hidden=false;
    el('sprite-credit').textContent='Cuttle by BunnyBunnyBar / Shiki';
    toast(title);
   }).catch(error=>{
    console.warn(error);
-   if(gameStyle===style){setStyle('mtoon',false);toast('Live rig unavailable. Using Cuttle MToon 2D.');}
+   if(gameStyle===style){setStyle('friendalias',false);toast('Live rig unavailable. Using FriendAlias 2D.');}
   });
   return;
  }
  liveStyle=false;
  el('weaponControl').hidden=true;
  el('weaponPadHint').hidden=true;
- setInkPalette(style==='mtoon'?CUTTLE_INK:FRIENDLY_INK);
- actors.setStyle(style);
+ setInkPalette(FRIENDLY_INK);
+ actors.setLiveStyle(false);
  if(closeView)resize();
  el('sprite-credit').hidden=false;
- el('sprite-credit').textContent=style==='friendalias'?'Inkling sprite sheet by FriendAlias · used with artist permission':'Cuttle by BunnyBunnyBar / Shiki';
- if(notice)toast(characterNames[style]);
+ el('sprite-credit').textContent='Inkling sprite sheet by FriendAlias · used with artist permission';
+ if(notice)toast('FriendAlias 2D');
 }
 styleSelect.addEventListener('change',()=>{
  setStyle(styleSelect.value as PlayableStyle);
@@ -414,7 +413,7 @@ function throwBomb(){
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
- const model=gameStyle!=='friendalias'?new SplatBombModel():undefined;
+ const model=liveStyle?new SplatBombModel():undefined;
  const mesh=model?.group??new T.Mesh(bombGeometry,bombMat);
  if(model){
   model.update(b.x,b.y,b.roll,b.age,b.landed,b.fuse,b.onSurface);
@@ -762,5 +761,5 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const direction=playerShotDirection(origin);
  const muzzle=!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}renderer.render(scene,camera);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
-setStyle('friendalias',false);
+setStyle('mtoon3d');
 requestAnimationFrame(frame);

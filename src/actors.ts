@@ -1,8 +1,7 @@
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
-import {CuttleAtlas,CUTTLE_GAME_SCALE,cuttleMuzzle,cuttleRoll,type CharacterStyle,type CuttleFrame} from './cuttle-atlas';
-import type {LiveCuttle} from './cuttle-live';
+import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import * as T from 'three';
@@ -28,25 +27,20 @@ export function avatar(){
  const inklingMotion=new InklingMotion(),inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas();
  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh);
  const rollArt=new FriendAliasRoll();fluid.add(rollArt.mesh);
- const cuttle=new CuttleAtlas(CUTTLE_GAME_SCALE),cuttleFluid=new CuttleAtlas(CUTTLE_GAME_SCALE);
- runner.add(cuttle.mesh);fluid.add(cuttleFluid.mesh);
  const fluidBounds=new T.Box3();
- let lastGuestFrame:InklingFrame=atlasFrame('idle',0),lastCuttleFrame:CuttleFrame=lastGuestFrame;
+ let lastGuestFrame:InklingFrame=atlasFrame('idle',0);
  let live:LiveCuttle|null=null,showLive=false,morphAmount=0;
- let style:CharacterStyle='friendalias',cuttleVisible=false,bombAimTime=0,bombAnimTime=0;
+ let bombAimTime=0,bombAnimTime=0;
 
  return {
   group,runner,fluid,
   async loadLive(){
    if(live)return;
    const model=await (await import('./cuttle-live')).fetchLiveCuttle();
-   live=model;model.setScale(CUTTLE_GAME_SCALE);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
+   live=model;model.setScale(1.16);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
-  setStyle(next:CharacterStyle,model3d=false){
-   style=next;showLive=model3d;cuttleVisible=false;
-   if(next!=='friendalias')cuttle.preload(next);
-  },
+  setLiveStyle(enabled:boolean){showLive=enabled;},
   alignFluidToWall(wallX:number,face:'left'|'right'){
    const sprite=fluid.children.find(child=>child.visible);
    if(!sprite)return;
@@ -60,10 +54,6 @@ export function avatar(){
    const frame=preparing&&['idle','walk','squid'].includes(lastGuestFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastGuestFrame;
    const modelMuzzle=showLive&&live?.muzzle(facing);
    if(modelMuzzle)return modelMuzzle;
-   if(style!=='friendalias'&&cuttleVisible){
-    const pose=preparing&&['idle','walk','squid','bomb'].includes(lastCuttleFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastCuttleFrame;
-    return cuttleMuzzle(style,pose,facing,CUTTLE_GAME_SCALE);
-   }
    return friendAliasMuzzle(frame,facing);
   },
   animate(input:CharacterInput){
@@ -72,7 +62,6 @@ export function avatar(){
    if(input.ink!==undefined)live?.setInk(input.ink);
    inklingArt.mesh.visible=false;inklingSwim.mesh.visible=false;rollArt.mesh.visible=false;
    if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
-   cuttle.mesh.visible=false;cuttleFluid.mesh.visible=false;cuttleVisible=false;
    const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
    if(input.bombHeld){bombAimTime+=input.dt;bombAnimTime=0;}
    else bombAimTime=0;
@@ -87,22 +76,18 @@ export function avatar(){
    }
    if(input.visible){
     lastGuestFrame=frame;
-    if(style!=='friendalias'){
-     lastCuttleFrame=frame;
-     if(input.bombHeld)lastCuttleFrame={row:'bomb',index:Math.min(2,Math.floor(bombAimTime*13))};
-     else if(bombAnimTime>0&&!shooting)lastCuttleFrame={row:'bomb',index:Math.min(5,3+Math.floor((.24-bombAnimTime)*13))};
-     else if(shooting&&frame.row==='squid')lastCuttleFrame=atlasFrame('shoot',0);
-     // The tail of the sprite timing can still be in a swim frame after
-     // the live morph has finished. Keep the humanoid rig on that side.
-     const liveFrame=lastCuttleFrame.row==='squid'?
-      grounded?atlasFrame('idle',0):atlasFrame(vy>=-.8?'jump':'fall',0):lastCuttleFrame;
-     cuttleVisible=(showLive&&live?.show(liveFrame,input))||cuttle.show(style,!showLive&&Math.abs(vx)>4.8&&['walk','walkshoot'].includes(lastCuttleFrame.row)?{...lastCuttleFrame,row:lastCuttleFrame.row==='walk'?'run':'runshoot'}:lastCuttleFrame);
-     if(cuttleVisible)return;
+    if(showLive&&live){
+     let liveFrame:CuttleFrame=frame;
+     if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,Math.floor(bombAimTime*13))};
+     else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:Math.min(5,3+Math.floor((.24-bombAnimTime)*13))};
+     else if(frame.row==='squid'){
+      liveFrame=shooting?atlasFrame('shoot',0):atlasFrame(grounded?'idle':vy>=-.8?'jump':'fall',0);
+     }
+     if(live.show(liveFrame,input))return;
     }
     inklingArt.show(frame);
    }
    else if(showLive&&live?.showSquid(input,rollProgress,rollHeading,input.launching))return;
-   else if(style!=='friendalias'&&cuttleFluid.show(style,input.launching?{row:'launch',index:Math.floor(input.vy*2+80)%8}:rollProgress===null?frame:cuttleRoll(rollProgress),1.27,rollHeading))return;
    else if(rollProgress!==null&&rollArt.ready)rollArt.show(rollProgress,1.27,rollHeading);
    else inklingSwim.show(frame);
   }

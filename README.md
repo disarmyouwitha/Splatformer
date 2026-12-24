@@ -24,11 +24,9 @@ npm run build
 A/D or arrows to move; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Click **TUNE** (or press **T**) for live movement tuning. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
 
 ## Cuttle character styles
-Use **Style** in the toolbar or **V** to switch among FriendAlias, the softly lit Cuttle sprites, and the Cuttle sprites baked with MToon shading. The two Cuttle atlases come from BunnyBunnyBar / Shiki’s purchased Cuttle and IKA rigs, with poses authored for the game.
+**Cuttle MToon 3D** is the default. Use **Style** or **V** to switch to the original FriendAlias sprites. The Render Lab opens on Cuttle's live rig and can also preview FriendAlias.
 
-**Cuttle MToon 3D** loads `public/characters/cuttle/cuttle.glb` on demand. Running uses a continuous two-bone leg solve. Hair, skirt panels, and bow bones respond to motion with damped springs. The 3D squid swims with a traveling tentacle wave and rolls around its mantle axis. The two raster styles use rendered animation frames. The Render Lab previews the 3D rig and both raster styles.
-
-To regenerate the atlases, run Blender 4.5 in background mode with `scripts/render-cuttle.py -- PURCHASED_MODEL_DIRECTORY RENDER_DIRECTORY` and pack the result with `python3 scripts/pack-cuttle.py RENDER_DIRECTORY` (Pillow). Set `CUTTLE_LOCAL_GLB` to an output path when exporting the runtime model, or set `CUTTLE_ROWS` to rerender selected rows in an existing render directory.
+To export the runtime rig, set `CUTTLE_LOCAL_GLB` to the output path and run Blender 4.5 in background mode with `scripts/render-cuttle.py -- PURCHASED_MODEL_DIRECTORY RENDER_DIRECTORY`.
 
 ## Level editor
 Open **EDITOR** from the game toolbar. Select a ledge to drag it or resize from its handles. Grid and Snap can be toggled independently. Drag spawn, enemy, and checkpoint markers between platforms. Save applies the layout to this browser, Playtest opens the selected course, and Export JSON creates a portable copy.
