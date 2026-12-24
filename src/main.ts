@@ -190,7 +190,9 @@ function readyToPlay(){
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
-let gameLook=appliedGameLook;
+// Start each session with the default look. Keep the saved adjustments
+// available when their preset is selected or applied from Render Lab.
+let gameLook=presetLook();
 const lookSelect=el('gameLook') as HTMLSelectElement;
 for(const [index,look] of renderLooks.entries())lookSelect.add(new Option(look.name,String(index)));
 lookSelect.value=String(gameLook.preset);
