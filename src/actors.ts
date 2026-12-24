@@ -33,6 +33,7 @@ export function avatar(){
  let lastGuestFrame:InklingFrame=atlasFrame('idle',0);
  let live:LiveCuttle|null=null,showLive=false,morphAmount=0;
  let bombAimTime=0,bombAnimTime=0;
+ let baseScale=1;
 
  return {
   group,runner,fluid,
@@ -42,10 +43,14 @@ export function avatar(){
    this.attachLive(model,1.16);
   },
   attachLive(model:LiveCuttle,scale=1){
+   baseScale=scale;
    live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   loadInkling(){return live?.loadInkling();},
-  setCharacter(isInkling:boolean){live?.setCharacter(isInkling);},
+  setCharacter(isInkling:boolean){
+   live?.setCharacter(isInkling);
+   live?.setScale(isInkling?baseScale*.92:baseScale);
+  },
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){showLive=enabled;},
