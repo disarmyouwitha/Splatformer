@@ -14,7 +14,7 @@ export class LiveCuttle{
  constructor(private readonly model:T.Group,clip:T.AnimationClip){
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
-  if(!this.gun||!this.bomb)throw new Error('Choose the Splat-Former Cuttle export.');
+  if(!this.gun||!this.bomb)throw new Error('The Cuttle model is missing its weapon rig.');
   model.traverse(object=>{
    if(!(object instanceof T.Mesh))return;
    const convert=(source:T.MeshStandardMaterial)=>{
@@ -67,18 +67,18 @@ export class LiveCuttle{
   this.group.removeFromParent();
  }
 }
-export async function loadLiveCuttle(file:File){
- const bytes=await file.arrayBuffer(),view=new DataView(bytes);
+export async function loadLiveCuttle(bytes:ArrayBuffer){
+ const view=new DataView(bytes);
  if(view.byteLength<20||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2)
-  throw new Error('Choose the local Cuttle GLB export.');
+  throw new Error('The Cuttle asset is not a glTF 2.0 binary.');
  const length=view.getUint32(12,true);
  if(length>bytes.byteLength-20||view.getUint32(16,true)!==0x4e4f534a)throw new Error('The Cuttle GLB is incomplete.');
  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)));
  if([...(json.buffers??[]),...(json.images??[])].some(item=>item.uri))
-  throw new Error('Choose the self-contained Cuttle GLB export.');
+  throw new Error('The Cuttle asset references external resources.');
  const gltf=await new GLTFLoader().parseAsync(bytes,'');
  const duration=Math.max(0,...gltf.animations.map(clip=>clip.duration));
- if(duration<2)throw new Error('The local Cuttle export is missing its gameplay animations.');
+ if(duration<2)throw new Error('The Cuttle asset is missing its gameplay animations.');
  const tracks=gltf.animations.flatMap(clip=>clip.tracks);
  return new LiveCuttle(gltf.scene,new T.AnimationClip('Gameplay poses',duration+1/24,tracks));
 }

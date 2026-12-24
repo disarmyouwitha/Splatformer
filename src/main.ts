@@ -5,7 +5,7 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {characterStyles,characterNames,type CharacterStyle} from './cuttle-atlas';
+import {characterStyles,characterNames} from './cuttle-atlas';
 import {player,step,paint,hitBlock,CELL,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
@@ -145,33 +145,30 @@ function rebuild(){
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
 const styleSelect=el('gameStyle') as HTMLSelectElement;
-let gameStyle:CharacterStyle='friendalias';
-let bombThrown=false,localModelLoaded=false,localModelSelected=false;
-function setStyle(style:CharacterStyle,notice=true,local=false){
- gameStyle=style;localModelSelected=local;styleSelect.value=local?'local':style;actors.setStyle(style,local);
+const playableStyles=[...characterStyles,'mtoon3d'] as const;
+type PlayableStyle=typeof playableStyles[number];
+let gameStyle:PlayableStyle='friendalias',liveLoad:Promise<void>|undefined;
+let bombThrown=false;
+function setStyle(style:PlayableStyle,notice=true){
+ gameStyle=style;styleSelect.value=style;
+ const model3d=style==='mtoon3d';
+ actors.setStyle(model3d?'mtoon':style,model3d);
  el('sprite-credit').hidden=false;
  el('sprite-credit').textContent=style==='friendalias'?'Inkling sprite sheet by FriendAlias · used with artist permission':'Cuttle by BunnyBunnyBar / Shiki';
- if(notice)toast(local?'Cuttle 3D MToon':characterNames[style]);
+ if(notice)toast(model3d?'Loading Cuttle MToon 3D…':characterNames[style]);
+ if(model3d){
+  liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
+  liveLoad.then(()=>{
+   if(gameStyle==='mtoon3d')toast('Cuttle MToon 3D');
+  }).catch(error=>{
+   console.warn(error);
+   if(gameStyle==='mtoon3d'){setStyle('mtoon',false);toast('3D model unavailable. Using Cuttle MToon 2D.');}
+  });
+ }
 }
-const localModelInput=el('cuttleLocalModel') as HTMLInputElement;
 styleSelect.addEventListener('change',()=>{
- const value=styleSelect.value;
+ setStyle(styleSelect.value as PlayableStyle);
  styleSelect.blur();
- if(value==='local'&&!localModelLoaded){
-  styleSelect.value=localModelSelected?'local':gameStyle;
-  localModelInput.click();
- }else if(value==='local')setStyle('mtoon',true,true);
- else setStyle(value as CharacterStyle);
-});
-localModelInput.addEventListener('change',async ()=>{
- const file=localModelInput.files?.[0];
- localModelInput.value='';
- if(!file)return;
- try{
-  await actors.loadLive(file);
-  localModelLoaded=true;
-  setStyle('mtoon',true,true);
- }catch(error){toast('Could not load the local Cuttle export');console.warn(error);}
 });
 setStyle('friendalias',false);
 
@@ -493,7 +490,7 @@ function pollController(){
 }
 function toggle(){if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
 el('start').addEventListener('click',()=>{if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-window.addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(characterStyles[(characterStyles.indexOf(gameStyle)+1)%characterStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active){respawn();toast('CHECKPOINT RELOADED');return}if(e.code==='KeyE'&&active)bombInput.set('key',true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(playableStyles[(playableStyles.indexOf(gameStyle)+1)%playableStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active){respawn();toast('CHECKPOINT RELOADED');return}if(e.code==='KeyE'&&active)bombInput.set('key',true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE')bombInput.set('key',false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(inputMode!=='keyboard'&&!deliberate)return;

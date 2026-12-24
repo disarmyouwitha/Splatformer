@@ -326,9 +326,9 @@ only_proof='CUTTLE_PROOF' in environ
 selected_style=environ.get('CUTTLE_STYLE')
 rows={'idle':10,'walk':8,'shoot':5,'walkshoot':8,'jump':6,'fall':2,'land':3,'morph':2,'swim':4,'roll':8,'bomb':6}
 if 'CUTTLE_LOCAL_GLB' in environ:
-    # This file is a private runtime asset. Store it outside the web build.
-    body_image=bpy.data.images.get('cuttlebody.png')
-    socks_image=bpy.data.images.get('sox.png')
+    # Export the humanoid gameplay rig; swim and roll use rendered frames.
+    body_image=bpy.data.images.load(str(png/'cuttlebody.png'),check_existing=True)
+    socks_image=bpy.data.images.load(str(png/'sox.png'),check_existing=True)
     base=np.empty(len(body_image.pixels),dtype=np.float32)
     overlay=np.empty(len(socks_image.pixels),dtype=np.float32)
     body_image.pixels.foreach_get(base)

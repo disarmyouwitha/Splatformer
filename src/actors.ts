@@ -36,12 +36,18 @@ export function avatar(){
 
  return {
   group,runner,fluid,
-  async loadLive(file:File){
-   const model=await (await import('./cuttle-live')).loadLiveCuttle(file);
-   live?.dispose();live=model;runner.add(model.group);
+  async loadLive(){
+   if(live)return;
+   const [response,module]=await Promise.all([
+    fetch('/characters/cuttle/cuttle.glb'),
+    import('./cuttle-live')
+   ]);
+   if(!response.ok)throw new Error('Could not fetch the Cuttle model ('+response.status+').');
+   const model=await module.loadLiveCuttle(await response.arrayBuffer());
+   live=model;runner.add(model.group);
   },
-  setStyle(next:CharacterStyle,local=false){
-   style=next;showLive=local;cuttleVisible=false;
+  setStyle(next:CharacterStyle,model3d=false){
+   style=next;showLive=model3d;cuttleVisible=false;
    if(next!=='friendalias')cuttle.preload(next);
   },
   alignFluidToWall(wallX:number,face:'left'|'right'){
