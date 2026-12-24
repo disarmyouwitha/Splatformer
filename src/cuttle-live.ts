@@ -31,6 +31,7 @@ const swimForward=new T.Vector3(.97,.12,-.15).normalize();
 const swimAcross=new T.Vector3().crossVectors(swimForward,screenNormal).normalize();
 const swimFace=new T.Vector3().crossVectors(swimAcross,swimForward);
 const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(swimAcross,swimForward,swimFace));
+const modelScale=1.09;
 const modelYaw=Math.atan2(3.35,2.60);
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
@@ -200,7 +201,7 @@ export class LiveCuttle{
   this.rig.capturePose();
   this.rig.blendPose(1,false);
   model.rotation.y=modelYaw;
-  model.scale.setScalar(1.09);
+  model.scale.setScalar(modelScale);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
   this.setCharacter(false,'athletic');
@@ -300,6 +301,9 @@ export class LiveCuttle{
     if(alternate)material.color.copy(inkForm||isRanna?alternate:source.color);
    }
   }
+  // Match Ink Form's standing height and align Ranna's boot soles with the deck.
+  this.model.scale.setScalar(modelScale*(isRanna?.81:1));
+  this.model.position.y=isRanna?-.011:0;
   if(this.ranna)this.ranna.visible=isRanna;
   for(const part of this.originalBody)part.visible=!isRanna;
   this.inkTank.group.visible=!isRanna;
