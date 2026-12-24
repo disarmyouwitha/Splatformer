@@ -1,13 +1,13 @@
 import {avatar} from './actors';
-import {EMPTY_PAD,PadTracker,padAimDirection,type PadInput} from './gamepad';
-import {JumpInput,MouseChord,combatPose} from './input';
+import {EMPTY_PAD,PadTracker,preferredGamepad,padAimDirection,type PadInput} from './gamepad';
+import {JumpInput,MouseChord,combatPose,keyboardStick} from './input';
 import {block,player,ROLL_DURATION,step} from './physics';
 
 const floor=block(-20,-2,40,2);
 floor.ink.top.fill(1);
 const stage=[floor];
 const jumpKeys=['Space','ShiftRight'];
-const controls=new Set([...jumpKeys,'KeyA','KeyD','ArrowLeft','ArrowRight','ShiftLeft','Enter','NumpadEnter','KeyE']);
+const controls=new Set([...jumpKeys,'KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','Enter','NumpadEnter','KeyE','Quote']);
 
 export class RenderLabPlay {
  private readonly keys=new Set<string>();
@@ -39,6 +39,7 @@ export class RenderLabPlay {
    event.preventDefault();
    if(!this.active)this.toggle(true);
    this.usePad=false;
+   if(event.code.startsWith('Arrow'))this.aim=null;
    this.keys.add(event.code);
    if(jumpKeys.includes(event.code))this.jump.set(event.code,true);
   });
@@ -64,7 +65,7 @@ export class RenderLabPlay {
   this.poll=()=>{
    if(!available()||document.hidden||!document.hasFocus())return;
    let device:Gamepad|null=null;
-   try{device=Array.from(navigator.getGamepads?.()??[]).find(pad=>pad?.connected)??null;}catch{}
+   try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
    const next=this.tracker.update(device);
    if(next.activity&&(!next.cycleLook||this.active)){if(!this.active)this.toggle(true);this.usePad=true;}
    this.pad=next;
@@ -97,10 +98,10 @@ export class RenderLabPlay {
 
  animate(actor:ReturnType<typeof avatar>,dt:number,aimAngle:number,ink:number,fireInterval:number){
   const p=this.p;
-  const left=this.keys.has('KeyA')||this.keys.has('ArrowLeft');
-  const right=this.keys.has('KeyD')||this.keys.has('ArrowRight');
+  const left=this.keys.has('KeyA');
+  const right=this.keys.has('KeyD');
   const move=Number(right)-Number(left)||this.pad.move;
-  const bombHeld=this.keys.has('KeyE')||this.pad.bomb;
+  const bombHeld=this.keys.has('KeyE')||this.keys.has('Quote')||this.pad.bomb;
   const bombThrown=!bombHeld&&this.bombHeld;
   this.bombHeld=bombHeld;
   const shooting=!bombHeld&&!bombThrown&&(this.mouse.firing(performance.now())||this.pad.fire||this.keys.has('Enter')||this.keys.has('NumpadEnter'));
@@ -117,9 +118,10 @@ export class RenderLabPlay {
    first=false;
    remaining-=delta;
   }
-  const [aimX,aimY]=this.usePad?padAimDirection(this.pad,p.facing):this.aim??[Math.cos(aimAngle)*p.facing,Math.sin(aimAngle)];
+  const arrows=keyboardStick(this.keys);
+  const [aimX,aimY]=arrows.aiming?[arrows.aimX,arrows.aimY]:this.usePad?padAimDirection(this.pad,p.facing):this.aim??[Math.cos(aimAngle)*p.facing,Math.sin(aimAngle)];
   const aimLength=Math.hypot(aimX,aimY)||1;
-  const aiming=this.usePad?this.pad.aiming:this.aim!==null||aimAngle!==0;
+  const aiming=arrows.aiming||(this.usePad?this.pad.aiming:this.aim!==null||aimAngle!==0);
   const facing=combatPose(p.facing,aimX/aimLength,aimY/aimLength,aiming||shooting||bombHeld).facing;
   const recoil=shooting?Math.max(0,1-this.recoil/.07):0;
   this.recoil=shooting?(this.recoil+dt)%fireInterval:0;

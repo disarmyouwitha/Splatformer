@@ -44,3 +44,9 @@ test('a known controller reconnects without a chooser, a new one uses the exact 
  await connectSwitch2(usb);
  assert.equal(chooserCount,1);
 });
+
+test('USB setup can still open the chooser when the Mac permission list is unavailable',async()=>{
+ const {device,writes}=fakeDevice();
+ await connectSwitch2({getDevices:async()=>{throw new Error('Unavailable');},requestDevice:async()=>device});
+ assert.equal(writes.length,10);
+});

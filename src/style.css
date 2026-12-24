@@ -110,3 +110,7 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #jump-pad-instruction{font-size:13px;font-weight:800}
 #jump-pad-charge{height:4px;background:#ffffff30;overflow:hidden}
 #jump-pad-charge i{display:block;width:100%;height:100%;background:#d6fa57;transform:scaleX(var(--pad-charge,0));transform-origin:left}
+#usb-start{display:block;margin:12px auto 0;background:#183e4c;border:1px solid #7fbeba;color:#b7f1e7;font-size:11px;padding:8px 12px;cursor:pointer}
+#usb-start[hidden],#pad-help[hidden]{display:none}
+#pad-help{position:absolute;bottom:74px;left:50%;transform:translateX(-50%);max-width:min(510px,90vw);width:max-content;z-index:12;display:flex;align-items:center;gap:10px;background:#132d3cf7;border:1px solid #efc574;color:#ffedc9;padding:10px 14px;font-size:13px;line-height:1.45}
+#pad-dismiss{background:transparent;color:inherit;font-size:21px;line-height:1;cursor:pointer;border:0}

@@ -18,3 +18,11 @@ export class MouseChord {
 export function combatPose(facing:number,aimX:number,aimY:number,firing:boolean){
  return firing?{facing:Math.abs(aimX)>.08?Math.sign(aimX):facing,aimX,aimY}:{facing,aimX:facing,aimY:0};
 }
+
+/** Arrow keys act as an eight-way right stick, leaving WASD free for movement. */
+export function keyboardStick(keys:ReadonlySet<string>){
+ const x=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
+ const y=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'));
+ const length=Math.hypot(x,y);
+ return {aimX:x/(length||1),aimY:y/(length||1),aiming:length>0};
+}

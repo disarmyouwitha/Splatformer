@@ -51,9 +51,9 @@ export async function initialiseSwitch2Usb(device:Switch2UsbDevice){
  if(device.vendorId!==SWITCH2_USB_FILTER.vendorId||device.productId!==SWITCH2_USB_FILTER.productId)throw new Error('Select a Switch 2 Pro Controller.');
  let claimed=false;
  try{
-  await device.open();
-  if(!device.configuration)await device.selectConfiguration(1);
-  await device.claimInterface(1);
+  await withTimeout(device.open(),'USB open timed out. Unplug and reconnect the controller.');
+  if(!device.configuration)await withTimeout(device.selectConfiguration(1),'USB configuration timed out. Reconnect and retry.');
+  await withTimeout(device.claimInterface(1),'USB interface busy. Quit other controller tools and reconnect.');
   claimed=true;
   for(const [index,packet] of commands.entries()){
    const sent=await withTimeout(device.transferOut(2,packet),'Controller did not accept the USB command.');
@@ -64,12 +64,13 @@ export async function initialiseSwitch2Usb(device:Switch2UsbDevice){
    if(reply.status!=='ok'||!reply.data||reply.data.byteLength<4||reply.data.getUint8(0)!==packet[0]||reply.data.getUint8(3)!==packet[3])throw new Error('Unexpected controller response.');
   }
  }finally{
-  if(claimed)await device.releaseInterface(1).catch(()=>{});
-  if(device.opened)await device.close().catch(()=>{});
+  if(claimed)await withTimeout(device.releaseInterface(1),'USB release timed out').catch(()=>{});
+  if(device.opened)await withTimeout(device.close(),'USB close timed out').catch(()=>{});
  }
 }
 export async function connectSwitch2(usb:Switch2Usb){
- const authorised=await usb.getDevices();
+ // A rejected permission lookup should still allow the browser's device chooser.
+ const authorised=await withTimeout(usb.getDevices(),'USB device lookup timed out.').catch(()=>[]);
  const device=authorised.find(d=>d.vendorId===SWITCH2_USB_FILTER.vendorId&&d.productId===SWITCH2_USB_FILTER.productId)
   ??await usb.requestDevice({filters:[SWITCH2_USB_FILTER]});
  await initialiseSwitch2Usb(device);

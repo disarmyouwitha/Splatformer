@@ -19,3 +19,17 @@ test('ready weapon follows movement, shooting turns toward aim',()=>{
  assert.deepEqual(combatPose(-1,.8,.6,true),{facing:1,aimX:.8,aimY:.6});
  assert.equal(combatPose(1,0,1,true).facing,1);
 });
+
+import {keyboardStick} from '../src/input.ts';
+test('arrow aim follows an eight-direction stick without reading movement buttons',()=>{
+ assert.deepEqual(keyboardStick(new Set(['KeyW','KeyD'])),{aimX:0,aimY:0,aiming:false});
+ assert.deepEqual(keyboardStick(new Set(['ArrowLeft','ArrowRight'])),{aimX:0,aimY:0,aiming:false});
+ for(const [leftRight,x] of [['ArrowRight',1],['ArrowLeft',-1]] as const){
+  for(const [vertical,y] of [['ArrowUp',1],['ArrowDown',-1]] as const){
+   const aim=keyboardStick(new Set([leftRight,vertical]));
+   assert.ok(aim.aiming);
+   assert.ok(Math.abs(aim.aimX-x*Math.SQRT1_2)<1e-8);
+   assert.ok(Math.abs(aim.aimY-y*Math.SQRT1_2)<1e-8);
+  }
+ }
+});

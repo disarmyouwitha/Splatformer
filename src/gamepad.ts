@@ -14,6 +14,11 @@ export function stick(x:number,y:number,deadzone=.18):[number,number]{
 export function isSwitch2ProRaw(pad:PadLike|null|undefined):boolean{
  return !!pad&&pad.mapping===''&&/Vendor: 057e Product: 2069/i.test(pad.id)&&pad.axes.length>=6;
 }
+/** macOS can list a virtual gamepad ahead of the controller that just paired. */
+export function preferredGamepad<T extends PadLike>(devices:readonly (T|null)[]):T|null{
+ const available=devices.filter((d):d is T=>!!d?.connected);
+ return available.find(d=>isSwitch2ProRaw(d)||/Nintendo|Pro Controller|057e.*20(?:69|09)/i.test(d.id))??available[0]??null;
+}
 export function decodePad(pad:PadLike|null|undefined):PadInput{
  if(!pad?.connected)return {...EMPTY_PAD};
  const b=(i:number)=>!!pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.5);

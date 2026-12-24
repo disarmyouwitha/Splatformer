@@ -77,3 +77,12 @@ test('sustained partial reversal and explicit reverse jump remain responsive',()
  assert.ok(roll.jumpPressed&&roll.move>=.35);
  assert.ok(tracker.update(pad([.55,0,0,0],[0]),116).move>=.35);
 });
+
+import {preferredGamepad} from '../src/gamepad.ts';
+test('a virtual pad in slot zero does not mask a connected Nintendo Pro controller',()=>{
+ const virtual={...pad(),id:'Virtual gamepad'};
+ const controller={...pad(),index:1};
+ assert.equal(preferredGamepad([virtual,null,controller]),controller);
+ assert.equal(preferredGamepad([virtual,{...controller,connected:false}]),virtual);
+ assert.equal(preferredGamepad([null]),null);
+});
