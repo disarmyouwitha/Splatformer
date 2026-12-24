@@ -44,3 +44,41 @@ test('sealed metal survives resizing and JSON, stops shots and rejects ink on al
  assert.deepEqual(paintBlast([wall],50,3,6),[]);
  assert.ok(courseBlocks(cloneCourse(courses[0]))[2].paintable);
 });
+
+import {courseProblem,courseMarkers,chooseKey,removeProp} from '../src/level-data.ts';
+
+test('the editor can move the key and drag a crate and locked door onto different ledges',()=>{
+ const lockbox=courses[4];
+ const reassigned=chooseKey(lockbox,1);
+ assert.deepEqual(reassigned.crates!.map(b=>!!b.key),[false,true,false,false]);
+ assert.ok(lockbox.crates![3].key);
+ const withCrate=moveMarker(reassigned,{kind:'crate',index:1},20,2);
+ assert.deepEqual(withCrate.crates![1],{x:20,y:2,key:true});
+ const relocated=moveMarker(withCrate,{kind:'gate',index:0},-4.3,0);
+ assert.equal(relocated.gate!.x,-4.3);
+ assert.equal(relocated.gate!.height,6.8);
+ assert.equal(courseProblem(relocated),null);
+ assert.equal(courseMarkers(relocated).filter(e=>e.marker.kind==='crate').length,4);
+ const resized=changePlatform(relocated,5,[18,4,7,.5,'friendly']);
+ assert.equal(resized.crates![1].y,4);
+ assert.equal(resized.crates![1].x,23);
+ assert.equal(removePlatform(resized,5),null);
+ const noKey=removeProp(relocated,{kind:'crate',index:1});
+ assert.match(courseProblem(noKey)!,/key crate/);
+ const noGate=removeProp(noKey,{kind:'gate',index:0});
+ assert.equal(courseProblem(noGate),null);
+});
+
+test('the editor rejects obstructed props and multiple key crates',()=>{
+ for(const builtIn of courses)assert.equal(courseProblem(builtIn),null);
+ const c=cloneCourse(courses[0]);
+ c.crates=[{x:6,y:0,key:true},{x:7.6,y:0,key:true}];
+ assert.equal(validCourse(c),false);
+ delete c.crates[0].key;
+ c.gate={x:6.5,y:0,height:3};
+ assert.match(courseProblem(c)!,/overlap/);
+ c.gate.x=1;
+ assert.match(courseProblem(c)!,/spawn/);
+ c.gate.x=10;
+ assert.equal(courseProblem(c),null);
+});

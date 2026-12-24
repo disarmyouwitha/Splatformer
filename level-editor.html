@@ -6,14 +6,28 @@
  <a class="brand" href="/">SPLAT<span>FORMER</span><small>LEVEL EDITOR</small></a>
  <label class="course-picker">COURSE <select id="course" aria-label="Select course"></select></label>
  <div class="tools"><button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button><button id="grid" aria-pressed="true">Grid on</button><button id="snap" aria-pressed="true">Snap on</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
- <div class="actions"><button id="save">Save</button><a id="play" class="primary" href="/" target="_blank">▶ Playtest</a></div>
+ <div class="actions"><button id="play">▶ Playtest</button><button id="save" class="primary" disabled>Save to World</button></div>
 </header>
 <main class="workspace">
- <section class="canvas-wrap"><canvas id="editor" aria-label="Level map editor"></canvas><div id="status" role="status">Select a platform to move or resize it.</div><div class="canvas-help">Drag platform · Drag edge / corners to resize · Space + drag to pan · Scroll to zoom</div></section>
+ <section class="canvas-wrap"><canvas id="editor" aria-label="Level map editor"></canvas><div id="status" role="status">Loading the shared world…</div><div class="canvas-help">Drag platforms and objects · Drag edges to resize · Space + drag to pan · Scroll to zoom</div></section>
  <aside class="inspector">
   <div class="section-head"><span>PLATFORMS</span><button id="add" title="Add platform">+ Add ledge</button></div>
   <button id="add-wall">+ Add uninkable wall</button>
-  <div class="empty" id="empty">Select a ledge or a map marker.</div>
+  <div class="section-head lower"><span>OBJECTS</span></div>
+  <div class="object-tools">
+   <button id="add-crate" draggable="true"><span aria-hidden="true">⊠</span> Crate</button>
+   <button id="add-gate" draggable="true"><span aria-hidden="true">▥</span> Locked door</button>
+  </div>
+  <p class="note">Drag onto a ledge or click to add. Place one door and choose its key crate.</p>
+  <div class="empty" id="empty">Select a ledge, object, or map marker.</div>
+  <div id="prop-properties" hidden>
+   <h2 id="prop-title">Crate</h2>
+   <div class="readout" id="prop-position"></div>
+   <label id="has-key-row"><input id="has-key" type="checkbox"> Contains the key</label>
+   <label id="gate-height-row">Door height <input id="gate-height" type="number" min="1.2" max="100" step=".2"></label>
+   <label id="key-source-row">Key crate <select id="key-source"></select></label>
+   <button id="remove-prop" class="danger">Delete object</button>
+  </div>
   <div id="platform-properties" hidden>
    <h2 id="selected-title">Platform</h2>
    <label>X position <input id="px" type="number" step=".2"></label>
@@ -25,10 +39,11 @@
   </div>
   <div id="marker-properties" hidden><h2 id="marker-title">Marker</h2><p>Drag onto a platform to move this spawn, checkpoint, or enemy.</p><div class="readout" id="marker-position"></div></div>
   <div class="section-head lower"><span>LEVEL DATA</span></div>
+  <button id="browser-draft" hidden>Load old browser draft</button>
   <div class="row"><button id="export">Export JSON</button><label class="import-button">Import JSON<input id="import" type="file" accept=".json,application/json" hidden></label></div>
   <button id="restore" class="danger restore">Restore original course</button>
   <div class="legend"><span><b class="orange"></b>Friendly ink</span><span><b class="violet"></b>Hostile ink / enemy</span><span><b class="sealed"></b>Uninkable</span><span><b class="yellow"></b>Checkpoint</span><span><b class="teal"></b>Player spawn / selected</span></div>
-  <p class="note">Saved maps are local to this browser. Playtest uses your saved layout; export JSON to keep or share it.</p>
+  <p class="note">Save to World publishes this course for all players. Playtest opens an unpublished draft in a new tab.</p>
  </aside>
 </main>
 <script type="module" src="/src/level-editor.ts"></script>

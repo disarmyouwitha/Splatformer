@@ -1,4 +1,4 @@
-import {courses,type Course,type Platform} from './maps.ts';
+import {courses,crateSize,gateWidth,type Course,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed'];
@@ -16,45 +16,91 @@ export function cloneCourse(course:Course):Course{
 export function validCourse(value:unknown):value is Course{
  if(!value||typeof value!=='object')return false;
  const c=value as Course;
- if(typeof c.name!=='string'||!c.name.trim()||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1||c.platforms.length>120||
+ if(typeof c.name!=='string'||!c.name.trim()||c.name.length>140||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1||c.platforms.length>120||
     !Array.isArray(c.puzzles)||c.puzzles.length!==3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
- if(!c.platforms.every(p=>Array.isArray(p)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
+ if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=5&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)&&(e.range===undefined||(finite(e.range)&&e.range>=0))))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
   !c.crates.every(crate=>point(crate)&&onDeck(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
+ if((c.crates??[]).filter(crate=>crate.key).length>1)return false;
  if(c.gate!==undefined&&(!point(c.gate)||!onDeck(c.gate)||!finite(c.gate.height)||
   c.gate.height<1.2||!(c.crates??[]).some(crate=>crate.key)))return false;
- return c.puzzles.every(p=>point(p)&&onDeck(p)&&typeof p.name==='string'&&typeof p.tip==='string'&&
+ return c.puzzles.every(p=>point(p)&&onDeck(p)&&typeof p.name==='string'&&p.name.length<200&&typeof p.tip==='string'&&p.tip.length<1500&&(p.stealth===undefined||typeof p.stealth==='boolean')&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
 }
-function savedLevels():Record<string,Course>{
+export function oldBrowserLevels():Record<string,Course>{
  try{
   const raw=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
   return Object.fromEntries(Object.entries(raw).filter(([key,value])=>/^\d+$/.test(key)&&Number(key)<courses.length&&validCourse(value))) as Record<string,Course>;
  }catch{return {};}
 }
-export function playableCourses():Course[]{const saved=savedLevels();return courses.map((course,i)=>cloneCourse(saved[String(i)]??course));}
-export function saveCourse(index:number,course:Course){
- if(!validCourse(course))throw new Error('The level has a checkpoint or enemy that is not on a platform.');
- const saved=savedLevels();saved[String(index)]=cloneCourse(course);localStorage.setItem(STORAGE_KEY,JSON.stringify(saved));
+export type Prop={kind:'crate'|'gate';index:number};
+export type Marker={kind:'start'|'puzzle'|'enemy';index:number}|Prop;
+export function isProp(marker:Marker):marker is Prop{return marker.kind==='crate'||marker.kind==='gate';}
+export function propBounds(course:Course,prop:Prop){
+ const pos=markerData(course,prop);
+ const width=prop.kind==='gate'?gateWidth:crateSize;
+ const height=prop.kind==='gate'?course.gate!.height:crateSize;
+ return {x:pos.x-width/2,y:pos.y,width,height};
+}
+export function chooseKey(course:Course,which:number|null){
+ const next=cloneCourse(course);
+ for(const [i,crate] of (next.crates??[]).entries()){
+  if(i===which)crate.key=true;
+  else delete crate.key;
+ }
+ return next;
+}
+export function removeProp(course:Course,prop:Prop){
+ const next=cloneCourse(course);
+ if(prop.kind==='gate')delete next.gate;
+ else next.crates?.splice(prop.index,1);
+ return next;
 }
 
-export type Marker={kind:'start'|'puzzle'|'enemy';index:number};
+export function courseProblem(c:Course){
+ if(c.gate&&!c.crates?.some(crate=>crate.key))return 'Choose a key crate for the locked door.';
+ if(!validCourse(c))return 'Check the platform dimensions and make sure every marker and object is on a ledge.';
+ const props=courseMarkers(c).filter(e=>isProp(e.marker)).map(entry=>propBounds(c,entry.marker as Prop));
+ for(const [i,r] of props.entries()){
+  const intersects=(x:number,y:number,w:number,h:number)=>
+   x<r.x+r.width-.001&&x+w>r.x+.001&&y<r.y+r.height-.001&&y+h>r.y+.001;
+  if(c.platforms.some(([x,top,w,h])=>intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
+  if(props.slice(i+1).some(b=>intersects(b.x,b.y,b.width,b.height)))return 'Separate overlapping crates and doors.';
+  if(intersects(c.start.x-.39,c.start.y,.78,1.15))return 'Move the crate or door away from the player spawn.';
+ }
+ return null;
+}
+
 export function courseMarkers(course:Course):{marker:Marker;x:number;y:number;label:string}[]{
  return [
   {marker:{kind:'start',index:0},...course.start,label:'SPAWN'},
   ...course.puzzles.map((p,index)=>({marker:{kind:'puzzle' as const,index},x:p.x,y:p.y,label:index===course.puzzles.length-1?'LAUNCH PAD':'CHECKPOINT '+(index+1)})),
+  ...(course.crates??[]).map((crate,index)=>({marker:{kind:'crate' as const,index},x:crate.x,y:crate.y,label:(crate.key?'KEY CRATE ':'CRATE ')+(index+1)})),
+  ...(course.gate?[{marker:{kind:'gate' as const,index:0},x:course.gate.x,y:course.gate.y,label:'LOCKED DOOR'}]:[]),
   ...course.enemies.map((e,index)=>({marker:{kind:'enemy' as const,index},x:e.x,y:e.y,label:e.kind.toUpperCase()}))
  ];
 }
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
-function markerData(c:Course,m:Marker){return m.kind==='start'?c.start:m.kind==='puzzle'?c.puzzles[m.index]:c.enemies[m.index];}
+function markerData(c:Course,m:Marker){
+ switch(m.kind){
+  case 'start':return c.start;
+  case 'puzzle':return c.puzzles[m.index];
+  case 'enemy':return c.enemies[m.index];
+  case 'crate':return c.crates![m.index];
+  case 'gate':return c.gate!;
+ }
+}
 export function markerOnPlatform(point:{x:number;y:number},b:Platform){return Math.abs(point.y-b[1])<.001&&point.x>=b[0]&&point.x<=b[0]+b[2];}
-function safeX(b:Platform,x:number){return clamp(x,b[0]+.18,b[0]+b[2]-.18);}
+function safeX(b:Platform,x:number,marker?:Marker){
+ const half=marker?.kind==='crate'?crateSize/2:marker?.kind==='gate'?gateWidth/2:.18;
+ const margin=Math.min(half,b[2]/2);
+ return clamp(x,b[0]+margin,b[0]+b[2]-margin);
+}
 function fitEnemy(c:Course,m:Marker,b:Platform){
  if(m.kind!=='enemy')return;
  const e=c.enemies[m.index];
@@ -64,15 +110,12 @@ function fitEnemy(c:Course,m:Marker,b:Platform){
 export function changePlatform(course:Course,index:number,next:Platform){
  const old=course.platforms[index],c=cloneCourse(course);
  c.platforms[index]=next[4]?[...next]:[next[0],next[1],next[2],next[3]];
- const mapX=(x:number)=>safeX(next,next[0]+(x-old[0])/old[2]*next[2]);
+ const mapX=(x:number,marker?:Marker)=>safeX(next,next[0]+(x-old[0])/old[2]*next[2],marker);
  for(const entry of courseMarkers(course)){
   if(!markerOnPlatform(entry,old))continue;
   const point=markerData(c,entry.marker);
-  point.x=mapX(entry.x);point.y=next[1];
+  point.x=mapX(entry.x,entry.marker);point.y=next[1];
   fitEnemy(c,entry.marker,next);
- }
- for(const prop of [...(c.crates??[]),...(c.gate?[c.gate]:[])]){
-  if(markerOnPlatform(prop,old)){prop.x=mapX(prop.x);prop.y=next[1];}
  }
  for(const puzzle of c.puzzles)if(puzzle.ink?.block===index)puzzle.ink.at=mapX(old[0]+puzzle.ink.at)-next[0];
  return c;
@@ -85,7 +128,7 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number){
   if(d<distance){distance=d;winner=i;}
  }
  const b=c.platforms[winner];
- point.x=safeX(b,x);point.y=b[1];
+ point.x=safeX(b,x,marker);point.y=b[1];
  if(marker.kind==='puzzle'){
   const ink=c.puzzles[marker.index].ink;
   if(ink){ink.block=winner;ink.at=point.x-b[0];}
@@ -95,7 +138,7 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number){
 }
 export function removePlatform(course:Course,index:number){
  const old=course.platforms[index];
- if(course.platforms.length<=1||[...(course.crates??[]),...(course.gate?[course.gate]:[])].some(prop=>markerOnPlatform(prop,old))||courseMarkers(course).some(m=>markerOnPlatform(m,old))||course.puzzles.some(p=>p.ink?.block===index))return null;
+ if(course.platforms.length<=1||courseMarkers(course).some(m=>markerOnPlatform(m,old))||course.puzzles.some(p=>p.ink?.block===index))return null;
  const c=cloneCourse(course);c.platforms.splice(index,1);
  for(const p of c.puzzles)if(p.ink&&p.ink.block>index)p.ink.block--;
  return c;

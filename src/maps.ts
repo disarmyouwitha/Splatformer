@@ -4,6 +4,7 @@ export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss';
 export type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number};
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'];
+export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
 export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];crates?:CrateSpawn[];gate?:GateSpawn};

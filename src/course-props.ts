@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {block,type Block} from './physics.ts';
-import type {Course} from './maps.ts';
+import {gateWidth,type Course} from './maps.ts';
 import {woodenCrate,CrateBreakup,type WoodCrate} from './wooden-crate.ts';
 
 const cube=new T.BoxGeometry(1,1,1);
@@ -49,11 +49,11 @@ export class CourseProps{
    const {x,y,height}=course.gate;
    const group=new T.Group();
    group.position.set(x,y,0);
-   piece(group,metal,0,height/2,0,.8,height,2.8);
+   piece(group,metal,0,height/2,0,gateWidth,height,2.8);
    for(let offset=.35;offset<height;offset+=.54)piece(group,locked,0,offset,1.43,.64,.15,.055);
    const badge=keyIcon();badge.position.set(0,1.15,1.54);
    group.add(badge);
-   const body=block(x-.4,y,.8,height,false);
+   const body=block(x-gateWidth/2,y,gateWidth,height,false);
    privateBlocks.push(body);
    this.root.add(group);
    this.gate={body,group};

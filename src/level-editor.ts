@@ -1,11 +1,19 @@
-import {courses,type Course,type Platform} from './maps';
-import {cloneCourse,playableCourses,saveCourse,validCourse,courseMarkers,changePlatform,moveMarker,removePlatform,type Marker} from './level-data';
+import {courses,crateSize,gateWidth,type Course,type Platform} from './maps';
+import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,isProp,propBounds,type Marker,type Prop} from './level-data';
+import {fetchWorld,previewCourse,publishCourse} from './world';
 import './level-editor.css';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=$<HTMLCanvasElement>('editor'),ctx=canvas.getContext('2d')!;
 const selector=$<HTMLSelectElement>('course');
-const saved=playableCourses();
+const published=await fetchWorld().catch(()=>null);
+const legacy=oldBrowserLevels();
+const saved=courses.map((course,i)=>cloneCourse(published?.[i]??course));
+const lastSaved=saved.map(c=>JSON.stringify(c));
+const keySource=$<HTMLSelectElement>('key-source');
+const keyBox=$<HTMLInputElement>('has-key');
+const gateHeight=$<HTMLInputElement>('gate-height');
+let publishing=false;
 let index=0,course=cloneCourse(saved[index]),selected:number|null=null,marker:Marker|null=null;
 let grid=true,snap=true,scale=24,ox=40,oy=200,width=1,height=1,space=false;
 let undo:Course[]=[],redo:Course[]=[];
@@ -19,13 +27,24 @@ const round=(n:number)=>Math.round(n*1000)/1000;
 const snapped=(n:number)=>round(snap?Math.round(n/gridSize)*gridSize:n);
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 function message(text:string){$('status').textContent=text;}
+function markDraft(){
+ const dirty=JSON.stringify(course)!==lastSaved[index];
+ selector.options[index].textContent=course.name+(dirty?' •':'');
+ document.title=(dirty?'• ':'')+course.name+' · Level Editor';
+}
 for(const [i,c] of saved.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=c.name;selector.add(o);}
 const inputs=[$<HTMLInputElement>('px'),$<HTMLInputElement>('py'),$<HTMLInputElement>('pw'),$<HTMLInputElement>('ph')];
 const coat=$<HTMLSelectElement>('coat');
 function sync(){
+ const prop=marker&&isProp(marker)?marker:null;
+ $('prop-properties').hidden=!prop;
+ $('browser-draft').hidden=!legacy[index]||JSON.stringify(legacy[index])===lastSaved[index];
+ $<HTMLButtonElement>('add-gate').disabled=!!course.gate;
+ $<HTMLButtonElement>('add-crate').disabled=(course.crates?.length??0)>=60;
+ $<HTMLButtonElement>('save').disabled=!published||publishing;
  $('empty').hidden=selected!==null||marker!==null;
  $('platform-properties').hidden=selected===null;
- $('marker-properties').hidden=marker===null;
+ $('marker-properties').hidden=marker===null||!!prop;
  if(selected!==null){
   const b=course.platforms[selected];
   $('selected-title').textContent='Ledge '+(selected+1);
@@ -33,17 +52,36 @@ function sync(){
   coat.value=b[4]??'';
  }else if(marker){
   const entry=courseMarkers(course).find(m=>m.marker.kind===marker!.kind&&m.marker.index===marker!.index)!;
+  if(prop){
+   const crate=prop.kind==='crate';
+   $('prop-title').textContent=crate?'Crate '+(prop.index+1):'Locked door';
+   $('prop-position').textContent='X '+round(entry.x)+' · Y '+round(entry.y);
+   $('has-key-row').hidden=!crate;
+   $('gate-height-row').hidden=$('key-source-row').hidden=crate;
+   $('remove-prop').textContent=crate?'Delete crate':'Delete door';
+   if(crate)keyBox.checked=!!course.crates![prop.index].key;
+   else{
+    if(document.activeElement!==gateHeight)gateHeight.value=String(round(course.gate!.height));
+    keySource.replaceChildren(new Option('Choose a crate…',''));
+    for(const [i,box] of (course.crates??[]).entries()){
+     const opt=new Option('Crate '+(i+1)+' · X '+round(box.x),String(i));
+     keySource.add(opt);
+     if(box.key)keySource.value=String(i);
+    }
+   }
+  }
   $('marker-title').textContent=entry.label;
   $('marker-position').textContent='X '+round(entry.x)+' · Y '+round(entry.y);
  }
  $<HTMLButtonElement>('undo').disabled=!undo.length;
  $<HTMLButtonElement>('redo').disabled=!redo.length;
- $('play').setAttribute('href','/?map='+index);
+ if(!drag)markDraft();
  draw();
 }
 function fit(){
  const left=Math.min(...course.platforms.map(b=>b[0])),right=Math.max(...course.platforms.map(b=>b[0]+b[2]));
- const bottom=Math.min(...course.platforms.map(b=>b[1]-b[3])),top=Math.max(...course.platforms.map(b=>b[1]));
+ const bottom=Math.min(...course.platforms.map(b=>b[1]-b[3]));
+ const top=Math.max(...course.platforms.map(b=>b[1]),...(course.crates??[]).map(c=>c.y+crateSize),course.gate?course.gate.y+course.gate.height:-Infinity);
  scale=clamp(Math.min((width-90)/(right-left),(height-110)/(top-bottom)),3,80);ox=width/2-(left+right)/2*scale;oy=height/2+(top+bottom)/2*scale;draw();
 }
 function resize(){
@@ -54,6 +92,45 @@ function rect(b:Platform){const a=screen(b[0],b[1]);return {x:a.x,y:a.y,w:b[2]*s
 function handlePoints(b:Platform){
  const r=rect(b),x=r.x,y=r.y,w=r.w,h=r.h;
  return {nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]} as Record<Handle,[number,number]>;
+}
+function objectRect(prop:Prop){
+ const bounds=propBounds(course,prop);
+ const p=screen(bounds.x+bounds.width/2,bounds.y);
+ const w=Math.max(12,bounds.width*scale),h=Math.max(12,bounds.height*scale);
+ return {x:p.x-w/2,y:p.y-h,w,h};
+}
+function drawProp(prop:Prop,active:boolean){
+ const {x,y,w,h}=objectRect(prop);
+ const box=prop.kind==='crate';
+ const key=box&&course.crates![prop.index].key;
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.fillStyle=box?'#9e592f':'#19242f';
+ ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle=box?'#f0b571':'#df974f';ctx.lineWidth=clamp(w*.10,1.3,5);
+ if(box){
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(w,h);ctx.moveTo(0,h);ctx.lineTo(w,0);ctx.stroke();
+ }else{
+  const gap=Math.max(5,scale*.54);
+  for(let v=gap/2;v<h;v+=gap)ctx.fillRect(0,v,w,1);
+  ctx.fillStyle='#de984b';
+  for(let v=gap/2;v<h;v+=gap)ctx.fillRect(.12*w,v,.76*w,Math.min(4,gap*.28));
+ }
+ ctx.strokeStyle=key?'#ffdb69':box?'#f2b269':'#8698a4';
+ ctx.strokeRect(0,0,w,h);
+ if(key||!box){
+  const r=clamp(w*.32,5,12),cy=h/2;
+  ctx.fillStyle='#172637';ctx.beginPath();ctx.arc(w/2,cy,r,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle='#ffdc69';ctx.lineWidth=Math.max(1.5,r*.21);
+  ctx.beginPath();ctx.arc(w/2,cy-r*.26,r*.3,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(w/2,cy);ctx.lineTo(w/2,cy+r*.6);ctx.lineTo(w/2+r*.35,cy+r*.6);ctx.stroke();
+ }
+ if(active){
+  ctx.strokeStyle='#76f5d6';ctx.lineWidth=2;ctx.strokeRect(-3,-3,w+6,h+6);
+  ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillStyle='#76f5d6';
+  ctx.fillText(box?'CRATE '+(prop.index+1):'LOCKED DOOR',w/2,-9);
+ }
+ ctx.restore();
 }
 function draw(){
  ctx.clearRect(0,0,width,height);ctx.fillStyle='#102631';ctx.fillRect(0,0,width,height);
@@ -86,6 +163,7 @@ function draw(){
  }
  for(const entry of courseMarkers(course)){
   const p=screen(entry.x,entry.y),active=marker?.kind===entry.marker.kind&&marker?.index===entry.marker.index,colour=entry.marker.kind==='start'?'#76f5d6':entry.marker.kind==='puzzle'?'#ffc957':'#bc76ff';
+  if(isProp(entry.marker)){drawProp(entry.marker,active);continue;}
   ctx.fillStyle=colour;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-6,p.y-10);ctx.lineTo(p.x+6,p.y-10);ctx.closePath();ctx.fill();
   ctx.beginPath();ctx.arc(p.x,p.y-11,active?8:5,0,Math.PI*2);ctx.fill();if(active){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();}
   ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(entry.label,p.x,p.y-20);ctx.textAlign='start';
@@ -104,7 +182,12 @@ canvas.addEventListener('pointerdown',e=>{
  const start=(type:Drag['type'],handle?:Handle)=>{drag={pointer:e.pointerId,type,before,x:at.x,y:at.y,viewX:ox,viewY:oy,handle,changed:false};canvas.setPointerCapture(e.pointerId);};
  if(space||e.button===1){start('pan');return;}
  if(selected!==null){const near=handles.find(h=>{const pt=handlePoints(course.platforms[selected!])[h];return Math.hypot(pt[0]-at.x,pt[1]-at.y)<10;});if(near){start('resize',near);return;}}
- const m=courseMarkers(course).find(m=>{const q=screen(m.x,m.y);return Math.hypot(q.x-at.x,q.y-11-at.y)<11;});
+ const entries=courseMarkers(course);
+ const m=entries.find(({marker})=>{
+  if(!isProp(marker))return false;
+  const bounds=objectRect(marker);
+  return at.x>=bounds.x&&at.x<=bounds.x+bounds.w&&at.y>=bounds.y&&at.y<=bounds.y+bounds.h;
+ })??entries.find(m=>{const q=screen(m.x,m.y);return !isProp(m.marker)&&Math.hypot(q.x-at.x,q.y-11-at.y)<11;});
  if(m){marker=m.marker;selected=null;start('marker');sync();return;}
  const hit=course.platforms.reduce((last,b,i)=>p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y<=b[1]&&p.y>=b[1]-b[3]?i:last,-1);
  selected=hit>=0?hit:null;marker=null;if(selected!==null)start('move');sync();
@@ -115,7 +198,11 @@ canvas.addEventListener('pointermove',e=>{
  if(drag.type==='pan'){ox=drag.viewX+at.x-drag.x;oy=drag.viewY+at.y-drag.y;draw();return;}
  if(Math.hypot(at.x-drag.x,at.y-drag.y)<3&&!drag.changed)return;
  drag.changed=true;
- if(drag.type==='marker'&&marker){const p=world(at.x,at.y);course=moveMarker(drag.before,marker,snapped(p.x),p.y);sync();return;}
+ if(drag.type==='marker'&&marker){
+  const from=courseMarkers(drag.before).find(entry=>entry.marker.kind===marker!.kind&&entry.marker.index===marker!.index)!;
+  course=moveMarker(drag.before,marker,snapped(from.x+dx),from.y+dy);
+  sync();return;
+ }
  if(selected===null)return;
  const old=drag.before.platforms[selected],next=[...old] as Platform;
  if(drag.type==='move'){next[0]=snapped(old[0]+dx);next[1]=snapped(old[1]+dy);}
@@ -131,6 +218,65 @@ canvas.addEventListener('pointermove',e=>{
 });
 function endDrag(e:PointerEvent){if(drag?.pointer!==e.pointerId)return;const before=drag.before,changed=drag.changed;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);drag=null;if(changed)history(before);sync();}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+function addProp(kind:Prop['kind'],at?:{x:number;y:number}){
+ if(kind==='gate'&&course.gate)return;
+ if(kind==='crate'&&(course.crates?.length??0)>=60)return;
+ const ledge=selected===null?null:course.platforms[selected];
+ const target=at??(ledge?{x:ledge[0]+ledge[2]/2,y:ledge[1]}:world(width/2,height/2));
+ const next=cloneCourse(course);
+ const prop:Prop={kind,index:0};
+ if(kind==='crate'){
+  next.crates??=[];
+  prop.index=next.crates.push({x:target.x,y:target.y})-1;
+ }else next.gate={x:target.x,y:target.y,height:3.2};
+ let placed=moveMarker(next,prop,snapped(target.x),target.y);
+ // For a button click, prefer a free spot near the selected ledge's center.
+ if(!at){
+  const deck=propBounds(placed,prop).y;
+  const span=kind==='gate'?gateWidth:crateSize;
+  for(let i=0;i<130;i++){
+   const shift=Math.ceil(i/2)*(i%2?1:-1)*.8;
+   const attempt=moveMarker(next,prop,snapped(target.x+shift),deck);
+   const r=propBounds(attempt,prop);
+   if(r.y!==deck||Math.abs(r.x+span/2-target.x-shift)>.45)continue;
+   if(courseMarkers(course).some(e=>Math.abs(e.y-deck)<.001&&Math.abs(e.x-r.x-span/2)<1.2))continue;
+   if(course.platforms.some(([x,top,w,h])=>x<r.x+span&&x+w>r.x&&top>deck+.001&&top-h<deck+r.height-.001))continue;
+   placed=attempt;break;
+  }
+ }
+ marker=prop;selected=null;mutate(placed);
+ message(kind==='gate'?'Drag the door into place and choose its key crate.':'Drag the crate along a ledge or onto another platform.');
+}
+for(const [id,kind] of [['add-crate','crate'],['add-gate','gate']] as const){
+ $(id).onclick=()=>addProp(kind);
+ $(id).ondragstart=e=>e.dataTransfer?.setData('application/x-splatformer-prop',kind);
+}
+canvas.ondragover=e=>{if(e.dataTransfer?.types.includes('application/x-splatformer-prop'))e.preventDefault();};
+canvas.ondrop=e=>{
+ e.preventDefault();
+ const kind=e.dataTransfer?.getData('application/x-splatformer-prop');
+ const bounds=canvas.getBoundingClientRect();
+ if(kind==='crate'||kind==='gate')addProp(kind,world(e.clientX-bounds.left,e.clientY-bounds.top));
+};
+keyBox.onchange=()=>{
+ if(marker?.kind!=='crate')return;
+ mutate(chooseKey(course,keyBox.checked?marker.index:null));
+ message(course.gate&&!keyBox.checked?'Pick another crate to hold the door key.':'Key assignment updated.');
+};
+keySource.onchange=()=>mutate(chooseKey(course,keySource.value===''?null:Number(keySource.value)));
+gateHeight.onchange=()=>{
+ if(!course.gate)return;
+ const next=cloneCourse(course);
+ if(Number.isFinite(gateHeight.valueAsNumber))next.gate!.height=round(clamp(gateHeight.valueAsNumber,1.2,100));
+ gateHeight.value=String(next.gate!.height);
+ mutate(next);
+};
+$('remove-prop').onclick=()=>{
+ if(!marker||!isProp(marker))return;
+ const next=removeProp(course,marker);
+ marker=null;mutate(next);
+ if(course.gate&&!course.crates?.some(c=>c.key))message('Choose another key crate for the door.');
+};
 function zoom(factor:number,x=width/2,y=height/2){const p=world(x,y);scale=clamp(scale*factor,3,120);ox=x-p.x*scale;oy=y+p.y*scale;draw();}
 canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.001),e.clientX-r.left,e.clientY-r.top);},{passive:false});
 selector.onchange=()=>{saved[index]=cloneCourse(course);index=Number(selector.value);course=cloneCourse(saved[index]);selected=null;marker=null;undo=[];redo=[];fit();sync();};
@@ -150,19 +296,52 @@ function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
 $('add').onclick=()=>addPlatform(4,1,'friendly');
 $('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
 $('duplicate').onclick=()=>{if(selected===null)return;const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;b[0]=snapped(b[0]+1.5);b[1]=snapped(b[1]+2);next.platforms.push(b);selected=next.platforms.length-1;mutate(next);};
-$('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){message('Move any spawn, checkpoint, or enemy off this ledge first.');return;}selected=null;mutate(next);};
+$('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){message('Move attached markers, crates, and the door off this ledge first.');return;}selected=null;mutate(next);};
 function undoEdit(){if(!undo.length)return;redo.push(cloneCourse(course));course=undo.pop()!;selected=null;marker=null;sync();}
 function redoEdit(){if(!redo.length)return;undo.push(cloneCourse(course));course=redo.pop()!;selected=null;marker=null;sync();}
 $('undo').onclick=undoEdit;$('redo').onclick=redoEdit;
 $('grid').onclick=()=>{grid=!grid;$('grid').textContent=grid?'Grid on':'Grid off';$('grid').setAttribute('aria-pressed',String(grid));draw();};
 $('snap').onclick=()=>{snap=!snap;$('snap').textContent=snap?'Snap on':'Snap off';$('snap').setAttribute('aria-pressed',String(snap));};
 $('fit').onclick=fit;$('zoom-in').onclick=()=>zoom(1.2);$('zoom-out').onclick=()=>zoom(1/1.2);
-function save(){try{saveCourse(index,course);saved[index]=cloneCourse(course);message('Saved to this browser. Ready to playtest.');return true;}catch(e){message((e as Error).message);return false;}}
-$('save').onclick=()=>{save();};$('play').onclick=e=>{if(!save())e.preventDefault();};
-$('restore').onclick=()=>{selected=null;marker=null;mutate(cloneCourse(courses[index]));fit();message('Original course restored in the editor. Save to apply.');};
+function checkDraft(){
+ const problem=courseProblem(course);
+ if(problem)message(problem);
+ return !problem;
+}
+async function save(){
+ if(!published||publishing||!checkDraft())return;
+ const which=index,snapshot=cloneCourse(course);
+ publishing=true;
+ sync();message('Saving to world…');
+ try{
+  await publishCourse(which,snapshot,lastSaved[which]);
+  published[which]=snapshot;
+  lastSaved[which]=JSON.stringify(snapshot);
+  message('Published '+snapshot.name+'. Players will see the changes when they load the game.');
+ }catch(error){message((error as Error).message);}
+ finally{publishing=false;sync();}
+}
+$('save').onclick=save;
+$('play').onclick=()=>{
+ if(!checkDraft())return;
+ const preview=window.open(previewCourse(index,course),'_blank');
+ message(preview?'Playtesting this draft. The shared world is unchanged.':'Allow pop-ups to open the playtest.');
+};
+$('browser-draft').onclick=()=>{
+ selected=null;marker=null;
+ mutate(cloneCourse(legacy[index]));fit();
+ message('Old browser draft loaded. Review it, then save to publish.');
+};
+window.addEventListener('beforeunload',event=>{
+ if(saved.some((draft,i)=>JSON.stringify(i===index?course:draft)!==lastSaved[i])){
+  event.preventDefault();event.returnValue=true;
+ }
+});
+$('restore').onclick=()=>{selected=null;marker=null;mutate(cloneCourse(courses[index]));fit();message('Original layout loaded as a draft. Save to World to publish it.');};
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(course,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='splatformer-course-'+(index+1)+'.json';a.click();URL.revokeObjectURL(url);};
-$<HTMLInputElement>('import').onchange=async e=>{const input=e.target as HTMLInputElement,file=input.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!validCourse(data))throw new Error('Invalid level JSON.');selected=null;marker=null;mutate(cloneCourse(data));fit();message('Imported course. Save to apply.');}catch(error){message((error as Error).message);}input.value='';};
-window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;if(e.code==='Space'){space=true;e.preventDefault();}if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)redoEdit();else undoEdit();}if(e.code==='Delete'||e.code==='Backspace'){e.preventDefault();$('delete').click();}});
+$<HTMLInputElement>('import').onchange=async e=>{const input=e.target as HTMLInputElement,file=input.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!validCourse(data))throw new Error('Invalid level JSON.');selected=null;marker=null;mutate(cloneCourse(data));fit();message('Imported as a draft. Save to World to publish it.');}catch(error){message((error as Error).message);}input.value='';};
+window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;if(e.code==='Space'){space=true;e.preventDefault();}if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)redoEdit();else undoEdit();}if(e.code==='Delete'||e.code==='Backspace'){e.preventDefault();$(marker&&isProp(marker)?'remove-prop':'delete').click();}});
 window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;});
 window.addEventListener('blur',()=>{space=false;});
 new ResizeObserver(resize).observe(canvas);resize();sync();
+message(!published?'World offline. Publishing is disabled until you reload.':legacy[index]?'A previous browser draft is available under Level Data.':'Editing the shared world. Playtest before publishing.');

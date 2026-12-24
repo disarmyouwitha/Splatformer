@@ -5,7 +5,7 @@ An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts
 - FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab. The illustrated prototypes are retained in the repository for possible future work.
 - Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and reduces health to a minimum of 1 HP.
 - Spiral Test Chamber ships with the edited layout saved in the level editor.
-- A visual level editor for all four courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, browser-local saves, JSON import/export, and playtesting.
+- A visual level editor for all five courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, shared server saves, JSON import/export, and playtesting.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
 - Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh reverse jump is available immediately after landing on friendly ink at swim speed; airborne jump presses are never queued, and roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.
@@ -29,7 +29,11 @@ A/D or arrows to move; Left Shift to enter fluid form; Space or Right Shift to j
 To export the runtime rig, set `CUTTLE_LOCAL_GLB` to the output path and run Blender 4.5 in background mode with `scripts/render-cuttle.py -- PURCHASED_MODEL_DIRECTORY RENDER_DIRECTORY`.
 
 ## Level editor
-Open **EDITOR** from the game toolbar. Select a ledge to drag it or resize from its handles. Grid and Snap can be toggled independently. Drag spawn, enemy, and checkpoint markers between platforms. Save applies the layout to this browser, Playtest opens the selected course, and Export JSON creates a portable copy.
+Open **Editor** in the game toolbar. Place a crate or a locked door by dragging from Objects onto a platform. Select a crate and check **Contains the key** to move the key to it, or choose the crate in the door inspector. Each course supports one door, one key and up to 60 crates. Objects move with their ledges.
+
+**Playtest** previews the current draft privately. **Save to World** publishes just the selected course. Fresh game and editor tabs load the published world. **Load old browser draft** recovers edits made before shared saves were introduced. JSON export and import are optional.
+
+Each world course is one JSON file, served directly by Nginx. Only authenticated PUT requests can replace it. Initialize a new server with `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`, grant the Nginx worker write access to that directory, create `/etc/nginx/splatformer.htpasswd` with htpasswd, and include `server/world-route.conf` in the HTTPS site. The seed script leaves existing courses alone. The files are outside the build directory and survive deployments. The local dev server uses a separate ignored folder, `.world-data`.
 
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.

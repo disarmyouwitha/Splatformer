@@ -1,8 +1,7 @@
 import * as T from 'three';
-import type {CrateSpawn} from './maps.ts';
+import {crateSize as size,type CrateSpawn} from './maps.ts';
 import {block,hitBlock,type Block} from './physics.ts';
 
-const size=1.15;
 const boardGeometry=new T.BoxGeometry(1,1,1);
 const splinterGeometry=boardGeometry.clone();
 const vertices=splinterGeometry.getAttribute('position');

@@ -4,3 +4,4 @@ dist/
 public/local-models/
 # Reconstructed from the checked-in CC0 model parts.
 public/models/shibu-sample.vrm
+.world-data/

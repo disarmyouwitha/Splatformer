@@ -1,3 +1,37 @@
 import {defineConfig} from 'vite';
 import {resolve} from 'node:path';
-export default defineConfig({build:{rollupOptions:{input:{game:resolve(import.meta.dirname,'index.html'),renderLab:resolve(import.meta.dirname,'render-lab.html'),levelEditor:resolve(import.meta.dirname,'level-editor.html')}}}});
+import {readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs';
+import {courses} from './src/maps.ts';
+import {courseProblem,validCourse} from './src/level-data.ts';
+
+export default defineConfig({
+ server:{fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.world-data/**']}},
+ plugins:[{
+  name:'local-world-files',
+  configureServer(server){
+   // Production uses the web server's native PUT support.
+   const dir=resolve(import.meta.dirname,'.world-data');
+   server.middlewares.use(async(req,res,next)=>{
+    const match=req.url?.match(/^\/world\/([0-4])\.json$/);
+    if(!match)return next();
+    const file=resolve(dir,match[1]+'.json');
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('Content-Type','application/json');
+    if(req.method==='GET')return res.end(existsSync(file)?readFileSync(file):JSON.stringify(courses[Number(match[1])]));
+    if(req.method!=='PUT'||!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')||
+       req.headers.origin!=='http://'+req.headers.host){res.statusCode=403;return res.end();}
+    try{
+     let body='';
+     for await(const chunk of req){body+=chunk;if(body.length>262144)throw new Error('Too large');}
+     const data=JSON.parse(body);
+     if(!validCourse(data)||courseProblem(data))throw new Error('Bad course');
+     mkdirSync(dir,{recursive:true});
+     writeFileSync(file+'.tmp',body);renameSync(file+'.tmp',file);
+     res.statusCode=204;
+    }catch{res.statusCode=400;}
+    res.end();
+   });
+  }
+ }],
+ build:{rollupOptions:{input:{game:resolve(import.meta.dirname,'index.html'),renderLab:resolve(import.meta.dirname,'render-lab.html'),levelEditor:resolve(import.meta.dirname,'level-editor.html')}}}
+});

@@ -21,7 +21,7 @@ import {JumpInput,MouseChord,combatPose} from './input';
 import {basic} from './art';
 import {connectSwitch2,type Switch2Usb} from './switch2-usb';
 import {courseBlocks,type EnemyKind} from './maps';
-import {playableCourses} from './level-data';
+import {playableCourses} from './world';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
@@ -30,7 +30,7 @@ import {bossCannons,enemyMuzzle} from './enemy-motion';
 import {cuttleOutfit,cuttleStyles,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
-const courses=playableCourses();
+const courses=await playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
 el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
@@ -72,6 +72,7 @@ let launchCharge=0;
 const exitGoal=()=>course().puzzles.at(-1)!;
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
+for(const [i,level] of courses.entries())mapSelect.options[i].textContent=level.name.replace(/^\d+ · /,'');
 const inkStream=new InkStream();scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
 let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,muzzleFlash=0,checkpoint=0,deaths=0,keys=new Set<string>();
@@ -618,15 +619,17 @@ function sim(dt:number){
  courseProps.stepDebris(bs,dt);
  const event=courseProps.update(bs,p.x,p.y,elapsed);
  if(event==='key'){
-  checkpoint=Math.max(checkpoint,2);
-  toast('KEY FOUND — RETURN TO THE DOOR');
- }else if(event==='gate')toast('DOOR OPEN — EXIT PAD READY');
+  toast(course().gate?'KEY FOUND — RETURN TO THE DOOR':'KEY FOUND');
+ }else if(event==='gate')toast(exitReady()?'DOOR OPEN — EXIT PAD READY':'DOOR OPEN');
  const exit=exitGoal();
  const onExit=!!p.ground&&exitReady()&&Math.abs(p.x-exit.x)<.86&&Math.abs(p.y-exit.y)<.15;
  launchCharge=onExit&&input.fluid?Math.min(launchChargeTime,launchCharge+dt):0;
  if(launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
  const goal=course().puzzles[checkpoint];
- if(goal&&goal!==exit&&(!course().gate||checkpoint!==1||courseProps.hasKey)&&p.ground&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
+ // The lockbox course places a checkpoint directly on the key crate. Custom
+ // doors elsewhere don't change the order of existing checkpoints.
+ const needsKey=course().gate&&goal&&!courseProps.hasKey&&course().crates?.some(c=>c.key&&Math.abs(c.x-goal.x)<.01&&Math.abs(c.y-goal.y)<.01);
+ if(goal&&goal!==exit&&!needsKey&&p.ground&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||enemies[goal.guard]?.hp===0)&&
     (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(checkpoint))){
   checkpoint++;
