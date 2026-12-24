@@ -1,4 +1,3 @@
-import {RifleCharge,RIFLE_RECOIL_SECONDS} from './ink-rifle';
 import {avatar} from './actors';
 import {EMPTY_PAD,PadTracker,padAimDirection,type PadInput} from './gamepad';
 import {JumpInput,MouseChord,combatPose} from './input';
@@ -21,8 +20,6 @@ export class RenderLabPlay {
  private usePad=false;
  private bombHeld=false;
  private recoil=0;
- private readonly rifle=new RifleCharge();
- private rifleRecoil=0;
  private rollingOffset=0;
  active=false;
 
@@ -76,14 +73,13 @@ export class RenderLabPlay {
     this.jump.cancel('pad');
     this.bombHeld=false;
    }
-   if(this.active&&next.swapWeaponPressed){this.rifle.cancel();swapWeapon();}
+   if(this.active&&next.swapWeaponPressed)swapWeapon();
   };
  }
  readonly toggle:(enabled:boolean)=>void;
  readonly poll:()=>void;
 
  private release(){
-  this.rifle.cancel();this.rifleRecoil=0;
   this.keys.clear();this.jump.cancel();this.mouse.clear();this.pad=EMPTY_PAD;
   this.bombHeld=false;this.recoil=0;this.aim=null;this.usePad=false;
  }
@@ -98,7 +94,7 @@ export class RenderLabPlay {
   this.jump.set('mouse',this.mouse.jump);
  }
 
- animate(actor:ReturnType<typeof avatar>,dt:number,aimAngle:number,ink:number,usingRifle:boolean){
+ animate(actor:ReturnType<typeof avatar>,dt:number,aimAngle:number,ink:number,fireInterval:number){
   const p=this.p;
   const left=this.keys.has('KeyA')||this.keys.has('ArrowLeft');
   const right=this.keys.has('KeyD')||this.keys.has('ArrowRight');
@@ -106,7 +102,7 @@ export class RenderLabPlay {
   const bombHeld=this.keys.has('KeyE')||this.pad.bomb;
   const bombThrown=!bombHeld&&this.bombHeld;
   this.bombHeld=bombHeld;
-  const fireHeld=!bombHeld&&!bombThrown&&(this.mouse.firing(performance.now())||this.pad.fire||this.keys.has('Enter')||this.keys.has('NumpadEnter'));
+  const shooting=!bombHeld&&!bombThrown&&(this.mouse.firing(performance.now())||this.pad.fire||this.keys.has('Enter')||this.keys.has('NumpadEnter'));
   const fluid=!bombHeld&&!bombThrown&&(this.keys.has('ShiftLeft')||this.pad.fluid);
   const jumping=this.jump.consume();
   let remaining=dt;
@@ -120,14 +116,12 @@ export class RenderLabPlay {
    first=false;
    remaining-=delta;
   }
-  const released=this.rifle.update(dt,fireHeld,usingRifle&&!p.fluid&&!bombHeld&&!bombThrown);
-  this.rifleRecoil=released!==null?RIFLE_RECOIL_SECONDS:Math.max(0,this.rifleRecoil-dt);
-  const shooting=usingRifle?this.rifle.level>0||this.rifleRecoil>0:fireHeld;
   const [aimX,aimY]=this.usePad?padAimDirection(this.pad,p.facing):this.aim??[Math.cos(aimAngle)*p.facing,Math.sin(aimAngle)];
   const aimLength=Math.hypot(aimX,aimY)||1;
   const aiming=this.usePad?this.pad.aiming:this.aim!==null||aimAngle!==0;
   const facing=combatPose(p.facing,aimX/aimLength,aimY/aimLength,aiming||shooting||bombHeld).facing;
-  this.recoil=shooting?(this.recoil+dt*11)%1:0;
+  const recoil=shooting?Math.max(0,1-this.recoil/.07):0;
+  this.recoil=shooting?(this.recoil+dt)%fireInterval:0;
   this.rollingOffset=p.rollTime>0
    ?Math.max(-.95,Math.min(.95,this.rollingOffset+rollTravel*.32))
    :this.rollingOffset*Math.exp(-dt*9);
@@ -135,7 +129,7 @@ export class RenderLabPlay {
   actor.runner.visible=!p.fluid;
   actor.fluid.visible=p.fluid;
   actor.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing,aimX:aimX/aimLength,aimY:aimY/aimLength,
-   aiming,ink,charge:this.rifle.level,recoil:usingRifle?this.rifleRecoil/RIFLE_RECOIL_SECONDS:shooting?1-this.recoil:0,landingDistance:p.y,shooting,visible:!p.fluid,
+   aiming,ink,recoil,landingDistance:p.y,shooting,visible:!p.fluid,
    rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing),
    bombHeld,bombThrown});
   actor.fluid.scale.x=p.rollTime>0?1:p.facing;

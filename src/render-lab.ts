@@ -4,7 +4,7 @@ import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {InkTank} from './ink-tank';
 import {SplatBombModel} from './splat-bomb-model';
-import type {CuttleWeapon} from './cuttle-weapons';
+import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
@@ -214,8 +214,9 @@ function frame(now:number){
  const dropTime=time%1.35,contactTime=.49,hasLanded=dropTime>=contactTime;
  const dropHeight=hasLanded?0:.92*(1-(dropTime/contactTime)**2);
  const lift=drop?dropHeight:jump?4*.92*jumpPhase*(1-jumpPhase):0;
+ const weapon=cuttleWeapons[labWeapon.value as CuttleWeapon];
  const input={
-  dt,recoil:motion.value==='shoot'||motion.value==='runshoot'?Math.max(0,1-(time%.105)/.077):0,
+  dt,recoil:motion.value==='shoot'||motion.value==='runshoot'?Math.max(0,1-(time%weapon.interval)/.077):0,
   vx:run?7.4:motion.value==='walk'?2.5:0,
   vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
   grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
@@ -231,7 +232,7 @@ function frame(now:number){
  }else if(realtime&&model==='blaster'&&blaster){
   blaster.visible=true;
  }else if(playing){
-  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),labWeapon.value==='rifle');
+  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval);
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);

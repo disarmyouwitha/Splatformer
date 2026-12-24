@@ -2,7 +2,7 @@ import * as T from 'three';
 import type {CuttleFrame} from './cuttle-live.ts';
 import {runFoot,runPelvis,solveKnee,solveLimb} from './cuttle-gait.ts';
 
-export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;charge?:number;landingDistance?:number};
+export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;landingDistance?:number};
 type Leg={upper:T.Bone;shin:T.Bone;foot:T.Bone;ankleRest:T.Vector3;footRest:T.Quaternion};
 type Arm={upper:T.Bone;lower:T.Bone;hand:T.Bone;finger:T.Bone;pole:T.Vector3};
 type PoseTransform={position:T.Vector3;rotation:T.Quaternion};
@@ -243,11 +243,10 @@ export class CuttleRigMotion{
   const cycle=this.age*3.1;
   const sway=.72*Math.sin(cycle)+.28*Math.sin(cycle*2-.45);
   const plant=.5+.5*Math.sin(cycle-.6);
-  const charge=firing?.charge??0;
   const raw=clamp(firing?.recoil??0,0,1);
-  const kick=raw**1.6;
-  const follow=Math.sin((1-raw)*Math.PI*2)*raw;
-  const drop=.030+.033*plant+(firing?.037:0)+.028*charge+.048*kick;
+  const kick=.5*raw**1.6;
+  const follow=.5*Math.sin((1-raw)*Math.PI*2)*raw;
+  const drop=.030+.033*plant+(firing?.037:0)+.048*kick;
   const anchors=this.legs.map(({foot},index)=>{
    const target=armaturePoint(this.rig,foot);
    target.x+=index===0?(firing?.063:.045):(firing?-.060:-.040);
@@ -256,17 +255,17 @@ export class CuttleRigMotion{
   });
   this.hips.position.x+=.051*sway;
   this.hips.position.y-=drop;
-  this.hips.position.z+=.024*sway+.032*charge-.048*kick;
+  this.hips.position.z+=.024*sway-.048*kick;
   this.spine.rotateZ(.11*sway);
-  this.spine.rotateX(.105+.052*Math.sin(cycle-.6)+(firing?.16:0)+.08*charge-.24*kick);
+  this.spine.rotateX(.105+.052*Math.sin(cycle-.6)+(firing?.16:0)-.24*kick);
   this.chest.rotateY(-.22*sway);
   this.chest.rotateX(-.12*kick+.045*follow);
   this.head.rotateY(.17*Math.sin(cycle-.75));
   this.head.rotateZ(-.12*sway);
-  this.head.rotateX(.095*kick-.05*charge);
+  this.head.rotateX(.095*kick);
   gun.position.x+=.048*sway;
   gun.position.y+=-drop*.66+.038*kick;
-  gun.position.z+=.025*charge-.095*kick+.022*follow;
+  gun.position.z+=.022*follow-.095*kick;
   gun.rotateX(.13*Math.sin(cycle-.65));
   for(const [i,{upper,shin,foot,footRest}] of this.legs.entries()){
    const hip=armaturePoint(this.rig,upper);

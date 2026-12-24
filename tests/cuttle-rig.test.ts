@@ -108,7 +108,8 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.ok(Math.abs(rig.muzzle(1)!.y-settle.y)<.001,'pose offsets do not accumulate');
  const unbraced=joint('Hips').y;
  rig.show(heldPose,{...shoot,dt:0,aimY:1,recoil:1});
- assert.ok(joint('Hips').y<unbraced-.035,'recoil loads the knees and hips');
+ const recoilDrop=unbraced-joint('Hips').y;
+ assert.ok(recoilDrop>.015&&recoilDrop<.035,'recoil loads the knees and hips without a deep dip');
  assert.ok(joint('handR').distanceTo(joint('TriggerWrist'))<.025,'hand follows the recoil');
  assert.equal(rig.muzzle(-1)!.x,-rig.muzzle(1)!.x);
 
