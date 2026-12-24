@@ -8,7 +8,7 @@ import {avatar,mesh,cube} from './actors';
 import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
-import {CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
+import {characterInk,CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
@@ -114,7 +114,7 @@ function drawInk(b:Block){const g=paintGroups.get(b)!;for(const obj of g.childre
 }
 function makeBlock(b:Block){
  const ix=bs.indexOf(b);group.add(cube(steel,b.x+b.w/2,b.y+b.h/2,0,b.w,b.h,2.9));
- const face=new T.Mesh(new T.PlaneGeometry(b.w-.05,b.h-.04),chamberPanel(ix,b.w,b.h));face.position.set(b.x+b.w/2,b.y+b.h/2,1.48);group.add(face);
+ const face=new T.Mesh(new T.PlaneGeometry(b.w-.05,b.h-.04),chamberPanel(ix,b.w,b.h,!b.paintable));face.position.set(b.x+b.w/2,b.y+b.h/2,1.48);group.add(face);
  group.add(cube(trim,b.x+b.w/2,b.y+b.h-.035,1.48,b.w,.075,.16),cube(trim,b.x+b.w/2,b.y+.035,1.48,b.w,.075,.16));
  const g=new T.Group();paintGroups.set(b,g);group.add(g);drawInk(b);}
 const droneMat=droneArt();
@@ -228,7 +228,7 @@ function setStyle(style:CuttleStyle,notice=true){
    updateCharacter();
    actors.setLook(gameLook);
    actors.setWeapon(gameWeapon);
-   setInkPalette(CUTTLE_INK);
+   setInkPalette(characterInk(style==='inkform'));
    el('weaponControl').hidden=false;
    el('weaponPadHint').hidden=false;
    el('lookPadHint').hidden=false;
@@ -397,22 +397,11 @@ function playerShotDirection(origin:{x:number;y:number}){
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
-function crateDebris(body:Block){
- const x=body.x+body.w/2,y=body.y+.45;
- for(let i=0;i<8;i++){
-  const material=basic(i%2?0xac6144:0xe49a58);
-  const chip=mesh(new T.BoxGeometry(.13+rand(i+51)*.16,.08,.12),material,x,y,2.31);
-  chip.rotation.z=rand(i+21)*Math.PI;
-  scene.add(chip);
-  particles.push({mesh:chip,vx:(rand(i+61)-.5)*6,vy:1.5+rand(i+13)*3.5,life:.35+rand(i+71)*.21});
- }
-}
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1){
  if(courseProps.isCrate(hit.b)){
   if(!enemy&&!droplet){
-   const broken=courseProps.damage(bs,hit.b,damage);
+   courseProps.damage(bs,hit.b,damage,hit);
    burst(hit.x,hit.y);
-   if(broken)crateDebris(hit.b);
   }
   return;
  }
@@ -490,7 +479,7 @@ function throwBomb(){
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
- const model=liveStyle?new SplatBombModel():undefined;
+ const model=liveStyle?new SplatBombModel(friendlyPalette):undefined;
  const mesh=model?.group??new T.Mesh(bombGeometry,bombMat);
  if(model){
   model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
@@ -508,7 +497,7 @@ function explode(x:number,y:number,hostile=false){
   particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
  }
  if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
- courseProps.blast(bs,x,y,BLAST_RADIUS,crateDebris);
+ courseProps.blast(bs,x,y,BLAST_RADIUS);
  course().puzzles.forEach((goal,i)=>{
   if(!goal.ink)return;const b=bs[goal.ink.block];
   if(blastReachesDeckMark(b,goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
@@ -626,6 +615,7 @@ function sim(dt:number){
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,2.1);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
  if(p.dead){deaths++;respawn();toast('RECONSTITUTED AT CHECKPOINT');}
+ courseProps.stepDebris(bs,dt);
  const event=courseProps.update(bs,p.x,p.y,elapsed);
  if(event==='key'){
   checkpoint=Math.max(checkpoint,2);
@@ -756,6 +746,7 @@ scene.add(rollShield);
 function setInkPalette(palette:InkPalette){
  if(friendlyPalette===palette)return;
  friendlyPalette=palette;
+ for(const bomb of bombs)bomb.model?.setPalette(palette);
  el('ink').style.backgroundColor=palette.top;
  friendlyInkMat.color.set(palette.top);
  inkStream.setPalette(palette);

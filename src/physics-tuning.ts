@@ -1,3 +1,4 @@
+const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  jumpHeight:10.1**2/(2*22),
  swimJumpHeight:9.8**2/(2*22),
@@ -9,7 +10,7 @@ export const DEFAULT_PHYSICS={
  swimAcceleration:25,
  airAcceleration:15,
  wallSwimSpeed:6.7,
- rollJumpHeight:6.8**2/(2*22),
+ rollJumpHeight:1.35,
  wallRollJumpHeight:8**2/(2*22),
  rollMinSpeed:5.5,
  rollVelocity:13*.96,
@@ -62,9 +63,15 @@ export function jumpVelocity(height:number,gravity:number){
  return Math.sqrt(2*gravity*height);
 }
 
+export function migrateRollHeight(value:unknown):PhysicsTuning{
+ const tuning=validatePhysics(value);
+ if(tuning.rollJumpHeight===previousRollHeight)tuning.rollJumpHeight=DEFAULT_PHYSICS.rollJumpHeight;
+ return tuning;
+}
+
 /** Update values that were left at the old defaults while retaining custom tuning. */
 export function migratePhysicsDefaults(value:unknown):PhysicsTuning{
- const result=validatePhysics(value);
+ const result=migrateRollHeight(value);
  if(!value||typeof value!=='object')return result;
  const legacy=value as Partial<PhysicsTuning>;
  const oldDefaults={bombThrowSpeed:11,airAcceleration:9,swimMomentumLift:.24};

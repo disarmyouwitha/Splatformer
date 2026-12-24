@@ -38,11 +38,29 @@ function hashNoise(g:CanvasRenderingContext2D,W:number,H:number,index:number){
  for(let i=0;i<Math.min(600,W*H/1300);i++){g.globalAlpha=.05+seed(i+100)*.08;g.fillStyle=i%2?'#f3ebc7':'#071d27';g.fillRect(seed(i+index*37)*W,seed(i+19)*H,seed(i+90)*18+1,seed(i+55)*5+1);}
  g.globalAlpha=1;
 }
-export function chamberPanel(index:number,w:number,h:number){
+export function chamberPanel(index:number,w:number,h:number,sealed=false){
  const W=Math.max(64,Math.min(2048,Math.round(w*100))),H=Math.max(64,Math.min(2048,Math.round(h*100)));
  const [c,g]=canv(W,H),t=texture(c);t.anisotropy=4;
  const draw=()=>{
   const sx=W/w,sy=H/h;
+  if(sealed){
+   // Match the editor's diagonal bands so a dry panel reads differently from bare concrete.
+   const sheen=g.createLinearGradient(0,0,W,0);
+   sheen.addColorStop(0,'#142834');sheen.addColorStop(.5,'#364956');sheen.addColorStop(1,'#192c3a');
+   g.fillStyle=sheen;g.fillRect(0,0,W,H);
+   g.strokeStyle='#d2aa5e';g.lineWidth=Math.max(5,sx*.07);
+   const period=Math.max(18,sx*.48);
+   g.beginPath();
+   for(let x=-H;x<W;x+=period){g.moveTo(x,H);g.lineTo(x+H,0);}
+   g.stroke();
+   g.strokeStyle='#112534';g.lineWidth=6;g.strokeRect(3,3,W-6,H-6);
+   for(const x of [10,W-10])for(let y=12;y<H;y+=Math.max(42,sy*1.4)){
+    g.fillStyle='#102433';g.fillRect(x-5,y-5,10,10);
+    g.fillStyle='#b6c3c6';g.fillRect(x-3,y-3,6,5);
+   }
+   t.needsUpdate=true;
+   return;
+  }
   g.fillStyle=palette[index%4];g.fillRect(0,0,W,H);
   if(tiles){
    const iw=tiles.width/2,ih=tiles.height/2,ix=(index%2)*iw,iy=(Math.floor(index/2)%2)*ih;
@@ -60,7 +78,7 @@ export function chamberPanel(index:number,w:number,h:number){
   g.save();g.beginPath();g.rect(0,H-strip,W,strip);g.clip();g.strokeStyle='#e4b95b';g.lineWidth=Math.max(4,strip*.56);for(let x=-20;x<W;x+=Math.max(16,strip*2.3)){g.beginPath();g.moveTo(x,H);g.lineTo(x+strip,H-strip);g.stroke();}g.restore();
   t.needsUpdate=true;
  };
- draw();if(!tiles)pending.add(draw);
+ draw();if(!tiles&&!sealed)pending.add(draw);
  return mat(t);
 }
 

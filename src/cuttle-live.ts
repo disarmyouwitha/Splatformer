@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
-import {CUTTLE_INK} from './ink-palette.ts';
+import {characterInk} from './ink-palette.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
@@ -36,6 +36,14 @@ const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
 type CuttleLook=typeof defaultCuttleLook&{rim?:number;gloss?:number;bounce?:number;glow?:number};
 const pinkAccent=new T.Color('#ff4795').multiplyScalar(.5);
+const orangeAccent=new T.Color('#ff7122').multiplyScalar(.5);
+const inkFormWeaponColors:Record<string,T.Color>={
+ 'Sprayer coral enamel':new T.Color('#2454a2'),
+ 'Sprayer rose reservoir':new T.Color('#ff922e'),
+ 'Sprayer plum':new T.Color('#223764'),
+ 'Sprayer blackberry grip':new T.Color('#172644'),
+ 'Rifle rose cell':new T.Color('#ff922e')
+};
 const bandLight=`
  uniform vec3 cuttleKey;
  uniform vec3 cuttleShade;
@@ -81,7 +89,7 @@ export class LiveCuttle{
  private readonly key={value:keyDirection.clone()};
  private readonly shade={value:shadeColor.clone()};
  private readonly effects={value:new T.Vector4()};
- private readonly accent={value:pinkAccent};
+ private readonly accent={value:pinkAccent.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
  private presentationScale=1;
@@ -121,7 +129,6 @@ export class LiveCuttle{
    if(object.name.startsWith('InkHair_'))this.inkHair.push(object);
    if(object.name.startsWith('InkSport_'))this.inkClothes.push(object);
   });
-  this.setCharacter(false,'athletic');
   this.squid=model.getObjectByName('Roll_Squid_Rig')??null;
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
@@ -144,7 +151,7 @@ export class LiveCuttle{
     if(existing)return existing;
     if(!(source instanceof T.MeshStandardMaterial))throw new Error('Expected a glTF surface material.');
     const material=new MToonMaterial({
-     color:source.name==='Squid orange'?new T.Color(CUTTLE_INK.top):source.name==='Squid dark ink'?new T.Color(CUTTLE_INK.dark):source.color,
+     color:source.color.clone(),
      ...(source.map&&{map:source.map}),side:source.side,alphaTest:source.alphaTest,
      transparent:source.transparent,toneMapped:false
     });
@@ -240,9 +247,23 @@ export class LiveCuttle{
   model.scale.setScalar(1.09);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
+  this.setCharacter(false,'athletic');
  }
  setCharacter(inkForm:boolean,outfit:CuttleOutfit){
   const athletic=inkForm&&outfit==='athletic';
+  const palette=characterInk(inkForm);
+  this.inkTank.setPalette(palette);
+  this.heldBomb.setPalette(palette);
+  this.morph.setPalette(palette);
+  this.accent.value.copy(inkForm?orangeAccent:pinkAccent);
+  for(const [source,material] of this.materials){
+   if(source.name==='Squid orange')material.color.set(palette.top);
+   else if(source.name==='Squid dark ink')material.color.set(palette.dark);
+   else if(source instanceof T.MeshStandardMaterial){
+    const alternate=inkFormWeaponColors[source.name];
+    if(alternate)material.color.copy(inkForm?alternate:source.color);
+   }
+  }
   if(this.hat)this.hat.visible=!inkForm;
   for(const part of this.originalHair)part.visible=!inkForm;
   for(const part of this.inkHair)part.visible=inkForm;

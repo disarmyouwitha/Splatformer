@@ -47,13 +47,13 @@ export class CourseLaunchPad{
  }
  update(ready:boolean,now:number,palette:InkPalette,charge=0){
   this.light.color.set(ready?palette.top:'#697389');
+  this.trailMaterial.color.set(palette.top);
   this.ring.visible=ready;
   this.ring.position.y=.51+Math.sin(now*.006)*.095;
   this.ring.scale.setScalar(.9+.13*Math.sin(now*.008)+charge*.9);
  }
  showTrail(x:number,y:number,heading:number,strength:number){
   this.trail.visible=strength>0;
-  this.trailMaterial.color.set(CUTTLE_INK.top);
   this.trailMaterial.opacity=.82*strength;
   this.trail.position.set(x,y+.48,1.84);
   this.trail.rotation.z=heading;

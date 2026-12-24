@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CUTTLE_INK} from './ink-palette.ts';
+import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
 
 const {lerp,smoothstep}=T.MathUtils;
 
@@ -35,6 +35,10 @@ export class CuttleMorph{
  constructor(){
   this.group.add(this.core,this.arc,...this.drops);
   this.group.visible=false;
+ }
+ setPalette(palette:InkPalette){
+  this.ink.color.set(palette.top);
+  this.shine.color.set(palette.light);
  }
  show(phase:number,progress:number,facing:number){
   const envelope=smoothstep(phase,.08,.37)*(1-smoothstep(phase,.58,.94));

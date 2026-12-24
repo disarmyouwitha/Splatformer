@@ -37,3 +37,23 @@ test('crates take damage, expose their key and open the door only on return',()=
  assert.equal(props.gateOpen,true);
  assert.equal(hitBlock(blocks,0,.5,-4,.5),null);
 });
+
+test('crates shed the original planks, clear their collider, and retire debris after a blast',()=>{
+ const course=courses.at(-1)!;
+ const blocks=courseBlocks(course),scene=new Group();
+ const props=new CourseProps(course,blocks,scene);
+ const spawn=course.crates![0];
+ const body=hitBlock(blocks,spawn.x-2,.45,spawn.x,.45)!.b;
+ const root=scene.children[0],crate=root.getObjectByName('Breakable shipping crate')!;
+ const boards=[...crate.children];
+ props.damage(blocks,body,1);
+ assert.equal(body.paintable,false);
+ assert.ok(crate.children.length>boards.length);
+ props.damage(blocks,body,1);
+ assert.ok(boards.some(piece=>piece.parent===root));
+ props.blast(blocks,spawn.x,.55,2);
+ assert.ok(!blocks.includes(body));
+ assert.ok(boards.filter(piece=>piece.parent===root).length>=10);
+ for(let i=0;i<250;i++)props.stepDebris(blocks,1/120);
+ assert.ok(boards.every(piece=>piece.parent!==root));
+});

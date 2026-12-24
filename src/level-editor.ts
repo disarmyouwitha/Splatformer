@@ -73,6 +73,14 @@ function draw(){
   ctx.fillStyle=i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
   ctx.strokeStyle=i===selected?'#76f5d6':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
   ctx.fillStyle=c;ctx.fillRect(r.x,r.y,r.w,Math.min(5,r.h));
+  if(b[4]==='sealed'){
+   ctx.save();
+   ctx.beginPath();ctx.rect(r.x+1,r.y+1,r.w-2,r.h-2);ctx.clip();
+   ctx.fillStyle='#263444';ctx.fillRect(r.x,r.y,r.w,r.h);
+   ctx.strokeStyle='#edbb61';ctx.lineWidth=3;ctx.beginPath();
+   for(let d=-r.h;d<r.w;d+=13){ctx.moveTo(r.x+d,r.y+r.h);ctx.lineTo(r.x+d+r.h,r.y);}
+   ctx.stroke();ctx.restore();
+  }
   if(b[4]==='wall'){ctx.fillRect(r.x,r.y,Math.min(5,r.w),r.h);ctx.fillRect(r.x+r.w-4,r.y,4,r.h);}
   if(r.w>25&&r.h>16){ctx.fillStyle='#b7c8c5';ctx.font='10px system-ui';ctx.fillText(String(i+1),r.x+6,r.y+15);}
  }
@@ -132,7 +140,15 @@ for(const input of inputs)input.addEventListener('change',()=>{
  const [x,y,w,h]=values,b=course.platforms[selected];mutate(changePlatform(course,selected,[round(x),round(y),clamp(w,.8,150),clamp(h,.4,100),b[4]]));
 });
 coat.onchange=()=>{if(selected===null)return;const next=cloneCourse(course);if(coat.value)next.platforms[selected][4]=coat.value as Platform[4];else next.platforms[selected].length=4;mutate(next);};
-$('add').onclick=()=>{const at=world(width/2,height/2),next=cloneCourse(course);next.platforms.push([snapped(at.x-2),snapped(at.y),4,1,'friendly']);selected=next.platforms.length-1;marker=null;mutate(next);};
+function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
+ const at=world(width/2,height/2),next=cloneCourse(course);
+ next.platforms.push([snapped(at.x-w/2),snapped(at.y+topOffset),w,h,surface]);
+ selected=next.platforms.length-1;
+ marker=null;
+ mutate(next);
+}
+$('add').onclick=()=>addPlatform(4,1,'friendly');
+$('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
 $('duplicate').onclick=()=>{if(selected===null)return;const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;b[0]=snapped(b[0]+1.5);b[1]=snapped(b[1]+2);next.platforms.push(b);selected=next.platforms.length-1;mutate(next);};
 $('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){message('Move any spawn, checkpoint, or enemy off this ledge first.');return;}selected=null;mutate(next);};
 function undoEdit(){if(!undo.length)return;redo.push(cloneCourse(course));course=undo.pop()!;selected=null;marker=null;sync();}

@@ -1,14 +1,12 @@
 import * as T from 'three';
 import {block,type Block} from './physics.ts';
-import type {Course,CrateSpawn} from './maps.ts';
+import type {Course} from './maps.ts';
+import {woodenCrate,CrateBreakup,type WoodCrate} from './wooden-crate.ts';
 
 const cube=new T.BoxGeometry(1,1,1);
 const paint=(color:string)=>new T.MeshBasicMaterial({color,toneMapped:false});
-const wood=paint('#ac6144'),darkWood=paint('#653e39'),trim=paint('#e49a58');
 const gold=paint('#ffd478'),metal=paint('#463b57'),locked=paint('#d98c45');
 const ring=new T.TorusGeometry(.14,.041,8,18);
-const crateSize=1.15;
-type Crate={body:Block;group:T.Group;hp:number;key:boolean};
 function piece(parent:T.Group,material:T.Material,x:number,y:number,z:number,w:number,h:number,d:number){
  const part=new T.Mesh(cube,material);
  part.position.set(x,y,z);part.scale.set(w,h,d);
@@ -25,25 +23,9 @@ function keyIcon(){
  piece(icon,gold,.08,-.10,0,.17,.052,.07);
  return icon;
 }
-function createCrate({x,y,key=false}:CrateSpawn):Crate{
- const group=new T.Group();
- group.position.set(x,y,0);
- piece(group,wood,0,crateSize/2,0,crateSize,crateSize,2.7);
- for(const side of [-1,1]){
-  piece(group,trim,side*.49,.57,1.38,.16,1.16,.08);
-  piece(group,trim,0,.57+side*.49,1.38,1.15,.15,.08);
- }
- for(const angle of [-Math.PI/4,Math.PI/4])piece(group,darkWood,0,.57,1.385,1.19,.13,.08).rotation.z=angle;
- if(key){
-  const badge=keyIcon();
-  badge.position.set(0,.61,1.49);badge.scale.setScalar(.75);
-  group.add(badge);
- }
- return {body:block(x-crateSize/2,y,crateSize,crateSize,false),group,hp:3,key};
-}
-
 export class CourseProps{
- private readonly crates=new Map<Block,Crate>();
+ private readonly crates=new Map<Block,WoodCrate>();
+ private readonly debris=new CrateBreakup();
  private gate?:{body:Block;group:T.Group};
  private key?:T.Group;
  private opening?:{group:T.Group;started:number;y:number;travel:number};
@@ -53,7 +35,12 @@ export class CourseProps{
  constructor(course:Course,privateBlocks:Block[],parent:T.Group){
   parent.add(this.root);
   for(const spawn of course.crates??[]){
-   const crate=createCrate(spawn);
+   const crate=woodenCrate(spawn);
+   if(crate.key){
+    const badge=keyIcon();
+    badge.position.set(0,.61,1.57);badge.scale.setScalar(.75);
+    crate.group.add(badge);
+   }
    this.crates.set(crate.body,crate);
    privateBlocks.push(crate.body);
    this.root.add(crate.group);
@@ -77,14 +64,12 @@ export class CourseProps{
   const index=blocks.indexOf(body);
   if(index>=0)blocks.splice(index,1);
  }
- damage(blocks:Block[],body:Block,amount:number){
+ damage(blocks:Block[],body:Block,amount:number,impact={x:body.x,y:body.y+body.h/2},explosive=false){
   const crate=this.crates.get(body);
   if(!crate)return false;
   crate.hp-=amount;
-  if(crate.hp>0){
-   crate.group.position.z=-.045*(3-crate.hp);
-   return false;
-  }
+  this.debris.impact(this.root,crate,impact,explosive);
+  if(crate.hp>0)return false;
   crate.group.removeFromParent();
   this.crates.delete(body);
   this.removeBody(blocks,body);
@@ -95,11 +80,22 @@ export class CourseProps{
   }
   return true;
  }
- blast(blocks:Block[],x:number,y:number,radius:number,onBreak:(body:Block)=>void){
+ blast(blocks:Block[],x:number,y:number,radius:number){
   for(const crate of this.crates.values()){
    const b=crate.body;
    const dx=Math.max(b.x-x,0,x-b.x-b.w),dy=Math.max(b.y-y,0,y-b.y-b.h);
-   if(Math.hypot(dx,dy)<=radius&&this.damage(blocks,b,3))onBreak(b);
+   if(Math.hypot(dx,dy)<=radius)this.damage(blocks,b,3,{x,y},true);
+  }
+ }
+ stepDebris(blocks:Block[],dt:number){
+  this.debris.step(blocks,dt);
+  for(const crate of this.crates.values()){
+   const {body,group,shake}=crate;
+   if(shake<=0)continue;
+   const remaining=Math.max(0,shake-dt);
+   group.position.x=body.x+body.w/2+.042*Math.sin(remaining*85)*remaining/.13;
+   group.rotation.z=.036*Math.sin(remaining*60)*remaining/.13;
+   crate.shake=remaining;
   }
  }
  update(blocks:Block[],x:number,y:number,elapsed:number){

@@ -3,7 +3,7 @@ import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './phy
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss';
 export type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number};
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'];
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
 export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];crates?:CrateSpawn[];gate?:GateSpawn};
@@ -52,7 +52,7 @@ export const courses:Course[]=[
 
 ];
 export function courseBlocks(course:Course):Block[]{
- const blocks=course.platforms.map(([x,top,width,height])=>block(x,top-height,width,height));
+ const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'));
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);

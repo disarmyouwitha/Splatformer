@@ -4,6 +4,7 @@ import {cuttleOutfit,cuttleStyleNames,type CuttleStyle} from './cuttle-character
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {InkTank} from './ink-tank';
+import {characterInk} from './ink-palette';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
@@ -142,6 +143,8 @@ function updateCharacter(){
  const inkForm=style.value==='inkform';
  $('labOutfitControl').hidden=!inkForm;
  live?.setCharacter(inkForm,cuttleOutfit(outfit.value));
+ bombDisplay.setPalette(characterInk(inkForm));
+ tankDisplay.setPalette(characterInk(inkForm));
 }
 outfit.onchange=updateCharacter;
 function applyStyle(){

@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {Color,Mesh,Vector3} from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
-import {CUTTLE_INK} from '../src/ink-palette.ts';
+import {CUTTLE_INK,FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadLiveCuttle} from '../src/cuttle-live.ts';
 import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
 
@@ -186,6 +186,24 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  const pyramid=heldBomb.getObjectByName('Triangular pyramid shell');
  assert.ok(pyramid instanceof Mesh&&Array.isArray(pyramid.material));
  assert.ok(pyramid.material.some(material=>material.color.equals(new Color(CUTTLE_INK.top))));
+ const blasterMaterial=(name:string)=>{
+  let color:Color|undefined;
+  rig.weaponPreview().traverse(part=>{
+   if(part instanceof Mesh&&part.material.name===name)color=part.material.color;
+  });
+  assert.ok(color,name);
+  return color;
+ };
+ const originalPaint=blasterMaterial('Sprayer rose reservoir').clone();
+ for(const orange of [true,false]){
+  rig.setCharacter(orange,'classic');
+  const expected=orange?FRIENDLY_INK:CUTTLE_INK;
+  assert.ok(mantle.material.color.equals(new Color(expected.top)));
+  assert.ok(fill instanceof Mesh&&fill.material.color.equals(new Color(expected.top)));
+  assert.ok(pyramid.material[1].color.equals(new Color(expected.top)));
+  const paint=blasterMaterial('Sprayer rose reservoir');
+  assert.ok(paint.equals(orange?new Color('#ff922e'):originalPaint));
+ }
  rig.show({row:'bomb',index:1},movement);
  assert.ok(heldBomb.visible);
  rig.show({row:'bomb',index:4},movement);

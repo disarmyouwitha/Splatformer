@@ -69,3 +69,21 @@ test('new movement and bomb defaults migrate previous unchanged settings without
  const custom=migratePhysicsDefaults({bombThrowSpeed:8,airAcceleration:13,swimMomentumLift:.1});
  assert.equal(custom.bombThrowSpeed,8);assert.equal(custom.airAcceleration,13);assert.equal(custom.swimMomentumLift,.1);
 });
+
+test('the raised ground-roll arc reaches a 1.2 m step and preserves custom height settings',()=>{
+ const oldHeight=6.8**2/(2*22);
+ assert.equal(migratePhysicsDefaults({rollJumpHeight:oldHeight}).rollJumpHeight,1.35);
+ assert.equal(migratePhysicsDefaults({rollJumpHeight:1.8}).rollJumpHeight,1.8);
+ const floor=block(-20,-2,40,2),ledge=block(-9,.4,4, .8);
+ floor.ink.top.fill(1);
+ const p=player(0,0);p.ground=floor;p.fluid=true;p.vx=13;
+ const roll={...neutral,move:-1,fluid:true};
+ step(p,{...roll,jump:true,jumpPressed:true},[floor,ledge],dt);
+ let peak=p.y;
+ for(let i=0;i<110&&!p.ground;i++){
+  step(p,roll,[floor,ledge],dt);
+  peak=Math.max(peak,p.y);
+ }
+ assert.ok(peak>1.30&&peak<1.36);
+ assert.equal(p.ground,ledge);
+});

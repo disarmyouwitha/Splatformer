@@ -1,7 +1,7 @@
 import {courses,type Course,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
-const coats=['friendly','hostile','wall'];
+const coats=['friendly','hostile','wall','sealed'];
 const kinds=['drone','rival','sentry','lobber','boss'];
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1000;
 const point=(value:unknown):value is {x:number;y:number}=>{

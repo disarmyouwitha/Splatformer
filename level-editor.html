@@ -12,6 +12,7 @@
  <section class="canvas-wrap"><canvas id="editor" aria-label="Level map editor"></canvas><div id="status" role="status">Select a platform to move or resize it.</div><div class="canvas-help">Drag platform · Drag edge / corners to resize · Space + drag to pan · Scroll to zoom</div></section>
  <aside class="inspector">
   <div class="section-head"><span>PLATFORMS</span><button id="add" title="Add platform">+ Add ledge</button></div>
+  <button id="add-wall">+ Add uninkable wall</button>
   <div class="empty" id="empty">Select a ledge or a map marker.</div>
   <div id="platform-properties" hidden>
    <h2 id="selected-title">Platform</h2>
@@ -19,14 +20,14 @@
    <label>Top height <input id="py" type="number" step=".2"></label>
    <label>Width <input id="pw" type="number" min=".8" max="150" step=".2"></label>
    <label>Thickness <input id="ph" type="number" min=".4" max="100" step=".2"></label>
-   <label>Surface <select id="coat"><option value="">Unpainted</option><option value="friendly">Friendly orange</option><option value="hostile">Enemy violet</option><option value="wall">Climbable wall</option></select></label>
+   <label>Surface <select id="coat"><option value="">Unpainted · accepts ink</option><option value="friendly">Friendly ink</option><option value="hostile">Enemy violet</option><option value="wall">Climbable wall</option><option value="sealed">Uninkable · sealed metal</option></select></label>
    <div class="row"><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div>
   </div>
   <div id="marker-properties" hidden><h2 id="marker-title">Marker</h2><p>Drag onto a platform to move this spawn, checkpoint, or enemy.</p><div class="readout" id="marker-position"></div></div>
   <div class="section-head lower"><span>LEVEL DATA</span></div>
   <div class="row"><button id="export">Export JSON</button><label class="import-button">Import JSON<input id="import" type="file" accept=".json,application/json" hidden></label></div>
   <button id="restore" class="danger restore">Restore original course</button>
-  <div class="legend"><span><b class="orange"></b>Friendly ink</span><span><b class="violet"></b>Hostile ink / enemy</span><span><b class="yellow"></b>Checkpoint</span><span><b class="teal"></b>Player spawn / selected</span></div>
+  <div class="legend"><span><b class="orange"></b>Friendly ink</span><span><b class="violet"></b>Hostile ink / enemy</span><span><b class="sealed"></b>Uninkable</span><span><b class="yellow"></b>Checkpoint</span><span><b class="teal"></b>Player spawn / selected</span></div>
   <p class="note">Saved maps are local to this browser. Playtest uses your saved layout; export JSON to keep or share it.</p>
  </aside>
 </main>

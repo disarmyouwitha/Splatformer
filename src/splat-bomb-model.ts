@@ -1,17 +1,11 @@
 import * as T from 'three';
-import {CUTTLE_INK} from './ink-palette.ts';
+import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
 
 import {BOMB_REST_HEIGHT,bombSupport,bombCorners as corners,bombRings as rings} from './bomb-shape.ts';
 const sides=corners.length;
 const footCenters=corners.map(angle=>new T.Vector3(Math.sin(angle)*.245,-.223,Math.cos(angle)*.245));
-const shellMaterials=[
- new T.MeshBasicMaterial({color:CUTTLE_INK.dark,toneMapped:false}),
- new T.MeshBasicMaterial({color:CUTTLE_INK.top,toneMapped:false}),
- new T.MeshBasicMaterial({color:CUTTLE_INK.body,toneMapped:false}),
- new T.MeshBasicMaterial({color:new T.Color(CUTTLE_INK.top).lerp(new T.Color(CUTTLE_INK.light),.42),toneMapped:false}),
- new T.MeshBasicMaterial({color:'#503144',toneMapped:false})
-];
-
+const rim=new T.MeshBasicMaterial({color:'#503144',toneMapped:false});
+const inkShell=(color:string)=>new T.MeshBasicMaterial({color,toneMapped:false});
 function pyramidShell(){
  const geometry=new T.BufferGeometry();
  const vertices=rings.flatMap(({radius,y})=>corners.map(angle=>[Math.sin(angle)*radius,y,Math.cos(angle)*radius]).flat());
@@ -51,39 +45,53 @@ function shellStripes(){
  return stripe;
 }
 const stripes=shellStripes();
-const stripeMaterial=new T.MeshBasicMaterial({color:CUTTLE_INK.light,toneMapped:false});
+
 const shell=pyramidShell();
 const foot=new T.CylinderGeometry(.049,.057,.048,6);
 const bulb=new T.SphereGeometry(.040,10,6);
 const chassis=new T.MeshBasicMaterial({color:'#35243b',toneMapped:false});
-const bright=new T.Color(CUTTLE_INK.light),dim=new T.Color(CUTTLE_INK.body);
+
 /** A three-sided ink canister with rubber feet and a visible fuse lamp. */
 export class SplatBombModel{
  readonly group=new T.Group();
- private readonly lamp=new T.MeshBasicMaterial({color:bright,toneMapped:false});
- constructor(){
-  this.group.name='Pink splat bomb';
-  const casing=new T.Mesh(shell,shellMaterials);
+ private readonly lamp=inkShell(CUTTLE_INK.light);
+ private readonly panels=[inkShell(CUTTLE_INK.dark),inkShell(CUTTLE_INK.top),inkShell(CUTTLE_INK.body),inkShell(CUTTLE_INK.light)];
+ private readonly stripe=inkShell(CUTTLE_INK.light);
+ constructor(palette:InkPalette=CUTTLE_INK){
+  this.setPalette(palette);
+  const casing=new T.Mesh(shell,[...this.panels,rim]);
   casing.name='Triangular pyramid shell';
   const indicator=new T.Mesh(bulb,this.lamp);
   indicator.name='Fuse lamp';
   indicator.position.y=.232;
-  this.group.add(casing,new T.Mesh(stripes,stripeMaterial),indicator);
+  this.group.add(casing,new T.Mesh(stripes,this.stripe),indicator);
   for(const center of footCenters){
    const pad=new T.Mesh(foot,chassis);
    pad.position.copy(center);
    this.group.add(pad);
   }
  }
+ setPalette(palette:InkPalette){
+  this.group.name=palette===CUTTLE_INK?'Pink splat bomb':'Orange splat bomb';
+  const [edge,top,body,glint]=this.panels;
+  edge.color.set(palette.dark);
+  top.color.set(palette.top);
+  body.color.set(palette.body);
+  this.stripe.color.set(palette.light);
+  glint.color.copy(top.color).lerp(this.stripe.color,.42);
+  this.lamp.color.copy(this.stripe.color);
+ }
  update(x:number,y:number,roll:number,landed:boolean,fuse:number,onSurface=landed){
   this.group.rotation.set(0,0,roll);
   const height=onSurface?bombSupport(roll).height:BOMB_REST_HEIGHT;
   this.group.position.set(x,y+height,2.3);
   const pulse=landed?.5+.5*Math.sin(Math.max(0,fuse)*(fuse<.35?50:21)):1;
-  this.lamp.color.copy(dim).lerp(bright,pulse);
+  this.lamp.color.copy(this.panels[2].color).lerp(this.stripe.color,pulse);
  }
  dispose(){
   this.group.removeFromParent();
   this.lamp.dispose();
+  this.stripe.dispose();
+  for(const material of this.panels)material.dispose();
  }
 }
