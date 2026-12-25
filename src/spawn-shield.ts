@@ -2,7 +2,6 @@ import * as T from 'three';
 
 const radiusX=1.42, radiusY=1.16;
 const color=0x8ff5ff;
-let shieldAudio:AudioContext|undefined;
 
 export class SpawnShield {
  readonly group=new T.Group();
@@ -12,7 +11,6 @@ export class SpawnShield {
  private readonly pulse=new T.Mesh(new T.RingGeometry(.79,1,32),this.pulseMaterial);
  private impact=0;
  private strength=0;
- private lastPing=-Infinity;
  readonly centerY:number;
  constructor(readonly x:number,readonly y:number){
   this.centerY=y+.56;
@@ -49,26 +47,9 @@ export class SpawnShield {
   if(c<0)normal.set(x-nx,y-ny).normalize();
   return {t,x:px,y:py,normal};
  }
- enableSound(){
-  if(typeof AudioContext==='undefined')return;
-  shieldAudio??=new AudioContext();
-  void shieldAudio.resume().catch(()=>{});
- }
- ping(x:number,y:number,sound=true){
+ flash(x:number,y:number){
   this.impact=1;
   this.pulse.position.set(x-this.x,y-this.centerY,.025);
-  const audio=shieldAudio;
-  if(!sound||!audio||audio.state!=='running'||audio.currentTime-this.lastPing<.095)return;
-  const time=this.lastPing=audio.currentTime;
-  const tone=audio.createOscillator(),volume=audio.createGain();
-  tone.type='sine';
-  tone.frequency.setValueAtTime(1160,time);
-  tone.frequency.exponentialRampToValueAtTime(620,time+.14);
-  volume.gain.setValueAtTime(.085,time);
-  volume.gain.exponentialRampToValueAtTime(.001,time+.16);
-  tone.connect(volume).connect(audio.destination);
-  tone.start(time);
-  tone.stop(time+.17);
  }
  update(dt:number,protectedNow:boolean){
   this.strength+=(Number(protectedNow)-this.strength)*(1-Math.exp(-dt*16));

@@ -34,6 +34,31 @@ export function salmonModel(kind:SalmonKind,height:number){
   if(kind==='smallfry')instance.getObjectByName('Enm_CoopWeaponS00__M_CoopWeaponS00')?.removeFromParent();
   // Refresh the skin bind transforms before measuring the cloned mesh.
   instance.updateMatrixWorld(true);
+  if(kind==='chum'){
+   const original=instance.getObjectByName('Enm_CoopWeapon01__M_CoopWeapon01');
+   if(original instanceof T.SkinnedMesh&&original.parent){
+    // Bake the pan at rest. Its separate skin otherwise cancels the movement
+    // inherited from the hand socket.
+    const geometry=original.geometry.clone();
+    const position=geometry.getAttribute('position');
+    const vertex=new T.Vector3();
+    for(let i=0;i<position.count;i++){
+     original.getVertexPosition(i,vertex);
+     position.setXYZ(i,vertex.x,vertex.y,vertex.z);
+    }
+    geometry.deleteAttribute('skinIndex');
+    geometry.deleteAttribute('skinWeight');
+    geometry.computeVertexNormals();
+    const pan=new T.Mesh(geometry,original.material);
+    pan.name=original.name;
+    pan.position.copy(original.position);
+    pan.quaternion.copy(original.quaternion);
+    pan.scale.copy(original.scale);
+    original.parent.add(pan);
+    original.removeFromParent();
+    instance.updateMatrixWorld(true);
+   }
+  }
   const bounds=new T.Box3().setFromObject(instance,true);
   const scale=height/(bounds.max.y-bounds.min.y);
   instance.scale.multiplyScalar(scale);
@@ -54,7 +79,13 @@ export function salmonModel(kind:SalmonKind,height:number){
    if(role==='tail')bone.rotateY(stride*.48);
    else if(role==='leg')bone.rotateX(stride*.32);
    else if(role==='left')bone.rotateX(-stride*.32);
-   else bone.rotateX(stride*.32+swing);
+   else{
+    bone.rotateX(stride*.32+swing);
+    if(kind==='chum'){
+     bone.rotateY(-swing*.68);
+     bone.rotateZ(swing*.30);
+    }
+   }
   }
  }};
 }

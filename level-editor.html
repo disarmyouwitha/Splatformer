@@ -37,7 +37,13 @@
    <label>Surface <select id="coat"><option value="">Unpainted · accepts ink</option><option value="friendly">Friendly ink</option><option value="hostile">Enemy violet</option><option value="wall">Climbable wall</option><option value="sealed">Uninkable · sealed metal</option></select></label>
    <div class="row"><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div>
   </div>
-  <div id="marker-properties" hidden><h2 id="marker-title">Marker</h2><p>Drag onto a platform to move this spawn, checkpoint, or enemy.</p><div class="readout" id="marker-position"></div></div>
+  <div id="marker-properties" hidden><h2 id="marker-title">Marker</h2><p>Drag onto a platform to move this spawn, checkpoint, or enemy.</p><div class="readout" id="marker-position"></div>
+   <div id="patrol-properties" hidden>
+    <label>Patrol left X <input id="patrol-left" type="number" step=".1"></label>
+    <label>Patrol right X <input id="patrol-right" type="number" step=".1"></label>
+    <p class="note">Drag either endpoint on the map to adjust the patrol.</p>
+   </div>
+  </div>
   <div class="section-head lower"><span>LEVEL DATA</span></div>
   <button id="browser-draft" hidden>Load old browser draft</button>
   <div class="row"><button id="export">Export JSON</button><label class="import-button">Import JSON<input id="import" type="file" accept=".json,application/json" hidden></label></div>

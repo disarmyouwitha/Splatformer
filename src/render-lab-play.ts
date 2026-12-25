@@ -1,13 +1,13 @@
 import {avatar} from './actors';
 import {EMPTY_PAD,PadTracker,preferredGamepad,padAimDirection,type PadInput} from './gamepad';
-import {JumpInput,MouseChord,combatPose,keyboardStick} from './input';
+import {JumpInput,MouseChord,combatPose,keyboardMovement} from './input';
 import {block,player,ROLL_DURATION,step} from './physics';
 
 const floor=block(-20,-2,40,2);
 floor.ink.top.fill(1);
 const stage=[floor];
 const jumpKeys=['Space'];
-const controls=new Set([...jumpKeys,'ShiftRight','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','Enter','NumpadEnter','KeyE','Quote']);
+const controls=new Set([...jumpKeys,'ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','Enter','NumpadEnter','KeyE','Quote']);
 
 export class RenderLabPlay {
  private readonly keys=new Set<string>();
@@ -39,7 +39,6 @@ export class RenderLabPlay {
    event.preventDefault();
    if(!this.active)this.toggle(true);
    this.usePad=false;
-   if(event.code.startsWith('Arrow'))this.aim=null;
    this.keys.add(event.code);
    if(jumpKeys.includes(event.code))this.jump.set(event.code,true);
    if(event.code==='ShiftRight'&&!event.repeat)this.shiftJumpPressed=true;
@@ -101,9 +100,8 @@ export class RenderLabPlay {
 
  animate(actor:ReturnType<typeof avatar>,dt:number,aimAngle:number,ink:number,fireInterval:number){
   const p=this.p;
-  const left=this.keys.has('KeyA');
-  const right=this.keys.has('KeyD');
-  const move=Number(right)-Number(left)||this.pad.move;
+  const keyboard=keyboardMovement(this.keys);
+  const move=keyboard.move||this.pad.move;
   const bombHeld=this.keys.has('KeyE')||this.keys.has('Quote')||this.pad.bomb;
   const bombThrown=!bombHeld&&this.bombHeld;
   this.bombHeld=bombHeld;
@@ -115,17 +113,16 @@ export class RenderLabPlay {
   let rollTravel=0;
   while(remaining>0){
    const delta=Math.min(remaining,1/120),x=p.x;
-   step(p,{move,up:false,down:false,fluid,jump:jumping.jump,jumpPressed:first&&(jumping.jumpPressed||this.shiftJumpPressed),jumpReleased:first&&jumping.jumpReleased,surgeHeld:jumping.jump,surgeReleased:first&&jumping.jumpReleased},stage,delta);
+   step(p,{move,up:keyboard.up||this.pad.up,down:keyboard.down||this.pad.down,fluid,jump:jumping.jump,jumpPressed:first&&(jumping.jumpPressed||this.shiftJumpPressed),jumpReleased:first&&jumping.jumpReleased,surgeHeld:jumping.jump,surgeReleased:first&&jumping.jumpReleased},stage,delta);
    if(p.rollTime>0)rollTravel+=p.x-x;
    if(Math.abs(p.x)>16)p.x=0;
    first=false;
    this.shiftJumpPressed=false;
    remaining-=delta;
   }
-  const arrows=keyboardStick(this.keys);
-  const [aimX,aimY]=arrows.aiming?[arrows.aimX,arrows.aimY]:this.usePad?padAimDirection(this.pad,p.facing):this.aim??[Math.cos(aimAngle)*p.facing,Math.sin(aimAngle)];
+  const [aimX,aimY]=this.usePad?padAimDirection(this.pad,p.facing):this.aim??[Math.cos(aimAngle)*p.facing,Math.sin(aimAngle)];
   const aimLength=Math.hypot(aimX,aimY)||1;
-  const aiming=arrows.aiming||(this.usePad?this.pad.aiming:this.aim!==null||aimAngle!==0);
+  const aiming=this.usePad?this.pad.aiming:this.aim!==null||aimAngle!==0;
   const facing=combatPose(p.facing,aimX/aimLength,aimY/aimLength,aiming||shooting||bombHeld).facing;
   const recoil=shooting?Math.max(0,1-this.recoil/.07):0;
   this.recoil=shooting?(this.recoil+dt)%fireInterval:0;

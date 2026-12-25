@@ -1,5 +1,7 @@
-import {courses,crateSize,gateWidth,type Course,type Platform} from './maps';
-import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,isProp,propBounds,type Marker,type Prop} from './level-data';
+import {courses,crateSize,gateWidth,type Course,type PatrolLimits,type Platform} from './maps';
+import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
+import {enemyStats} from './combat-art';
+import {isSalmon} from './salmon-enemy';
 import {fetchWorld,previewCourse,publishCourse} from './world';
 import './level-editor.css';
 
@@ -19,7 +21,7 @@ let grid=true,snap=true,scale=24,ox=40,oy=200,width=1,height=1,space=false;
 let undo:Course[]=[],redo:Course[]=[];
 const gridSize=.4,handles=['nw','n','ne','e','se','s','sw','w'] as const;
 type Handle=typeof handles[number];
-type Drag={pointer:number;type:'move'|'resize'|'marker'|'pan';before:Course;x:number;y:number;viewX:number;viewY:number;handle?:Handle;changed:boolean};
+type Drag={pointer:number;type:'move'|'resize'|'marker'|'pan'|'patrol';before:Course;x:number;y:number;viewX:number;viewY:number;handle?:Handle;side?:keyof PatrolLimits;changed:boolean};
 let drag:Drag|null=null;
 const screen=(x:number,y:number)=>({x:ox+x*scale,y:oy-y*scale});
 const world=(x:number,y:number)=>({x:(x-ox)/scale,y:(oy-y)/scale});
@@ -35,6 +37,18 @@ function markDraft(){
 for(const [i,c] of saved.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=c.name;selector.add(o);}
 const inputs=[$<HTMLInputElement>('px'),$<HTMLInputElement>('py'),$<HTMLInputElement>('pw'),$<HTMLInputElement>('ph')];
 const coat=$<HTMLSelectElement>('coat');
+const patrolSides=['left','right'] as const;
+const patrolInputs={left:$<HTMLInputElement>('patrol-left'),right:$<HTMLInputElement>('patrol-right')};
+const patrolMargin=(c:Course,i:number)=>isSalmon(c.enemies[i].kind)?enemyStats[c.enemies[i].kind].width*.38:0;
+function patrolHandles(c:Course,i:number){
+ const points=patrolEndpoints(c,i,patrolMargin(c,i));
+ const left=screen(points.left,c.enemies[i].y);
+ const right=screen(points.right,c.enemies[i].y);
+ const overlap=right.x-left.x<18;
+ left.y-=38+(overlap?7:0);
+ right.y-=38-(overlap?7:0);
+ return {left,right};
+}
 function sync(){
  const prop=marker&&isProp(marker)?marker:null;
  $('prop-properties').hidden=!prop;
@@ -45,6 +59,13 @@ function sync(){
  $('empty').hidden=selected!==null||marker!==null;
  $('platform-properties').hidden=selected===null;
  $('marker-properties').hidden=marker===null||!!prop;
+ $('patrol-properties').hidden=marker?.kind!=='enemy';
+ if(marker?.kind==='enemy'){
+  const limits=patrolEndpoints(course,marker.index,patrolMargin(course,marker.index));
+  for(const side of patrolSides){
+   if(document.activeElement!==patrolInputs[side])patrolInputs[side].value=String(round(limits[side]));
+  }
+ }
  if(selected!==null){
   const b=course.platforms[selected];
   $('selected-title').textContent='Ledge '+(selected+1);
@@ -168,6 +189,22 @@ function draw(){
   ctx.beginPath();ctx.arc(p.x,p.y-11,active?8:5,0,Math.PI*2);ctx.fill();if(active){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();}
   ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(entry.label,p.x,p.y-20);ctx.textAlign='start';
  }
+ if(marker?.kind==='enemy'){
+  const points=patrolHandles(course,marker.index);
+  const left=points.left,right=points.right,y=screen(0,course.enemies[marker.index].y).y-38;
+  ctx.save();
+  ctx.strokeStyle='#adf44e';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+  ctx.beginPath();ctx.moveTo(left.x,y);ctx.lineTo(right.x,y);ctx.stroke();
+  ctx.setLineDash([]);
+  for(const side of patrolSides){
+   const pt=points[side];
+   ctx.beginPath();ctx.moveTo(pt.x,y+7);ctx.lineTo(pt.x,y+15);ctx.stroke();
+   ctx.fillStyle='#adf44e';ctx.fillRect(pt.x-5,pt.y-5,10,10);
+   ctx.strokeStyle='#102631';ctx.strokeRect(pt.x-5,pt.y-5,10,10);
+   ctx.strokeStyle='#adf44e';
+  }
+  ctx.restore();
+ }
  if(selected!==null){
   ctx.fillStyle='#76f5d6';ctx.strokeStyle='#122b38';ctx.lineWidth=1;
   for(const [x,y] of Object.values(handlePoints(course.platforms[selected]))){ctx.fillRect(x-4,y-4,8,8);ctx.strokeRect(x-4,y-4,8,8);}
@@ -181,6 +218,15 @@ canvas.addEventListener('pointerdown',e=>{
  const before=cloneCourse(course);
  const start=(type:Drag['type'],handle?:Handle)=>{drag={pointer:e.pointerId,type,before,x:at.x,y:at.y,viewX:ox,viewY:oy,handle,changed:false};canvas.setPointerCapture(e.pointerId);};
  if(space||e.button===1){start('pan');return;}
+ if(marker?.kind==='enemy'){
+  const points=patrolHandles(course,marker.index);
+  const side=patrolSides.find(side=>Math.hypot(points[side].x-at.x,points[side].y-at.y)<7);
+  if(side){
+   start('patrol');
+   if(drag)drag.side=side;
+   return;
+  }
+ }
  if(selected!==null){const near=handles.find(h=>{const pt=handlePoints(course.platforms[selected!])[h];return Math.hypot(pt[0]-at.x,pt[1]-at.y)<10;});if(near){start('resize',near);return;}}
  const entries=courseMarkers(course);
  const m=entries.find(({marker})=>{
@@ -198,6 +244,12 @@ canvas.addEventListener('pointermove',e=>{
  if(drag.type==='pan'){ox=drag.viewX+at.x-drag.x;oy=drag.viewY+at.y-drag.y;draw();return;}
  if(Math.hypot(at.x-drag.x,at.y-drag.y)<3&&!drag.changed)return;
  drag.changed=true;
+ if(drag.type==='patrol'&&drag.side&&marker?.kind==='enemy'){
+  const margin=patrolMargin(drag.before,marker.index);
+  const from=patrolEndpoints(drag.before,marker.index,margin)[drag.side];
+  course=movePatrolEnd(drag.before,marker.index,drag.side,snapped(from+dx),margin);
+  sync();return;
+ }
  if(drag.type==='marker'&&marker){
   const from=courseMarkers(drag.before).find(entry=>entry.marker.kind===marker!.kind&&entry.marker.index===marker!.index)!;
   course=moveMarker(drag.before,marker,snapped(from.x+dx),from.y+dy);
@@ -285,6 +337,13 @@ for(const input of inputs)input.addEventListener('change',()=>{
  if(values.some(v=>!Number.isFinite(v))){sync();return;}
  const [x,y,w,h]=values,b=course.platforms[selected];mutate(changePlatform(course,selected,[round(x),round(y),clamp(w,.8,150),clamp(h,.4,100),b[4]]));
 });
+for(const side of patrolSides)patrolInputs[side].onchange=()=>{
+ if(marker?.kind!=='enemy')return;
+ const input=patrolInputs[side];
+ const margin=patrolMargin(course,marker.index);
+ if(Number.isFinite(input.valueAsNumber))mutate(movePatrolEnd(course,marker.index,side,round(input.valueAsNumber),margin));
+ input.value=String(round(patrolEndpoints(course,marker.index,margin)[side]));
+};
 coat.onchange=()=>{if(selected===null)return;const next=cloneCourse(course);if(coat.value)next.platforms[selected][4]=coat.value as Platform[4];else next.platforms[selected].length=4;mutate(next);};
 function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
  const at=world(width/2,height/2),next=cloneCourse(course);

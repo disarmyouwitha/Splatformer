@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {courses,courseBlocks} from '../src/maps.ts';
 import {hitBlock,paint} from '../src/physics.ts';
 import {paintBlast} from '../src/bomb.ts';
-import {cloneCourse,changePlatform,moveMarker,removePlatform,validCourse} from '../src/level-data.ts';
+import {cloneCourse,changePlatform,moveMarker,removePlatform,validCourse,movePatrolEnd,patrolEndpoints} from '../src/level-data.ts';
 
 test('all built-in courses can be opened and saved in the editor',()=>{
  for(const course of courses)assert.ok(validCourse(JSON.parse(JSON.stringify(cloneCourse(course)))));
@@ -25,7 +25,7 @@ test('unpainted ledges survive serialized round trips, and occupied ledges canno
  const moved=moveMarker(course,{kind:'start',index:0},25,0);
  assert.equal(moved.start.x,25);
  assert.equal(removePlatform(moved,0),null);
- const guard=moved.enemies.findIndex(e=>e.kind==='smallfry'&&e.x===11);
+ const guard=moved.enemies.findIndex(e=>e.kind==='smallfry');
  assert.ok(removePlatform(moveMarker(moved,{kind:'enemy',index:guard},26,0),0));
 });
 
@@ -83,4 +83,20 @@ test('the editor rejects obstructed props and multiple key crates',()=>{
  assert.match(courseProblem(c)!,/spawn/);
  c.gate.x=10;
  assert.equal(courseProblem(c),null);
+});
+
+
+test('patrol ends edit independently, survive JSON, and stay on the ledge after a resize',()=>{
+ const course=courses[0];
+ const index=course.enemies.findIndex(e=>e.kind==='chum');
+ const spawn=course.enemies[index].x;
+ const left=movePatrolEnd(course,index,'left',25);
+ const next=movePatrolEnd(left,index,'right',50);
+ assert.equal(next.enemies[index].x,spawn);
+ assert.deepEqual(patrolEndpoints(next,index),{left:25,right:33});
+ const serialized=JSON.parse(JSON.stringify(next));
+ assert.ok(validCourse(serialized));
+ const resized=changePlatform(serialized,1,[42,3,6,2,'friendly']);
+ assert.deepEqual(patrolEndpoints(resized,index),{left:44,right:48});
+ assert.deepEqual(patrolEndpoints(course,index),{left:24,right:30});
 });

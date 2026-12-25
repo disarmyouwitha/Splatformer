@@ -1,4 +1,4 @@
-import {courses,crateSize,gateWidth,type Course,type Platform} from './maps.ts';
+import {courses,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed'];
@@ -21,7 +21,9 @@ export function validCourse(value:unknown):value is Course{
  if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=5&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
- if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)&&(e.range===undefined||(finite(e.range)&&e.range>=0))))return false;
+ if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
+  &&(e.range===undefined||(finite(e.range)&&e.range>=0))
+  &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0))))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
   !c.crates.every(crate=>point(crate)&&onDeck(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
  if((c.crates??[]).filter(crate=>crate.key).length>1)return false;
@@ -105,6 +107,32 @@ function fitEnemy(c:Course,m:Marker,b:Platform){
  if(m.kind!=='enemy')return;
  const e=c.enemies[m.index];
  if(e.range!==undefined)e.range=Math.max(0,Math.min(e.range,e.x-b[0],b[0]+b[2]-e.x));
+ if(e.patrol){
+  e.patrol.left=Math.min(e.patrol.left,e.x-b[0]);
+  e.patrol.right=Math.min(e.patrol.right,b[0]+b[2]-e.x);
+ }
+}
+export function patrolEndpoints(course:Course,index:number,margin=0):PatrolLimits{
+ const enemy=course.enemies[index];
+ const deck=course.platforms.find(b=>markerOnPlatform(enemy,b));
+ if(!deck)return {left:enemy.x,right:enemy.x};
+ const limits=patrolLimits(enemy);
+ return {
+  left:Math.min(enemy.x,Math.max(deck[0]+margin,enemy.x-limits.left)),
+  right:Math.max(enemy.x,Math.min(deck[0]+deck[2]-margin,enemy.x+limits.right))
+ };
+}
+export function movePatrolEnd(course:Course,index:number,side:keyof PatrolLimits,x:number,margin=0){
+ const next=cloneCourse(course);
+ const enemy=next.enemies[index];
+ const endpoints=patrolEndpoints(next,index,margin);
+ const deck=next.platforms.find(b=>markerOnPlatform(enemy,b));
+ if(!deck)return next;
+ const limits={left:enemy.x-endpoints.left,right:endpoints.right-enemy.x};
+ limits[side]=side==='left'?enemy.x-clamp(x,Math.min(deck[0]+margin,enemy.x),enemy.x)
+  :clamp(x,enemy.x,Math.max(deck[0]+deck[2]-margin,enemy.x))-enemy.x;
+ enemy.patrol=limits;
+ return next;
 }
 /** Keep entities and targets attached to their platform throughout a move or resize. */
 export function changePlatform(course:Course,index:number,next:Platform){
@@ -115,6 +143,13 @@ export function changePlatform(course:Course,index:number,next:Platform){
   if(!markerOnPlatform(entry,old))continue;
   const point=markerData(c,entry.marker);
   point.x=mapX(entry.x,entry.marker);point.y=next[1];
+  if(entry.marker.kind==='enemy'){
+   const patrol=c.enemies[entry.marker.index].patrol;
+   if(patrol){
+    patrol.left*=next[2]/old[2];
+    patrol.right*=next[2]/old[2];
+   }
+  }
   fitEnemy(c,entry.marker,next);
  }
  for(const puzzle of c.puzzles)if(puzzle.ink?.block===index)puzzle.ink.at=mapX(old[0]+puzzle.ink.at)-next[0];
