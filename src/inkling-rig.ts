@@ -44,6 +44,7 @@ export class InklingRig{
  private readonly workshop:T.AnimationMixer;
  private activeClip?:T.AnimationClip;
  private runTime=0;
+ private inkStep=0;
  private supportPose?:{wrist:T.Quaternion;fingers:T.Quaternion[]};
  private captureSupport(){
   const {wrist,fingers}=this.arms[0];
@@ -57,7 +58,7 @@ export class InklingRig{
   this.supportPose=this.captureSupport();
   this.stopClip();
  }
- private readonly legs:{thigh:T.Bone;knee:T.Bone;ankle:T.Bone;side:number}[]=[];
+ private readonly legs:{thigh:T.Bone;knee:T.Bone;ankle:T.Bone;sole:T.Quaternion;side:number}[]=[];
  private readonly head:T.Bone;
  private readonly headPosition=new T.Vector3();
  private readonly headVelocity=new T.Vector3();
@@ -101,7 +102,7 @@ export class InklingRig{
    }
    this.arms.push({upper:joint(girl,'Arm_1_'+side),lower:joint(girl,'Arm_2_'+side),wrist:joint(girl,'Wrist_'+side),side:side==='L'?1:-1,fingers});
    this.legs.push({thigh:joint(girl,'Leg_1_'+side),knee:joint(girl,'Leg_2_'+side),
-    ankle:joint(girl,'Ankle_'+side),side:side==='L'?1:-1});
+    ankle:joint(girl,'Ankle_'+side),sole:joint(girl,'Ankle_'+side).getWorldQuaternion(new T.Quaternion()),side:side==='L'?1:-1});
    add('upper_leg'+side,'Leg_1_'+side);
    add('lower_leg'+side,'Leg_2_'+side);
    add('foot'+side,'Ankle_'+side);
@@ -140,9 +141,10 @@ export class InklingRig{
  }
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
-   if(this.activeClip!==run)this.runTime=0;
+   if(this.activeClip!==run)this.runTime=this.inkStep=0;
    this.runTime+=input.dt*(input.hostileFooting?1:Math.abs(input.vx)/3.7);
    this.previewClip(run,this.runTime);
+   if(input.hostileFooting)this.inkGait(input);
   }else{
    this.stopClip();
    this.driver.updateWorldMatrix(true,false);
@@ -245,6 +247,36 @@ export class InklingRig{
   }
   this.flow(input);
  }
+ // walkdamage has a long planted opening. Keep its upper body on the
+ // original clock and move the planted foot back at the actual ground speed.
+ private inkGait(input:RigMotionInput){
+  const speed=Math.abs(input.vx);
+  const moving=T.MathUtils.smoothstep(speed,.01,.65);
+  const forward=Math.sign(input.vx)*input.facing;
+  const stepLength=.62;
+  const scale=this.driver.scale.x*this.driver.parent!.scale.y;
+  this.inkStep=(this.inkStep+input.dt*T.MathUtils.lerp(.72,speed/(2*stepLength*scale),moving))%1;
+  for(const {thigh,knee,ankle,sole,side} of this.legs){
+   const phase=(this.inkStep+(side===1?0:.5))%1;
+   const swing=Math.max(0,(phase-.5)*2);
+   const reach=phase<.5?.5-2*phase:T.MathUtils.smootherstep(swing,0,1)-.5;
+   const lift=Math.sin(swing*Math.PI);
+   const target=new T.Vector3(side*.115,.136+lift*(.09+.1*moving),
+    reach*stepLength*T.MathUtils.lerp(.26,forward,moving));
+   const local=(node:T.Bone)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
+   const hip=local(thigh),shin=local(knee),foot=local(ankle);
+   const result=solveLimb(hip,target,hip.distanceTo(shin),shin.distanceTo(foot),new T.Vector3(side*.18,0,1));
+   const aim=(bone:T.Bone,child:T.Bone,to:T.Vector3)=>{
+    const dir=bone.parent!.worldToLocal(this.driver.localToWorld(to)).sub(bone.position).normalize();
+    const from=child.position.clone().applyQuaternion(bone.quaternion).normalize();
+    bone.quaternion.premultiply(rotation.setFromUnitVectors(from,dir));
+   };
+   aim(thigh,knee,result.knee);
+   aim(knee,ankle,result.ankle);
+   const basis=rigRotation(ankle.parent!,this.driver,this.basis).invert();
+   ankle.quaternion.copy(basis).multiply(rotation.setFromAxisAngle(right,lift*.32)).multiply(sole);
+  }
+ }
  private airPose(input:RigMotionInput){
   const {vx,vy,landingDistance}=input;
   const stride=input.stride?1:T.MathUtils.smoothstep(Math.abs(vx),.5,5.5);
@@ -256,10 +288,10 @@ export class InklingRig{
   const torso=joint(this.girl,'Spine_1');
   torso.quaternion.set(.5,.5,.5,.5).premultiply(rotation.setFromAxisAngle(right,.12*stride-.05*rise));
   this.head.quaternion.setFromAxisAngle(normal,-lean*.67+.1*rise-.08*fall);
-  for(const {thigh,knee,ankle,side} of this.legs){
+  for(const {thigh,knee,ankle,sole,side} of this.legs){
    const lead=side===1;
    const upright=lead?.17+.07*rise:.06+.06*fall;
-   const reach=lead?1.08+.13*rise-.24*fall:-.54-.13*rise+.22*fall;
+   const reach=lead?1.22+.13*rise-.24*fall:-.69-.13*rise+.22*fall;
    const hip=T.MathUtils.lerp(upright,reach,stride);
    const bend=T.MathUtils.lerp(lead?.69:.94,lead?.43:1.14,stride);
    const flex=T.MathUtils.lerp(hip,lead?.63:.29,brace);

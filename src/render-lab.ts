@@ -258,7 +258,7 @@ function frame(now:number){
  const weapon=cuttleWeapons[labWeapon.value as CuttleWeapon];
  const input={
   dt,recoil:motion.value==='shoot'?Math.max(0,1-(time%weapon.interval)/.077):0,
-  vx:run||movingJump?6.4:0,hostileFooting:motion.value==='damageWalk'||motion.value==='damageWalkOneHand',
+  vx:run||movingJump?6.4:motion.value.startsWith('damageWalk')?3.2:0,hostileFooting:motion.value==='damageWalk'||motion.value==='damageWalkOneHand',
   oneHanded:motion.value==='damageWalkOneHand',stride:movingJump,
   vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
   grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),

@@ -224,6 +224,16 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  }finally{globalThis.fetch=fetchAsset;}
  rig.setCharacter(true);
  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
+ // The first half-second of an ink crossing must include a full step.
+ const foot=(side:string)=>rig.model.worldToLocal(rig.group.getObjectByName('Ankle_'+side)!.getWorldPosition(new Vector3()));
+ let leftLift=0,rightLift=0;
+ for(let i=0;i<60;i++){
+  rig.show({row:'walk',index:0},{...input,hostileFooting:true,vx:3.2});
+  leftLift=Math.max(leftLift,foot('L').y);
+  rightLift=Math.max(rightLift,foot('R').y);
+  assert.ok(Math.min(foot('L').y,foot('R').y)<.16);
+ }
+ assert.ok(leftLift>.25&&rightLift>.25);
  const tip=rig.group.getObjectByName('Hair_4_L')!;
  const point=()=>tip.getWorldPosition(new Vector3());
  for(let i=0;i<50;i++)rig.show({row:'idle',index:0},input);
