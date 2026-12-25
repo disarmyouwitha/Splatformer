@@ -44,6 +44,19 @@ export class InklingRig{
  private readonly workshop:T.AnimationMixer;
  private activeClip?:T.AnimationClip;
  private runTime=0;
+ private supportPose?:{wrist:T.Quaternion;fingers:T.Quaternion[]};
+ private captureSupport(){
+  const {wrist,fingers}=this.arms[0];
+  const anchor=joint(this.girl,'Weapon_R');
+  const relative=rigRotation(anchor,this.driver,new T.Quaternion()).invert();
+  return {wrist:relative.multiply(rigRotation(wrist,this.driver,new T.Quaternion())),
+   fingers:fingers.map(finger=>finger.bone.quaternion.clone())};
+ }
+ bindHold(clip:T.AnimationClip){
+  this.previewClip(clip,0);
+  this.supportPose=this.captureSupport();
+  this.stopClip();
+ }
  private age=0;
  private speed=0;
  readonly girl:T.Group;
@@ -115,7 +128,7 @@ export class InklingRig{
   }
   this.workshop.setTime(time%clip.duration);
  }
- animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D){
+ animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
    if(this.activeClip!==run)this.runTime=0;
    this.runTime+=input.dt*Math.abs(input.vx)/3.7;
@@ -136,8 +149,9 @@ export class InklingRig{
     target.quaternion.copy(rotation).premultiply(this.basis);
    }
   }
+  const support=blaster&&this.supportPose?(run?this.captureSupport():this.supportPose):undefined;
   if(grips&&weapon){
-   // Follow the animated shoulder line, including the forward lean in run.dmx.
+   // Follow the animated shoulder line, including the forward lean in runhold_shtr.dmx.
    const local=(node:T.Object3D)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
    const center=local(this.arms[0].upper).lerp(local(this.arms[1].upper),.5);
    const anchor=local(weapon);
@@ -180,6 +194,14 @@ export class InklingRig{
     };
     aim(upper,lower,result.knee);
     aim(lower,wrist,result.ankle);
+    if(i===0&&support&&weapon){
+     // The DMX weapon joint follows the trigger hand. Preserve the other
+     // hand's rotation relative to that joint, including its palm-up roll.
+     const basis=rigRotation(wrist.parent!,this.driver,this.basis).invert();
+     wrist.quaternion.copy(basis).multiply(weapon.quaternion).multiply(support.wrist);
+     fingers.forEach((finger,index)=>finger.bone.quaternion.copy(support.fingers[index]));
+     continue;
+    }
     // Match the knuckles to the grip and turn the fingers toward the handle.
     wrist.parent!.updateWorldMatrix(true,false);
     const inverse=wrist.parent!.matrixWorld.clone().invert();

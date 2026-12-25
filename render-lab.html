@@ -9,12 +9,11 @@
 <main class="lab">
 <header><a href="/" class="return">‹ Movement lab</a><div class="mark">SPLAT<span>FORMER</span></div><div class="tag">CHARACTER RENDER LAB</div></header>
 <section class="workbench">
- <div class="viewport"><canvas id="preview" tabindex="0" aria-label="Character animation preview" aria-describedby="playHelp"></canvas><div class="viewportLabel"><b id="styleTitle">FRIENDALIAS / ORIGINAL PIXEL ART</b><span id="sourceLabel">ART BY FRIENDALIAS</span></div><div class="hint" id="modeHint">Original source frames · fixed side view.</div></div>
+ <div class="viewport"><canvas id="preview" tabindex="0" aria-label="Character animation preview" aria-describedby="playHelp"></canvas><div class="viewportLabel"><b id="styleTitle">Inkling Girl</b><span id="sourceLabel">INKLING GIRL</span></div><div class="hint" id="modeHint">Loading the live rig…</div></div>
  <aside>
-  <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Compare sprite animations with the live 3D rig.</p></div>
+  <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Preview Inkling Girl’s animations and tune her lighting.</p></div>
   <div class="controls">
-   <label>Character style <select id="style"><option value="mtoon3d" selected>Cuttle MToon 3D</option><option value="inkling">Inkling Girl</option><option value="friendalias">FriendAlias 2D</option></select></label>
-   <label>Animation <select id="motion"><option value="idle">Idle</option><option value="walk">Walk cycle</option><option value="run">Run cycle</option><option value="jump">Jump loop</option><option value="fall">Fall</option><option value="drop">Drop and land</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place</option><option value="runshoot">Run and fire</option><option value="squid">Squid transformation</option><option value="swimjump">Squid jump</option><option value="roll">Squid roll</option><option value="bomb" hidden disabled>Bomb throw</option></select></label>
+   <label>Animation <select id="motion"><option value="idle">Idle</option><option value="run">Run · runhold_shtr.dmx</option><option value="jump">Jump loop</option><option value="fall">Fall</option><option value="drop">Drop and land</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place</option><option value="squid">Squid transformation</option><option value="swimjump">Squid jump</option><option value="roll">Squid roll</option><option value="bomb" hidden disabled>Bomb throw</option></select></label>
    <div id="workshop" hidden>
     <label>Workshop clips <select id="clip"><option value="">Game animation</option></select></label>
     <label>Timeline <output id="clipTime"></output><input type="range" id="scrub" min="0" step=".001" value="0" disabled></label>

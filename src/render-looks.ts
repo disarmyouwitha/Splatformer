@@ -10,7 +10,8 @@ export const renderLooks=[
  {name:'Pixel Art (Baked)',pixels:56,note:'A live preview of the baked-sprite look.'},
  {name:'Dithered / Retro',pixels:103,dither:.9},
  {name:'Hybrid 2.5D',pixels:155,rim:.18,gloss:.35},
- {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85}
+ {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85},
+ {name:'MToon · Inkling Girl',keyAngle:-18,shade:.85,outline:.006,rim:.28,gloss:.18,bounce:.12}
 ] as const;
 
 export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,pixels:0,dither:0};

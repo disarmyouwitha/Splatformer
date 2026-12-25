@@ -1,16 +1,12 @@
 import {loadWorkshopClip,workshopNames} from './inkling-workshop';
-import {squidJumpPose} from './squid-jump';
 import {RaivoSpawn} from './raivo-spawn';
-import {InklingAtlas} from './inkling-atlas';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
-import {cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {InkTank} from './ink-tank';
 import {characterInk} from './ink-palette';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
-import {FriendAliasRoll} from './friendalias-roll';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
 import {defaultCuttleLook,defaultPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
@@ -25,7 +21,6 @@ const lookPass=new RenderLookPass();
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
-const guest=new InklingAtlas(),rollArt=new FriendAliasRoll();
 const bombDisplay=new SplatBombModel();
 bombDisplay.group.position.set(0,.76,1.62);
 bombDisplay.group.scale.setScalar(1.45);
@@ -34,13 +29,11 @@ const tankDisplay=new InkTank();
 tankDisplay.group.position.set(0,.76,1.62);
 tankDisplay.group.scale.setScalar(2.2);
 tankDisplay.group.visible=false;
-scene.add(guest.mesh,rollArt.mesh,bombDisplay.group,tankDisplay.group);
+scene.add(bombDisplay.group,tankDisplay.group);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
-const style=$<HTMLSelectElement>('style');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
-const isLiveStyle=()=>style.value!=='friendalias';
 let time=0,last=performance.now();
-let live:LiveCuttle|undefined,liveLoad:Promise<void>|undefined,blaster:T.Object3D|undefined;
+let live:LiveCuttle|undefined,blaster:T.Object3D|undefined;
 const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectElement>('modelView');
 const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
 const checked=(id:string)=>$<HTMLInputElement>(id).checked;
@@ -64,7 +57,7 @@ const clipSelect=$<HTMLSelectElement>('clip');
 const scrub=$<HTMLInputElement>('scrub');
 let clip:T.AnimationClip|undefined;
 const workshop=$('workshop');
-const workshopEnabled=()=>style.value==='inkling'&&modelView.value==='character'&&!play.active;
+const workshopEnabled=()=>modelView.value==='character'&&!play.active;
 function refreshWorkshop(){
  workshop.hidden=!workshopEnabled();
  if(workshop.hidden)clearWorkshop();
@@ -102,7 +95,7 @@ scrub.oninput=()=>{
  time=scrub.valueAsNumber;
 };
 const playButton=$<HTMLButtonElement>('playPreview');
-const playAvailable=()=>!!live&&isLiveStyle()&&modelView.value==='character';
+const playAvailable=()=>!!live&&modelView.value==='character';
 const play=new RenderLabPlay(canvas,playAvailable,active=>{
  refreshWorkshop();
  playButton.setAttribute('aria-pressed',String(active));
@@ -171,7 +164,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  const preset=renderLooks[Number(lookSelect.value)];
- if(live&&isLiveStyle())$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while the character moves.';
+ if(live)$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while the character moves.';
 }
 const applyStatus=$('applyLookStatus');
 lookSelect.onchange=()=>{
@@ -195,64 +188,31 @@ $<HTMLButtonElement>('applyLook').onclick=()=>{
 };
 modelView.onchange=()=>{refreshPlay();refreshWorkshop();};
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
-function updateCharacter(){
- const isInkling=style.value==='inkling';
- if(isInkling&&live)live.loadInkling().then(()=>{
-  if(style.value!=='inkling')return;
-  live?.setCharacter(true);
-  updateLook();
- }).catch(error=>{
-  console.warn(error);
-  if(style.value==='inkling'){style.value='mtoon3d';applyStyle();$('modeHint').textContent='Inkling Girl unavailable.';}
- });
- else live?.setCharacter(false);
- bombDisplay.setPalette(characterInk(isInkling));
- tankDisplay.setPalette(characterInk(isInkling));
-}
-function applyStyle(){
- refreshWorkshop();
- const model3d=isLiveStyle();
- time=0;
- modelControls.hidden=!model3d;
+modelControls.hidden=false;
+refreshWorkshop();
+refreshPlay();
+bombDisplay.setPalette(characterInk(true));
+tankDisplay.setPalette(characterInk(true));
+$('guestCredit').textContent='Inkling Girl and squid from supplied assets.';
+import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(async model=>{
+ await model.loadInkling();
+ model.setCharacter(true);
+ live=model;
+ blaster=model.weaponPreview();
+ previewActor.attachLive(model);
+ previewActor.setLiveStyle(true);
+ scene.add(blaster);
+ updateLook();
+ setLookHint();
  refreshPlay();
- const guest=!model3d;
- const isInkling=style.value==='inkling';
- updateCharacter();
- $('styleTitle').textContent=cuttleStyleNames[style.value as CuttleStyle];
- $('sourceLabel').textContent=isInkling?'INKLING GIRL':guest?'ART BY FRIENDALIAS':'CUTTLE BY BUNNYBUNNYBAR / SHIKI';
- $('modeHint').textContent=isInkling?'Live hair and squid tentacles.':guest?'Original source frames · fixed side view.':live?'Live leg, hair, skirt, bow, and squid rig.':'Loading the live rig…';
- $('guestCredit').textContent=isInkling?'Inkling Girl and squid from supplied assets.':guest?'Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.':'Cuttle by BunnyBunnyBar / Shiki. Roll squid and ink blaster made for Splat-Former.';
- const bomb=motion.querySelector<HTMLOptionElement>('option[value=bomb]')!;
- bomb.disabled=bomb.hidden=guest;
- if(guest&&motion.value==='bomb')motion.value='idle';
- if(model3d&&!liveLoad){
-  liveLoad=import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(model=>{
-   live=model;
-   blaster=model.weaponPreview();
-   previewActor.attachLive(model);
-   previewActor.setLiveStyle(true);
-   scene.add(blaster);
-   updateCharacter();
-   updateLook();
-   setLookHint();
-   refreshPlay();
-  }).catch(error=>{
-   liveLoad=undefined;
-   console.warn(error);
-   if(isLiveStyle()){
-    style.value='friendalias';
-    applyStyle();
-    $('modeHint').textContent='Live rig unavailable. Showing FriendAlias 2D.';
-   }
-  });
- }
-}
-style.onchange=applyStyle;
-applyStyle();
+}).catch(error=>{
+ console.warn(error);
+ $('modeHint').textContent='Inkling Girl unavailable. Reload to retry.';
+});
 showLook(currentLook);
 motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
- const isLive=isLiveStyle()&&!!live;
+ const isLive=!!live;
  const dt=isLive&&checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
  last=now;time+=dt;
  play.poll();
@@ -271,7 +231,6 @@ function frame(now:number){
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
  const hh=workshopEnabled()&&clip?1.4:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
- guest.mesh.visible=false;guest.mesh.rotation.z=0;rollArt.mesh.visible=false;
  previewActor.group.visible=isLive;
  if(live&&!playing){
   live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;
@@ -285,8 +244,8 @@ function frame(now:number){
  if(blaster)blaster.visible=false;
  bombDisplay.group.visible=false;tankDisplay.group.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
- const realtime=isLive?live:undefined;
- const run=motion.value==='run'||motion.value==='runshoot';
+ const realtime=live;
+ const run=motion.value==='run';
  const jump=motion.value==='jump',fall=motion.value==='fall',drop=motion.value==='drop';
  const jumpTime=time%1.28,jumpDuration=.91;
  const jumpPhase=Math.min(1,jumpTime/jumpDuration);
@@ -296,8 +255,8 @@ function frame(now:number){
  const lift=drop?dropHeight:jump?4*.92*jumpPhase*(1-jumpPhase):0;
  const weapon=cuttleWeapons[labWeapon.value as CuttleWeapon];
  const input={
-  dt,recoil:motion.value==='shoot'||motion.value==='runshoot'?Math.max(0,1-(time%weapon.interval)/.077):0,
-  vx:run?7.4:motion.value==='walk'?2.5:0,
+  dt,recoil:motion.value==='shoot'?Math.max(0,1-(time%weapon.interval)/.077):0,
+  vx:run?6.4:0,
   vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
   grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
   landingDistance:drop?dropHeight:jump?lift:undefined,
@@ -322,14 +281,8 @@ function frame(now:number){
   const phase=Math.min(1,(time%1.28)/.91);
   const height=4*.92*phase*(1-phase);
   const swim={...input,vy:10*(1-2*phase),grounded:phase===1,landingDistance:height};
-  if(realtime){
-   realtime.showSquid(swim,null,0);
-   realtime.fluidGroup.position.set(0,height,1.62);
-  }else{
-   guest.show(atlasFrame('squid',4+Math.floor(time*10)%4));
-   guest.mesh.rotation.z=squidJumpPose(swim).pitch;
-   guest.mesh.position.y+=height+Math.abs(guest.mesh.rotation.z)*.46;
-  }
+  realtime?.showSquid(swim,null,0);
+  if(realtime)realtime.fluidGroup.position.set(0,height,1.62);
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);
@@ -348,13 +301,9 @@ function frame(now:number){
   const progress=Math.min(1,phase*1.7);
   if(realtime?.showSquid(input,progress,heading)){
    realtime.fluidGroup.position.set(-.95+phase*1.9,Math.sin(phase*Math.PI)*.85,1.62);
-  }else if(!isLiveStyle()){
-   rollArt.show(progress,0,heading);
-   rollArt.mesh.position.set(-.95+phase*1.9,.31+Math.sin(phase*Math.PI)*.85,0);
-
   }
  }else{
-  let source=inklingLabFrame(motion.value==='walk'?'run':motion.value,t,0);
+  let source=inklingLabFrame(motion.value,t,0);
   if(drop||jump){
    const landed=drop?hasLanded:jumpPhase>=1;
    const sinceContact=drop?dropTime-contactTime:jumpTime-jumpDuration;
@@ -370,14 +319,11 @@ function frame(now:number){
   if(realtime?.show(frame,input)){
    realtime.group.position.y=lift;
    if(input.aimX<0)realtime.group.scale.x*=-1;
-  }else if(!isLiveStyle()){
-   guest.show(source,undefined,0);
-   guest.mesh.position.y+=lift;
   }
  }
  if(isLive)lookPass.render(renderer,scene,camera,currentLook);
  else renderer.render(scene,camera);
- replay.disabled=model!=='character'||(isLiveStyle()&&!live);
+ replay.disabled=model!=='character'||(!live);
  for(const effect of Object.values(effects))effect.update(dt,0,0,hh*2);
  requestAnimationFrame(frame);
 }

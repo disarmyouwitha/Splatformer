@@ -9,7 +9,7 @@ import {avatar,mesh,cube} from './actors';
 import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_DURATION,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
-import {characterInk,CUTTLE_INK,FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
@@ -25,10 +25,9 @@ import {courseBlocks,type EnemyKind} from './maps';
 import {playableCourses} from './world';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
-import {bombMaterial,enemyMaterial,enemyStats} from './combat-art';
+import {enemyMaterial,enemyStats} from './combat-art';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
-import {cuttleStyles,cuttleStyleNames,type CuttleStyle} from './cuttle-character';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 const courses=await playableCourses();
@@ -48,7 +47,7 @@ function batch(g:T.Group){
  for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
 }
 const teal=basic(0x17d8b9),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
-let friendlyPalette:InkPalette=FRIENDLY_INK;
+const friendlyPalette:InkPalette=FRIENDLY_INK;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const inkMats=[null,friendlyInkMat,hostileInkMat];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
@@ -63,7 +62,6 @@ type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gra
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();scene.add(bombPreview.group);
-let bombMat:T.MeshBasicMaterial|undefined;const bombGeometry=new T.PlaneGeometry(.69,.63);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
 let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
 const bombObjectives=new Set<number>();
@@ -177,9 +175,8 @@ function rebuild(){
 }
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
-const styleSelect=el('gameStyle') as HTMLSelectElement;
 const startButton=el('start') as HTMLButtonElement;
-let gameStyle:CuttleStyle='inkling',liveLoad:Promise<void>|undefined;
+let liveLoad:Promise<void>|undefined;
 let characterReady=false;
 function readyToPlay(){
  if(characterReady)return;
@@ -190,9 +187,7 @@ function readyToPlay(){
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
-// Start each session with the default look. Keep the saved adjustments
-// available when their preset is selected or applied from Render Lab.
-let gameLook=presetLook();
+let gameLook=appliedGameLook;
 const lookSelect=el('gameLook') as HTMLSelectElement;
 for(const [index,look] of renderLooks.entries())lookSelect.add(new Option(look.name,String(index)));
 lookSelect.value=String(gameLook.preset);
@@ -206,7 +201,7 @@ lookSelect.onchange=()=>{
  lookSelect.blur();
 };
 function cycleRenderLook(){
- if(!liveStyle){toast('Select Cuttle MToon 3D to cycle render looks.');return;}
+ if(!liveStyle){toast('Inkling Girl is loading.');return;}
  selectRenderLook(nextRenderPreset(gameLook.preset));
 }
 function selectRenderLook(preset:number){
@@ -226,68 +221,37 @@ weaponSelect.onchange=()=>{
  weaponSelect.blur();
 };
 function cycleWeapon(){
- if(!liveStyle){toast('Weapon swapping is available in the 3D styles.');return;}
+ if(!liveStyle)return;
  const weapon=gameWeapon==='blaster'?'rifle':'blaster';
  setWeapon(weapon);
  toast(cuttleWeapons[weapon].name);
 }
 let bombThrown=false;
-function setStyle(style:CuttleStyle,notice=true){
- gameStyle=style;styleSelect.value=style;
- if(style!=='friendalias'){
-  const title=cuttleStyleNames[style];
-  if(notice&&!liveStyle)toast('Loading '+title+'…');
-  liveLoad??=actors.loadLive().catch(error=>{liveLoad=undefined;throw error;});
-  liveLoad.then(async()=>{
-   if(style==='inkling')await actors.loadInkling();
-   if(gameStyle!==style)return;
-   liveStyle=true;
-   actors.setLiveStyle(true);
-   actors.setCharacter(style==='inkling');
-   readyToPlay();
-   actors.setLook(gameLook);
-   actors.setWeapon(gameWeapon);
-   setInkPalette(characterInk(style==='inkling'));
-   el('lookControl').hidden=false;
-   el('weaponControl').hidden=false;
-   el('weaponPadHint').hidden=false;
-   el('lookPadHint').hidden=false;
-   if(closeView)resize();
-   el('sprite-credit').hidden=false;
-   el('sprite-credit').textContent=style==='inkling'?'Inkling Girl · supplied rig':'Cuttle by BunnyBunnyBar / Shiki';
-   toast(title);
-  }).catch(error=>{
-   console.warn(error);
-   if(gameStyle!==style)return;
-   if(!characterReady){
-    startButton.textContent='Retry loading '+title;
-    startButton.disabled=false;
-    toast('Could not load '+title+'. Try again or choose another style.');
-   }else{
-    setStyle('friendalias',false);
-    toast('Live rig unavailable. Using FriendAlias 2D.');
-   }
-  });
-  return;
- }
- liveStyle=false;
- el('lookControl').hidden=true;
- el('weaponControl').hidden=true;
- el('weaponPadHint').hidden=true;
- el('lookPadHint').hidden=true;
- setInkPalette(FRIENDLY_INK);
- actors.setLiveStyle(false);
- bombMat??=bombMaterial();
- readyToPlay();
- if(closeView)resize();
- el('sprite-credit').hidden=false;
- el('sprite-credit').textContent='Inkling sprite sheet by FriendAlias · used with artist permission';
- if(notice)toast('FriendAlias 2D');
+function loadCharacter(){
+ liveLoad??=actors.loadLive().then(()=>actors.loadInkling()).catch(error=>{
+  liveLoad=undefined;
+  throw error;
+ });
+ liveLoad.then(()=>{
+  liveStyle=true;
+  actors.setLiveStyle(true);
+  actors.setCharacter(true);
+  actors.setLook(gameLook);
+  actors.setWeapon(gameWeapon);
+  readyToPlay();
+  el('lookControl').hidden=false;
+  el('weaponControl').hidden=false;
+  el('weaponPadHint').hidden=false;
+  el('lookPadHint').hidden=false;
+  el('sprite-credit').hidden=false;
+  el('sprite-credit').textContent='Inkling Girl · supplied rig';
+ }).catch(error=>{
+  console.warn(error);
+  startButton.textContent='Retry loading Inkling Girl';
+  startButton.disabled=false;
+  toast('Could not load Inkling Girl. Try again.');
+ });
 }
-styleSelect.addEventListener('change',()=>{
- setStyle(styleSelect.value as CuttleStyle);
- styleSelect.blur();
-});
 
 function exitReady(){
  const goal=exitGoal();
@@ -388,7 +352,7 @@ function respawn(atSpawner=false){
 function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){if(courseIndex<courses.length-1)courseIndex++;else courseIndex=0;reset();}
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(gameStyle==='friendalias'?7.6:8.8):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(8.8):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();rebuild();respawn();
 function updateAim(){
  const directional=directionalInput();
@@ -510,11 +474,9 @@ function throwBomb(){
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
- const model=liveStyle?new SplatBombModel(friendlyPalette):undefined;
- const mesh=model?.group??new T.Mesh(bombGeometry,bombMat??=bombMaterial());
- if(model){
-  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
- }else mesh.position.set(b.x,b.y+.23,2.3);
+ const model=new SplatBombModel(friendlyPalette);
+ const mesh=model.group;
+ model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
  scene.add(mesh);
  bombs.push({...b,mesh,model});
 }
@@ -626,7 +588,7 @@ function sim(dt:number){
  if(!hadSurgeArmor&&p.surgeArmor>0){burst(p.x,p.y+.35);toast('SURGE ARMOR!');}
  if(input.jumpReleased&&previousCharge>0&&p.vy>9){burst(p.x,p.y+.3);surgeFlash=1;toast('SQUID SURGE!');}
  updateAim();
- const weapon=cuttleWeapons[liveStyle?gameWeapon:'blaster'];
+ const weapon=cuttleWeapons[gameWeapon];
  if(firing()&&!bomb.jumpReleased&&!p.fluid&&cooldown<=0&&p.ink>=weapon.inkCost){
   p.ink-=weapon.inkCost;cooldown=weapon.interval;muzzleFlash=.07;firePlayer(weapon);
  }
@@ -772,12 +734,12 @@ function toggle(){if(launch||!characterReady)return;if(complete){nextCourse();re
 startButton.addEventListener('click',()=>{
  if(!characterReady){
   startButton.disabled=true;
-  startButton.textContent='Loading '+cuttleStyleNames[gameStyle]+'…';
-  setStyle(gameStyle);
+  startButton.textContent='Loading Inkling Girl…';
+  loadCharacter();
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(cuttleStyles[(cuttleStyles.indexOf(gameStyle)+1)%cuttleStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(arrowAim&&keyboardStick(keys).aiming)return;
@@ -820,27 +782,6 @@ const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.
 const surgeRing=new T.Mesh(new T.RingGeometry(.32,.40,32),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));scene.add(surgeRing);
 const rollShield=new T.Mesh(new T.RingGeometry(.44,.49,40),new T.MeshBasicMaterial({color:0xffe4a3,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
 scene.add(rollShield);
-function setInkPalette(palette:InkPalette){
- if(friendlyPalette===palette)return;
- friendlyPalette=palette;
- for(const bomb of bombs)bomb.model?.setPalette(palette);
- el('ink').style.backgroundColor=palette.top;
- friendlyInkMat.color.set(palette.top);
- inkStream.setPalette(palette);
- retMat.color.set(palette.light);
- wakeMats[0].color.set(palette.dark);
- wakeMats[1].color.set(palette.light);
- surgeRing.material.color.set(palette.light);
- const streakMap=inkEffectMap(palette,'speed');
- for(const streak of streaks)(streak.material as T.MeshBasicMaterial).map=streakMap;
- for(const [block,group] of paintGroups){
-  if(!Object.values(block.ink).some(face=>face.includes(1)))continue;
-  const front=group.children.find(child=>child.userData.inkFront) as T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;
-  front.material.map?.dispose();
-  front.material.dispose();
-  front.material=paintedFace(block,CELL,palette);
- }
-}
 function kineticFX(dt:number,now:number){
  const velocity=Math.hypot(p.vx,p.vy);surgeFlash=Math.max(0,surgeFlash-dt*2.5);
  speedFX.visible=active&&(velocity>7||p.charge>.15||surgeFlash>0);
@@ -866,7 +807,7 @@ function kineticFX(dt:number,now:number){
  rollShield.visible=!p.dead&&(p.rollArmor>0||p.surgeArmor>0);
  rollShield.position.set(p.x,p.y+.34,2.4);
  const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
- (rollShield.material as T.MeshBasicMaterial).color.set(p.surgeArmor>0||friendlyPalette===CUTTLE_INK?friendlyPalette.light:0xffe4a3);
+ (rollShield.material as T.MeshBasicMaterial).color.set(p.surgeArmor>0?friendlyPalette.light:0xffe4a3);
  rollShield.scale.setScalar(1+(1-protection)*.35);
  (rollShield.material as T.MeshBasicMaterial).opacity=.25+.7*protection;
 }
@@ -922,5 +863,5 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  requestAnimationFrame(frame);
 }
-setStyle('inkling',false);
+loadCharacter();
 requestAnimationFrame(frame);

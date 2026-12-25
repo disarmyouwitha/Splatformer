@@ -278,7 +278,7 @@ export class LiveCuttle{
   }
 
  loadInkling(){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),loadWorkshopClip('run').catch(error=>{
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
   })]).then(([girl,squid,run])=>{
@@ -292,6 +292,7 @@ export class LiveCuttle{
    }
    this.model.add(rig.girl);
    this.fluidGroup.add(rig.squid);
+   if(run)rig.bindHold(run);
    this.inkling=rig;
   }).catch(error=>{this.inklingLoad=undefined;throw error;});
   return this.inklingLoad;
@@ -395,7 +396,7 @@ export class LiveCuttle{
   this.fluidGroup.visible=amount>.37;
   if(amount<.31){
    this.gun.visible=true;
-   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun);
+   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,this.weapon==='blaster');
    else this.rig.grip(this.gun,this.weapons[this.weapon].grips,true);
   }
   this.morph.show(amount,toSquid?amount:1-amount,input.facing);
@@ -445,8 +446,8 @@ export class LiveCuttle{
    if(!this.inkling?.girl.visible)this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
   if(this.inkling?.girl.visible){
-   const run=row==='walk'&&running&&Math.abs(motion.vx)>3?this.inklingRun:undefined;
-   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun);
+   const run=stride&&running?this.inklingRun:undefined;
+   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
