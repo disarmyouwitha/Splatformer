@@ -12,14 +12,14 @@ export class InklingTransform{
  private readonly dropShape=new T.SphereGeometry(1,8,6);
  private readonly dropInk=new T.MeshStandardMaterial({color:'#ff7224',roughness:.26});
  private readonly drops=Array.from({length:9},()=>new T.Mesh(this.dropShape,this.dropInk));
- get formVisible(){return !!this.blob?.visible||this.hybrid.visible;}
- private readonly blob:T.Group|undefined;
+ get formVisible(){return this.blob.visible||this.hybrid.visible;}
+ private readonly blob:T.Group;
  private readonly hybrid:T.Group;
- constructor(blob:T.Group|undefined,hybrid:T.Group){
+ constructor(blob:T.Group,hybrid:T.Group){
   this.blob=blob;
   this.hybrid=hybrid;
   this.group.add(hybrid);
-  if(blob)this.group.add(blob);
+  this.group.add(blob);
   this.group.position.z=1.62;
   this.group.visible=false;
   this.group.traverse(part=>{
@@ -31,7 +31,6 @@ export class InklingTransform{
   this.group.add(...this.drops);
  }
  show(progress:number,entering:boolean,facing:number,angle:number,scale:number,withBlob:boolean){
-  withBlob=withBlob&&!!this.blob;
   const hybridEnd=withBlob?.42:.32;
   const blobEnd=withBlob?.72:hybridEnd;
   const hybridStart=withBlob?.19:0;
@@ -39,7 +38,7 @@ export class InklingTransform{
   const forming=progress<(entering?blobEnd:hybridEnd);
   this.group.visible=true;
   this.group.scale.set(facing*scale,scale,scale);
-  if(this.blob)this.blob.visible=forming&&blob;
+  this.blob.visible=forming&&blob;
   this.hybrid.visible=forming&&!blob;
   const splash=entering?progress:Math.max(0,(progress-hybridEnd)/(1-hybridEnd));
   for(const [i,drop] of this.drops.entries()){
@@ -50,7 +49,7 @@ export class InklingTransform{
    drop.scale.set(size,size*1.6,size);
    drop.rotation.z=-side*.6;
   }
-  if(blob&&this.blob){
+  if(blob){
    const lift=entering?1-smoothstep(progress,hybridEnd,blobEnd):smoothstep(progress,0,hybridStart);
    this.blob.rotation.y=angle;
    this.blob.position.y=lerp(.18,.37,lift);

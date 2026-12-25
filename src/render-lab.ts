@@ -202,7 +202,7 @@ refreshPlay();
 
 $('guestCredit').textContent='Inkling Girl and squid from supplied assets.';
 import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(async model=>{
- const [tank]=await Promise.all([fetchCharacterAsset('/characters/inkling/Ink-Tank.glb').then(response=>response.arrayBuffer()).then(bytes=>new GLTFLoader().parseAsync(bytes,'')),model.loadInkling(true)]);
+ const [tank]=await Promise.all([fetchCharacterAsset('/characters/inkling/Ink-Tank.glb').then(response=>response.arrayBuffer()).then(bytes=>new GLTFLoader().parseAsync(bytes,'')),model.loadInkling()]);
  tankDisplay.add(tank.scene);
  bombDisplay=new SplatBombModel(characterInk(true));
  bombDisplay.group.position.set(0,.76,1.62);

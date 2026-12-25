@@ -291,12 +291,12 @@ export class LiveCuttle{
    this.outlineShells.push(shell);
   }
 
- loadInkling(includeBlob=false){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),includeBlob?this.loadInklingModel('Blob'):null,this.loadInklingModel('Hybrid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
+ loadInkling(){
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),this.loadInklingModel('Hybrid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
   })]).then(([girl,squid,blob,hybrid,damageWalk,run])=>{
-   this.transform=new InklingTransform(blob?.scene,hybrid.scene);
+   this.transform=new InklingTransform(blob.scene,hybrid.scene);
    this.morphGroup.add(this.transform.group);
    for(const surface of this.transform.parts)this.styleSurface(surface,true);
    this.inklingDamageWalk=damageWalk;
@@ -395,7 +395,7 @@ export class LiveCuttle{
   const point=this.group.worldToLocal(marker.getWorldPosition(this.muzzlePoint));
   return {x:point.x*facing*this.group.scale.x,y:point.y*this.group.scale.y};
  }
- showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=false){
+ showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=true){
   if(!this.inkling)return false;
   if(this.inkling?.girl.visible&&this.transform&&rollProgress===null){
    const progress=toSquid?amount:1-amount;
