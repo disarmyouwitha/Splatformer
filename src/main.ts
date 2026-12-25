@@ -34,7 +34,7 @@ import {RenderLookPass} from './render-look-pass';
 const courses=await playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
 const canvas=el('view') as HTMLCanvasElement;
-const spawnEffect=new RaivoSpawn(canvas);
+const deathEffect=new RaivoSpawn(canvas);
 el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
 const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
@@ -358,7 +358,6 @@ function updateLaunch(dt:number){
   return;
  }
  if(launch.arriving){
-  if(p.fluid&&launch.time-dt<launchLegTime)spawnEffect.play(p.x,p.y);
   p.fluid=false;
   p.vx=p.vy=0;
   if(launch.time<launchLegTime+landingSettleTime)return;
@@ -378,10 +377,10 @@ function updateLaunch(dt:number){
  el('overlay').querySelector('p')!.textContent=course().name+' · '+elapsed.toFixed(1)+' seconds · '+deaths+' reconstitutions';
  el('start').textContent='PLAY AGAIN';
 }
-function respawn(){
+function respawn(atSpawner=false){
  launchCharge=0;
- const cp=checkpoint===0?course().start:course().puzzles[checkpoint-1];
- spawnEffect.play(cp.x,cp.y);
+ const cp=atSpawner||checkpoint===0?course().start:course().puzzles[checkpoint-1];
+ deathEffect.stop();
  p=player(cp.x,cp.y+.02);hostileContact=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
@@ -646,7 +645,15 @@ function sim(dt:number){
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,2.1);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
- if(p.dead){deaths++;respawn();toast('RECONSTITUTED AT CHECKPOINT');}
+ if(p.dead){
+  deaths++;
+  clearInput();
+  p.vx=p.vy=0;
+  muzzleFlash=surgeFlash=0;
+  // Keep the burst visible even when the player falls below the arena.
+  deathEffect.play(p.x,Math.max(p.y,cameraY-viewH/2+.25));
+  return;
+ }
  courseProps.stepDebris(bs,dt);
  const event=courseProps.update(bs,p.x,p.y,elapsed);
  if(event==='key'){
@@ -758,7 +765,7 @@ function pollController(){
  if(next.swapWeaponPressed)cycleWeapon();
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.connected)bombInput.set('pad',next.bomb);
- if(next.checkpointPressed){respawn();toast('CHECKPOINT RELOADED');}
+ if(next.checkpointPressed&&!p.dead){respawn();toast('CHECKPOINT RELOADED');}
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
 }
 function toggle(){if(launch||!characterReady)return;if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
@@ -770,7 +777,7 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(cuttleStyles[(cuttleStyles.indexOf(gameStyle)+1)%cuttleStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyV'&&!e.repeat){setStyle(cuttleStyles[(cuttleStyles.indexOf(gameStyle)+1)%cuttleStyles.length]);return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(arrowAim&&keyboardStick(keys).aiming)return;
@@ -798,7 +805,7 @@ const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:tru
 for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
 
 function updateWake(now:number){
- const sub=submerged(p);wake.visible=sub;
+ const sub=!p.dead&&submerged(p);wake.visible=sub;
  if(!sub)return;
  actors.fluid.visible=false;
  const w=p.wall&&!p.ground?p.wall:null;const d=p.facing;
@@ -856,7 +863,7 @@ function kineticFX(dt:number,now:number){
  }
  surgeRing.visible=p.charge>0||surgeFlash>0;surgeRing.position.set(p.x,p.y+.3,2.2);
  const r=p.charge>0?.8+p.charge*.65:1+(1-surgeFlash)*3;surgeRing.scale.setScalar(r);(surgeRing.material as T.MeshBasicMaterial).opacity=p.charge>0?.2+p.charge*.65:surgeFlash;
- rollShield.visible=p.rollArmor>0||p.surgeArmor>0;
+ rollShield.visible=!p.dead&&(p.rollArmor>0||p.surgeArmor>0);
  rollShield.position.set(p.x,p.y+.34,2.4);
  const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
  (rollShield.material as T.MeshBasicMaterial).color.set(p.surgeArmor>0||friendlyPalette===CUTTLE_INK?friendlyPalette.light:0xffe4a3);
@@ -876,16 +883,16 @@ function distanceToLanding(){
  return nearest;
 }
 let last=performance.now(),acc=0,hudTick=0;
-function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active){acc+=dt;while(acc>=1/120&&active&&!launch){sim(1/120);acc-=1/120;}}else acc=0;
+function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!launch&&!p.fluid;
+ camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!launch&&!p.dead&&!p.fluid;
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const weaponPose=firing()||muzzleFlash>0;
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
  const onWall=p.wall&&(p.rollWall||pressed('KeyW','KeyS')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD')||pad.move>.08):(pressed('KeyA')||pad.move<-.08)));
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!!launch||invuln<=0||Math.floor(now/80)%2===0;actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -904,10 +911,16 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const heading=Math.atan2(p.vy,p.vx);
  launchPad?.showTrail(p.x,p.y,heading,inFlight&&!launch?.arriving?Math.min(1,launch!.time*9):0);
  spawnPad?.showTrail(p.x,p.y,heading,inFlight&&launch?.arriving?1:0);
- if(active&&!launch&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
+ if(active&&!launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
  updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
- const muzzle=!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);spawnEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);requestAnimationFrame(frame);}
+ const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ if(p.dead&&!deathEffect.playing){
+  respawn(true);
+  toast('RESPAWNED AT SPAWNER');
+ }
+ requestAnimationFrame(frame);
+}
 setStyle('inkling',false);
 requestAnimationFrame(frame);

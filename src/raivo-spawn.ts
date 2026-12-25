@@ -1,5 +1,5 @@
 // Browser adaptation of Cute Spawn Animation by Raivo. The original 2.8s
-// charge is compressed so the burst can play without locking movement.
+// charge is compressed for the death sequence.
 const sprites = ['point','shockwave','droplet','twinkle-blurred','fire3'] as const;
 type Sprite = typeof sprites[number] | 'squid';
 const violet = '#af50ff';
@@ -74,6 +74,15 @@ export class RaivoSpawn {
     }
   }
 
+  get playing() {
+    return this.age <= 1.85;
+  }
+
+  stop() {
+    this.age = Infinity;
+    this.ctx.clearRect(0,0,this.layer.width,this.layer.height);
+  }
+
   play(x:number,y:number) {
     this.x = x;
     this.y = y;
@@ -81,7 +90,7 @@ export class RaivoSpawn {
   }
 
   update(dt:number, cameraX:number, cameraY:number, viewHeight:number) {
-    if (this.age > 1.85) return;
+    if (!this.playing) return;
     const ctx = this.ctx;
     const layer = this.layer;
     const width = layer.clientWidth, height = layer.clientHeight;
@@ -91,7 +100,7 @@ export class RaivoSpawn {
     }
     ctx.clearRect(0,0,width,height);
     this.age += dt;
-    if (this.age > 1.85) return;
+    if (!this.playing) return;
     const unit = height/viewHeight;
     ctx.save();
     ctx.translate(width/2+(this.x-cameraX)*unit,height/2+(cameraY-this.y)*unit);
