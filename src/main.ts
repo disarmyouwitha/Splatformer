@@ -102,10 +102,18 @@ function directionalInput(){return inputMode==='gamepad'?pad:inputMode==='touch'
 
 function textSprite(text:string,color='#fff7df',size=1.25){const c=document.createElement('canvas');c.width=768;c.height=128;const ctx=c.getContext('2d')!;ctx.font='italic 1000 53px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#38263f';ctx.lineWidth=9;ctx.strokeText(text,384,64);ctx.fillText(text,384,64);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(size*6,size,1);return spr;}
 function sign(label:string,x:number,y:number){
+ // Edited ledges can cross the label. Keep it above the highest obstruction
+ // in its path without moving the checkpoint or changing the collision map.
+ const halfWidth=2.3,halfHeight=.575,clearance=.25;
+ const obstacles=bs.filter(b=>b.x<x+halfWidth&&b.x+b.w>x-halfWidth);
+ for(const b of obstacles.sort((a,b)=>a.y-b.y)){
+  if(b.y<y+halfHeight+clearance&&b.y+b.h>y-halfHeight-clearance)
+   y=b.y+b.h+halfHeight+clearance;
+ }
  const c=document.createElement('canvas');c.width=640;c.height=160;const g=c.getContext('2d')!;
  g.fillStyle='#142b38';g.beginPath();g.moveTo(10,10);g.lineTo(630,10);g.lineTo(600,150);g.lineTo(10,150);g.closePath();g.fill();g.strokeStyle='#e9bd65';g.lineWidth=6;g.stroke();
  g.fillStyle='#35d8ba';g.fillRect(22,28,12,104);g.fillStyle='#f4e6c5';g.font='900 44px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(label,320,80,540);
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(4.6,1.15),m,x,y,-1.45);group.add(sign);
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,-1.45);group.add(sign);
 }
 function drawInk(b:Block){const g=paintGroups.get(b)!;for(const obj of g.children){if(obj instanceof T.Mesh&&obj.userData.inkFront){const m=obj.material as T.MeshBasicMaterial;m.map?.dispose();m.dispose();obj.geometry.dispose();}}g.clear();
  const faces:Face[]=['top','bottom','left','right'];

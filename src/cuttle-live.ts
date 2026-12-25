@@ -228,7 +228,7 @@ export class LiveCuttle{
   this.setCharacter(false);
  }
  private styleSurface(surface:T.Mesh,inkling=false){
-   if(surface.name.includes('BottleGlass')){
+   if(surface.material instanceof T.Material && surface.material.name==='Tank glass'){
     const glass=surface.material as T.MeshStandardMaterial;
     glass.transparent=true;
     glass.opacity=.12;
