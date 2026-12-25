@@ -11,7 +11,7 @@ export class InklingTransform{
  readonly parts:T.Mesh[]=[];
  private readonly dropShape=new T.SphereGeometry(1,8,6);
  private readonly dropInk=new T.MeshStandardMaterial({color:'#ff7224',roughness:.26});
- private readonly drops=Array.from({length:9},()=>new T.Mesh(this.dropShape,this.dropInk));
+ private readonly drops=Array.from({length:16},()=>new T.Mesh(this.dropShape,this.dropInk));
  get formVisible(){return this.blob.visible||this.hybrid.visible;}
  private readonly blob:T.Group;
  private readonly hybrid:T.Group;
@@ -43,11 +43,17 @@ export class InklingTransform{
   const splash=entering?progress:Math.max(0,(progress-hybridEnd)/(1-hybridEnd));
   for(const [i,drop] of this.drops.entries()){
    const side=i%2?1:-1;
-   const size=(.025+.007*(i%3))*Math.sin(splash*Math.PI);
+   const strand=Math.floor(i/2);
+   const t=T.MathUtils.clamp((splash-.035*(strand%3))/.93,0,1);
+   const arc=Math.sin(t*Math.PI);
+   const size=(.022+.009*(strand%4))*arc;
+   const spread=.48+.09*((strand*3+i%2)%5);
+   const lift=(entering?.24:.38)+.09*((strand*5+i%2)%6);
+   const origin=entering?.38:.48+.12*(strand%5);
    drop.visible=size>.002;
-   drop.position.set(side*(.2+.32*splash+.04*(i%3)),(entering?.45:1.1)*(1-splash)+.3*Math.sin(splash*Math.PI)+.08*(i%4),.21+.05*(i%3));
-   drop.scale.set(size,size*1.6,size);
-   drop.rotation.z=-side*.6;
+   drop.position.set(side*(.16+spread*t),origin*(1-t)+lift*arc,.12+.06*(strand%4));
+   drop.scale.set(size,size*(1.25+.28*(strand%3)),size);
+   drop.rotation.z=-side*(.5+1.2*t);
   }
   if(blob){
    const lift=entering?1-smoothstep(progress,hybridEnd,blobEnd):smoothstep(progress,0,hybridStart);
