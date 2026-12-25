@@ -45,6 +45,7 @@ export class InklingRig{
  private activeClip?:T.AnimationClip;
  private runTime=0;
  private inkStep=0;
+ private static readonly inkIdleRate=1.5;
  private supportPose?:{wrist:T.Quaternion;fingers:T.Quaternion[]};
  private captureSupport(){
   const {wrist,fingers}=this.arms[0];
@@ -142,9 +143,12 @@ export class InklingRig{
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
    if(this.activeClip!==run)this.runTime=this.inkStep=0;
-   this.runTime+=input.dt*(input.hostileFooting?1:Math.abs(input.vx)/3.7);
+   const speed=Math.abs(input.vx);
+   const moving=T.MathUtils.smoothstep(speed,.01,.65);
+   const rate=input.hostileFooting?T.MathUtils.lerp(InklingRig.inkIdleRate,1,moving):speed/3.7;
+   this.runTime+=input.dt*rate;
    this.previewClip(run,this.runTime);
-   if(input.hostileFooting)this.inkGait(input);
+   if(input.hostileFooting)this.inkGait(input,moving);
   }else{
    this.stopClip();
    this.driver.updateWorldMatrix(true,false);
@@ -248,14 +252,13 @@ export class InklingRig{
   this.flow(input);
  }
  // walkdamage has a long planted opening. Keep its upper body on the
- // original clock and move the planted foot back at the actual ground speed.
- private inkGait(input:RigMotionInput){
+ // animation clock and move the planted foot back at the actual ground speed.
+ private inkGait(input:RigMotionInput,moving:number){
   const speed=Math.abs(input.vx);
-  const moving=T.MathUtils.smoothstep(speed,.01,.65);
   const forward=Math.sign(input.vx)*input.facing;
   const stepLength=.62;
   const scale=this.driver.scale.x*this.driver.parent!.scale.y;
-  this.inkStep=(this.inkStep+input.dt*T.MathUtils.lerp(.72,speed/(2*stepLength*scale),moving))%1;
+  this.inkStep=(this.inkStep+input.dt*T.MathUtils.lerp(.72*InklingRig.inkIdleRate,speed/(2*stepLength*scale),moving))%1;
   for(const {thigh,knee,ankle,sole,side} of this.legs){
    const phase=(this.inkStep+(side===1?0:.5))%1;
    const swing=Math.max(0,(phase-.5)*2);
