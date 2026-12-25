@@ -126,6 +126,7 @@ export class LiveCuttle{
  private readonly muzzlePoint=new T.Vector3();
  private readonly pitchRotation=new T.Quaternion();
  private poseBlendDuration=0;
+ private bombWindup=0;
  private aimPitch=0;
  private preview:T.Object3D|undefined;
  private rowTime=0;
@@ -425,17 +426,17 @@ export class LiveCuttle{
   const running=motion.grounded&&(motion.stride||Math.abs(motion.vx)>.55)&&frame.row!=='land'&&frame.row!=='squid';
   if(!this.native||!this.inkling)return false;
   const phase=this.native.advance(motion,running);
-  const row=frame.row;
+  const throwing=frame.row==='bomb';
+  const row=throwing?(motion.grounded?(running?'walk':'idle'):motion.vy>=-.8?'jump':'fall'):frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;
   const morphing=row==='squid'||this.lastRow==='squid';
   const fireTransition=row==='shoot'||this.lastRow==='shoot';
-  const bombTransition=row==='bomb'||this.lastRow==='bomb';
-  const blend=changed&&(morphing||fireTransition||bombTransition||isAirbornePose(row)||isAirbornePose(this.lastRow));
+  const blend=changed&&(morphing||fireTransition||isAirbornePose(row)||isAirbornePose(this.lastRow));
   if(changed){
    this.rowTime=0;
-   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:fireTransition?.055:bombTransition?.065:.115):0;
+   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:fireTransition?.055:.115):0;
    if(row==='jump')this.jumpSpeed=Math.max(0,motion.vy);
   }
   this.lastRow=row;
@@ -451,11 +452,11 @@ export class LiveCuttle{
   // applied separately so the head never cycles through the five recoil poses.
   const poseIndex=row==='shoot'&&motion.grounded&&!motion.legacyFire?0:Math.min(length-1,index);
   const mix=this.poseBlendDuration?1-(1-Math.min(1,this.rowTime/this.poseBlendDuration))**2:1;
-  const struggling=motion.hostileFooting&&motion.grounded&&row!=='bomb'&&row!=='squid';
+  const struggling=motion.hostileFooting&&motion.grounded&&row!=='squid';
   const run=struggling?this.inklingDamageWalk:stride&&running?this.inklingRun:undefined;
   if(!run)this.inkling.stopClip();
   this.native.apply(row,start+poseIndex,motion,mix,changed&&blend,!!run);
-  this.gun.visible=row!=='bomb'&&row!=='squid';
+  this.gun.visible=row!=='squid';
   if(this.gun.visible){
    const target=-Math.atan2((motion.aimY??0)*Math.sin(this.model.rotation.y),Math.max(.001,Math.abs(motion.aimX??1)));
    // Local pitch projects into screen space through the character's three-quarter turn.
@@ -466,11 +467,18 @@ export class LiveCuttle{
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
   }
   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
-  if(row==='bomb'){
-   this.gun.visible=true;
-   this.inkling.bombPose(poseIndex,this.gun,this.weapons[this.weapon].grips[0].wrist,this.bomb,mix);
-  }
-  this.bomb.visible=frame.row==='bomb'&&frame.index<3;
+  // Throwing only overrides the arms. Keep sampling the same locomotion clip
+  // (and phase) as she raises, releases, and lowers her throwing hand.
+  this.bombWindup=throwing?Math.min(1,this.bombWindup+motion.dt/.065):0;
+  if(throwing){
+   const recover=1-T.MathUtils.smoothstep(frame.index,3.85,5);
+   const weight=T.MathUtils.smoothstep(this.bombWindup,0,1)*recover;
+   const gesture=frame.index<3?frame.index:frame.index<3.85
+    ?2+(frame.index-3)/.85:3+2*(frame.index-3.85)/1.15;
+   const support=this.weapons[this.weapon].grips[0].wrist;
+   this.inkling.bombPose(gesture,this.gun,support,this.bomb,weight,this.weapon==='blaster');
+  }else this.inkling.resetBombPose();
+  this.bomb.visible=throwing&&frame.index<3;
   this.group.visible=true;
   return true;
  }

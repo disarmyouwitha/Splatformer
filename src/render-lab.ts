@@ -261,7 +261,8 @@ function frame(now:number){
  tankDisplay.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
 
- const run=motion.value==='run';
+ const run=motion.value==='run'||motion.value==='bombRun';
+ const bombThrow=motion.value==='bomb'||motion.value==='bombRun';
  const backpedal=motion.value==='backpedal';
  const legacyFire=motion.value==='shootLegacy';
  const firing=motion.value==='shoot'||legacyFire||backpedal;
@@ -342,7 +343,10 @@ function frame(now:number){
      source=atlasFrame('jump',Math.floor(jumpPhase*11.1));
     }
    }
-   const frame:CuttleFrame=motion.value==='bomb'?{row:'bomb',index:t*9%6}:source;
+   const throwTime=t%1.4;
+   const frame:CuttleFrame=bombThrow&&throwTime<.77
+    ?{row:'bomb',index:throwTime<.53?Math.min(2,throwTime*13):3+2*(throwTime-.53)/.24}
+    :bombThrow?inklingLabFrame(run?'run':'idle',t,0):source;
    if(realtime?.show(frame,input)){
     realtime.group.position.y=lift;
     if(input.aimX<0)realtime.group.scale.x*=-1;

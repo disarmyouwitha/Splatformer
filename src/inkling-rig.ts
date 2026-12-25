@@ -38,6 +38,7 @@ export class InklingRig{
  private readonly workshop:T.AnimationMixer;
  private activeClip?:T.AnimationClip;
  private runTime=0;
+ private throwRotations?:{base:T.Quaternion;raised:T.Quaternion};
  private planted=false;
  private readonly spine:T.Bone;
  private readonly stance:{bone:T.Bone;pose:T.Quaternion}[];
@@ -244,8 +245,11 @@ export class InklingRig{
   }
   this.flow(input);
  }
+ resetBombPose(){
+  this.throwRotations=undefined;
+ }
  // Keep the gun cradled in the left hand and the bomb in the raised right.
- bombPose(index:number,gun:T.Object3D,support:T.Object3D,bomb:T.Object3D,blend:number){
+ bombPose(index:number,gun:T.Object3D,support:T.Object3D,bomb:T.Object3D,blend:number,blaster:boolean){
   const left=this.arms[0],rightArm=this.arms[1];
   const local=(obj:T.Object3D)=>this.driver.worldToLocal(obj.getWorldPosition(new T.Vector3()));
   const shoulder=local(rightArm.upper);
@@ -255,10 +259,15 @@ export class InklingRig{
   const target=shoulder.clone().add(new T.Vector3(-.15,.25*windup,-.08)
    .lerp(new T.Vector3(-.09,.12,.32),release));
   target.lerp(shoulder.clone().add(new T.Vector3(-.12,-.18,.21)),recover);
-  const tuck=(1-.4*recover)*blend;
-  const center=local(left.upper).add(new T.Vector3(.075,-.31,.17));
-  gun.position.lerp(center,tuck);
-  gun.quaternion.slerp(rotation.setFromEuler(new T.Euler(.51,-.21,-.14)),tuck);
+  // Place the support grip under the left arm with the muzzle pointing back.
+  const carryRotation=new T.Quaternion().setFromEuler(new T.Euler(.51,Math.PI-.21,-.14));
+  const gripOffset=gun.worldToLocal(support.getWorldPosition(new T.Vector3()));
+  const carryGrip=local(left.upper).add(new T.Vector3(.105,-.24,.067));
+  const carryOrigin=carryGrip.sub(gripOffset.applyQuaternion(carryRotation));
+  gun.position.lerp(carryOrigin,blend);
+  const turn=new T.Quaternion().setFromEuler(new T.Euler(.25,Math.PI/2-.21,-.07));
+  if(blend<.5)gun.quaternion.slerp(turn,blend*2);
+  else gun.quaternion.copy(turn).slerp(carryRotation,blend*2-1);
   const aim=(arm:typeof left,goal:T.Vector3,pole:T.Vector3,weight:number)=>{
    const upper=local(arm.upper),lower=local(arm.lower),wrist=local(arm.wrist);
    const pose=solveLimb(upper,goal,upper.distanceTo(lower),lower.distanceTo(wrist),pole);
@@ -269,15 +278,39 @@ export class InklingRig{
     bone.quaternion.slerp(rotation.multiply(bone.quaternion),weight);
    }
   };
-  aim(left,local(support),new T.Vector3(.65,-1,-.4),tuck);
+  const supportWrist=rigRotation(left.wrist,this.driver,new T.Quaternion());
+  const throwWrist=rigRotation(rightArm.wrist,this.driver,new T.Quaternion());
+  aim(left,local(support),new T.Vector3(.65,-1,-.4),blend);
   aim(rightArm,target,new T.Vector3(-1,-.35,-.55),blend);
-  // Use the solved wrist so the bomb stays with the throw through the windup.
-  bomb.position.copy(local(rightArm.wrist)).add(new T.Vector3(-.018,.038,.03));
-  if(index<3){
-   for(const finger of rightArm.fingers){
-    const thumb=finger.bone.name.startsWith('Finger_A_');
-    finger.bone.rotateZ(thumb?-.27:.45);
-   }
+  const carryHold=blaster?this.holdPoses[0]:undefined;
+  if(carryHold)supportWrist.slerp(carryRotation.clone().multiply(carryHold.wrist),blend);
+  left.wrist.quaternion.copy(rigRotation(left.wrist.parent!,this.driver,this.basis).invert().multiply(supportWrist));
+
+  // The fingers point along -X. Keep the wrist aligned with the forearm
+  // and build its roll from a fixed sideways axis through the whole throw.
+  const fingers=local(rightArm.lower).sub(local(rightArm.wrist)).normalize();
+  const palmSide=new T.Vector3().crossVectors(right,fingers).normalize();
+  const knuckles=new T.Vector3().crossVectors(fingers,palmSide);
+  const raisedWrist=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(fingers,palmSide,knuckles));
+  // Keep the same quaternion signs while recovering. Picking the shortest
+  // rotation each frame can suddenly reverse the wrist near a half-turn.
+  const previous=this.throwRotations;
+  const align=(q:T.Quaternion,reference:T.Quaternion)=>{
+   if(q.dot(reference)<0)q.set(-q.x,-q.y,-q.z,-q.w);
+  };
+  if(previous)align(throwWrist,previous.base);
+  align(raisedWrist,previous?.raised??throwWrist);
+  this.throwRotations={base:throwWrist.clone(),raised:raisedWrist};
+  const mix=T.MathUtils.lerp;
+  throwWrist.set(mix(throwWrist.x,raisedWrist.x,blend),mix(throwWrist.y,raisedWrist.y,blend),
+   mix(throwWrist.z,raisedWrist.z,blend),mix(throwWrist.w,raisedWrist.w,blend)).normalize();
+  rightArm.wrist.quaternion.copy(rigRotation(rightArm.wrist.parent!,this.driver,this.basis).invert().multiply(throwWrist));
+  bomb.position.copy(local(rightArm.wrist)).add(new T.Vector3(-.048,-.038,0).applyQuaternion(throwWrist));
+  bomb.quaternion.setFromAxisAngle(up,.14);
+  for(const finger of rightArm.fingers){
+   const thumb=finger.bone.name.startsWith('Finger_A_');
+   const curl=thumb?-.26:.32+.32*(1-release);
+   finger.bone.quaternion.slerp(finger.rest.clone().multiply(rotation.setFromAxisAngle(normal,curl)),blend);
   }
  }
 

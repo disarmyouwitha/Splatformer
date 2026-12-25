@@ -68,7 +68,8 @@ export function avatar(){
    fluid.updateWorldMatrix(true,true);
    sprite.updateMatrixWorld(true);
    const bottom=fluidBounds.setFromObject(sprite,true).min.y;
-   if(Number.isFinite(bottom))fluid.position.y+=y+.012-bottom;
+   // Let the soft edge of the mantle drag against the platform.
+   if(Number.isFinite(bottom))fluid.position.y+=y-.032-bottom;
   },
   alignFluidToWall(wallX:number,face:'left'|'right',halfSubmerged=false){
    const sprite=fluid.children.find(child=>child.visible);
@@ -126,7 +127,7 @@ export function avatar(){
     if(showLive&&live){
      let liveFrame:CuttleFrame=frame;
      if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,bombAimTime*13)};
-     else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:Math.min(5,3+(.24-bombAnimTime)*13)};
+     else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:5-2*bombAnimTime/.24};
      else if(frame.row==='squid'){
       liveFrame=shooting?atlasFrame('shoot',0):atlasFrame(grounded?'idle':vy>=-.8?'jump':'fall',0);
      }

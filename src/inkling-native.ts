@@ -17,18 +17,15 @@ export async function loadNativePoses():Promise<NativeData>{
 // simulation. Those layers still respond to the player's input every frame.
 export class NativeInklingMotion{
  private readonly data:NativeData;
- private readonly root:T.Group;
  private readonly joints:{node:T.Object3D;previous:T.Vector3;rotation:T.Quaternion}[];
  private readonly next=new T.Quaternion();
  private readonly delta=new T.Quaternion();
  private readonly vector=new T.Vector3();
  private readonly nextRotation=new T.Quaternion();
- private readonly startWrist=new T.Vector3();
  private age=0;
  private phase=0;
  constructor(root:T.Group,data:NativeData){
   this.data=data;
-  this.root=root;
   this.joints=data.names.map(name=>{
    const node=root.getObjectByName(name);
    if(!node)throw new Error('Missing native pose target '+name);
@@ -60,10 +57,6 @@ export class NativeInklingMotion{
    // A workshop clip owns the entire body, including its held poses.
    if(workshop&&node instanceof T.Bone)continue;
    const offset=i*7;
-   if(begin&&node.name==='Wrist_R'&&row==='bomb'){
-    node.getWorldPosition(this.startWrist);
-    this.root.worldToLocal(this.startWrist);
-   }
    if(begin&&node instanceof T.Bone){
     previous.copy(node.position);
     rotation.copy(node.quaternion);
@@ -88,10 +81,6 @@ export class NativeInklingMotion{
     apply(1,weight);
     apply(2,follow);
     q.normalize();
-   }
-   if(row==='bomb'&&node.name==='Held_bomb'&&blend<1){
-    // During the windup, keep the bomb with the hand as it leaves the grip.
-    position.lerp(this.startWrist,1-blend);
    }
    if((row==='walk'||row==='walkshoot')&&node.name==='Ink_sprayer'){
      const sprint=T.MathUtils.smoothstep(Math.abs(input.vx),3.2,5.8);

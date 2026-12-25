@@ -174,6 +174,18 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
    assert.ok(Math.abs(q.reduce((dot,value,index)=>dot+value*expected[index],0))>.9999);
   }
  }
+ // Changing the throw phase must never restart or override the running legs.
+ for(const facing of [1,-1]){
+  const motion={...input,facing,vx:facing*6.4,aimX:facing};
+  rig.show({row:'idle',index:0},input);
+  for(let i=1;i<=80;i++){
+   const throwing=i>12&&i<=64;
+   const phase=i<=40?Math.min(2,(i-13)*13*input.dt):Math.min(5,3+2*(i-41)*input.dt/.24);
+   rig.show(throwing?{row:'bomb',index:phase}:{row:'walk',index:0},motion);
+   const expected=sample.evaluate((i*input.dt*6.4/3.7)%runClip.duration);
+   assert.ok(Math.abs(thigh.quaternion.toArray().reduce((dot,value,index)=>dot+value*expected[index],0))>.9999);
+  }
+ }
  // Re-entering squid form during the wet reveal must clear the shared shader.
  const squidBody=rig.fluidGroup.getObjectByName('Squid__M_Body')!;
  assert.ok(squidBody instanceof Mesh&&squidBody.material instanceof MToonMaterial);
@@ -242,9 +254,23 @@ test('Inkling lands and throws from both sides using only her own joints',async(
     assert.ok(bomb.visible);
     assert.ok(point('Wrist_R').distanceTo(point('Held_bomb'))<.12);
    }
+   const gun=rig.group.getObjectByName('Ink_sprayer')!;
+   assert.ok(gun.parent!.worldToLocal(point('GunMuzzle')).z<gun.position.z);
+   const wrist=rig.group.getObjectByName('Wrist_R')!;
+   const wristOrientation=()=>{
+    const q=wrist.quaternion.clone();
+    for(let node=wrist.parent;node&&node!==rig.group;node=node.parent)q.premultiply(node.quaternion);
+    return q;
+   };
+   const previous=wristOrientation();
    rig.show({row:'bomb',index:3},input);
+   assert.ok(wristOrientation().angleTo(previous)<.2,'release starts from the raised hand');
    assert.equal(bomb.visible,false);
-   for(let i=1;i<29;i++)rig.show({row:'bomb',index:Math.min(5,3+i*13/120)},input);
+   for(let i=1;i<29;i++){
+    previous.copy(wristOrientation());
+    rig.show({row:'bomb',index:Math.min(5,3+2*i/120/.24)},input);
+    assert.ok(wristOrientation().angleTo(previous)<.5,`wrist turns smoothly, sample ${i}, angle ${wristOrientation().angleTo(previous)}`);
+   }
    rig.show({row:'idle',index:0},input);
    assert.ok(rig.muzzle(facing));
   }
