@@ -71,12 +71,10 @@ export class InklingRig{
  private speed=0;
  readonly girl:T.Group;
  private readonly driver:T.Group;
- constructor(girl:T.Group,squid:T.Group,driver:T.Group){
+ constructor(girl:T.Group,squid:T.Group,driver:T.Group,skeleton:T.Skeleton){
   this.girl=girl;
   this.workshop=new T.AnimationMixer(girl);
   this.driver=driver;
-  const body=driver.getObjectByName('Bodybase') as T.SkinnedMesh;
-  const skeleton=body.skeleton;
   girl.updateMatrixWorld(true);
   const add=(sourceName:string,targetName:string)=>{
    const source=joint(driver,sourceName),target=joint(girl,targetName);

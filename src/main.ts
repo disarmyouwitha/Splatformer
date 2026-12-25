@@ -259,7 +259,7 @@ function loadCharacter(){
  liveLoad.then(()=>{
   liveStyle=true;
   actors.setLiveStyle(true);
-  actors.setCharacter(true);
+  actors.setInklingScale();
   actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
   applyGameLook();
   actors.setWeapon(gameWeapon);

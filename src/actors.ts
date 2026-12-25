@@ -52,9 +52,8 @@ export function avatar(){
    live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   loadInkling(){return live?.loadInkling();},
-  setCharacter(isInkling:boolean){
-   live?.setCharacter(isInkling);
-   live?.setScale(isInkling?baseScale*.92:baseScale);
+  setInklingScale(){
+   live?.setScale(baseScale*.92);
   },
   setCharacterAngle(degrees:number,squidTilt:number){live?.setCharacterAngle(degrees,squidTilt);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},

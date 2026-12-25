@@ -209,7 +209,6 @@ import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(async model=
  bombDisplay.group.scale.setScalar(1.24);
  bombDisplay.group.visible=false;
  scene.add(bombDisplay.group);
- model.setCharacter(true);
  live=model;
  blaster=model.weaponPreview();
  previewActor.attachLive(model);

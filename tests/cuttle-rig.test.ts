@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {Color,Group,Mesh,Vector3} from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
-import {CUTTLE_INK,FRIENDLY_INK} from '../src/ink-palette.ts';
+import {FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadWorkshopClip} from '../src/inkling-workshop.ts';
 import {loadSplatBomb} from '../src/splat-bomb-model.ts';
 import {loadLiveCuttle} from '../src/cuttle-live.ts';
@@ -21,28 +21,25 @@ test('the run cycle loads and pushes off before lifting the swing foot',()=>{
  assert.ok(Math.abs(pose.ankle.distanceTo(pose.knee)-.315)<1e-6);
 });
 
-test('the shipped rig bends its knees, lifts its accessories in a fall, and trails both squid tentacles',async ()=>{
+test('the pose driver bends its knees, lifts its accessories and aligns the weapon mounts',async ()=>{
  // GLTFLoader needs a browser image decoder. The animation and skinning data
  // under test are read from the real GLB, with textures represented by stubs.
  Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
- const model=await readFile(new URL('../public/characters/cuttle/cuttle.glb',import.meta.url));
+ const model=await readFile(new URL('../public/characters/inkling/Inkling-Poses.glb',import.meta.url));
  const bytes=model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength);
  const bomb=await readFile(new URL('../public/characters/inkling/Splat-Bomb.glb',import.meta.url));
  await loadSplatBomb(bomb.buffer.slice(bomb.byteOffset,bomb.byteOffset+bomb.byteLength));
- const rig=await loadLiveCuttle(bytes);
+ const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
+ const sprayer=await readFile(new URL('../public/characters/inkling/Tentatek.glb',import.meta.url));
+ const gun=await new GLTFLoader().parseAsync(sprayer.buffer.slice(sprayer.byteOffset,sprayer.byteOffset+sprayer.byteLength),'');
+ const rig=await loadLiveCuttle(bytes,gun.scene);
  const movement={dt:1/120,vx:8,vy:0,grounded:true,facing:1};
  const joint=(name:string)=>rig.group.getObjectByName(name)!.getWorldPosition(new Vector3());
- const part=(name:string)=>rig.group.getObjectByName(name)!;
- assert.ok(part('cap').visible&&part('hair').visible);
- assert.equal(part('InkHair_Tentacles').visible,false);
- assert.equal(part('InkSport_Shorts').visible,false);
+ for(const name of ['Bodybase','Body','cap','hair','InkHair_Tentacles','InkSport_Shorts']){
+  assert.equal(rig.group.getObjectByName(name),undefined);
+ }
  const launch={...movement,vx:0};
  for(let i=0;i<24;i++)rig.show({row:'idle',index:0},launch);
- const tank=rig.group.getObjectByName('Rose ink tank')!;
- assert.equal(tank.parent?.name,'Chest');
- const fill=tank.getObjectByName('Tank ink level')!;
- rig.setInk(40);
- assert.ok(Math.abs(fill.scale.y-.082)<.001);
  const idleArmature=rig.group.getObjectByName('Armature')!;
  const idlePoint=(name:string)=>idleArmature.worldToLocal(joint(name));
  const stagger=Math.abs(idlePoint('footL').z-idlePoint('footR').z);
@@ -126,6 +123,7 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.ok(raised.y>lowered.y+.23&&raised.x>.23);
  assert.ok(joint('handL').distanceTo(joint('SupportWrist'))<.022);
  assert.ok(joint('handR').distanceTo(joint('TriggerWrist'))<.022);
+ rig.show(heldPose,{...shoot,dt:0,aimY:1});
  const settle=rig.muzzle(1)!;
  for(let i=0;i<120;i++)rig.show(heldPose,{...shoot,dt:0,aimY:1});
  assert.ok(Math.abs(rig.muzzle(1)!.y-settle.y)<.001,'pose offsets do not accumulate');
@@ -148,43 +146,6 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  }
  rig.setWeapon('blaster');
 
- assert.equal(rig.showSquid(movement,null,0),true);
- assert.ok(rig.fluidGroup.getObjectByName('Roll_Squid_Rig'));
- const mantle=rig.fluidGroup.getObjectByName('Pointed_roll_mantle');
- assert.ok(mantle instanceof Mesh&&mantle.material instanceof MToonMaterial);
- assert.ok(mantle.material.color.equals(new Color(CUTTLE_INK.top)));
- for(const side of ['L','R']){
-  const root=rig.fluidGroup.getObjectByName('rollarm_'+side+'0')!;
-  const tip=rig.fluidGroup.getObjectByName('rollarm_'+side+'3')!;
-  assert.ok(tip.getWorldPosition(new Vector3()).x<root.getWorldPosition(new Vector3()).x-.17);
- }
- assert.ok(rig.showSquid(movement,.4,.5));
- for(const entering of [true,false]){
-  assert.ok(rig.showMorph(movement,.5,entering));
-  assert.ok(rig.group.visible&&rig.fluidGroup.visible&&rig.morphGroup.visible);
-  assert.ok(rig.group.scale.y<.82&&rig.fluidGroup.scale.y<.75);
-  const ink=rig.morphGroup.children.find(child=>child instanceof Mesh);
-  assert.ok(ink instanceof Mesh&&ink.material.color.equals(new Color(CUTTLE_INK.top)));
- }
- const armature=rig.group.getObjectByName('Armature')!;
- for(const entering of [true,false]){
-  for(const step of [1,2,3,4,5]){
-   const amount=entering?step*.095:(6-step)*.095;
-   rig.showMorph(movement,amount,entering);
-   for(const side of ['L','R']){
-    const hip=armature.worldToLocal(joint('upper_leg'+side));
-    const knee=armature.worldToLocal(joint('lower_leg'+side));
-    const foot=armature.worldToLocal(joint('foot'+side));
-    const axis=foot.sub(hip).normalize();
-    const forward=new Vector3(0,0,1).addScaledVector(axis,-axis.z).normalize();
-    assert.ok(knee.sub(hip).dot(forward)>.025,'the knee folds forward during the morph');
-   }
-  }
- }
- rig.show({row:'idle',index:0},movement);
- rig.showSquid(movement,null,0);
- assert.equal(rig.group.scale.y,1);
- assert.equal(rig.fluidGroup.scale.y,1);
  const heldBomb=rig.group.getObjectByName('Held_bomb')!;
  const reservoir=heldBomb.getObjectByName('Wsb_Bomb_Throw__M_VinylOut');
  assert.ok(reservoir instanceof Mesh&&heldBomb.getObjectByName('Wsb_Bomb_Throw__M_Body'));
@@ -196,16 +157,8 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
   assert.ok(color,name);
   return color;
  };
- const originalPaint=blasterMaterial('Sprayer rose reservoir').clone();
- for(const orange of [true,false]){
-  rig.setCharacter(orange);
-  const expected=orange?FRIENDLY_INK:CUTTLE_INK;
-  assert.ok(mantle.material.color.equals(new Color(expected.top)));
-  assert.ok(fill instanceof Mesh&&fill.material.color.equals(new Color(expected.top)));
-  assert.ok(reservoir.material.color.equals(new Color(expected.top)));
-  const paint=blasterMaterial('Sprayer rose reservoir');
-  assert.ok(paint.equals(orange?new Color('#ff922e'):originalPaint));
- }
+ assert.ok(reservoir.material.color.equals(new Color(FRIENDLY_INK.top)));
+ assert.ok(blasterMaterial('Bottle') instanceof Color);
  rig.show({row:'bomb',index:1},movement);
  assert.ok(heldBomb.visible);
  rig.show({row:'bomb',index:4},movement);
@@ -216,7 +169,7 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
 test('Inkling Girl follows the live poses and switches to her own articulated squid',async()=>{
  Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
  const read=async(path:string)=>readFile(new URL('../public/characters/'+path,import.meta.url));
- const model=await read('cuttle/cuttle.glb');
+ const model=await read('inkling/Inkling-Poses.glb');
  const sprayer=await read('inkling/Tentatek.glb');
  const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
  const gunAsset=await new GLTFLoader().parseAsync(sprayer.buffer.slice(sprayer.byteOffset,sprayer.byteOffset+sprayer.byteLength),'');
@@ -232,7 +185,6 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
   await rig.loadInkling(true);
   damageWalk=await loadWorkshopClip('walkdamage');
  }finally{globalThis.fetch=fetchAsset;}
- rig.setCharacter(true);
  const tankInk=rig.group.getObjectByName('Ink_Back_low__M_Ink');
  assert.ok(tankInk instanceof Mesh&&tankInk.morphTargetInfluences);
  rig.setInk(40);
@@ -382,8 +334,6 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  for(let i=0;i<24;i++)rig.showSquid({...input,grounded:false,vy:7},null,0);
  assert.ok(arm.getWorldPosition(new Vector3()).distanceTo(rest)>.05);
  assert.ok(rig.fluidGroup.getObjectByName('Squid__M_Body'));
- assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig')!.visible,false);
- rig.setCharacter(false);
- assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig')!.visible,true);
+ assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig'),undefined);
  rig.dispose();
 });

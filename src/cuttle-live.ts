@@ -7,7 +7,7 @@ import {fetchCharacterAsset} from './character-assets.ts';
 import {InklingTransform} from './inkling-transform.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
-import {InkTank,setTankLevel} from './ink-tank.ts';
+import {setTankLevel} from './ink-tank.ts';
 import {SplatBombModel,loadSplatBomb} from './splat-bomb-model.ts';
 import {defaultCuttleLook,inklingOnly} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
@@ -40,7 +40,6 @@ const modelScale=1.09;
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
 type CuttleLook=typeof defaultCuttleLook&{preset?:number;dither?:number;rim?:number;gloss?:number;bounce?:number;glow?:number};
-const pinkAccent=new T.Color('#ff4795').multiplyScalar(.5);
 const orangeAccent=new T.Color('#ff7122').multiplyScalar(.5);
 const inklingWeaponColors:Record<string,T.Color>={
  'Sprayer coral enamel':new T.Color('#2454a2'),
@@ -112,7 +111,6 @@ export class LiveCuttle{
  private readonly gun:T.Object3D;
  private readonly bomb:T.Object3D;
  private readonly heldBomb:SplatBombModel;
- private readonly inkTank=new InkTank();
  private readonly materials=new Map<T.Material,MToonMaterial>();
  private readonly outlines=new Map<MToonMaterial,MToonMaterial>();
  private readonly outlineShells:T.Mesh[]=[];
@@ -120,7 +118,7 @@ export class LiveCuttle{
  private readonly shade={value:shadeColor.clone()};
  private readonly dither={value:0};
  private readonly effects={value:new T.Vector4()};
- private readonly accent={value:pinkAccent.clone()};
+ private readonly accent={value:orangeAccent.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
  private presentationScale=1;
@@ -140,9 +138,7 @@ export class LiveCuttle{
  private readonly coat={value:0};
  private readonly morph=new CuttleMorph();
  readonly morphGroup=this.morph.group;
- private readonly squid:T.Object3D|null;
  private readonly rig:CuttleRigMotion;
- private readonly squidBones:{bone:T.Bone;rest:T.Quaternion;depth:number;side:number}[]=[];
  private swimPhase=0;
  private swimPitch=0;
  private tailBend=0;
@@ -150,43 +146,26 @@ export class LiveCuttle{
  private readonly parentRotation=new T.Quaternion();
  private readonly spin=new T.Quaternion();
  private readonly model:T.Group;
- private readonly originalBody:T.Object3D[]=[];
  private inkling?:InklingRig;
  private inklingRun?:T.AnimationClip;
  private inklingDamageWalk?:T.AnimationClip;
  private readonly chargedEyes={value:0};
  private inklingLoad?:Promise<void>;
- private readonly originalHair:T.Object3D[]=[];
- private readonly originalClothes:T.Object3D[]=[];
- private readonly hat:T.Object3D|null;
- constructor(model:T.Group,clip:T.AnimationClip,sprayer=new T.Group()){
+ private readonly skeleton:T.Skeleton;
+ constructor(model:T.Group,clip:T.AnimationClip,skeleton:T.Skeleton,sprayer:T.Group){
+  this.skeleton=skeleton;
   this.model=model;
-  this.hat=model.getObjectByName('cap')??null;
-  const hairNames=new Set(['hair','hairbase','tentacle']);
-  const clothesNames=new Set(['bigribbon','camisole','outer','ribbon','shoes','skirt','tops','underwear']);
-  model.traverse(object=>{
-   if(object.name==='Body'||object.name==='Bodybase')this.originalBody.push(object);
-   if(hairNames.has(object.name))this.originalHair.push(object);
-   if(clothesNames.has(object.name))this.originalClothes.push(object);
-   if(object.name.startsWith('InkHair_')||object.name.startsWith('InkSport_'))object.visible=false;
-  });
-  this.squid=model.getObjectByName('Roll_Squid_Rig')??null;
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
-  if(!this.gun||!this.bomb)throw new Error('The Cuttle model is missing its weapon rig.');
+  if(!this.gun||!this.bomb)throw new Error('The pose driver is missing its weapon rig.');
   const rifle=this.gun.getObjectByName('Ink_rifle') as T.Group|undefined;
-  if(!rifle)throw new Error('The Cuttle model is missing the ink rifle.');
-  const embedded=sprayer.children.length===0;
-  for(const child of [...this.gun.children])if(child!==rifle){
-   if(embedded)sprayer.add(child);
-   else this.gun.remove(child);
-  }
+  if(!rifle)throw new Error('The pose driver is missing the ink rifle.');
+  this.gun.clear();
+  this.gun.add(rifle);
   this.gun.add(sprayer);
   this.weapons={blaster:weaponModel(sprayer),rifle:weaponModel(rifle,'Rifle')};
   this.setWeapon('blaster');
 
-  this.bomb.traverse(object=>{if(object instanceof T.Mesh)object.geometry.dispose();});
-  this.bomb.clear();
   const surfaces:T.Mesh[]=[];
   model.traverse(object=>{if(object instanceof T.Mesh)surfaces.push(object);});
   for(const surface of surfaces)this.styleSurface(surface);
@@ -197,26 +176,8 @@ export class LiveCuttle{
   this.heldBomb.group.rotation.y=.39;
   this.heldBomb.group.position.set(0,.015,.02);
   this.bomb.add(this.heldBomb.group);
-  const chest=model.getObjectByName('Chest')!;
-  this.inkTank.group.position.set(0,.035,-.155);
-  this.inkTank.group.rotation.x=-.12;
-  this.inkTank.group.scale.setScalar(.84);
-  chest.add(this.inkTank.group);
   this.rig=new CuttleRigMotion(model,this.gun);
-  if(this.squid){
-   const nodes=new Set<string>();
-   this.squid.traverse(object=>nodes.add(object.name));
-   clip.tracks=clip.tracks.filter(track=>!nodes.has(track.name.split('.')[0]));
-   this.fluidGroup.add(this.squid);
-   this.squid.traverse(object=>{
-    if(!(object instanceof T.Bone))return;
-    const match=/^(?:rollarm|outerarm|backarm)_([LR])(\d)$/.exec(object.name);
-    if(!match)return;
-    this.squidBones.push({bone:object,rest:object.quaternion.clone(),depth:Number(match[2]),side:match[1]==='L'?1:-1});
-   });
-   this.squid.scale.setScalar(1.61);
-   this.fluidGroup.position.z=1.62;
-  }
+  this.fluidGroup.position.z=1.62;
   this.fluidGroup.visible=false;
   this.mixer=new T.AnimationMixer(model);
   const action=this.mixer.clipAction(clip);
@@ -229,7 +190,7 @@ export class LiveCuttle{
   model.scale.setScalar(modelScale);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
-  this.setCharacter(false);
+  this.applyInkPalette();
  }
  private styleSurface(surface:T.Mesh,inkling=false){
    if(surface.material instanceof T.Material && surface.material.name==='Tank glass'){
@@ -340,17 +301,17 @@ export class LiveCuttle{
    for(const surface of this.transform.parts)this.styleSurface(surface,true);
    this.inklingDamageWalk=damageWalk;
    this.inklingRun=run;
-   const rig=new InklingRig(girl.scene,squid.scene,this.model);
+   const rig=new InklingRig(girl.scene,squid.scene,this.model,this.skeleton);
    for(const root of [rig.girl,rig.squid]){
     const meshes:T.Mesh[]=[];
     root.traverse(obj=>{if(obj instanceof T.Mesh)meshes.push(obj);});
     for(const mesh of meshes)this.styleSurface(mesh,true);
-    root.visible=false;
    }
    this.model.add(rig.girl);
    this.fluidGroup.add(rig.squid);
    if(run)rig.bindHold(run);
    this.inkling=rig;
+   this.applyInkPalette();
   }).catch(error=>{this.inklingLoad=undefined;throw error;});
   return this.inklingLoad;
  }
@@ -369,30 +330,15 @@ export class LiveCuttle{
   this.inkling.previewClip(clip,time,dt);
  }
 
- setCharacter(isInkling:boolean){
-  const palette=characterInk(isInkling);
-  this.inkTank.setPalette(palette);
+ private applyInkPalette(){
+  const palette=characterInk(true);
   this.heldBomb.setPalette(palette);
   this.morph.setPalette(palette);
-  this.accent.value.copy(isInkling?orangeAccent:pinkAccent);
   for(const [source,material] of this.materials){
    if(source.name==='Squid orange')material.color.set(palette.top);
    else if(source.name==='Squid dark ink')material.color.set(palette.dark);
-   else if(source instanceof T.MeshStandardMaterial){
-    const alternate=inklingWeaponColors[source.name];
-    if(alternate)material.color.copy(isInkling?alternate:source.color);
-   }
+   else if(inklingWeaponColors[source.name])material.color.copy(inklingWeaponColors[source.name]);
   }
-  if(this.inkling){
-   this.inkling.girl.visible=isInkling;
-   this.inkling.squid.visible=isInkling;
-  }
-  if(this.squid)this.squid.visible=!isInkling;
-  for(const part of this.originalBody)part.visible=!isInkling;
-  this.inkTank.group.visible=!isInkling;
-  if(this.hat)this.hat.visible=!isInkling;
-  for(const part of this.originalHair)part.visible=!isInkling;
-  for(const part of this.originalClothes)part.visible=!isInkling;
  }
  setLook(look:CuttleLook,wireframe=false){
   this.dither.value=inklingOnly(look.preset)?look.dither??0:0;
@@ -408,7 +354,6 @@ export class LiveCuttle{
   this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
  }
  setInk(percent:number){
-  this.inkTank.setInk(percent);
   if(this.inkling)setTankLevel(this.inkling.girl,percent);
  }
  private squidTilt=0;
@@ -451,7 +396,7 @@ export class LiveCuttle{
   return {x:point.x*facing*this.group.scale.x,y:point.y*this.group.scale.y};
  }
  showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=false){
-  if(!this.squid)return false;
+  if(!this.inkling)return false;
   if(this.inkling?.girl.visible&&this.transform&&rollProgress===null){
    const progress=toSquid?amount:1-amount;
    this.morphGroup.visible=true;
@@ -543,9 +488,9 @@ export class LiveCuttle{
   this.coat.value=0;
   this.fluidGroup.scale.setScalar(this.presentationScale);
   this.chargedEyes.value=input.charge===1?.72+.28*Math.cos(this.swimPhase*2):0;
-  const inkling=this.inkling?.girl.visible?this.inkling:undefined;
-  const squid=inkling?.squid??this.squid;
-  if(!squid)return false;
+  const inkling=this.inkling;
+  if(!inkling)return false;
+  const squid=inkling.squid;
   this.swimPhase=(this.swimPhase+input.dt*(7+Math.min(9,Math.abs(input.vx))*.42))%(Math.PI*2);
   if(progress===null){
    const {pitch,tail,settle}=squidJumpPose(input);
@@ -571,20 +516,18 @@ export class LiveCuttle{
    const flat=1-Math.min(1,Math.abs(this.swimPitch)*2+Math.abs(this.tailBend));
    squid.scale.set(1.36-.29*flat,1.87,1.45-.36*flat);
   }else squid.scale.setScalar(1.61);
-  if(inkling){
-   // Both forms inherit the same presentation scale.
-   squid.scale.multiplyScalar(.52);
-   // The flat squid has less vertical depth. Keep its belly on the floor
-   // as the player turns it away from the camera.
-   const flatness=1-T.MathUtils.smoothstep(this.squidTilt,-Math.PI/2,-.48);
-   squid.position.y-=.055+(input.grounded&&progress===null?.10*flatness:0);
-   if(input.charge){
-    squid.position.y=.35;
-    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
-   }
+  // Both forms inherit the same presentation scale.
+  squid.scale.multiplyScalar(.52);
+  // The flat squid has less vertical depth. Keep its belly on the floor
+  // as the player turns it away from the camera.
+  const flatness=1-T.MathUtils.smoothstep(this.squidTilt,-Math.PI/2,-.48);
+  squid.position.y-=.055+(input.grounded&&progress===null?.10*flatness:0);
+  if(input.charge){
+   squid.position.y=.35;
+   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
   }
   const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;
-  for(const part of inkling?.tentacles??this.squidBones){
+  for(const part of inkling.tentacles){
    part.bone.quaternion.copy(part.rest).multiply(this.spin.setFromAxisAngle(squidWave,
     Math.sin(this.swimPhase-part.depth*.85+part.side*.75)*amplitude));
    if(progress===null&&Math.abs(this.tailBend)>.001){
@@ -605,7 +548,6 @@ export class LiveCuttle{
   this.transform?.dispose();
   this.morph.dispose();
   this.heldBomb.dispose();
-  this.inkTank.dispose();
   const geometry=new Set<T.BufferGeometry>(),textures=new Set<T.Texture>();
   for(const root of [this.model,this.fluidGroup])root.traverse(object=>{
    if(object instanceof T.Mesh)geometry.add(object.geometry);
@@ -621,7 +563,7 @@ export class LiveCuttle{
 }
 export async function fetchLiveCuttle(){
  const [response,weapon,bomb]=await Promise.all([
-  fetchCharacterAsset('/characters/cuttle/cuttle.glb'),
+  fetchCharacterAsset('/characters/inkling/Inkling-Poses.glb'),
   fetchCharacterAsset('/characters/inkling/Tentatek.glb'),
   fetchCharacterAsset('/characters/inkling/Splat-Bomb.glb')
  ]);
@@ -629,22 +571,23 @@ export async function fetchLiveCuttle(){
  await loadSplatBomb(await bomb.arrayBuffer());
  if(!weapon.ok)throw new Error('Could not load the Tentatek Splattershot.');
  const sprayer=(await new GLTFLoader().parseAsync(await weapon.arrayBuffer(),'')).scene;
- if(!response.ok)throw new Error('Could not fetch the Cuttle model ('+response.status+').');
+ if(!response.ok)throw new Error('Could not fetch the pose driver ('+response.status+').');
  return loadLiveCuttle(await response.arrayBuffer(),sprayer);
 }
 
-export async function loadLiveCuttle(bytes:ArrayBuffer,sprayer?:T.Group){
+export async function loadLiveCuttle(bytes:ArrayBuffer,sprayer:T.Group){
  const view=new DataView(bytes);
  if(view.byteLength<20||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2)
-  throw new Error('The Cuttle asset is not a glTF 2.0 binary.');
+  throw new Error('The pose driver is not a glTF 2.0 binary.');
  const length=view.getUint32(12,true);
  if(length>bytes.byteLength-20||view.getUint32(16,true)!==0x4e4f534a)throw new Error('The Cuttle GLB is incomplete.');
  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)));
  if([...(json.buffers??[]),...(json.images??[])].some(item=>item.uri))
-  throw new Error('The Cuttle asset references external resources.');
+  throw new Error('The pose driver references external resources.');
  const gltf=await new GLTFLoader().parseAsync(bytes,'');
  const duration=Math.max(0,...gltf.animations.map(clip=>clip.duration));
- if(duration<2)throw new Error('The Cuttle asset is missing its gameplay animations.');
+ if(duration<2)throw new Error('The pose driver is missing its gameplay animations.');
  const tracks=gltf.animations.flatMap(clip=>clip.tracks);
- return new LiveCuttle(gltf.scene,new T.AnimationClip('Gameplay poses',duration+1/24,tracks),sprayer);
+ const skeleton:T.Skeleton=await gltf.parser.getDependency('skin',0);
+ return new LiveCuttle(gltf.scene,new T.AnimationClip('Gameplay poses',duration+1/24,tracks),skeleton,sprayer);
 }

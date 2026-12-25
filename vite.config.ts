@@ -10,7 +10,7 @@ import {courseProblem,validCourse} from './src/level-data.ts';
 // file independently so a changed animation doesn't invalidate every model.
 function characterVersions(){
  const versions:Record<string,string>={};
- for(const folder of ['cuttle','inkling','inkling/motion']){
+ for(const folder of ['inkling','inkling/motion']){
   const directory='characters/'+folder;
   for(const name of readdirSync(resolve(import.meta.dirname,'public',directory))){
    if(!/\.(glb|clip|json)$/.test(name))continue;
