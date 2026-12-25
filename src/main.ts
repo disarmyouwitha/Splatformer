@@ -260,7 +260,7 @@ function loadCharacter(){
   liveStyle=true;
   actors.setLiveStyle(true);
   actors.setCharacter(true);
-  actors.setCharacterAngle(physicsConsole.settings.characterAngle);
+  actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
   applyGameLook();
   actors.setWeapon(gameWeapon);
   readyToPlay();
@@ -867,7 +867,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
  const onWall=p.wall&&(p.charge||p.rollWall||pressed('KeyW','KeyS')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD')||pad.move>.08):(pressed('KeyA')||pad.move<-.08)));
- actors.setCharacterAngle(physicsConsole.settings.characterAngle);
+ actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
  const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&sample(p.ground,'top',p.x-p.ground.x)===2,facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;

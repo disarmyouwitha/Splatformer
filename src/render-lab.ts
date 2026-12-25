@@ -303,7 +303,7 @@ function frame(now:number){
  }else if(realtime&&model==='squid'){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);
- }else if(realtime&&motion.value==='squid'){
+ }else if(realtime&&(motion.value==='squid'||motion.value==='squidNoBlob')){
   const beat=checked('pauseModel')?Math.min(time,1.4):time%1.4;
   scrub.disabled=false;
   scrub.max='1.4';
@@ -315,7 +315,7 @@ function frame(now:number){
   realtime.fluidGroup.position.set(0,0,1.62);
   if(amount===0)realtime.show(atlasFrame('idle',0),input);
   else if(amount===1)realtime.showSquid(input,null,0);
-  else realtime.showMorph(input,amount,sink);
+  else realtime.showMorph(input,amount,sink,null,0,motion.value==='squid');
  }else if(motion.value==='roll'){
   const phase=(t%1.25)/1.25;
   const heading=Math.atan2(.75*Math.PI*Math.cos(phase*Math.PI),2.3);

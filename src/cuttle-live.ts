@@ -336,6 +336,7 @@ export class LiveCuttle{
   })]).then(([girl,squid,blob,hybrid,damageWalk,run])=>{
    this.transform=new InklingTransform(blob.scene,hybrid.scene);
    this.morphGroup.add(this.transform.group);
+   for(const surface of this.transform.parts)this.styleSurface(surface,true);
    this.inklingDamageWalk=damageWalk;
    this.inklingRun=run;
    const rig=new InklingRig(girl.scene,squid.scene,this.model);
@@ -409,7 +410,9 @@ export class LiveCuttle{
   this.inkTank.setInk(percent);
   if(this.inkling)setTankLevel(this.inkling.girl,percent);
  }
- setCharacterAngle(degrees:number){
+ private squidTilt=0;
+ setCharacterAngle(degrees:number,squidTilt=DEFAULT_PHYSICS.squidTilt){
+  this.squidTilt=T.MathUtils.degToRad(squidTilt-90);
   this.model.rotation.y=T.MathUtils.degToRad(degrees);
  }
  setScale(scale:number){this.presentationScale=scale;}
@@ -446,18 +449,18 @@ export class LiveCuttle{
   const point=this.group.worldToLocal(marker.getWorldPosition(this.muzzlePoint));
   return {x:point.x*facing*this.group.scale.x,y:point.y*this.group.scale.y};
  }
- showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0){
+ showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=true){
   if(!this.squid)return false;
   if(this.inkling?.girl.visible&&this.transform&&rollProgress===null){
    const progress=toSquid?amount:1-amount;
    this.morphGroup.visible=true;
    this.morph.setSplashVisible(false);
-   this.transform.show(progress,toSquid,input.facing,this.model.rotation.y,this.presentationScale);
+   this.transform.show(progress,toSquid,input.facing,this.model.rotation.y,this.presentationScale,withBlob);
    this.group.visible=this.fluidGroup.visible=false;
    if(this.transform.formVisible)return true;
    if(toSquid)return this.showSquid(input,null,heading);
    this.show({row:input.grounded?'idle':'fall',index:0},input);
-   this.coat.value=1-T.MathUtils.smoothstep(progress,.64,1);
+   this.coat.value=1-T.MathUtils.smoothstep(progress,.49,1);
    return true;
   }
   this.show({row:'squid',index:T.MathUtils.smoothstep(amount,0,.55)},input);
@@ -536,6 +539,7 @@ export class LiveCuttle{
   return true;
  }
  showSquid(input:RigMotionInput,progress:number|null,heading:number,launch=false){
+  this.coat.value=0;
   this.fluidGroup.scale.setScalar(this.presentationScale);
   this.chargedEyes.value=input.charge===1?.72+.28*Math.cos(this.swimPhase*2):0;
   const inkling=this.inkling?.girl.visible?this.inkling:undefined;
@@ -549,7 +553,7 @@ export class LiveCuttle{
    this.tailBend=T.MathUtils.lerp(this.tailBend,tail,blend);
    squid.position.set(0,.26+.13*Math.abs(this.swimPitch)+.012*Math.sin(this.swimPhase)*settle,0);
    // Point the mantle toward the side of the screen with the eyes toward the camera.
-   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
+   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
    squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,this.swimPitch-.09*settle));
   }else{
    this.swimPitch=this.tailBend=0;
@@ -569,10 +573,13 @@ export class LiveCuttle{
   if(inkling){
    // Both forms inherit the same presentation scale.
    squid.scale.multiplyScalar(.52);
-   squid.position.y-=.055;
+   // The flat squid has less vertical depth. Keep its belly on the floor
+   // as the player turns it away from the camera.
+   const flatness=1-T.MathUtils.smoothstep(this.squidTilt,-Math.PI/2,-.48);
+   squid.position.y-=.055+(input.grounded&&progress===null?.10*flatness:0);
    if(input.charge){
     squid.position.y=.35;
-    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
+    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
    }
   }
   const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;

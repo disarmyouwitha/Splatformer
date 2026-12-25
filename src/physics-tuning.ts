@@ -1,6 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  characterAngle:66,
+ squidTilt:69,
  jumpHeight:1.4,
  swimJumpHeight:1.4,
  swimMomentumLift:.05,
@@ -24,7 +25,8 @@ export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
  {name:'Character view',controls:[
-  {key:'characterAngle',label:'Inkling angle (90° = side view)',unit:'°',min:30,max:90,step:1}
+  {key:'characterAngle',label:'Inkling angle (90° = side view)',unit:'°',min:30,max:90,step:1},
+  {key:'squidTilt',label:'Squid tilt (0° = flat, 90° = camera)',unit:'°',min:0,max:90,step:1}
  ]},
  {name:'Jumps',controls:[
   {key:'jumpHeight',label:'Normal jump height',unit:'m',min:.7,max:5,step:.01},

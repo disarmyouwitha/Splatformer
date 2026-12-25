@@ -357,6 +357,18 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
    }
   }
  }
+ // Re-entering squid form during the wet reveal must clear the shared shader.
+ const squidBody=rig.fluidGroup.getObjectByName('Squid__M_Body')!;
+ assert.ok(squidBody instanceof Mesh&&squidBody.material instanceof MToonMaterial);
+ rig.showMorph(input,.45,false);
+ assert.ok(squidBody.material.uniforms.inkCoat.value>0);
+ rig.showSquid(input,null,0);
+ assert.equal(squidBody.material.uniforms.inkCoat.value,0);
+ const blob=rig.morphGroup.getObjectByName('polySurface4__M_Ink')!;
+ rig.showMorph(input,.9,false);
+ assert.ok(blob.parent?.visible);
+ rig.showMorph(input,.9,false,null,0,false);
+ assert.equal(blob.parent?.visible,false);
  for(const progress of [null,.4]){
   rig.showSquid(input,progress,0);
   const form=rig.fluidGroup.getObjectByName('Sqd_arm3_L')!;
