@@ -5,10 +5,8 @@ const fragmentShader=`
  uniform sampler2D colors;
  uniform sampler2D depths;
  uniform vec2 texel;
- uniform vec2 grid;
  uniform float ao;
  uniform float beams;
- uniform float pixels;
  uniform float dither;
  uniform float glow;
  varying vec2 uvScreen;
@@ -27,8 +25,7 @@ const fragmentShader=`
   return (1.-smoothstep(width*.32,width,x))*pow(uv.y,.65);
  }
  void main(){
-  vec2 cell=floor(uvScreen*grid);
-  vec2 uv=pixels>0.? (cell+.5)/grid:uvScreen;
+  vec2 uv=uvScreen;
   vec3 col=texture2D(colors,uv).rgb;
   float depth=texture2D(depths,uv).r;
   if(ao>0.&&depth<.999)col*=1.-shadow(uv,depth)*ao*.85;
@@ -45,11 +42,11 @@ const fragmentShader=`
    }
    col+=vec3(1.,.024,.24)*halo*.035*glow;
   }
-  if(pixels>0.||dither>0.){
+  if(dither>0.){
    vec3 rgb=sRGBTransferOETF(vec4(clamp(col,0.,1.),1.)).rgb;
-   vec2 pattern=mod(pixels>0.?cell:floor(gl_FragCoord.xy/2.),4.);
+   vec2 pattern=mod(floor(gl_FragCoord.xy/2.),4.);
    float threshold=fract(dot(mod(pattern,2.),vec2(.50,.75))+dot(floor(pattern/2.),vec2(.125,.1875)))-.5;
-   float steps=dither>0.?7.:pixels<80.?10.:17.;
+   float steps=7.;
    rgb=clamp(floor(rgb*steps+.5+threshold*dither)/steps,0.,1.);
    col=sRGBTransferEOTF(vec4(rgb,1.)).rgb;
   }
@@ -68,8 +65,8 @@ export class RenderLookPass{
  private readonly camera=new T.Camera();
  private readonly uniforms={
   colors:{value:this.target.texture},depths:{value:this.target.depthTexture},
-  texel:{value:new T.Vector2()},grid:{value:new T.Vector2()},
-  ao:{value:0},beams:{value:0},pixels:{value:0},dither:{value:0},glow:{value:0}
+  texel:{value:new T.Vector2()},
+  ao:{value:0},beams:{value:0},dither:{value:0},glow:{value:0}
  };
  constructor(){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -81,16 +78,13 @@ export class RenderLookPass{
   this.screen.add(quad);
  }
  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,look:SavedLook){
-  if(inklingOnly(look.preset)||!look.ao&&!look.beams&&!look.pixels&&!look.dither&&!look.glow){renderer.render(scene,camera);return;}
+  if(inklingOnly(look.preset)||!look.ao&&!look.beams&&!look.dither&&!look.glow){renderer.render(scene,camera);return;}
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size);
   if(!w||!h)return;
   if(w!==this.target.width||h!==this.target.height)this.target.setSize(w,h);
   this.uniforms.texel.value.set(1/w,1/h);
-  const cells=look.pixels||h;
-  this.uniforms.grid.value.set(Math.max(1,Math.round(cells*w/h)),cells);
   this.uniforms.ao.value=look.ao;
   this.uniforms.beams.value=look.beams;
-  this.uniforms.pixels.value=look.pixels;
   this.uniforms.dither.value=look.dither;
   this.uniforms.glow.value=look.glow;
   renderer.setRenderTarget(this.target);

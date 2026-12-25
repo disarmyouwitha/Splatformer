@@ -5,7 +5,7 @@ export const renderLooks=[
  {name:'Rim Light',rim:.78},
  {name:'Specular Highlights',gloss:.84},
  {name:'Global Illumination (GI)',bounce:.82,note:'Live colored bounce-light approximation.'},
- {name:'Dithered / Retro',pixels:103,dither:.9},
+ {name:'Dithered / Retro',dither:.9},
  {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85},
  {name:'MToon · Inkling Girl',keyAngle:-18,shade:.85,outline:.006,rim:.28,gloss:.18,bounce:.12},
  {name:'Dithered · Inkling Only',dither:.9,inklingOnly:true,note:'Dither on Inkling Girl and her squid form.'}
@@ -15,7 +15,7 @@ export function inklingOnly(preset?:number){
  return preset!==undefined&&'inklingOnly' in renderLooks[preset];
 }
 
-export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,pixels:0,dither:0};
+export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,dither:0};
 
 export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
 // Saved looks before the preset removal used the original menu indices.
@@ -25,7 +25,7 @@ export const defaultPreset=2;
 export const lookRanges={
  keyAngle:[-180,180],shade:[0,1],outline:[0,.018],
  rim:[0,1],gloss:[0,1],bounce:[0,1],glow:[0,1],
- ao:[0,1],beams:[0,1],pixels:[0,240],dither:[0,1]
+ ao:[0,1],beams:[0,1],dither:[0,1]
 } as const;
 export const lookKeys=Object.keys(lookRanges) as (keyof typeof lookRanges)[];
 export type SavedLook=typeof defaultCuttleLook&typeof effectDefaults&{preset:number;wireframe:boolean};

@@ -120,7 +120,7 @@ const lookSelect=$<HTMLSelectElement>('renderLook');
 const lookSliders=$('lookSliders');
 const controls={
  rim:'Rim light',gloss:'Gloss',bounce:'Color bounce',glow:'Ink glow',
- ao:'Ambient occlusion',beams:'Light beams',pixels:'Pixel grid height',dither:'Dither'
+ ao:'Ambient occlusion',beams:'Light beams',dither:'Dither'
 } as const;
 type Effect=keyof typeof controls;
 const effectKeys=Object.keys(controls) as Effect[];
@@ -136,7 +136,7 @@ for(const id of effectKeys){
  slider.id=id;
  slider.min=String(lookRanges[id][0]);
  slider.max=String(lookRanges[id][1]);
- slider.step=id==='pixels'?'1':'.01';
+ slider.step='.01';
  slider.defaultValue='0';
  output.htmlFor=id;
  label.append(slider);
@@ -148,8 +148,8 @@ function updateLook(){
  for(const id of lookKeys)currentLook[id]=value(id);
  for(const id of effectKeys){
   const output=lookSliders.querySelector<HTMLOutputElement>(`output[for="${id}"]`)!;
-  output.parentElement!.hidden=inklingOnly(currentLook.preset)&&['ao','beams','pixels'].includes(id);
-  output.value=id==='pixels'?(currentLook[id]?String(currentLook[id]):'Off'):`${Math.round(currentLook[id]*100)}%`;
+  output.parentElement!.hidden=inklingOnly(currentLook.preset)&&['ao','beams'].includes(id);
+  output.value=`${Math.round(currentLook[id]*100)}%`;
  }
  live?.setLook(currentLook,currentLook.wireframe);
  live?.setWeapon(labWeapon.value as CuttleWeapon);

@@ -1,4 +1,4 @@
-import {HOSTILE_INK} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette';
 /** Organic, edge-anchored hostile ink that thickens as the player's health falls. */
 export class DamageVeil {
  private ctx:CanvasRenderingContext2D;
@@ -18,6 +18,7 @@ export class DamageVeil {
   this.ctx.setTransform(dpr,0,0,dpr,0,0);
  }
  update(health:number,dt:number){
+  const ink=health<=0?FRIENDLY_INK:HOSTILE_INK;
   const target=Math.max(0,Math.min(1,(68-health)/48));
   this.amount+=(target-this.amount)*(1-Math.exp(-dt*9));
   this.flash=Math.max(0,this.flash-dt*2.8);
@@ -43,12 +44,12 @@ export class DamageVeil {
   edge.closePath();
   const veil=new Path2D();veil.rect(-2,-2,w+4,h+4);veil.addPath(edge);
   const color=ctx.createRadialGradient(centerX,centerY,h*.22,centerX,centerY,Math.max(w,h)*.63);
-  color.addColorStop(0,HOSTILE_INK.dark);color.addColorStop(.48,HOSTILE_INK.body);color.addColorStop(1,HOSTILE_INK.top);
+  color.addColorStop(0,ink.dark);color.addColorStop(.48,ink.body);color.addColorStop(1,ink.top);
   ctx.globalAlpha=Math.min(.97,amount*1.03);
   ctx.fillStyle=color;ctx.fill(veil,'evenodd');
-  ctx.strokeStyle=HOSTILE_INK.dark;ctx.lineWidth=2+amount*9;ctx.lineJoin='round';ctx.stroke(edge);
+  ctx.strokeStyle=ink.dark;ctx.lineWidth=2+amount*9;ctx.lineJoin='round';ctx.stroke(edge);
   // Lobed splats and little satellite droplets break up the inner edge.
-  ctx.fillStyle=HOSTILE_INK.body;ctx.strokeStyle=HOSTILE_INK.dark;ctx.lineWidth=1.5+amount*2;
+  ctx.fillStyle=ink.body;ctx.strokeStyle=ink.dark;ctx.lineWidth=1.5+amount*2;
   const unit=Math.min(w,h)/720;
   for(let i=0;i<21;i++){
    const a=i*2.399963+.45,side=.88+.12*Math.sin(i*7.1);

@@ -1,8 +1,10 @@
+import {FRIENDLY_INK} from './ink-palette';
+
 // Browser adaptation of Cute Spawn Animation by Raivo. The original 2.8s
 // burst starts immediately on death.
 const sprites = ['point','shockwave','twinkle-blurred','fire3'] as const;
 type Sprite = typeof sprites[number] | 'squid';
-const violet = '#af50ff';
+const {top:orange,light:cream}=FRIENDLY_INK;
 
 // The reference has an opaque white background. Key only the exterior of
 // the silhouette so the white eyes and their dark rims stay intact.
@@ -37,6 +39,15 @@ function squidTile(image: HTMLImageElement) {
     if (i>=stride) visit(i-stride);
     if (i+stride<data.length) visit(i+stride);
   }
+  // Recolor the purple fill and mask while preserving the white eyes.
+  for(let i=0;i<data.length;i+=4){
+    if(!data[i+3]||data[i+2]<=data[i+1])continue;
+    const shade=Math.min(1,(data[i+2]-data[i+1])/150);
+    const dark=Math.min(1,Math.max(0,(174-data[i])/86));
+    data[i]+=(255-112*dark-data[i])*shade;
+    data[i+1]+=(156-108*dark-data[i+1])*shade;
+    data[i+2]+=(35-10*dark-data[i+2])*shade;
+  }
   ctx.putImageData(pixels,0,0);
   return tile;
 }
@@ -53,12 +64,12 @@ export class RaivoSpawn {
     this.layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     view.after(this.layer);
     const squid = new Image();
-    squid.onload = () => this.images.set('squid'+violet,squidTile(squid));
+    squid.onload = () => this.images.set('squid'+orange,squidTile(squid));
     squid.src = '/raivo-spawn/squid.png';
     for (const name of sprites) {
       const img = new Image();
       img.onload = () => {
-        for (const color of [violet,'#dbadff','#fff4fa','#ffdc65']) {
+        for (const color of [orange,cream,'#fffaf1','#ffdc65']) {
           const tile = document.createElement('canvas');
           tile.width = img.width;
           tile.height = img.height;
@@ -105,7 +116,7 @@ export class RaivoSpawn {
     ctx.save();
     ctx.translate(width/2+(this.x-cameraX)*unit,height/2+(cameraY-this.y)*unit);
     ctx.scale(unit,unit);
-    const lavender = '#dbadff', white = '#fff4fa', gold = '#ffdc65';
+    const white = '#fffaf1', gold = '#ffdc65';
     const draw = (name:Sprite,color:string,x:number,y:number,size:number,alpha:number,angle=0,aspect=1) => {
       const tile = this.images.get(name+color);
       if (!tile || alpha<=0 || size<=0) return;
@@ -119,13 +130,13 @@ export class RaivoSpawn {
     const t = this.age;
     ctx.globalCompositeOperation = 'lighter';
     const wave = 1-Math.exp(-5*t);
-    draw('shockwave',violet,0,-.06,1+7*wave,1-1.4*t,0,.22);
-    draw('shockwave',lavender,0,-1,1+5*wave,.8-1.9*t);
-    draw('fire3',violet,0,-.8,2+3*wave,.75-1.1*t,t);
+    draw('shockwave',orange,0,-.06,1+7*wave,1-1.4*t,0,.22);
+    draw('shockwave',cream,0,-1,1+5*wave,.8-1.9*t);
+    draw('fire3',orange,0,-.8,2+3*wave,.75-1.1*t,t);
     for (let i=0;i<36;i++) {
       const a = i*2.4;
       const r = (1.6+i%7*.32)*wave;
-      draw('point',i%3?lavender:gold,r*Math.cos(a),-1+r*Math.sin(a)-t*.7,.12,1-t);
+      draw('point',i%3?cream:gold,r*Math.cos(a),-1+r*Math.sin(a)-t*.7,.12,1-t);
       if (i%3===0) draw('twinkle-blurred',white,r*Math.cos(a),-1+r*Math.sin(a),.86*Math.abs(Math.sin(7*t+i)),1-t);
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -136,8 +147,11 @@ export class RaivoSpawn {
       const size = (.48+i%4*.12)*Math.min(1,t*9);
       const fade = Math.min(1,(1.48-t)*2);
       const tilt = Math.cos(a)*.55+Math.sin(t*5+i)*.22;
-      draw('squid',violet,x,y,size,fade,tilt);
+      draw('squid',orange,x,y,size,fade,tilt);
     }
+    // Keep the central flash visible as the squids separate.
+    ctx.globalCompositeOperation = 'lighter';
+    draw('twinkle-blurred',white,0,-1.1,1.9+wave,1-t*3.5);
     ctx.restore();
   }
 }
