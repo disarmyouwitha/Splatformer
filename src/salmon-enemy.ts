@@ -29,6 +29,9 @@ export function salmonModel(kind:SalmonKind,height:number){
   model.catch(()=>models.delete(kind));
  }
  const joints:{bone:T.Object3D;rest:T.Quaternion;role:'right'|'left'|'tail'|'leg'}[]=[];
+ let pans:{right:T.Mesh;left:T.Mesh}|undefined;
+ const swingRotation=new T.Quaternion();
+ const swingAngles=new T.Euler();
  const loaded=model.then(source=>{
   const instance=clone(source);
   if(kind==='smallfry')instance.getObjectByName('Enm_CoopWeaponS00__M_CoopWeaponS00')?.removeFromParent();
@@ -36,7 +39,8 @@ export function salmonModel(kind:SalmonKind,height:number){
   instance.updateMatrixWorld(true);
   if(kind==='chum'){
    const original=instance.getObjectByName('Enm_CoopWeapon01__M_CoopWeapon01');
-   if(original instanceof T.SkinnedMesh&&original.parent){
+   const leftHand=instance.getObjectByName('HandL_2');
+   if(original instanceof T.SkinnedMesh&&original.parent&&leftHand){
     // Bake the pan at rest. Its separate skin otherwise cancels the movement
     // inherited from the hand socket.
     const geometry=original.geometry.clone();
@@ -54,8 +58,16 @@ export function salmonModel(kind:SalmonKind,height:number){
     pan.position.copy(original.position);
     pan.quaternion.copy(original.quaternion);
     pan.scale.copy(original.scale);
+    // Reflect the rest grip across the body and express it in the other
+    // hand's space. Both hands can now carry the same rigid accessory.
+    const other=pan.clone();
+    const mirrored=new T.Matrix4().makeScale(-1,1,1).multiply(original.matrixWorld);
+    leftHand.matrixWorld.clone().invert().multiply(mirrored).decompose(other.position,other.quaternion,other.scale);
+    other.visible=false;
+    leftHand.add(other);
     original.parent.add(pan);
     original.removeFromParent();
+    pans={right:pan,left:other};
     instance.updateMatrixWorld(true);
    }
   }
@@ -73,18 +85,22 @@ export function salmonModel(kind:SalmonKind,height:number){
   bind('Tail','tail');
   bind(kind==='cohock'?'Leg_0':'Leg0','leg');
  });
- return {root,loaded,pose(stride:number,swing:number){
+ return {root,loaded,pose(stride:number,swing:number,hand:'left'|'right'){
+  if(pans){
+   pans.right.visible=hand==='right';
+   pans.left.visible=hand==='left';
+  }
   for(const {bone,rest,role} of joints){
    bone.quaternion.copy(rest);
    if(role==='tail')bone.rotateY(stride*.48);
    else if(role==='leg')bone.rotateX(stride*.32);
-   else if(role==='left')bone.rotateX(-stride*.32);
    else{
-    bone.rotateX(stride*.32+swing);
-    if(kind==='chum'){
-     bone.rotateY(-swing*.68);
-     bone.rotateZ(swing*.30);
-    }
+    bone.rotateX(role==='left'?-stride*.32:stride*.32);
+    if(kind==='chum'&&role===hand){
+     const side=role==='right'?1:-1;
+     swingAngles.set(swing*.66,side*swing*.88,-side*swing*.20);
+     bone.quaternion.premultiply(swingRotation.setFromEuler(swingAngles));
+    }else if(kind!=='chum'&&role==='right')bone.rotateX(swing);
    }
   }
  }};

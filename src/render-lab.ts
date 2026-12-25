@@ -303,7 +303,7 @@ function frame(now:number){
   const splatting=mode==='splat'&&cycle<.55;
   // Match game timing and leave a short reset between one-shot poses.
   visual.update({
-   time:mode==='patrol'?t*.65:t,moving:mode==='patrol'||mode==='chase',aim:0,direction:1,
+   time:mode==='patrol'?t*.65:t,cameraYaw:angle('orbit'),moving:mode==='patrol'||mode==='chase',aim:0,direction:1,
    attackTime:mode==='attack'?Math.max(0,spec.windup-cycle):0,attackSlot:0,
    hitTime:mode==='hit'?Math.max(0,.26-cycle):0,hp:splatting?0:enemyStats[salmonKind].hp,
    deathTime:splatting?.55-cycle:0

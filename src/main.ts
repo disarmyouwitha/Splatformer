@@ -567,7 +567,9 @@ function updateEnemies(dt:number){
  for(const e of enemies){
   if(e.hp<=0)continue;
   const stats=enemyStats[e.kind];
-  const target=e.kind==='smallfry'?(safe?null:{x:p.x,y:p.y+.5}):enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
+  const target=isSalmon(e.kind)
+   ?(!safe&&!p.dead&&(e.kind==='smallfry'||Math.hypot(p.x-e.x,p.y-e.y)<stats.range)?{x:p.x,y:p.y+.5}:null)
+   :enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
   const outside=spawnShield.enemyBoundary(e.x,e.y+Math.min(stats.height*.5,.7),stats.width*.45);
   if(outside!==e.x){
    const next=e.x+Math.sign(outside-e.x)*Math.min(Math.abs(outside-e.x),dt*13);
@@ -592,7 +594,7 @@ function updateEnemies(dt:number){
    const nearby=!safe&&!!target&&!!deck&&(smallfry||
     (Math.abs(target.y-e.y-.5)<1.15&&target.x>=deck.x&&target.x<=deck.x+deck.w));
    const dx=p.x-e.x;
-   const touching=!p.dead&&!submerged(p)&&Math.abs(dx)<spec.reach
+   const touching=!safe&&!p.dead&&Math.abs(dx)<spec.reach
     &&p.y>=e.y-.1&&p.y<e.y+stats.height;
    if(smallfry&&touching&&e.timer<=0&&damage(spec.damage,SALMON_INK)){
     e.timer=spec.recovery;
@@ -605,7 +607,7 @@ function updateEnemies(dt:number){
     const strikeX=e.x+e.direction*spec.reach*.66;
     paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
     burst(strikeX,e.y+.15,false,SALMON_INK);
-    if(nearby&&!submerged(p)&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)damage(spec.damage,SALMON_INK);
+    if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)damage(spec.damage,SALMON_INK);
    }
    if(!e.attackTime&&lo<hi){
     if(!nearby){
