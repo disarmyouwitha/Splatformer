@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {DEFAULT_PHYSICS} from './physics-tuning.ts';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {characterInk} from './ink-palette.ts';
@@ -34,7 +35,6 @@ const swimAcross=new T.Vector3().crossVectors(swimForward,screenNormal).normaliz
 const swimFace=new T.Vector3().crossVectors(swimAcross,swimForward);
 const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(swimAcross,swimForward,swimFace));
 const modelScale=1.09;
-const modelYaw=Math.atan2(3.35,2.60);
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
 type CuttleLook=typeof defaultCuttleLook&{preset?:number;dither?:number;rim?:number;gloss?:number;bounce?:number;glow?:number};
@@ -221,7 +221,7 @@ export class LiveCuttle{
   this.mixer.setTime(1/24);
   this.rig.capturePose();
   this.rig.blendPose(1,false);
-  model.rotation.y=modelYaw;
+  this.setCharacterAngle(DEFAULT_PHYSICS.characterAngle);
   model.scale.setScalar(modelScale);
   this.group.position.z=1.62;
   this.group.add(model);this.group.visible=false;
@@ -379,6 +379,9 @@ export class LiveCuttle{
   this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
  }
  setInk(percent:number){this.inkTank.setInk(percent);}
+ setCharacterAngle(degrees:number){
+  this.model.rotation.y=T.MathUtils.degToRad(degrees);
+ }
  setScale(scale:number){this.presentationScale=scale;}
  setWeapon(weapon:CuttleWeapon){
   this.weapon=weapon;
@@ -468,7 +471,7 @@ export class LiveCuttle{
   this.rig.apply(motion,row,this.gun);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
-   const target=-Math.atan2((motion.aimY??0)*Math.sin(modelYaw),Math.max(.001,Math.abs(motion.aimX??1)));
+   const target=-Math.atan2((motion.aimY??0)*Math.sin(this.model.rotation.y),Math.max(.001,Math.abs(motion.aimX??1)));
    // Local pitch projects into screen space through the character's three-quarter turn.
    // Keep the authored gun gesture when the player isn't asking for a specific angle.
    const aiming=motion.aiming||(motion.shooting??motion.aimY!==undefined);

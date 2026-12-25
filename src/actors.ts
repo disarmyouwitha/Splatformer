@@ -55,6 +55,7 @@ export function avatar(){
    live?.setCharacter(isInkling);
    live?.setScale(isInkling?baseScale*.92:baseScale);
   },
+  setCharacterAngle(degrees:number){live?.setCharacterAngle(degrees);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){

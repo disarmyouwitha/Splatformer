@@ -6,6 +6,13 @@ import {DEFAULT_PHYSICS,validatePhysics,migratePhysicsDefaults,jumpVelocity} fro
 const neutral:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const dt=1/120;
 
+test('character angle defaults for existing saves and stays within the view range',()=>{
+ assert.equal(validatePhysics({runSpeed:8}).characterAngle,52);
+ assert.equal(validatePhysics({characterAngle:90}).characterAngle,90);
+ assert.equal(validatePhysics({characterAngle:100}).characterAngle,90);
+ assert.equal(validatePhysics({characterAngle:0}).characterAngle,30);
+});
+
 test('jump heights are independently tunable with matching defaults',()=>{
  assert.equal(DEFAULT_PHYSICS.jumpHeight,1.4);
  assert.equal(DEFAULT_PHYSICS.swimJumpHeight,1.4);

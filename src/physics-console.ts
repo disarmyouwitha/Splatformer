@@ -26,7 +26,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  function sync(key:keyof PhysicsTuning){
   const entry=entries.get(key)!;
   entry.input.value=String(settings[key]);
-  entry.output.value=Number(settings[key].toFixed(2))+(entry.unit?' '+entry.unit:'');
+  entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
  for(const section of physicsSections){
   const group=document.createElement('fieldset');
@@ -54,10 +54,10 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  document.getElementById('physics-reset')!.addEventListener('click',()=>{
   Object.assign(settings,DEFAULT_PHYSICS);
   for(const key of entries.keys())sync(key);
-  save();notify('DEFAULT PHYSICS RESTORED');
+  save();notify('DEFAULT SETTINGS RESTORED');
  });
  document.getElementById('physics-copy')!.addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('PHYSICS SETTINGS COPIED');}
+  try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('SETTINGS COPIED');}
   catch{notify('COULD NOT COPY SETTINGS');}
  });
  return {settings,toggle,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
