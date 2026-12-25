@@ -300,7 +300,7 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  runner.add(rig.group);
  rig.show({row:'idle',index:0},input);
  const originalWrist=joint('Wrist_R');
- rig.adjustedGrip=true;
+ rig.gripStyle='adjusted';
  rig.show({row:'idle',index:0},{...input,dt:0});
  assert.ok(joint('Wrist_R').x<originalWrist.x-.05);
  const gun=rig.group.getObjectByName('GunMuzzle')!;

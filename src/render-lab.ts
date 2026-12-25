@@ -250,7 +250,7 @@ function frame(now:number){
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=live;
  grip.disabled=model!=='character'||!!clip;
- if(realtime)realtime.adjustedGrip=grip.value==='adjusted';
+ if(realtime)realtime.gripStyle=grip.value as LiveCuttle['gripStyle'];
  const run=motion.value==='run';
  const legacyFire=motion.value==='shootLegacy';
  const firing=motion.value==='shoot'||legacyFire;
