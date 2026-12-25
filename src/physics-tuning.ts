@@ -1,6 +1,6 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
- characterAngle:52,
+ characterAngle:66,
  jumpHeight:1.4,
  swimJumpHeight:1.4,
  swimMomentumLift:.05,

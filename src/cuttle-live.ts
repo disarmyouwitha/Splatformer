@@ -5,8 +5,8 @@ import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {characterInk} from './ink-palette.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
-import {InkTank} from './ink-tank.ts';
-import {SplatBombModel} from './splat-bomb-model.ts';
+import {InkTank,setTankLevel} from './ink-tank.ts';
+import {SplatBombModel,loadSplatBomb} from './splat-bomb-model.ts';
 import {defaultCuttleLook,inklingOnly} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
@@ -228,6 +228,13 @@ export class LiveCuttle{
   this.setCharacter(false);
  }
  private styleSurface(surface:T.Mesh,inkling=false){
+   if(surface.name.includes('BottleGlass')){
+    const glass=surface.material as T.MeshStandardMaterial;
+    glass.transparent=true;
+    glass.opacity=.12;
+    glass.depthWrite=false;
+    return;
+   }
    const convert=(source:T.Material)=>{
     const existing=this.materials.get(source);
     if(existing)return existing;
@@ -261,6 +268,7 @@ export class LiveCuttle{
    const materials=Array.isArray(surface.material)?surface.material.map(convert):convert(surface.material);
    surface.material=materials;
    surface.frustumCulled=false;
+   if(surface.name.includes('Ink_Back'))return;
    // The eye details and finger-sized hardware get their edges from the mesh itself.
    if(/Eye|Cooling_rib|Trigger|Inset_bore|sight_strip/i.test(surface.name))return;
    const outlineFor=(material:MToonMaterial)=>{
@@ -378,7 +386,10 @@ export class LiveCuttle{
   for(const shell of this.outlineShells)shell.visible=showOutline;
   this.preview?.traverse(object=>{if(object.name==='Cuttle outline')object.visible=showOutline;});
  }
- setInk(percent:number){this.inkTank.setInk(percent);}
+ setInk(percent:number){
+  this.inkTank.setInk(percent);
+  if(this.inkling)setTankLevel(this.inkling.girl,percent);
+ }
  setCharacterAngle(degrees:number){
   this.model.rotation.y=T.MathUtils.degToRad(degrees);
  }
@@ -565,10 +576,13 @@ export class LiveCuttle{
  }
 }
 export async function fetchLiveCuttle(){
- const [response,weapon]=await Promise.all([
+ const [response,weapon,bomb]=await Promise.all([
   fetch('/characters/cuttle/cuttle.glb?v=ink-form',{cache:'no-cache'}),
-  fetch('/characters/inkling/Tentatek.glb')
+  fetch('/characters/inkling/Tentatek.glb'),
+  fetch('/characters/inkling/Splat-Bomb.glb')
  ]);
+ if(!bomb.ok)throw new Error('Could not load the Splat Bomb.');
+ await loadSplatBomb(await bomb.arrayBuffer());
  if(!weapon.ok)throw new Error('Could not load the Tentatek Splattershot.');
  const sprayer=(await new GLTFLoader().parseAsync(await weapon.arrayBuffer(),'')).scene;
  if(!response.ok)throw new Error('Could not fetch the Cuttle model ('+response.status+').');

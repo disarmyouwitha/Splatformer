@@ -1,12 +1,18 @@
 import {DEFAULT_PHYSICS,migrateRollHeight,physicsSections,validatePhysics,migratePhysicsDefaults,type PhysicsTuning} from './physics-tuning';
 
-const STORAGE_KEY='splatformer.physics.v4';
+const STORAGE_KEY='splatformer.physics.v5';
 const PREVIOUS_STORAGE_KEY='splatformer.physics.v2';
 const LEGACY_STORAGE_KEY='splatformer.physics.v1';
 function loadSettings(){
  try{
   const saved=localStorage.getItem(STORAGE_KEY);
   if(saved!==null)return validatePhysics(JSON.parse(saved));
+  const v4=localStorage.getItem('splatformer.physics.v4');
+  if(v4!==null){
+   const settings=validatePhysics(JSON.parse(v4));
+   if(settings.characterAngle===52)settings.characterAngle=DEFAULT_PHYSICS.characterAngle;
+   return settings;
+  }
   const prior=localStorage.getItem('splatformer.physics.v3');
   const previous=localStorage.getItem(PREVIOUS_STORAGE_KEY);
   const settings=prior!==null?migratePhysicsDefaults(JSON.parse(prior)):previous===null

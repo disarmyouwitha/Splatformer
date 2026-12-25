@@ -7,7 +7,6 @@ const fragmentShader=`
  uniform vec2 texel;
  uniform float ao;
  uniform float beams;
- uniform float dither;
  varying vec2 uvScreen;
  float shadow(vec2 uv,float depth){
   float sum=0.;
@@ -32,14 +31,6 @@ const fragmentShader=`
    float background=depth>.999?1.:.20;
    col+=beams*background*(shaft(uv,.28,.13,.105)*vec3(.42,.215,.081)+shaft(uv,.72,-.21,.12)*vec3(.39,.135,.22));
   }
-  if(dither>0.){
-   vec3 rgb=sRGBTransferOETF(vec4(clamp(col,0.,1.),1.)).rgb;
-   vec2 pattern=mod(floor(gl_FragCoord.xy/2.),4.);
-   float threshold=fract(dot(mod(pattern,2.),vec2(.50,.75))+dot(floor(pattern/2.),vec2(.125,.1875)))-.5;
-   float steps=7.;
-   rgb=clamp(floor(rgb*steps+.5+threshold*dither)/steps,0.,1.);
-   col=sRGBTransferEOTF(vec4(rgb,1.)).rgb;
-  }
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
  }
@@ -56,7 +47,7 @@ export class RenderLookPass{
  private readonly uniforms={
   colors:{value:this.target.texture},depths:{value:this.target.depthTexture},
   texel:{value:new T.Vector2()},
-  ao:{value:0},beams:{value:0},dither:{value:0},
+  ao:{value:0},beams:{value:0},
  };
  constructor(){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -68,14 +59,13 @@ export class RenderLookPass{
   this.screen.add(quad);
  }
  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,look:SavedLook){
-  if(inklingOnly(look.preset)||!look.ao&&!look.beams&&!look.dither){renderer.render(scene,camera);return;}
+  if(inklingOnly(look.preset)||!look.ao&&!look.beams){renderer.render(scene,camera);return;}
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size);
   if(!w||!h)return;
   if(w!==this.target.width||h!==this.target.height)this.target.setSize(w,h);
   this.uniforms.texel.value.set(1/w,1/h);
   this.uniforms.ao.value=look.ao;
   this.uniforms.beams.value=look.beams;
-  this.uniforms.dither.value=look.dither;
   renderer.setRenderTarget(this.target);
   renderer.render(scene,camera);
   renderer.setRenderTarget(null);

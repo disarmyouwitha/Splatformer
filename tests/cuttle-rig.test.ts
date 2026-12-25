@@ -5,6 +5,7 @@ import {Color,Group,Mesh,Vector3} from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {CUTTLE_INK,FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadWorkshopClip} from '../src/inkling-workshop.ts';
+import {loadSplatBomb} from '../src/splat-bomb-model.ts';
 import {loadLiveCuttle} from '../src/cuttle-live.ts';
 import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
 
@@ -26,6 +27,8 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
  const model=await readFile(new URL('../public/characters/cuttle/cuttle.glb',import.meta.url));
  const bytes=model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength);
+ const bomb=await readFile(new URL('../public/characters/inkling/Splat-Bomb.glb',import.meta.url));
+ await loadSplatBomb(bomb.buffer.slice(bomb.byteOffset,bomb.byteOffset+bomb.byteLength));
  const rig=await loadLiveCuttle(bytes);
  const movement={dt:1/120,vx:8,vy:0,grounded:true,facing:1};
  const joint=(name:string)=>rig.group.getObjectByName(name)!.getWorldPosition(new Vector3());
@@ -183,9 +186,8 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
  assert.equal(rig.group.scale.y,1);
  assert.equal(rig.fluidGroup.scale.y,1);
  const heldBomb=rig.group.getObjectByName('Held_bomb')!;
- const pyramid=heldBomb.getObjectByName('Triangular pyramid shell');
- assert.ok(pyramid instanceof Mesh&&Array.isArray(pyramid.material));
- assert.ok(pyramid.material.some(material=>material.color.equals(new Color(CUTTLE_INK.top))));
+ const reservoir=heldBomb.getObjectByName('Wsb_Bomb_Throw__M_VinylOut');
+ assert.ok(reservoir instanceof Mesh&&heldBomb.getObjectByName('Wsb_Bomb_Throw__M_Body'));
  const blasterMaterial=(name:string)=>{
   let color:Color|undefined;
   rig.weaponPreview().traverse(part=>{
@@ -200,7 +202,7 @@ test('the shipped rig bends its knees, lifts its accessories in a fall, and trai
   const expected=orange?FRIENDLY_INK:CUTTLE_INK;
   assert.ok(mantle.material.color.equals(new Color(expected.top)));
   assert.ok(fill instanceof Mesh&&fill.material.color.equals(new Color(expected.top)));
-  assert.ok(pyramid.material[1].color.equals(new Color(expected.top)));
+  assert.ok(reservoir.material.color.equals(new Color(expected.top)));
   const paint=blasterMaterial('Sprayer rose reservoir');
   assert.ok(paint.equals(orange?new Color('#ff922e'):originalPaint));
  }
@@ -218,6 +220,8 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  const sprayer=await read('inkling/Tentatek.glb');
  const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
  const gunAsset=await new GLTFLoader().parseAsync(sprayer.buffer.slice(sprayer.byteOffset,sprayer.byteOffset+sprayer.byteLength),'');
+ const bomb=await read('inkling/Splat-Bomb.glb');
+ await loadSplatBomb(bomb.buffer.slice(bomb.byteOffset,bomb.byteOffset+bomb.byteLength));
  const rig=await loadLiveCuttle(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength),gunAsset.scene);
  const fetchAsset=globalThis.fetch;
  let damageWalk;
@@ -229,6 +233,14 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
   damageWalk=await loadWorkshopClip('walkdamage');
  }finally{globalThis.fetch=fetchAsset;}
  rig.setCharacter(true);
+ const tankInk=rig.group.getObjectByName('Ink_Back_low__M_Ink');
+ assert.ok(tankInk instanceof Mesh&&tankInk.morphTargetInfluences);
+ rig.setInk(40);
+ assert.equal(tankInk.morphTargetInfluences[0],.6);
+ rig.setInk(0);
+ assert.equal(tankInk.visible,false);
+ rig.setInk(100);
+ assert.equal(tankInk.visible,true);
  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
  const joint=(name:string)=>rig.model.worldToLocal(rig.group.getObjectByName(name)!.getWorldPosition(new Vector3()));
  const skull=rig.group.getObjectByName('Spine_1')!.getObjectByName('Head')!;

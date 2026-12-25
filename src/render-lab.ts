@@ -5,12 +5,13 @@ import {RaivoSpawn} from './raivo-spawn';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
-import {InkTank} from './ink-tank';
+import {setTankLevel} from './ink-tank';
 import {characterInk} from './ink-palette';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 import './render-lab.css';
@@ -21,17 +22,17 @@ const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 const lookPass=new RenderLookPass();
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
+const equipmentLight=new T.DirectionalLight(0xfff4e8,2.3);
+equipmentLight.position.set(2,4,5);
+scene.add(new T.HemisphereLight(0xffffff,0xbec5ff,1.7),equipmentLight);
 
 const camera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,10);camera.position.set(0,.8,5);
-const bombDisplay=new SplatBombModel();
-bombDisplay.group.position.set(0,.76,1.62);
-bombDisplay.group.scale.setScalar(1.45);
-bombDisplay.group.visible=false;
-const tankDisplay=new InkTank();
-tankDisplay.group.position.set(0,.76,1.62);
-tankDisplay.group.scale.setScalar(2.2);
-tankDisplay.group.visible=false;
-scene.add(bombDisplay.group,tankDisplay.group);
+let bombDisplay:SplatBombModel|undefined;
+const tankDisplay=new T.Group();
+tankDisplay.position.set(0,.76,1.62);
+tankDisplay.scale.setScalar(1.22);
+tankDisplay.visible=false;
+scene.add(tankDisplay);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
 let time=0,last=performance.now();
@@ -122,7 +123,7 @@ const lookSelect=$<HTMLSelectElement>('renderLook');
 const lookSliders=$('lookSliders');
 const controls={
  rim:'Rim light',gloss:'Gloss',bounce:'Color bounce',glow:'Ink glow',
- ao:'Ambient occlusion',beams:'Light beams',dither:'Dither'
+ ao:'Ambient occlusion',beams:'Light beams',dither:'Inkling dither'
 } as const;
 type Effect=keyof typeof controls;
 const effectKeys=Object.keys(controls) as Effect[];
@@ -150,13 +151,14 @@ function updateLook(){
  for(const id of lookKeys)currentLook[id]=value(id);
  for(const id of effectKeys){
   const output=lookSliders.querySelector<HTMLOutputElement>(`output[for="${id}"]`)!;
-  output.parentElement!.hidden=inklingOnly(currentLook.preset)&&['ao','beams'].includes(id);
+  const characterOnly=inklingOnly(currentLook.preset);
+  output.parentElement!.hidden=id==='dither'?!characterOnly:characterOnly&&['ao','beams'].includes(id);
   output.value=`${Math.round(currentLook[id]*100)}%`;
  }
  live?.setLook(currentLook,currentLook.wireframe);
  live?.setWeapon(labWeapon.value as CuttleWeapon);
  live?.setInk(value('tankInk'));
- tankDisplay.setInk(value('tankInk'));
+ setTankLevel(tankDisplay,value('tankInk'));
 }
 function showLook(look:SavedLook){
  lookSelect.value=String(look.preset);
@@ -194,11 +196,17 @@ $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 modelControls.hidden=false;
 refreshWorkshop();
 refreshPlay();
-bombDisplay.setPalette(characterInk(true));
-tankDisplay.setPalette(characterInk(true));
+
+
 $('guestCredit').textContent='Inkling Girl and squid from supplied assets.';
 import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(async model=>{
- await model.loadInkling();
+ const [tank]=await Promise.all([new GLTFLoader().loadAsync('/characters/inkling/Ink-Tank.glb'),model.loadInkling()]);
+ tankDisplay.add(tank.scene);
+ bombDisplay=new SplatBombModel(characterInk(true));
+ bombDisplay.group.position.set(0,.76,1.62);
+ bombDisplay.group.scale.setScalar(1.24);
+ bombDisplay.group.visible=false;
+ scene.add(bombDisplay.group);
  model.setCharacter(true);
  live=model;
  blaster=model.weaponPreview();
@@ -245,7 +253,8 @@ function frame(now:number){
   previewActor.runner.scale.x=previewActor.fluid.scale.x=1;
  }
  if(blaster)blaster.visible=false;
- bombDisplay.group.visible=false;tankDisplay.group.visible=false;
+ if(bombDisplay)bombDisplay.group.visible=false;
+ tankDisplay.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=live;
  const run=motion.value==='run';
@@ -270,9 +279,9 @@ function frame(now:number){
   facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim')),aiming:true
  };
  if(realtime&&model==='tank'){
-  tankDisplay.group.visible=true;
-  tankDisplay.group.rotation.set(.12,1.15+Math.sin(time*1.05)*.58,.05);
- }else if(realtime&&model==='bomb'){
+  tankDisplay.visible=true;
+  tankDisplay.rotation.set(.12,Math.PI+Math.sin(time*1.05)*.58,.05);
+ }else if(bombDisplay&&model==='bomb'){
   bombDisplay.group.visible=true;
   bombDisplay.group.rotation.set(.16,time*.85+.15,.04);
  }else if(realtime&&model==='blaster'&&blaster){

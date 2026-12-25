@@ -5,21 +5,20 @@ export const renderLooks=[
  {name:'Rim Light',rim:.78},
  {name:'Specular Highlights',gloss:.84},
  {name:'Global Illumination (GI)',bounce:.82,note:'Live colored bounce-light approximation.'},
- {name:'Dithered / Retro',dither:.9},
  {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85},
  {name:'MToon · Inkling Girl',keyAngle:-18,shade:.85,outline:.006,rim:.28,gloss:.18,bounce:.12},
  {name:'Dithered · Inkling Only',dither:.9,inklingOnly:true,note:'Dither on Inkling Girl and her squid form.'}
 ] as const;
 
 export function inklingOnly(preset?:number){
- return preset!==undefined&&'inklingOnly' in renderLooks[preset];
+ return preset!==undefined&&!!renderLooks[preset]&&'inklingOnly' in renderLooks[preset];
 }
 
 export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,dither:0};
 
 export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
 // Saved looks before the preset removal used the original menu indices.
-const legacyPresets=[0,1,2,3,4,-1,5,-1,-1,6,-1,7,8];
+const legacyPresets=[0,1,2,3,4,-1,5,-1,-1,-1,-1,6,7];
 const storageKey='splatformer.cuttle-look.v1';
 export const defaultPreset=2;
 export const lookRanges={
