@@ -432,7 +432,14 @@ window.addEventListener('beforeunload',event=>{
 $('restore').onclick=()=>{selected=null;marker=null;mutate(cloneCourse(courses[index]));fit();message('Original layout loaded as a draft. Save to World to publish it.');};
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(course,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='splatformer-course-'+(index+1)+'.json';a.click();URL.revokeObjectURL(url);};
 $<HTMLInputElement>('import').onchange=async e=>{const input=e.target as HTMLInputElement,file=input.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!validCourse(data))throw new Error('Invalid level JSON.');selected=null;marker=null;mutate(cloneCourse(data));fit();message('Imported as a draft. Save to World to publish it.');}catch(error){message((error as Error).message);}input.value='';};
-window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;if(e.code==='Space'){space=true;e.preventDefault();}if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)redoEdit();else undoEdit();}if(e.code==='Delete'||e.code==='Backspace'){e.preventDefault();$(marker&&isProp(marker)?'remove-prop':'delete').click();}});
+window.addEventListener('keydown',e=>{
+ if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]'))return;
+ if(e.code==='Space'){space=true;e.preventDefault();}
+ if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)redoEdit();else undoEdit();}
+ if(e.code!=='Delete'&&e.code!=='Backspace')return;
+ const button=marker?.kind==='enemy'?'remove-enemy':marker&&isProp(marker)?'remove-prop':selected!==null?'delete':null;
+ if(button){e.preventDefault();$(button).click();}
+});
 window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;});
 window.addEventListener('blur',()=>{space=false;});
 new ResizeObserver(resize).observe(canvas);resize();sync();
