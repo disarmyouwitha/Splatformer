@@ -17,7 +17,7 @@ import {loadWorkshopClip} from './inkling-workshop.ts';
 import {NativeInklingMotion,loadNativePoses} from './inkling-native.ts';
 import {InklingRig} from './inkling-rig.ts';
 import {squidJumpPose} from './squid-jump.ts';
-import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
+import type {RigMotionInput} from './inkling-rig.ts';
 
 type PoseRow=CuttleFrame['row'];
 const isAirbornePose=(row:PoseRow|undefined)=>row==='jump'||row==='fall'||row==='land';
@@ -108,7 +108,6 @@ function weaponModel(mesh:T.Group,prefix=''):WeaponModel{
 }
 
 export class LiveCuttle{
- private readonly mixer?:T.AnimationMixer;
  private readonly gun:T.Object3D;
  private readonly bomb:T.Object3D;
  private readonly heldBomb:SplatBombModel;
@@ -139,7 +138,6 @@ export class LiveCuttle{
  private readonly coat={value:0};
  private readonly morph=new CuttleMorph();
  readonly morphGroup=this.morph.group;
- private readonly rig?:CuttleRigMotion;
  private native?:NativeInklingMotion;
  private swimPhase=0;
  private swimPitch=0;
@@ -153,15 +151,13 @@ export class LiveCuttle{
  private inklingDamageWalk?:T.AnimationClip;
  private readonly chargedEyes={value:0};
  private inklingLoad?:Promise<void>;
- private readonly skeleton?:T.Skeleton;
- constructor(model:T.Group,clip:T.AnimationClip|undefined,skeleton:T.Skeleton|undefined,sprayer:T.Group){
-  this.skeleton=skeleton;
+ constructor(model:T.Group,sprayer:T.Group){
   this.model=model;
   this.gun=model.getObjectByName('Ink_sprayer')??model.getObjectByName('Ink sprayer')!;
   this.bomb=model.getObjectByName('Held_bomb')??model.getObjectByName('Held bomb')!;
-  if(!this.gun||!this.bomb)throw new Error('The pose driver is missing its weapon rig.');
+  if(!this.gun||!this.bomb)throw new Error('The weapon asset is missing its weapon rig.');
   const rifle=this.gun.getObjectByName('Ink_rifle') as T.Group|undefined;
-  if(!rifle)throw new Error('The pose driver is missing the ink rifle.');
+  if(!rifle)throw new Error('The weapon asset is missing the ink rifle.');
   this.gun.clear();
   this.gun.add(rifle);
   this.gun.add(sprayer);
@@ -180,16 +176,6 @@ export class LiveCuttle{
   this.bomb.add(this.heldBomb.group);
   this.fluidGroup.position.z=1.62;
   this.fluidGroup.visible=false;
-  if(clip){
-   this.rig=new CuttleRigMotion(model,this.gun);
-   this.mixer=new T.AnimationMixer(model);
-   const action=this.mixer.clipAction(clip);
-   action.setLoop(T.LoopRepeat,Infinity);
-   action.play();
-   this.mixer.setTime(1/24);
-   this.rig.capturePose();
-   this.rig.blendPose(1,false);
-  }
   this.setCharacterAngle(DEFAULT_PHYSICS.characterAngle);
   model.scale.setScalar(modelScale);
   this.group.position.z=1.62;
@@ -296,7 +282,7 @@ export class LiveCuttle{
   }
 
  loadInkling(){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),this.loadInklingModel('Hybrid'),this.rig?null:loadNativePoses(),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),this.loadInklingModel('Hybrid'),loadNativePoses(),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
   })]).then(([girl,squid,blob,hybrid,native,damageWalk,run])=>{
@@ -305,14 +291,14 @@ export class LiveCuttle{
    for(const surface of this.transform.parts)this.styleSurface(surface,true);
    this.inklingDamageWalk=damageWalk;
    this.inklingRun=run;
-   const rig=new InklingRig(girl.scene,squid.scene,this.model,this.skeleton);
+   const rig=new InklingRig(girl.scene,squid.scene,this.model);
    for(const root of [rig.girl,rig.squid]){
     const meshes:T.Mesh[]=[];
     root.traverse(obj=>{if(obj instanceof T.Mesh)meshes.push(obj);});
     for(const mesh of meshes)this.styleSurface(mesh,true);
    }
    this.model.add(rig.girl);
-   if(native)this.native=new NativeInklingMotion(this.model,native);
+   this.native=new NativeInklingMotion(this.model,native);
    this.fluidGroup.add(rig.squid);
    if(run)rig.bindHold(run);
    this.inkling=rig;
@@ -425,7 +411,6 @@ export class LiveCuttle{
   if(amount<.31){
    this.gun.visible=true;
    if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,this.weapon==='blaster');
-   else this.rig?.grip(this.gun,this.weapons[this.weapon].grips,true);
   }
   this.morphGroup.visible=true;
   if(this.transform)this.transform.group.visible=false;
@@ -438,17 +423,19 @@ export class LiveCuttle{
   this.group.scale.setScalar(this.presentationScale);
   if(frame.row==='squid'&&frame.index>=2){this.group.visible=false;return false;}
   const running=motion.grounded&&(motion.stride||Math.abs(motion.vx)>.55)&&frame.row!=='land'&&frame.row!=='squid';
-  const phase=(this.native??this.rig)!.advance(motion,running);
+  if(!this.native||!this.inkling)return false;
+  const phase=this.native.advance(motion,running);
   const row=frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;
   const morphing=row==='squid'||this.lastRow==='squid';
   const fireTransition=row==='shoot'||this.lastRow==='shoot';
-  const blend=changed&&(morphing||fireTransition||isAirbornePose(row)||isAirbornePose(this.lastRow));
+  const bombTransition=row==='bomb'||this.lastRow==='bomb';
+  const blend=changed&&(morphing||fireTransition||bombTransition||isAirbornePose(row)||isAirbornePose(this.lastRow));
   if(changed){
    this.rowTime=0;
-   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:fireTransition?.055:.115):0;
+   this.poseBlendDuration=blend?(row==='land'?.062:row==='jump'?.034:morphing?.075:fireTransition?.055:bombTransition?.065:.115):0;
    if(row==='jump')this.jumpSpeed=Math.max(0,motion.vy);
   }
   this.lastRow=row;
@@ -466,16 +453,8 @@ export class LiveCuttle{
   const mix=this.poseBlendDuration?1-(1-Math.min(1,this.rowTime/this.poseBlendDuration))**2:1;
   const struggling=motion.hostileFooting&&motion.grounded&&row!=='bomb'&&row!=='squid';
   const run=struggling?this.inklingDamageWalk:stride&&running?this.inklingRun:undefined;
-  if(this.native){
-   if(!run)this.inkling!.stopClip();
-   this.native.apply(row,start+poseIndex,motion,mix,changed&&blend,!!run);
-  }else if(this.rig&&this.mixer){
-   this.rig.restorePose();
-   this.mixer.setTime((start+poseIndex+1)/24);
-   this.rig.capturePose();
-   this.rig.blendPose(mix,blend);
-   this.rig.apply(motion,row,this.gun);
-  }
+  if(!run)this.inkling.stopClip();
+  this.native.apply(row,start+poseIndex,motion,mix,changed&&blend,!!run);
   this.gun.visible=row!=='bomb'&&row!=='squid';
   if(this.gun.visible){
    const target=-Math.atan2((motion.aimY??0)*Math.sin(this.model.rotation.y),Math.max(.001,Math.abs(motion.aimX??1)));
@@ -485,11 +464,8 @@ export class LiveCuttle{
    const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   if(!this.inkling?.girl.visible)this.rig?.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
-  if(this.inkling?.girl.visible){
-   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
-  }
+  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
@@ -554,7 +530,6 @@ export class LiveCuttle{
   return true;
  }
  dispose(){
-  this.mixer?.stopAllAction();
   this.transform?.dispose();
   this.morph.dispose();
   this.heldBomb.dispose();
@@ -571,9 +546,9 @@ export class LiveCuttle{
   this.group.removeFromParent();this.fluidGroup.removeFromParent();this.preview?.removeFromParent();
  }
 }
-export async function fetchLiveCuttle(native=false){
+export async function fetchLiveCuttle(){
  const [response,weapon,bomb]=await Promise.all([
-  fetchCharacterAsset(native?'/characters/inkling/Inkling-Weapons.glb':'/characters/inkling/Inkling-Poses.glb'),
+  fetchCharacterAsset('/characters/inkling/Inkling-Weapons.glb'),
   fetchCharacterAsset('/characters/inkling/Tentatek.glb'),
   fetchCharacterAsset('/characters/inkling/Splat-Bomb.glb')
  ]);
@@ -581,28 +556,7 @@ export async function fetchLiveCuttle(native=false){
  await loadSplatBomb(await bomb.arrayBuffer());
  if(!weapon.ok)throw new Error('Could not load the Tentatek Splattershot.');
  const sprayer=(await new GLTFLoader().parseAsync(await weapon.arrayBuffer(),'')).scene;
- if(!response.ok)throw new Error('Could not fetch the pose driver ('+response.status+').');
- const bytes=await response.arrayBuffer();
- if(native){
-  const weapons=await new GLTFLoader().parseAsync(bytes,'');
-  return new LiveCuttle(weapons.scene,undefined,undefined,sprayer);
- }
- return loadLiveCuttle(bytes,sprayer);
-}
-
-export async function loadLiveCuttle(bytes:ArrayBuffer,sprayer:T.Group){
- const view=new DataView(bytes);
- if(view.byteLength<20||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2)
-  throw new Error('The pose driver is not a glTF 2.0 binary.');
- const length=view.getUint32(12,true);
- if(length>bytes.byteLength-20||view.getUint32(16,true)!==0x4e4f534a)throw new Error('The Cuttle GLB is incomplete.');
- const json=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)));
- if([...(json.buffers??[]),...(json.images??[])].some(item=>item.uri))
-  throw new Error('The pose driver references external resources.');
- const gltf=await new GLTFLoader().parseAsync(bytes,'');
- const duration=Math.max(0,...gltf.animations.map(clip=>clip.duration));
- if(duration<2)throw new Error('The pose driver is missing its gameplay animations.');
- const tracks=gltf.animations.flatMap(clip=>clip.tracks);
- const skeleton:T.Skeleton=await gltf.parser.getDependency('skin',0);
- return new LiveCuttle(gltf.scene,new T.AnimationClip('Gameplay poses',duration+1/24,tracks),skeleton,sprayer);
+ if(!response.ok)throw new Error('Could not load the weapon attachments.');
+ const weapons=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+ return new LiveCuttle(weapons.scene,sprayer);
 }

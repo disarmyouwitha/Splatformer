@@ -114,8 +114,8 @@ export function avatar(){
     lastGuestFrame=frame;
     if(showLive&&live){
      let liveFrame:CuttleFrame=frame;
-     if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,Math.floor(bombAimTime*13))};
-     else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:Math.min(5,3+Math.floor((.24-bombAnimTime)*13))};
+     if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,bombAimTime*13)};
+     else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:Math.min(5,3+(.24-bombAnimTime)*13)};
      else if(frame.row==='squid'){
       liveFrame=shooting?atlasFrame('shoot',0):atlasFrame(grounded?'idle':vy>=-.8?'jump':'fall',0);
      }

@@ -5,7 +5,7 @@ export async function fetchCharacterAsset(path:string){
  // Development and direct Node imports use the original, unversioned path.
  if(!version)return fetch(path);
  // Retire the dedicated cache used by the former 21 MiB character model.
- if(path==='/characters/inkling/Inkling-Poses.glb'&&typeof caches!=='undefined'){
+ if(path==='/characters/inkling/Inkling-Weapons.glb'&&typeof caches!=='undefined'){
   void caches.delete('splatformer-pose-rig').catch(()=>{});
  }
  const url=path+'?v='+version;

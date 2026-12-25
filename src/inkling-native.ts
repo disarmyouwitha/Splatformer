@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {fetchCharacterAsset} from './character-assets.ts';
-import type {RigMotionInput} from './cuttle-rig-motion.ts';
+import type {RigMotionInput} from './inkling-rig.ts';
 import type {CuttleFrame} from './cuttle-live.ts';
 
 type Pose=number[];
@@ -17,15 +17,18 @@ export async function loadNativePoses():Promise<NativeData>{
 // simulation. Those layers still respond to the player's input every frame.
 export class NativeInklingMotion{
  private readonly data:NativeData;
+ private readonly root:T.Group;
  private readonly joints:{node:T.Object3D;previous:T.Vector3;rotation:T.Quaternion}[];
  private readonly next=new T.Quaternion();
  private readonly delta=new T.Quaternion();
  private readonly vector=new T.Vector3();
  private readonly nextRotation=new T.Quaternion();
+ private readonly startWrist=new T.Vector3();
  private age=0;
  private phase=0;
  constructor(root:T.Group,data:NativeData){
   this.data=data;
+  this.root=root;
   this.joints=data.names.map(name=>{
    const node=root.getObjectByName(name);
    if(!node)throw new Error('Missing native pose target '+name);
@@ -54,6 +57,10 @@ export class NativeInklingMotion{
    // A workshop clip owns the entire body, including its held poses.
    if(workshop&&node instanceof T.Bone)continue;
    const offset=i*7;
+   if(begin&&node.name==='Wrist_R'&&row==='bomb'){
+    node.getWorldPosition(this.startWrist);
+    this.root.worldToLocal(this.startWrist);
+   }
    if(begin&&node instanceof T.Bone){
     previous.copy(node.position);
     rotation.copy(node.quaternion);
@@ -79,17 +86,22 @@ export class NativeInklingMotion{
     apply(2,follow);
     q.normalize();
    }
-   if(row==='walk'||row==='walkshoot'){
-    if(node.name==='Ink_sprayer'){
+   if(row==='bomb'&&node.name==='Held_bomb'&&blend<1){
+    // During the windup, keep the bomb with the hand as it leaves the grip.
+    position.lerp(this.startWrist,1-blend);
+   }
+   if((row==='walk'||row==='walkshoot')&&node.name==='Ink_sprayer'){
      const sprint=T.MathUtils.smoothstep(Math.abs(input.vx),3.2,5.8);
      position.x+=Math.sin(this.phase*2*Math.PI)*(.016+.023*sprint);
      position.y+=Math.cos(this.phase*4*Math.PI)*.034*sprint;
      if(row==='walkshoot')position.z-=.065*recoil;
-    }
    }
    if(blend<1&&node instanceof T.Bone){
-    position.lerp(previous,1-blend);
-    q.slerp(rotation,1-blend);
+    // Settle the feet at contact while the upper body absorbs the impact.
+    const leg=row==='land'&&(node.name.startsWith('Leg_')||node.name.startsWith('Ankle_'));
+    const weight=leg?1-(1-blend)**2:blend;
+    position.lerp(previous,1-weight);
+    q.slerp(rotation,1-weight);
    }
   }
  }

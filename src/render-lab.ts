@@ -44,11 +44,6 @@ const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
 const checked=(id:string)=>$<HTMLInputElement>(id).checked;
 const angle=(id:string)=>T.MathUtils.degToRad(value(id));
 const previewActor=avatar();
-const nativeActor=avatar();
-const comparison=$<HTMLSelectElement>('rigComparison');
-let native:LiveCuttle|undefined;
-scene.add(nativeActor.group);
-nativeActor.group.visible=false;
 scene.add(previewActor.group);
 previewActor.group.visible=false;
 const effects = {raivo:new RaivoSpawn(canvas)};
@@ -162,11 +157,9 @@ function updateLook(){
   output.parentElement!.hidden=id==='dither'?!characterOnly:characterOnly&&['ao','beams'].includes(id);
   output.value=`${Math.round(currentLook[id]*100)}%`;
  }
- for(const rig of [live,native]){
-  rig?.setLook(currentLook,currentLook.wireframe);
-  rig?.setWeapon(labWeapon.value as CuttleWeapon);
-  rig?.setInk(value('tankInk'));
- }
+ live?.setLook(currentLook,currentLook.wireframe);
+ live?.setWeapon(labWeapon.value as CuttleWeapon);
+ live?.setInk(value('tankInk'));
  setTankLevel(tankDisplay,value('tankInk'));
 }
 function showLook(look:SavedLook){
@@ -201,7 +194,6 @@ $<HTMLButtonElement>('applyLook').onclick=()=>{
   :'Your browser blocked saving the look.';
 };
 modelView.onchange=()=>{refreshPlay();refreshWorkshop();};
-comparison.onchange=()=>{if(play.active)canvas.focus({preventScroll:true});};
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 modelControls.hidden=false;
 refreshWorkshop();
@@ -210,17 +202,10 @@ refreshPlay();
 
 $('guestCredit').textContent='Inkling Girl and squid from supplied assets.';
 import('./cuttle-live').then(async module=>{
- const candidate=module.fetchLiveCuttle(true).then(async rig=>{
-  await rig.loadInkling();
-  return rig;
- }).catch(error=>{
-  console.warn(error);
-  return undefined;
- });
  const model=await module.fetchLiveCuttle();
- const [tank,alternate]=await Promise.all([
+ const [tank]=await Promise.all([
   fetchCharacterAsset('/characters/inkling/Ink-Tank.glb').then(response=>response.arrayBuffer()).then(bytes=>new GLTFLoader().parseAsync(bytes,'')),
-  candidate,model.loadInkling()
+  model.loadInkling()
  ]);
  tankDisplay.add(tank.scene);
  bombDisplay=new SplatBombModel(characterInk(true));
@@ -233,16 +218,9 @@ import('./cuttle-live').then(async module=>{
  previewActor.attachLive(model);
  previewActor.setLiveStyle(true);
  scene.add(blaster);
- native=alternate;
- if(native){
-  nativeActor.attachLive(native);
-  nativeActor.setLiveStyle(true);
-  comparison.disabled=false;
- }
  updateLook();
  setLookHint();
  refreshPlay();
- if(!native)$('modeHint').textContent='Inkling-only comparison unavailable. Current rig is ready.';
 }).catch(error=>{
  console.warn(error);
  $('modeHint').textContent='Inkling Girl unavailable. Reload to retry.';
@@ -258,7 +236,7 @@ function frame(now:number){
  const model=isLive?modelView.value:'character';
  if(isLive){
   const yaw=angle('orbit'),pitch=angle('tilt'),pivotZ=1.62;
-  const y=playing&&comparison.value==='both'?1.16:model==='squid'?.37:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing&&!clip?1.48:.76;
+  const y=model==='squid'?.37:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing&&!clip?1.48:.76;
   camera.position.set(5*Math.sin(yaw)*Math.cos(pitch),y+5*Math.sin(pitch),pivotZ+5*Math.cos(yaw)*Math.cos(pitch));
   camera.lookAt(0,y,pivotZ);
  }else{
@@ -268,26 +246,15 @@ function frame(now:number){
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
  const hh=workshopEnabled()&&clip?1.4:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing?1.76:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','runningJump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
- const display=model==='character'&&native?comparison.value:'current';
- const both=display==='both';
- const halfHeight=both?Math.max(hh,(playing?2.6:1.8)/aspect):hh;
- camera.left=-halfHeight*aspect;camera.right=halfHeight*aspect;camera.top=halfHeight;camera.bottom=-halfHeight;camera.updateProjectionMatrix();
- $('sourceLabel').textContent=display==='native'?'Inkling rig only':'Current motion';
- $('nativeLabel').hidden=!both;
- comparison.disabled=!native||model!=='character';
- previewActor.group.visible=isLive&&display!=='native';
- nativeActor.group.visible=display!=='current';
- for(const [actor,rig] of [[previewActor,live],[nativeActor,native]] as const){
-  if(rig&&!playing){
-   rig.group.visible=false;rig.fluidGroup.visible=false;rig.morphGroup.visible=false;
-   rig.group.position.y=0;
-   rig.fluidGroup.position.set(0,0,1.62);
-  }
-  if(!playing){
-   actor.group.position.set(0,0,0);
-   actor.runner.visible=actor.fluid.visible=true;
-   actor.runner.scale.x=actor.fluid.scale.x=1;
-  }
+ camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
+ previewActor.group.visible=isLive;
+ if(live&&!playing){
+  live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;
+  live.group.position.y=0;
+  live.fluidGroup.position.set(0,0,1.62);
+  previewActor.group.position.set(0,0,0);
+  previewActor.runner.visible=previewActor.fluid.visible=true;
+  previewActor.runner.scale.x=previewActor.fluid.scale.x=1;
  }
  if(blaster)blaster.visible=false;
  if(bombDisplay)bombDisplay.group.visible=false;
@@ -324,9 +291,9 @@ function frame(now:number){
  }else if(live&&model==='blaster'&&blaster){
   blaster.visible=true;
  }else if(playing){
-  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval,native?nativeActor:undefined);
- }else for(const realtime of [live,native]){
-  if(!realtime)continue;
+  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval);
+ }else if(live){
+  const realtime=live;
   if(workshopEnabled()&&clip&&clipSelect.value===clip.name){
    const elapsed=checked('pauseModel')?Math.min(t,clip.duration-.00001):t%clip.duration;
    realtime.previewWorkshop(clip,elapsed,dt);
@@ -374,22 +341,12 @@ function frame(now:number){
      source=atlasFrame('jump',Math.floor(jumpPhase*11.1));
     }
    }
-   const frame:CuttleFrame=motion.value==='bomb'?{row:'bomb',index:Math.floor(t*9)%6}:source;
+   const frame:CuttleFrame=motion.value==='bomb'?{row:'bomb',index:t*9%6}:source;
    if(realtime?.show(frame,input)){
     realtime.group.position.y=lift;
     if(input.aimX<0)realtime.group.scale.x*=-1;
    }
   }
- }
- if(playing){
-  previewActor.group.position.set(play.offset,play.height,0);
-  nativeActor.group.position.copy(previewActor.group.position);
- }
- if(both){
-  const offset=halfHeight*aspect*.5;
-  const horizontal=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion);
-  previewActor.group.position.addScaledVector(horizontal,-offset);
-  nativeActor.group.position.addScaledVector(horizontal,offset);
  }
  if(isLive)lookPass.render(renderer,scene,camera,currentLook);
  else renderer.render(scene,camera);

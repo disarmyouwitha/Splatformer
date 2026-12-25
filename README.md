@@ -24,7 +24,7 @@ npm run build
 A/D to move; arrow keys aim in eight directions like the right stick; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E or apostrophe to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Click **TUNE** (or press **T**) for live movement tuning. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
 
 ## Inkling Girl
-Inkling Girl uses her own skinned model and squid form. The separate Inkling-Poses.glb carries the prototype skeleton, bind matrices, pose tracks, rifle and weapon sockets. The game transfers those poses to Inkling Girl and uses her workshop clips for running and enemy ink. Press Shift+F to toggle the FriendAlias sprites.
+Inkling Girl uses her own skinned model and squid form. Inkling-Native.clip holds the baked joint poses, Inkling-Weapons.glb holds the rifle and weapon sockets, and the workshop clips drive running and enemy ink. Press Shift+F to toggle the FriendAlias sprites.
 
 ## Level editor
 Open **Editor** in the game toolbar. Place a crate or a locked door by dragging from Objects onto a platform. Select a crate and check **Contains the key** to move the key to it, or choose the crate in the door inspector. Each course supports one door, one key and up to 60 crates. Objects move with their ledges.

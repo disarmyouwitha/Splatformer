@@ -5,8 +5,7 @@ import {Color,Group,Mesh,Vector3} from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadWorkshopClip} from '../src/inkling-workshop.ts';
-import {loadSplatBomb} from '../src/splat-bomb-model.ts';
-import {loadLiveCuttle,fetchLiveCuttle} from '../src/cuttle-live.ts';
+import {fetchLiveCuttle} from '../src/cuttle-live.ts';
 import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
 
 test('the run cycle loads and pushes off before lifting the swing foot',()=>{
@@ -21,167 +20,17 @@ test('the run cycle loads and pushes off before lifting the swing foot',()=>{
  assert.ok(Math.abs(pose.ankle.distanceTo(pose.knee)-.315)<1e-6);
 });
 
-test('the pose driver bends its knees, lifts its accessories and aligns the weapon mounts',async ()=>{
- // GLTFLoader needs a browser image decoder. The animation and skinning data
- // under test are read from the real GLB, with textures represented by stubs.
- Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
- const model=await readFile(new URL('../public/characters/inkling/Inkling-Poses.glb',import.meta.url));
- const bytes=model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength);
- const bomb=await readFile(new URL('../public/characters/inkling/Splat-Bomb.glb',import.meta.url));
- await loadSplatBomb(bomb.buffer.slice(bomb.byteOffset,bomb.byteOffset+bomb.byteLength));
- const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
- const sprayer=await readFile(new URL('../public/characters/inkling/Tentatek.glb',import.meta.url));
- const gun=await new GLTFLoader().parseAsync(sprayer.buffer.slice(sprayer.byteOffset,sprayer.byteOffset+sprayer.byteLength),'');
- const rig=await loadLiveCuttle(bytes,gun.scene);
- const movement={dt:1/120,vx:8,vy:0,grounded:true,facing:1};
- const joint=(name:string)=>rig.group.getObjectByName(name)!.getWorldPosition(new Vector3());
- for(const name of ['Bodybase','Body','cap','hair','InkHair_Tentacles','InkSport_Shorts']){
-  assert.equal(rig.group.getObjectByName(name),undefined);
- }
- const launch={...movement,vx:0};
- for(let i=0;i<24;i++)rig.show({row:'idle',index:0},launch);
- const idleArmature=rig.group.getObjectByName('Armature')!;
- const idlePoint=(name:string)=>idleArmature.worldToLocal(joint(name));
- const stagger=Math.abs(idlePoint('footL').z-idlePoint('footR').z);
- assert.ok(stagger>.25);
- let minShift=Infinity,maxShift=-Infinity;
- const sole=joint('footL').y;
- for(let i=0;i<180;i++){
-  rig.show({row:'idle',index:0},launch);
-  minShift=Math.min(minShift,idlePoint('Hips').x);
-  maxShift=Math.max(maxShift,idlePoint('Hips').x);
-  assert.ok(Math.abs(joint('footL').y-sole)<.045);
- }
- assert.ok(maxShift-minShift>.06,'the idle visibly transfers weight');
- let headAtLaunch=0,headExtended=0,footExtended=0,windupHair=0;
- for(let i=0;i<55;i++){
-  rig.show({row:'jump',index:0},{...launch,grounded:false,vy:10.1-i*22/120});
-  if(i===0){headAtLaunch=joint('Head').y;windupHair=joint('tentacleL003').z;}
-  if(i===7){headExtended=joint('Head').y;footExtended=joint('footL').y;}
-  if(i===38){
-   assert.ok(joint('footL').y>footExtended+.13);
-   assert.ok(joint('footL').y-joint('footR').y>.10);
-   assert.ok(Math.abs(joint('tentacleL003').z-windupHair)>.025);
-  }
-  assert.ok(joint('handL').distanceTo(joint('SupportWrist'))<.022);
-  assert.ok(joint('handR').distanceTo(joint('TriggerWrist'))<.022);
- }
- assert.ok(headExtended>headAtLaunch+.10);
- let min=180,max=0;
- for(let i=0;i<84;i++){
-  rig.show({row:'walk',index:0},movement);
-  const knee=joint('lower_legL');
-  const bend=180-joint('upper_legL').sub(knee).angleTo(joint('footL').sub(knee))*180/Math.PI;
-  if(i>16){min=Math.min(min,bend);max=Math.max(max,bend);}
- }
- assert.ok(min>8&&min<65&&max>85&&max-min>35);
- for(const row of ['shoot','walk','walkshoot'] as const){
-  let tested=0;
-  for(let i=0;i<120;i++){
-   rig.show({row,index:0},{...movement,vx:row==='shoot'?0:7.4,recoil:row==='walk'?0:Math.max(0,1-(i%12)/8)});
-   for(const side of ['L','R']){
-    const hip=idlePoint('upper_leg'+side),knee=idlePoint('lower_leg'+side);
-    if(knee.z-hip.z<.18)continue;
-    const hem=idlePoint('skirtfront'+side+'002_end');
-    assert.ok(hem.z-knee.z>.045, row+' front hem clears the forward knee');
-    if(knee.y>hip.y-.08)assert.ok(hem.y-knee.y>.06,row+' hem lifts above the high knee');
-    tested++;
-   }
-  }
-  assert.ok(tested>0);
- }
- const falling={...movement,vx:0,vy:-10,grounded:false};
- for(let i=0;i<18;i++)rig.show({row:'fall',index:0},{...falling,vy:0});
- const tips=['tentacleL003','tentacleR003','ribbonhipL003','skirtbackL001'];
- const before=tips.map(name=>joint(name).y);
- for(let i=0;i<30;i++)rig.show({row:'fall',index:0},falling);
- tips.forEach((name,index)=>assert.ok(joint(name).y>before[index]+(index<2?.22:.016),name+' lifts in a fall'));
- const settled=tips.map(name=>joint(name));
- for(let i=0;i<120;i++)rig.show({row:'fall',index:0},falling);
- tips.forEach((name,index)=>assert.ok(joint(name).distanceTo(settled[index])<.17,name+' stays bounded'));
-
- const fallingFoot=joint('footL').y;
- for(let i=0;i<30;i++)rig.show({row:'fall',index:0},{...falling,landingDistance:.02});
- assert.ok(joint('footL').y<fallingFoot-.08,'reaches for the floor before impact');
- const bracedHip=joint('Hips').y;
- const contact={...falling,vy:0,grounded:true};
- rig.show({row:'land',index:0},contact);
- assert.ok(Math.abs(joint('Hips').y-bracedHip)<.045,'blends into the landing');
- for(let i=0;i<6;i++)rig.show({row:'land',index:0},contact);
- assert.ok(joint('Hips').y<bracedHip-.057,'compresses on impact');
- const plantedFoot=joint('footL').y;
- for(let i=0;i<24;i++)rig.show({row:'land',index:2},contact);
- assert.ok(joint('Hips').y>bracedHip+.05,'rises out of the landing');
- assert.ok(Math.abs(joint('footL').y-plantedFoot)<.02,'keeps the foot planted');
-
- const shoot={...movement,vx:0,aimX:1};
- const heldPose={row:'shoot',index:2} as const;
- for(let i=0;i<60;i++)rig.show(heldPose,{...shoot,aimY:-1});
- const lowered=rig.muzzle(1)!;
- for(let i=0;i<60;i++)rig.show(heldPose,{...shoot,aimY:1});
- const raised=rig.muzzle(1)!;
- assert.ok(raised.y>lowered.y+.23&&raised.x>.23);
- assert.ok(joint('handL').distanceTo(joint('SupportWrist'))<.022);
- assert.ok(joint('handR').distanceTo(joint('TriggerWrist'))<.022);
- rig.show(heldPose,{...shoot,dt:0,aimY:1});
- const settle=rig.muzzle(1)!;
- for(let i=0;i<120;i++)rig.show(heldPose,{...shoot,dt:0,aimY:1});
- assert.ok(Math.abs(rig.muzzle(1)!.y-settle.y)<.001,'pose offsets do not accumulate');
- const unbraced=joint('Hips').y;
- rig.show(heldPose,{...shoot,dt:0,aimY:1,recoil:1});
- const recoilDrop=unbraced-joint('Hips').y;
- assert.ok(recoilDrop>.015&&recoilDrop<.035,'recoil loads the knees and hips without a deep dip');
- assert.ok(joint('handR').distanceTo(joint('TriggerWrist'))<.025,'hand follows the recoil');
- assert.equal(rig.muzzle(-1)!.x,-rig.muzzle(1)!.x);
-
- rig.setWeapon('rifle');
- rig.show(heldPose,{...shoot,dt:0,aiming:true,aimX:1,aimY:0});
- const rifleMuzzle=rig.muzzle(1)!;
- assert.ok(rifleMuzzle.x>raised.x+.10);
- for(const pitch of [-1.45,1.45]){
-  rig.show(heldPose,{...shoot,dt:0,aiming:true,aimX:Math.cos(pitch),aimY:Math.sin(pitch)});
-  assert.ok(joint('handL').distanceTo(joint('RifleSupportWrist'))<.025);
-  assert.ok(joint('handR').distanceTo(joint('RifleTriggerWrist'))<.025);
-  assert.ok((rig.muzzle(1)!.y-rifleMuzzle.y)*Math.sign(pitch)>.27);
- }
- rig.setWeapon('blaster');
-
- const heldBomb=rig.group.getObjectByName('Held_bomb')!;
- const reservoir=heldBomb.getObjectByName('Wsb_Bomb_Throw__M_VinylOut');
- assert.ok(reservoir instanceof Mesh&&heldBomb.getObjectByName('Wsb_Bomb_Throw__M_Body'));
- const blasterMaterial=(name:string)=>{
-  let color:Color|undefined;
-  rig.weaponPreview().traverse(part=>{
-   if(part instanceof Mesh&&part.material.name===name)color=part.material.color;
-  });
-  assert.ok(color,name);
-  return color;
- };
- assert.ok(reservoir.material.color.equals(new Color(FRIENDLY_INK.top)));
- assert.ok(blasterMaterial('Bottle') instanceof Color);
- rig.show({row:'bomb',index:1},movement);
- assert.ok(heldBomb.visible);
- rig.show({row:'bomb',index:4},movement);
- assert.equal(heldBomb.visible,false);
- rig.dispose();
-});
-
 test('Inkling Girl follows the live poses and switches to her own articulated squid',async()=>{
  Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
  const read=async(path:string)=>readFile(new URL('../public/characters/'+path,import.meta.url));
- const model=await read('inkling/Inkling-Poses.glb');
- const sprayer=await read('inkling/Tentatek.glb');
- const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
- const gunAsset=await new GLTFLoader().parseAsync(sprayer.buffer.slice(sprayer.byteOffset,sprayer.byteOffset+sprayer.byteLength),'');
- const bomb=await read('inkling/Splat-Bomb.glb');
- await loadSplatBomb(bomb.buffer.slice(bomb.byteOffset,bomb.byteOffset+bomb.byteLength));
- const rig=await loadLiveCuttle(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength),gunAsset.scene);
+ let rig:Awaited<ReturnType<typeof fetchLiveCuttle>>;
  const fetchAsset=globalThis.fetch;
  let damageWalk;
  try{
   globalThis.fetch=async path=>String(path).startsWith('/characters/')
    ?new Response(await read(String(path).replace('/characters/','')))
    :fetchAsset(path);
+  rig=await fetchLiveCuttle();
   await rig.loadInkling();
   damageWalk=await loadWorkshopClip('walkdamage');
  }finally{globalThis.fetch=fetchAsset;}
@@ -338,34 +187,51 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  rig.dispose();
 });
 
-test('Inkling-only poses follow the current rig through idle and enemy ink without a second skeleton',async()=>{
+test('Inkling lands and throws from both sides using only her own joints',async()=>{
  Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
  const fetchAsset=globalThis.fetch;
- globalThis.fetch=async path=>String(path).startsWith('/characters/')
-  ?new Response(await readFile(new URL('../public'+String(path),import.meta.url)))
-  :fetchAsset(path);
+ const files:string[]=[];
+ globalThis.fetch=async path=>{
+  files.push(String(path));
+  return new Response(await readFile(new URL('../public'+String(path),import.meta.url)));
+ };
  try{
-  const native=await fetchLiveCuttle(true);
-  await native.loadInkling();
   const rig=await fetchLiveCuttle();
   await rig.loadInkling();
-  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
-  const stance={...input,hostileFooting:true};
-  assert.equal(native.group.getObjectByName('Hips'),undefined);
-  assert.ok(native.group.getObjectByName('Skl_Root'));
-  for(const motion of [input,stance,{...stance,vx:1.2}]){
-   for(let i=0;i<60;i++){
-    for(const model of [native,rig])model.show({row:'idle',index:0},motion);
-    for(const name of ['Head','Wrist_R','Ankle_L','GunMuzzle']){
-     const position=(model:typeof rig)=>{
-      const root=name==='GunMuzzle'?model.group:model.group.getObjectByName('Skl_Root')!;
-      return root.getObjectByName(name)!.getWorldPosition(new Vector3());
-     };
-     assert.ok(position(native).distanceTo(position(rig))<.012,name+' follows the current pose');
-    }
+  assert.ok(files.some(path=>path.endsWith('Inkling-Native.clip')));
+  assert.ok(!files.some(path=>path.endsWith('Inkling-Poses.glb')));
+  assert.equal(rig.group.getObjectByName('Hips'),undefined);
+  const runner=new Group();
+  runner.add(rig.group);
+  const point=(name:string)=>rig.group.getObjectByName(name)!.getWorldPosition(new Vector3());
+  const bomb=rig.group.getObjectByName('Held_bomb')!;
+  for(const facing of [1,-1]){
+   runner.scale.x=facing;
+   const input={dt:1/120,vx:0,vy:0,grounded:true,facing,aimX:facing,aimY:0,aiming:true};
+   for(let i=0;i<30;i++)rig.show({row:'idle',index:0},input);
+   for(let i=0;i<40;i++)rig.show({row:'fall',index:0},{...input,grounded:false,vy:-8,landingDistance:(40-i)*.02});
+   const before=point('Ankle_L');
+   rig.show({row:'land',index:0},input);
+   assert.ok(Math.abs(point('Ankle_L').y-before.y)<.04);
+   const heights=[];
+   for(let i=0;i<28;i++){
+    rig.show({row:'land',index:0},input);
+    heights.push(point('Head').y);
+    assert.ok(point('Ankle_L').y>.07&&point('Ankle_R').y>.07);
    }
+   assert.ok(heights[5]<heights[0]&&heights[27]>heights[5]+.12);
+   for(let i=0;i<30;i++)rig.show({row:'idle',index:0},input);
+   for(let i=0;i<30;i++){
+    rig.show({row:'bomb',index:Math.min(2,i*13/120)},input);
+    assert.ok(bomb.visible);
+    assert.ok(point('Wrist_R').distanceTo(point('Held_bomb'))<.12);
+   }
+   rig.show({row:'bomb',index:3},input);
+   assert.equal(bomb.visible,false);
+   for(let i=1;i<29;i++)rig.show({row:'bomb',index:Math.min(5,3+i*13/120)},input);
+   rig.show({row:'idle',index:0},input);
+   assert.ok(rig.muzzle(facing));
   }
-  native.dispose();
   rig.dispose();
  }finally{globalThis.fetch=fetchAsset;}
 });
