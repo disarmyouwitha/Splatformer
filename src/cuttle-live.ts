@@ -3,6 +3,7 @@ import {DEFAULT_PHYSICS} from './physics-tuning.ts';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {characterInk} from './ink-palette.ts';
+import {fetchCharacterAsset} from './character-assets.ts';
 import {InklingTransform} from './inkling-transform.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
@@ -329,12 +330,12 @@ export class LiveCuttle{
    this.outlineShells.push(shell);
   }
 
- loadInkling(){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),this.loadInklingModel('Hybrid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
+ loadInkling(includeBlob=false){
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),includeBlob?this.loadInklingModel('Blob'):null,this.loadInklingModel('Hybrid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
   })]).then(([girl,squid,blob,hybrid,damageWalk,run])=>{
-   this.transform=new InklingTransform(blob.scene,hybrid.scene);
+   this.transform=new InklingTransform(blob?.scene,hybrid.scene);
    this.morphGroup.add(this.transform.group);
    for(const surface of this.transform.parts)this.styleSurface(surface,true);
    this.inklingDamageWalk=damageWalk;
@@ -355,7 +356,7 @@ export class LiveCuttle{
  }
 
  private async loadInklingModel(name:string){
-   const response=await fetch('/characters/inkling/Inkling-'+name+'.glb');
+   const response=await fetchCharacterAsset('/characters/inkling/Inkling-'+name+'.glb');
    if(!response.ok)throw new Error('Could not load Inkling '+name+' ('+response.status+').');
    return new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
  }
@@ -449,7 +450,7 @@ export class LiveCuttle{
   const point=this.group.worldToLocal(marker.getWorldPosition(this.muzzlePoint));
   return {x:point.x*facing*this.group.scale.x,y:point.y*this.group.scale.y};
  }
- showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=true){
+ showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=false){
   if(!this.squid)return false;
   if(this.inkling?.girl.visible&&this.transform&&rollProgress===null){
    const progress=toSquid?amount:1-amount;
@@ -620,9 +621,9 @@ export class LiveCuttle{
 }
 export async function fetchLiveCuttle(){
  const [response,weapon,bomb]=await Promise.all([
-  fetch('/characters/cuttle/cuttle.glb?v=ink-form',{cache:'no-cache'}),
-  fetch('/characters/inkling/Tentatek.glb'),
-  fetch('/characters/inkling/Splat-Bomb.glb')
+  fetchCharacterAsset('/characters/cuttle/cuttle.glb'),
+  fetchCharacterAsset('/characters/inkling/Tentatek.glb'),
+  fetchCharacterAsset('/characters/inkling/Splat-Bomb.glb')
  ]);
  if(!bomb.ok)throw new Error('Could not load the Splat Bomb.');
  await loadSplatBomb(await bomb.arrayBuffer());

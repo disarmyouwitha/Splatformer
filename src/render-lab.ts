@@ -12,6 +12,7 @@ import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
+import {fetchCharacterAsset} from './character-assets';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
@@ -201,7 +202,7 @@ refreshPlay();
 
 $('guestCredit').textContent='Inkling Girl and squid from supplied assets.';
 import('./cuttle-live').then(module=>module.fetchLiveCuttle()).then(async model=>{
- const [tank]=await Promise.all([new GLTFLoader().loadAsync('/characters/inkling/Ink-Tank.glb'),model.loadInkling()]);
+ const [tank]=await Promise.all([fetchCharacterAsset('/characters/inkling/Ink-Tank.glb').then(response=>response.arrayBuffer()).then(bytes=>new GLTFLoader().parseAsync(bytes,'')),model.loadInkling(true)]);
  tankDisplay.add(tank.scene);
  bombDisplay=new SplatBombModel(characterInk(true));
  bombDisplay.group.position.set(0,.76,1.62);

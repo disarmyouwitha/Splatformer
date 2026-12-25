@@ -1,10 +1,29 @@
+import {createHash} from 'node:crypto';
+import {readdirSync} from 'node:fs';
 import {defineConfig} from 'vite';
 import {resolve} from 'node:path';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs';
 import {courses} from './src/maps.ts';
 import {courseProblem,validCourse} from './src/level-data.ts';
 
-export default defineConfig({
+// Public assets keep their original paths for external tools. Version each
+// file independently so a changed animation doesn't invalidate every model.
+function characterVersions(){
+ const versions:Record<string,string>={};
+ for(const folder of ['cuttle','inkling','inkling/motion']){
+  const directory='characters/'+folder;
+  for(const name of readdirSync(resolve(import.meta.dirname,'public',directory))){
+   if(!/\.(glb|clip|json)$/.test(name))continue;
+   const path='/'+directory+'/'+name;
+   const bytes=readFileSync(resolve(import.meta.dirname,'public'+path));
+   versions[path]=createHash('sha256').update(bytes).digest('hex').slice(0,16);
+  }
+ }
+ return versions;
+}
+
+export default defineConfig(({command})=>({
+ define:{__CHARACTER_VERSIONS__:JSON.stringify(command==='build'?characterVersions():{})},
  server:{fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.world-data/**']}},
  plugins:[{
   name:'local-world-files',
@@ -34,4 +53,4 @@ export default defineConfig({
   }
  }],
  build:{rollupOptions:{input:{game:resolve(import.meta.dirname,'index.html'),renderLab:resolve(import.meta.dirname,'render-lab.html'),levelEditor:resolve(import.meta.dirname,'level-editor.html')}}}
-});
+}));

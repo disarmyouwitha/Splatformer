@@ -229,7 +229,7 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
   globalThis.fetch=async path=>String(path).startsWith('/characters/')
    ?new Response(await read(String(path).replace('/characters/','')))
    :fetchAsset(path);
-  await rig.loadInkling();
+  await rig.loadInkling(true);
   damageWalk=await loadWorkshopClip('walkdamage');
  }finally{globalThis.fetch=fetchAsset;}
  rig.setCharacter(true);
@@ -365,9 +365,9 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  rig.showSquid(input,null,0);
  assert.equal(squidBody.material.uniforms.inkCoat.value,0);
  const blob=rig.morphGroup.getObjectByName('polySurface4__M_Ink')!;
- rig.showMorph(input,.9,false);
+ rig.showMorph(input,.9,false,null,0,true);
  assert.ok(blob.parent?.visible);
- rig.showMorph(input,.9,false,null,0,false);
+ rig.showMorph(input,.9,false);
  assert.equal(blob.parent?.visible,false);
  for(const progress of [null,.4]){
   rig.showSquid(input,progress,0);
