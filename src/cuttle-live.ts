@@ -458,7 +458,10 @@ export class LiveCuttle{
    :row==='jump'?jumpIndex(jumpProgress):row==='fall'?this.landingBrace
    :row==='land'?Math.max(0,this.rowTime-.045)*13:frame.index;
   this.rig.restorePose();
-  this.mixer.setTime((start+Math.min(length-1,index)+1)/24);
+  // Hold the planted firing stance between shots. The recoil impulse is
+  // applied separately so the head never cycles through the five recoil poses.
+  const poseIndex=row==='shoot'&&motion.grounded?0:Math.min(length-1,index);
+  this.mixer.setTime((start+poseIndex+1)/24);
   this.rig.capturePose();
   const mix=this.poseBlendDuration?1-(1-Math.min(1,this.rowTime/this.poseBlendDuration))**2:1;
   this.rig.blendPose(mix,blend);

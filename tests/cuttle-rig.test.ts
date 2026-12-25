@@ -1,3 +1,4 @@
+import {loadWorkshopClip} from '../src/inkling-workshop.ts';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
@@ -216,24 +217,39 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  const model=await read('cuttle/cuttle.glb');
  const rig=await loadLiveCuttle(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength));
  const fetchAsset=globalThis.fetch;
+ let damageWalk;
  try{
   globalThis.fetch=async path=>String(path).startsWith('/characters/')
    ?new Response(await read(String(path).replace('/characters/','')))
    :fetchAsset(path);
   await rig.loadInkling();
+  damageWalk=await loadWorkshopClip('walkdamage');
  }finally{globalThis.fetch=fetchAsset;}
  rig.setCharacter(true);
  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
- // The first half-second of an ink crossing must include a full step.
- const foot=(side:string)=>rig.model.worldToLocal(rig.group.getObjectByName('Ankle_'+side)!.getWorldPosition(new Vector3()));
- let leftLift=0,rightLift=0;
- for(let i=0;i<60;i++){
-  rig.show({row:'walk',index:0},{...input,hostileFooting:true,vx:3.2});
-  leftLift=Math.max(leftLift,foot('L').y);
-  rightLift=Math.max(rightLift,foot('R').y);
-  assert.ok(Math.min(foot('L').y,foot('R').y)<.16);
+ const joint=(name:string)=>rig.model.worldToLocal(rig.group.getObjectByName(name)!.getWorldPosition(new Vector3()));
+ const head=()=>rig.model.worldToLocal(rig.group.getObjectByName('Spine_1')!.getObjectByName('Head')!.getWorldPosition(new Vector3()));
+ const stance={...input,hostileFooting:true};
+ rig.show({row:'idle',index:0},stance);
+ const feet=['Ankle_L','Ankle_R'].map(name=>({name,start:joint(name)}));
+ const lifted=head();
+ for(let i=1;i<=276;i++){
+  rig.show({row:'idle',index:0},stance);
+  for(const {name,start} of feet)assert.ok(joint(name).distanceTo(start)<1e-5);
+  if(i===138)assert.ok(head().distanceTo(lifted)>.15);
  }
- assert.ok(leftLift>.25&&rightLift>.25);
+ assert.ok(head().distanceTo(lifted)<.001);
+ // Compare gameplay against the unmodified workshop clip after leaving idle.
+ for(let i=0;i<162;i++)rig.show({row:'walk',index:0},{...stance,vx:3.2});
+ const walk=feet.map(({name})=>joint(name));
+ rig.previewWorkshop(damageWalk,1.35);
+ feet.forEach(({name},i)=>assert.ok(joint(name).distanceTo(walk[i])<1e-5));
+ const shots=[];
+ for(let i=0;i<120;i++){
+  rig.show({row:'shoot',index:i%5},{...input,shooting:true,aimX:1,aimY:0,recoil:1-(i%12)/12});
+  if(i>=60)shots.push(head().z);
+ }
+ assert.ok(Math.max(...shots)-Math.min(...shots)<.03);
  const tip=rig.group.getObjectByName('Hair_4_L')!;
  const point=()=>tip.getWorldPosition(new Vector3());
  for(let i=0;i<50;i++)rig.show({row:'idle',index:0},input);
@@ -245,6 +261,17 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  assert.ok(point().distanceTo(run)>.05);
  const runner=new Group();
  runner.add(rig.group);
+ const gun=rig.group.getObjectByName('GunMuzzle')!;
+ const fingertip=(side:string)=>gun.worldToLocal(rig.group.getObjectByName('Finger_C_3_'+side)!.getWorldPosition(new Vector3()));
+ for(const facing of [1,-1]){
+  runner.scale.x=facing;
+  rig.show({row:'walk',index:0},{...input,vx:facing*6,facing});
+  const grip=['L','R'].map(side=>({side,point:fingertip(side)}));
+  for(let i=0;i<72;i++){
+   rig.show({row:'walk',index:0},{...input,vx:facing*6,facing});
+   for(const {side,point} of grip)assert.ok(fingertip(side).distanceTo(point)<.01,'running grip stays attached');
+  }
+ }
  for(const row of ['idle','walk','shoot','jump','fall'] as const){
   const motion={...input,vx:row==='walk'?8:0,grounded:row!=='jump'&&row!=='fall',
    vy:row==='jump'?6:row==='fall'?-8:0,shooting:row==='shoot',aimX:1,aimY:.35};
