@@ -6,7 +6,7 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank} from './ink-tank.ts';
 import {SplatBombModel} from './splat-bomb-model.ts';
-import {defaultCuttleLook} from './render-looks.ts';
+import {defaultCuttleLook,inklingOnly} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
@@ -37,7 +37,7 @@ const modelScale=1.09;
 const modelYaw=Math.atan2(3.35,2.60);
 const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 const shadeColor=new T.Color(.52,.40,.56);
-type CuttleLook=typeof defaultCuttleLook&{rim?:number;gloss?:number;bounce?:number;glow?:number};
+type CuttleLook=typeof defaultCuttleLook&{preset?:number;dither?:number;rim?:number;gloss?:number;bounce?:number;glow?:number};
 const pinkAccent=new T.Color('#ff4795').multiplyScalar(.5);
 const orangeAccent=new T.Color('#ff7122').multiplyScalar(.5);
 const inklingWeaponColors:Record<string,T.Color>={
@@ -52,6 +52,17 @@ const bandLight=`
  uniform vec3 cuttleShade;
  uniform vec4 cuttleEffects;
  uniform vec3 cuttleAccent;
+`;
+// Use the same ordered pattern as the retro pass, but shade only the
+// character fragments so the scenery, weapon and effects stay sharp.
+const inklingDither=`
+ if(inklingDitherStrength>0.){
+  vec2 pattern=mod(floor(gl_FragCoord.xy/2.),4.);
+  float threshold=fract(dot(mod(pattern,2.),vec2(.50,.75))+dot(floor(pattern/2.),vec2(.125,.1875)))-.5;
+  vec3 rgb=sRGBTransferOETF(vec4(clamp(col,0.,1.),1.)).rgb;
+  rgb=clamp(floor(rgb*7.+.5+threshold*inklingDitherStrength)/7.,0.,1.);
+  col=sRGBTransferEOTF(vec4(rgb,1.)).rgb;
+ }
 `;
 const softColor=`
   vec3 n=normalize(normal);
@@ -105,6 +116,7 @@ export class LiveCuttle{
  private readonly outlineShells:T.Mesh[]=[];
  private readonly key={value:keyDirection.clone()};
  private readonly shade={value:shadeColor.clone()};
+ private readonly dither={value:0};
  private readonly effects={value:new T.Vector4()};
  private readonly accent={value:pinkAccent.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
@@ -213,7 +225,7 @@ export class LiveCuttle{
   this.group.add(model);this.group.visible=false;
   this.setCharacter(false);
  }
- private styleSurface(surface:T.Mesh){
+ private styleSurface(surface:T.Mesh,inkling=false){
    const convert=(source:T.Material)=>{
     const existing=this.materials.get(source);
     if(existing)return existing;
@@ -228,6 +240,12 @@ export class LiveCuttle{
     // color uses the same independent key and shadow band as the 2D bake.
     Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
     material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
+    if(inkling){
+     Object.assign(material.uniforms,{inklingDitherStrength:this.dither});
+     material.fragmentShader='uniform float inklingDitherStrength;\n'+material.fragmentShader.replace(
+      '  #if defined( OUTLINE )\n    col',inklingDither+'  #if defined( OUTLINE )\n    col'
+     );
+    }
     this.materials.set(source,material);
     return material;
    };
@@ -287,7 +305,7 @@ export class LiveCuttle{
    for(const root of [rig.girl,rig.squid]){
     const meshes:T.Mesh[]=[];
     root.traverse(obj=>{if(obj instanceof T.Mesh)meshes.push(obj);});
-    for(const mesh of meshes)this.styleSurface(mesh);
+    for(const mesh of meshes)this.styleSurface(mesh,true);
     root.visible=false;
    }
    this.model.add(rig.girl);
@@ -338,6 +356,7 @@ export class LiveCuttle{
   for(const part of this.originalClothes)part.visible=!isInkling;
  }
  setLook(look:CuttleLook,wireframe=false){
+  this.dither.value=inklingOnly(look.preset)?look.dither??0:0;
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);

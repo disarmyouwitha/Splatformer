@@ -17,3 +17,5 @@
 #workshop:not([hidden]){display:grid;gap:10px;min-width:0}
 #clip{max-width:100%;min-width:0}
 #clipTime{font-variant-numeric:tabular-nums}
+
+#lookSliders label[hidden]{display:none}

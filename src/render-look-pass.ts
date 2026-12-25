@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type {effectDefaults} from './render-looks';
+import {inklingOnly,type SavedLook} from './render-looks';
 
 const fragmentShader=`
  uniform sampler2D colors;
@@ -80,8 +80,8 @@ export class RenderLookPass{
   quad.frustumCulled=false;
   this.screen.add(quad);
  }
- render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,look:typeof effectDefaults){
-  if(!look.ao&&!look.beams&&!look.pixels&&!look.dither&&!look.glow){renderer.render(scene,camera);return;}
+ render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,look:SavedLook){
+  if(inklingOnly(look.preset)||!look.ao&&!look.beams&&!look.pixels&&!look.dither&&!look.glow){renderer.render(scene,camera);return;}
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size);
   if(!w||!h)return;
   if(w!==this.target.width||h!==this.target.height)this.target.setSize(w,h);

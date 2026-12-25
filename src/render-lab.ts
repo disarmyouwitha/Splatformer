@@ -9,7 +9,7 @@ import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
-import {defaultCuttleLook,defaultPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
+import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 import './render-lab.css';
 
@@ -148,6 +148,7 @@ function updateLook(){
  for(const id of lookKeys)currentLook[id]=value(id);
  for(const id of effectKeys){
   const output=lookSliders.querySelector<HTMLOutputElement>(`output[for="${id}"]`)!;
+  output.parentElement!.hidden=inklingOnly(currentLook.preset)&&['ao','beams','pixels'].includes(id);
   output.value=id==='pixels'?(currentLook[id]?String(currentLook[id]):'Off'):`${Math.round(currentLook[id]*100)}%`;
  }
  live?.setLook(currentLook,currentLook.wireframe);
