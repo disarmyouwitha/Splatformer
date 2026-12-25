@@ -142,7 +142,7 @@ export class InklingRig{
    this.stopClip();
   }
   if(!input.grounded&&!run)this.airPose(input);
-  if(input.hostileFooting&&run&&grips&&weapon){
+  if(input.hostileFooting&&run&&grips&&weapon&&!input.shooting&&!input.aiming){
    // The original struggling pose drives the whole body. Mount the weapon
    // at the right hand's authored socket and leave both arms untouched.
    const socket=joint(this.girl,'Weapon_R');

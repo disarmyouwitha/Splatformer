@@ -1,3 +1,4 @@
+import {SpawnShield} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
 import {ChamberBackdrop,chamberPanel,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
@@ -60,7 +61,7 @@ for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.3
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar();
 let group=new T.Group();scene.add(group);scene.add(actors.group);
 type Enemy={kind:EnemyKind;x:number;y:number;origin:number;range:number;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean};
-type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
+type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();scene.add(bombPreview.group);
@@ -69,6 +70,7 @@ let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<cours
 const bombObjectives=new Set<number>();
 let courseProps:CourseProps;
 let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
+let spawnShield:SpawnShield;
 let launch:{x:number;y:number;time:number;arriving:boolean}|null=null;
 let launchCharge=0;
 const exitGoal=()=>course().puzzles.at(-1)!;
@@ -163,11 +165,12 @@ function clearProjectiles(){
  for(const b of bombs)removeBomb(b);bombs=[];
 }
 function rebuild(){
- launchPad?.dispose();spawnPad?.dispose();
+ launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
  courseProps=new CourseProps(course(),bs,group);
  spawnPad=new CourseLaunchPad(course().start.x,course().start.y);
- group.add(spawnPad.group);
+ spawnShield=new SpawnShield(course().start.x,course().start.y);
+ group.add(spawnPad.group,spawnShield.group);
  scene.add(spawnPad.trail);
  course().puzzles.forEach((stage,i)=>{
   if(stage===exitGoal()){
@@ -410,9 +413,13 @@ function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=f
  if(m){m.position.set(x,y,2.1);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
+function protectedBySpawn(){return !p.dead&&spawnShield.contains(p.x,p.y+.55);}
 function playerMuzzle(facing:number,preparing=false){
  const offset=actors.muzzle(facing,preparing,Math.abs(p.vx)>.3);
- return {x:p.x+offset.x,y:p.y+offset.y};
+ // Bring the outlet under the grip for vertical fire so the 2D shot can hit
+ // enemies beneath the Inkling's center, including at low jump heights.
+ const down=T.MathUtils.smoothstep(-aim.y,.87,.994);
+ return {x:p.x+offset.x*(1-down),y:p.y+Math.max(offset.y,.31*down)};
 }
 function playerShotDirection(origin:{x:number;y:number}){
  if(directionalInput()||isSquidRolling(p)||centerAimDirection!==null)return aim;
@@ -456,6 +463,7 @@ function shedInk(s:Shot,nx:number,ny:number){
 }
 function burst(x:number,y:number,enemy=false,palette=friendlyPalette){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,2.3);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
 function damage(amount=25,palette:InkPalette=HOSTILE_INK){
+ if(protectedBySpawn()){spawnShield.ping(p.x,p.y+.55);return false;}
  if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return false;}
  if(invuln>0)return false;
  p.health=Math.max(0,p.health-amount);
@@ -553,9 +561,21 @@ function updateBombs(dt:number){
  }
 }
 function updateEnemies(dt:number){
+ const safe=protectedBySpawn();
  for(const e of enemies){
   if(e.hp<=0)continue;
-  const stats=enemyStats[e.kind],target=enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
+  const target=enemyTarget(e.attention,e.x,e.y,p,dt,enemyStats[e.kind].range);
+  const stats=enemyStats[e.kind];
+  const outside=spawnShield.enemyBoundary(e.x,e.y+Math.min(stats.height*.5,.7),stats.width*.45);
+  if(outside!==e.x){
+   const next=e.x+Math.sign(outside-e.x)*Math.min(Math.abs(outside-e.x),dt*13);
+   if(!hitBlock(bs,e.x,e.y+.2,next,e.y+.2)){
+    e.x=next;e.mesh.position.x=next;e.direction=Math.sign(outside-spawnShield.x);
+    e.moving=true;e.attackTime=0;e.timer=Math.max(e.timer,.15);
+    spawnShield.ping(e.x,e.y+.3,false);
+    continue;
+   }
+  }
   const wasAttacking=e.attackTime;
   e.timer-=dt;e.attackTime=Math.max(0,e.attackTime-dt);e.hitTime=Math.max(0,e.hitTime-dt);
   const oldX=e.x;
@@ -566,18 +586,19 @@ function updateEnemies(dt:number){
    const lo=deck?deck.x+margin:e.origin,hi=deck?deck.x+deck.w-margin:e.origin;
    const patrolRange=e.range||2.5;
    const patrolLeft=Math.max(lo,e.origin-patrolRange),patrolRight=Math.min(hi,e.origin+patrolRange);
-   const nearby=!!target&&!!deck&&Math.abs(target.y-e.y-.5)<1.15&&target.x>=deck.x&&target.x<=deck.x+deck.w;
+   const nearby=!safe&&!!target&&!!deck&&Math.abs(target.y-e.y-.5)<1.15&&target.x>=deck.x&&target.x<=deck.x+deck.w;
    const smallfry=e.kind==='smallfry';
    const dx=p.x-e.x;
    const touching=!p.dead&&!submerged(p)&&Math.abs(dx)<spec.reach
     &&p.y>=e.y-.1&&p.y<e.y+stats.height;
    if(smallfry&&touching&&e.timer<=0&&damage(spec.damage,SALMON_INK)){
     e.timer=spec.recovery;
+    e.attackTime=spec.windup;
     p.ground=null;
     p.vx=(Math.sign(dx)||e.direction)*3.6;
     p.vy=Math.max(p.vy,1.9);
    }
-   if(wasAttacking>.14&&e.attackTime<=.14){
+   if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
     const strikeX=e.x+e.direction*spec.reach*.66;
     paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
     burst(strikeX,e.y+.15,false,SALMON_INK);
@@ -588,7 +609,8 @@ function updateEnemies(dt:number){
      if(e.x<=patrolLeft+.02)e.direction=1;
      else if(e.x>=patrolRight-.02)e.direction=-1;
     }
-    const goal=nearby?T.MathUtils.clamp(target.x,lo,hi):e.direction===1?patrolRight:patrolLeft;
+    const approach=nearby&&smallfry?(Math.sign(e.x-target.x)||-e.direction)*.54:0;
+    const goal=nearby?T.MathUtils.clamp(target.x+approach,lo,hi):e.direction===1?patrolRight:patrolLeft;
     const delta=goal-e.x;
     if(Math.abs(delta)>.015)e.direction=Math.sign(delta);
     const inReach=nearby&&!smallfry&&Math.abs(target.x-e.x)<=spec.reach;
@@ -674,9 +696,10 @@ function sim(dt:number){
   void surgeReadyCue.play().catch(()=>{});
   surgeFlash=1;
  }
- const hostileOwner=hostileInkOwner(p);
+ const shielded=protectedBySpawn();
+ const hostileOwner=shielded?0:hostileInkOwner(p);
  const surfaceInk=hostileOwner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;
- const inkDamaged=damageInHostileInk(p,dt);
+ const inkDamaged=!shielded&&damageInHostileInk(p,dt);
  if(hostileOwner&&p.health<100&&(inkDamaged||hostileOwner!==lastHostileOwner)){
   damageVeil.setPalette(surfaceInk);
   if(inkDamaged&&hostileOwner!==lastHostileOwner){
@@ -715,8 +738,21 @@ function sim(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;const hit=hitBlock(bs,s.x,s.y,nx,ny);
- if(hit){if(s.blast)explode(hit.x,hit.y,true);else paintImpact(hit,s.enemy,s.droplet,s.damage);kill=true;}
- if(!kill){if(s.enemy&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp>0&&Math.abs(nx-e.x)<enemyStats[e.kind].width*.45&&ny>=e.y&&ny<e.y+enemyStats[e.kind].height){hurtEnemy(e,s.damage);burst(nx,ny);kill=true;break;}}}}
+ const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
+ if(!kill&&shield&&(!hit||shield.t<=hit.t)){
+  spawnShield.ping(shield.x,shield.y);
+  const speed=s.vx*shield.normal.x+s.vy*shield.normal.y;
+  s.vx=(s.vx-2*speed*shield.normal.x)*.53;
+  s.vy=(s.vy-2*speed*shield.normal.y)*.53;
+  s.x=shield.x;s.y=shield.y;s.deflected=true;s.blast=false;s.life=.19;
+  continue;
+ }
+ if(hit){
+  if(s.blast)explode(hit.x,hit.y,true);
+  else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage);
+  kill=true;
+ }
+ if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp>0&&Math.abs(nx-e.x)<enemyStats[e.kind].width*.45&&ny>=e.y&&ny<e.y+enemyStats[e.kind].height){hurtEnemy(e,s.damage);burst(nx,ny);kill=true;break;}}}}
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,2.1);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
@@ -823,7 +859,7 @@ function controlsHud(){
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Stand on the jump pad and hold ${jumpPadControl()} for ${launchChargeTime} seconds.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';el('state').dataset.hostile=String(hostileInkContact(p));el('state').textContent=p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Stand on the jump pad and hold ${jumpPadControl()} for ${launchChargeTime} seconds.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
@@ -845,6 +881,7 @@ function pollController(){
 }
 function toggle(){if(launch||!characterReady)return;if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
 startButton.addEventListener('click',()=>{
+ spawnShield.enableSound();
  if(!characterReady){
   startButton.disabled=true;
   startButton.textContent='Loading Inkling Girl…';
@@ -938,6 +975,7 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
+ spawnShield.update(dt,active&&protectedBySpawn());
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}

@@ -5,7 +5,7 @@ import {fetchCharacterAsset} from './character-assets';
 import type {EnemyKind} from './maps';
 
 const salmonStats={
- smallfry:{speed:4.9,pace:1.65,reach:.64,recovery:.85,damage:12,windup:0,trail:.28},
+ smallfry:{speed:4.9,pace:1.65,reach:.64,recovery:.85,damage:12,windup:.23,trail:.28},
  chum:{speed:2.05,pace:.95,reach:1.08,recovery:1.25,damage:20,windup:.40,trail:.36},
  cohock:{speed:1.35,pace:.7,reach:1.5,recovery:1.85,damage:32,windup:.55,trail:.58}
 };

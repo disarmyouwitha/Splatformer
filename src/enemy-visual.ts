@@ -50,7 +50,7 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material){
    root.rotation.z=state.direction*(strideSwing+recoil*.26+death*.55);
    root.scale.setScalar(1-.4*death);
    root.scale.y*=1-.13*recoil+.018*Math.sin(state.time*6)+(state.hitTime>0?.03*Math.cos(state.hitTime*45):0);
-   root.position.y=(state.moving?Math.abs(Math.sin(stride))*.08:0)-death*.21;
+   root.position.y=(state.moving?Math.abs(Math.sin(stride))*.08:0)+(kind==='smallfry'?recoil*.10:0)-death*.21;
   }};
  }
  const geometry=new T.PlaneGeometry(width,height,24,20);

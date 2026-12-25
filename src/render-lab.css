@@ -19,3 +19,5 @@
 #clipTime{font-variant-numeric:tabular-nums}
 
 #lookSliders label[hidden]{display:none}
+
+.controls label[hidden]{display:none}

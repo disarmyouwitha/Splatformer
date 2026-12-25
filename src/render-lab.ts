@@ -7,7 +7,7 @@ import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {setTankLevel} from './ink-tank';
-import {characterInk} from './ink-palette';
+import {characterInk,SALMON_INK} from './ink-palette';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
@@ -16,6 +16,10 @@ import {fetchCharacterAsset} from './character-assets';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
+import {createEnemyVisual} from './enemy-visual';
+import {enemyStats} from './combat-art';
+import {isSalmon,salmonStats} from './salmon-enemy';
+import type {EnemyKind} from './maps';
 import './render-lab.css';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -40,6 +44,12 @@ const labWeapon=$<HTMLSelectElement>('labWeapon');
 let time=0,last=performance.now();
 let live:LiveCuttle|undefined,blaster:T.Object3D|undefined;
 const modelControls=$<HTMLFormElement>('modelControls'),modelView=$<HTMLSelectElement>('modelView');
+const salmonMotion=$<HTMLSelectElement>('salmonMotion');
+const salmonPreviews=new Map<EnemyKind,ReturnType<typeof createEnemyVisual>>();
+const selectedSalmon=()=>{
+ const kind=modelView.value as EnemyKind;
+ return isSalmon(kind)?kind:undefined;
+};
 const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
 const checked=(id:string)=>$<HTMLInputElement>(id).checked;
 const angle=(id:string)=>T.MathUtils.degToRad(value(id));
@@ -171,7 +181,8 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  const preset=renderLooks[Number(lookSelect.value)];
- if(live)$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while the character moves.';
+ if(selectedSalmon())$('modeHint').textContent='Previewing the same poses used in gameplay.';
+ else if(live)$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while the character moves.';
 }
 const applyStatus=$('applyLookStatus');
 lookSelect.onchange=()=>{
@@ -185,7 +196,7 @@ modelControls.oninput=event=>{
 };
 modelControls.onreset=()=>requestAnimationFrame(()=>{
  showLook(presetLook());
- refreshPlay();
+ refreshModel();
  applyStatus.textContent='';
 });
 $<HTMLButtonElement>('applyLook').onclick=()=>{
@@ -193,7 +204,29 @@ $<HTMLButtonElement>('applyLook').onclick=()=>{
   ?'Look applied and saved for this browser.'
   :'Your browser blocked saving the look.';
 };
-modelView.onchange=()=>{refreshPlay();refreshWorkshop();};
+function refreshModel(){
+ const kind=selectedSalmon();
+ $('inklingMotion').hidden=!!kind;
+ $('salmonMotionControl').hidden=!kind;
+ $('styleTitle').textContent=kind?enemyStats[kind].name:'Inkling Girl';
+ $('sourceLabel').textContent=kind?'Salmonid rig':'Inkling rig';
+ if(kind){
+  if(!salmonPreviews.has(kind)){
+   const visual=createEnemyVisual(kind,new T.MeshBasicMaterial({color:SALMON_INK.top}));
+   salmonPreviews.set(kind,visual);
+   scene.add(visual.body);
+  }
+  salmonMotion.replaceChildren(new Option('Idle','idle'),new Option('Patrol','patrol'),new Option('Chase','chase'),
+   new Option(kind==='smallfry'?'Bump':'Pan swing','attack'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
+  salmonMotion.value='patrol';
+  time=0;
+ }
+ setLookHint();
+ refreshPlay();
+ refreshWorkshop();
+}
+modelView.onchange=refreshModel;
+salmonMotion.onchange=()=>{time=0;};
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 modelControls.hidden=false;
 refreshWorkshop();
@@ -229,14 +262,15 @@ showLook(currentLook);
 motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
  const isLive=!!live;
- const dt=!isLive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
+ const salmonKind=selectedSalmon();
+ const dt=!isLive&&!salmonKind?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
  last=now;time+=dt;
  play.poll();
  const playing=isLive&&play.active;
- const model=isLive?modelView.value:'character';
- if(isLive){
+ const model=isLive||salmonKind?modelView.value:'character';
+ if(isLive||salmonKind){
   const yaw=angle('orbit'),pitch=angle('tilt'),pivotZ=1.62;
-  const y=model==='squid'?.37:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing&&!clip?1.48:.76;
+  const y=salmonKind?enemyStats[salmonKind].height*.52:model==='squid'?.37:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing&&!clip?1.48:.76;
   camera.position.set(5*Math.sin(yaw)*Math.cos(pitch),y+5*Math.sin(pitch),pivotZ+5*Math.cos(yaw)*Math.cos(pitch));
   camera.lookAt(0,y,pivotZ);
  }else{
@@ -245,7 +279,7 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=workshopEnabled()&&clip?1.4:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing?1.76:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','runningJump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=salmonKind?enemyStats[salmonKind].height*.88:workshopEnabled()&&clip?1.4:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing?1.76:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','runningJump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  previewActor.group.visible=isLive;
  if(live&&!playing){
@@ -261,6 +295,24 @@ function frame(now:number){
  tankDisplay.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
 
+ for(const [kind,visual] of salmonPreviews)visual.body.visible=kind===salmonKind;
+ if(salmonKind){
+  const visual=salmonPreviews.get(salmonKind)!;
+  const mode=salmonMotion.value,cycle=t%1.4;
+  const spec=salmonStats[salmonKind];
+  const splatting=mode==='splat'&&cycle<.55;
+  // Match game timing and leave a short reset between one-shot poses.
+  visual.update({
+   time:mode==='patrol'?t*.65:t,moving:mode==='patrol'||mode==='chase',aim:0,direction:1,
+   attackTime:mode==='attack'?Math.max(0,spec.windup-cycle):0,attackSlot:0,
+   hitTime:mode==='hit'?Math.max(0,.26-cycle):0,hp:splatting?0:enemyStats[salmonKind].hp,
+   deathTime:splatting?.55-cycle:0
+  });
+  renderer.render(scene,camera);
+  replay.disabled=true;
+  requestAnimationFrame(frame);
+  return;
+ }
  const run=motion.value==='run'||motion.value==='bombRun';
  const bombThrow=motion.value==='bomb'||motion.value==='bombRun';
  const backpedal=motion.value==='backpedal';
