@@ -121,7 +121,7 @@ export class LiveCuttle{
  private readonly accent={value:pinkAccent.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
- gripStyle:'original'|'forward'|'adjusted'='original';
+ gripStyle:'original'|'forward'|'right'|'adjusted'='right';
  private presentationScale=1;
  private previewModels?:Record<CuttleWeapon,T.Object3D>;
  private readonly muzzlePoint=new T.Vector3();

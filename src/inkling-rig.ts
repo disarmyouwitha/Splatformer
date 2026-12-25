@@ -144,7 +144,7 @@ export class InklingRig{
   this.workshop.setTime(time%clip.duration);
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
- animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false,gripStyle:'original'|'forward'|'adjusted'='original'){
+ animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false,gripStyle:'original'|'forward'|'right'|'adjusted'='original'){
   if(run){
    const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;
@@ -216,6 +216,11 @@ export class InklingRig{
    const lift=Math.max(0,-Math.sin(pitch));
    const base=center.clone().add(new T.Vector3(-.025,(run?-.42:-.35)+.075*lift,(run ? .33:.28)+.22*lift));
    if(gripStyle==='forward')base.z+=.06;
+   // Local -X points toward her right shoulder and the camera in either facing.
+   if(gripStyle==='right'){
+    const clearance=1-T.MathUtils.smoothstep(Math.abs(pitch),.25,.75);
+    base.x-=(run ? .215 : .17)*clearance;
+   }
    if(input.grounded&&!run&&!input.legacyFire)base.z-=.024*(input.recoil??0);
    anchor.lerp(base,run ? .95:.87);
    weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));

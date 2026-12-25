@@ -299,7 +299,11 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  const runner=new Group();
  runner.add(rig.group);
  rig.show({row:'idle',index:0},input);
+ const rightWrist=joint('Wrist_R');
+ rig.gripStyle='original';
+ rig.show({row:'idle',index:0},{...input,dt:0});
  const originalWrist=joint('Wrist_R');
+ assert.ok(rightWrist.x<originalWrist.x-.05);
  rig.gripStyle='adjusted';
  rig.show({row:'idle',index:0},{...input,dt:0});
  assert.ok(joint('Wrist_R').x<originalWrist.x-.05);
