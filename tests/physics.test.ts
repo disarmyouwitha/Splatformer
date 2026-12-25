@@ -374,6 +374,29 @@ test('enemy ink reduces takeoff height by 30% in either form',()=>{
  }
 });
 
+test('enemy ink cancels momentum and held movement until landing in either form',()=>{
+ const floor=block(0,-2,12,2);
+ paint(floor,'top',6,2,2);
+ for(const fluid of [false,true]){
+  for(const move of [-1,1]){
+   const p=player(6,0);p.ground=floor;p.vx=move*6.4;
+   const input={...neutral,move,fluid,jump:true};
+   step(p,{...input,jumpPressed:true},[floor],1/120);
+   assert.equal(p.ground,null);
+   for(let i=0;i<120&&!p.ground;i++){
+    assert.equal(p.vx,0);
+    assert.equal(p.x,6);
+    assert.equal(p.stride,false);
+    step(p,input,[floor],1/120);
+   }
+   assert.equal(p.ground,floor);
+   assert.equal(p.x,6);
+   step(p,input,[floor],1/120);
+   assert.ok(p.vx*move>0);
+  }
+ }
+});
+
 test('enemy ink limits ground movement to 30% and leaving it restores ordinary movement',()=>{
  const floor=block(-80,-2,160,2);paint(floor,'top',80,100,2);
  for(const fluid of [false,true]){
