@@ -68,17 +68,20 @@ export function avatar(){
    // The sprite pivot is on the floor. Rotating that pivot to a wall can
    // leave the artwork suspended away from the physics contact face.
    fluid.updateWorldMatrix(true,true);
-   fluidBounds.setFromObject(sprite);
    if(halfSubmerged){
-    // Ignore hidden alternate squid meshes when measuring the visible silhouette.
-    const visibleSquid=sprite.children.find(child=>child.visible);
-    if(visibleSquid)fluidBounds.setFromObject(visibleSquid);
-    const center=fluidBounds.getCenter(new T.Vector3());
-    fluid.position.x+=wallX-center.x+(face==='left'?-.12:.12);
-    // Let the wall hide the back half of the squid, leaving the eyes exposed.
-    fluid.position.z=-.48;
-    return;
+    // Use the posed surface, since a flat squid is much thinner edge-on.
+    sprite.updateMatrixWorld(true);
+    fluidBounds.setFromObject(sprite,true);
+    const outside=face==='left'?-1:1;
+    const width=fluidBounds.max.x-fluidBounds.min.x;
+    const center=(fluidBounds.min.x+fluidBounds.max.x)*.5;
+    const contactCenter=wallX+outside*width*.16;
+    fluid.position.x+=contactCenter-center;
+    // Keep the visible side forward of the wall's painted front face.
+    fluid.position.z+=1.86-fluidBounds.max.z;
+    return contactCenter+outside*width*.18;
    }
+   fluidBounds.setFromObject(sprite);
    const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
    fluid.position.x+=wallX-edge+(face==='left'?-.015:.015);
   },

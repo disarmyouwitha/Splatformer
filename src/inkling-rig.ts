@@ -112,7 +112,7 @@ export class InklingRig{
    this.workshop.clipAction(clip).play();
    this.activeClip=clip;
   }
-  this.workshop.setTime(time%clip.duration);
+  this.workshop.setTime(T.MathUtils.euclideanModulo(time,clip.duration));
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
@@ -126,7 +126,7 @@ export class InklingRig{
    }
    this.planted=planted;
    // Fit the full damage gesture into a four-unit crossing at normal speed.
-   const playback=input.hostileFooting ? (planted?1:run.duration/2) : Math.abs(input.vx)/3.7;
+   const playback=input.hostileFooting ? (planted?1:run.duration/2) : input.vx*input.facing/3.7;
    this.runTime+=input.dt*playback;
    this.previewClip(run,planted?0:this.runTime);
    if(planted){

@@ -510,7 +510,9 @@ export class LiveCuttle{
   squid.position.y-=.055+(input.grounded&&progress===null?.10*flatness:0);
   if(input.charge){
    squid.position.y=.35;
-   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
+   // Charge peeks through the wall ink. Expose the eyes at flatter settings.
+   const peekTilt=Math.max(this.squidTilt,-Math.PI/4);
+   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,peekTilt));
   }
   const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;
   for(const part of inkling.tentacles){

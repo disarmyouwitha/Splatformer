@@ -38,7 +38,10 @@ export class NativeInklingMotion{
  advance(input:RigMotionInput,running:boolean){
   const dt=T.MathUtils.clamp(input.dt,0,.06);
   this.age+=dt;
-  if(running)this.phase=(this.phase+dt*T.MathUtils.lerp(1.65,3.7,T.MathUtils.clamp(Math.abs(input.vx)/9,0,1)))%1;
+  if(running){
+   const stride=dt*T.MathUtils.lerp(1.65,3.7,T.MathUtils.clamp(Math.abs(input.vx)/9,0,1));
+   this.phase=T.MathUtils.euclideanModulo(this.phase+(input.vx*input.facing<0?-stride:stride),1);
+  }
   return this.phase;
  }
  apply(row:CuttleFrame['row'],index:number,input:RigMotionInput,blend:number,begin:boolean,workshop:boolean){

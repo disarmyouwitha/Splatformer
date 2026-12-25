@@ -25,7 +25,7 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  const read=async(path:string)=>readFile(new URL('../public/characters/'+path,import.meta.url));
  let rig:Awaited<ReturnType<typeof fetchLiveCuttle>>;
  const fetchAsset=globalThis.fetch;
- let damageWalk;
+ let damageWalk,runClip;
  try{
   globalThis.fetch=async path=>String(path).startsWith('/characters/')
    ?new Response(await read(String(path).replace('/characters/','')))
@@ -33,6 +33,7 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
   rig=await fetchLiveCuttle();
   await rig.loadInkling();
   damageWalk=await loadWorkshopClip('walkdamage');
+  runClip=await loadWorkshopClip('runhold_shtr');
  }finally{globalThis.fetch=fetchAsset;}
  const tankInk=rig.group.getObjectByName('Ink_Back_low__M_Ink');
  assert.ok(tankInk instanceof Mesh&&tankInk.morphTargetInfluences);
@@ -156,6 +157,21 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
     const ankle=rig.group.getObjectByName('Ankle_'+side)!.getWorldPosition(new Vector3());
     assert.ok(head.y>ankle.y+.35,row+' stays upright while facing '+facing);
    }
+  }
+ }
+ // Retreating uses the same authored foot poses at a decreasing phase.
+ const track=runClip.tracks.find(track=>track.name==='Leg_1_L.quaternion')!;
+ const sample=track.createInterpolant();
+ const thigh=rig.group.getObjectByName('Leg_1_L')!;
+ for(const facing of [1,-1]){
+  rig.show({row:'idle',index:0},input);
+  for(let i=1;i<=24;i++){
+   const vx=-facing*6.4;
+   rig.show({row:'walkshoot',index:0},{...input,vx,facing,shooting:true,aimX:facing});
+   const time=(runClip.duration-(i*input.dt*6.4/3.7)%runClip.duration)%runClip.duration;
+   const expected=sample.evaluate(time);
+   const q=thigh.quaternion.toArray();
+   assert.ok(Math.abs(q.reduce((dot,value,index)=>dot+value*expected[index],0))>.9999);
   }
  }
  // Re-entering squid form during the wet reveal must clear the shared shader.
