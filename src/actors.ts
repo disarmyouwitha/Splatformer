@@ -62,6 +62,14 @@ export function avatar(){
    if(!enabled)sprites??=loadSprites();
    showLive=enabled;
   },
+  alignFluidToGround(y:number){
+   const sprite=fluid.children.find(child=>child.visible);
+   if(!sprite)return;
+   fluid.updateWorldMatrix(true,true);
+   sprite.updateMatrixWorld(true);
+   const bottom=fluidBounds.setFromObject(sprite,true).min.y;
+   if(Number.isFinite(bottom))fluid.position.y+=y+.012-bottom;
+  },
   alignFluidToWall(wallX:number,face:'left'|'right',halfSubmerged=false){
    const sprite=fluid.children.find(child=>child.visible);
    if(!sprite)return;

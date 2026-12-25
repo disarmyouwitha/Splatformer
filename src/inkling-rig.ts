@@ -244,6 +244,43 @@ export class InklingRig{
   }
   this.flow(input);
  }
+ // Keep the gun cradled in the left hand and the bomb in the raised right.
+ bombPose(index:number,gun:T.Object3D,support:T.Object3D,bomb:T.Object3D,blend:number){
+  const left=this.arms[0],rightArm=this.arms[1];
+  const local=(obj:T.Object3D)=>this.driver.worldToLocal(obj.getWorldPosition(new T.Vector3()));
+  const shoulder=local(rightArm.upper);
+  const release=T.MathUtils.smoothstep(index,2,3);
+  const recover=T.MathUtils.smoothstep(index,3,5);
+  const windup=.72+.28*T.MathUtils.smoothstep(index,0,2);
+  const target=shoulder.clone().add(new T.Vector3(-.15,.25*windup,-.08)
+   .lerp(new T.Vector3(-.09,.12,.32),release));
+  target.lerp(shoulder.clone().add(new T.Vector3(-.12,-.18,.21)),recover);
+  const tuck=(1-.4*recover)*blend;
+  const center=local(left.upper).add(new T.Vector3(.075,-.31,.17));
+  gun.position.lerp(center,tuck);
+  gun.quaternion.slerp(rotation.setFromEuler(new T.Euler(.51,-.21,-.14)),tuck);
+  const aim=(arm:typeof left,goal:T.Vector3,pole:T.Vector3,weight:number)=>{
+   const upper=local(arm.upper),lower=local(arm.lower),wrist=local(arm.wrist);
+   const pose=solveLimb(upper,goal,upper.distanceTo(lower),lower.distanceTo(wrist),pole);
+   for(const [bone,child,end] of [[arm.upper,arm.lower,pose.knee],[arm.lower,arm.wrist,pose.ankle]] as const){
+    const to=bone.parent!.worldToLocal(this.driver.localToWorld(end)).sub(bone.position).normalize();
+    const from=child.position.clone().applyQuaternion(bone.quaternion).normalize();
+    rotation.setFromUnitVectors(from,to);
+    bone.quaternion.slerp(rotation.multiply(bone.quaternion),weight);
+   }
+  };
+  aim(left,local(support),new T.Vector3(.65,-1,-.4),tuck);
+  aim(rightArm,target,new T.Vector3(-1,-.35,-.55),blend);
+  // Use the solved wrist so the bomb stays with the throw through the windup.
+  bomb.position.copy(local(rightArm.wrist)).add(new T.Vector3(-.018,.038,.03));
+  if(index<3){
+   for(const finger of rightArm.fingers){
+    const thumb=finger.bone.name.startsWith('Finger_A_');
+    finger.bone.rotateZ(thumb?-.27:.45);
+   }
+  }
+ }
+
  // Adjust the planted pose once, preserving sole height and shoe orientation.
  // Walking always samples the untouched workshop clip.
  private plantFeet(){

@@ -1,3 +1,4 @@
+import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
 export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>};
@@ -64,7 +65,7 @@ export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-
  for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
 export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
-export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean};
+export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,surgeHeld?:boolean,surgeReleased?:boolean};
 export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
 /** Facing and neutral aim are locked while the squid is visibly rolling. */
 export function isSquidRolling(p:State){return p.fluid&&p.rollTime>0;}
@@ -86,8 +87,9 @@ function wallInkOwner(p:State,height:number){
  return sample(wall.b,wall.face,(bottom+top)*.5-wall.b.y);
 }
 export function friendlyWallContact(p:State,height=SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
+export const isHostileInk=(owner:number)=>owner===2||owner===SALMON_INK_OWNER;
 export function hostileInkContact(p:State){
- return (!!p.ground&&sample(p.ground,'top',p.x-p.ground.x)===2)||wallInkOwner(p,p.fluid?SWIM_HEIGHT:HEIGHT)===2;
+ return (!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)))||isHostileInk(wallInkOwner(p,p.fluid?SWIM_HEIGHT:HEIGHT));
 }
 // Remember a recent reversal only while grounded on friendly ink. Once a
 // normal jump or a fall leaves the surface, it cannot convert into a roll.
@@ -153,12 +155,13 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
  if(!p.fluid||!wallInk||wall?.b!==p.rollWall||awayFromWall)p.rollWall=null;
  const swim=p.fluid&&coated;
  const rollSpeed=rollMomentum(p,input,swim,dt,tuning.rollMinSpeed);
+ const surgeHeld=input.surgeHeld??input.jump,surgeReleased=input.surgeReleased??input.jumpReleased;
  const reverseSurge=p.fluid&&wallInk&&!!wall&&p.charge>=SURGE_CHARGE_MIN
-  &&input.jumpReleased&&input.move*(wall.face==='left'?-1:1)>=ROLL_STICK;
+  &&surgeReleased&&input.move*(wall.face==='left'?-1:1)>=ROLL_STICK;
  const rollOffWall=wallRoll(p,input,wallInk,dt);
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
- const climbing=p.fluid&&p.rollTime<=0&&wallInk&&p.surgeFlight<=0&&(p.rollWall||towardWall||input.up||input.down||p.charge>0||input.jump);
+ const climbing=p.fluid&&p.rollTime<=0&&wallInk&&p.surgeFlight<=0&&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surgeHeld);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(rollSpeed>0||rollOffWall||reverseSurge){
   p.rollWall=null;
@@ -185,7 +188,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   p.vy-=tuning.gravity*dt;
  }else if(climbing&&wall){
   const away=wall.face==='left'?-1:1;
-  if(input.jumpReleased&&p.charge>=SURGE_CHARGE_MIN){
+  if(surgeReleased&&p.charge>=SURGE_CHARGE_MIN){
    const strength=p.charge;
    p.vy=10+(tuning.surgeSpeed-10)*strength;
    p.vx=-away*2.4;
@@ -194,7 +197,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
    p.surgeFlight=0;
    p.charge=0;
   }else{
-   if(input.jump){
+   if(surgeHeld){
     p.charge=Math.min(1,p.charge+dt*1.5);
     // Charging slips gently downward; explicit vertical input allows creeping.
     p.vy=input.down?-1:input.up?.55:p.rollWall?0:-.45;
@@ -208,13 +211,13 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   }
  }else{
   p.charge=0;
-  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed)*(groundInk===2||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
-  const accel=groundInk===2?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2):swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
+  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed)*(isHostileInk(groundInk)||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
+  const accel=isHostileInk(groundInk)?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2):swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
   if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
   if(input.jumpPressed&&p.ground){
    // Shed excess momentum at takeoff and keep the ink speed cap in the air.
-   p.inkJump=groundInk===2;
+   p.inkJump=isHostileInk(groundInk);
    if(p.inkJump){
     const limit=tuning.runSpeed*HOSTILE_SPEED_MULTIPLIER;
     p.vx=Math.max(-limit,Math.min(limit,p.vx));

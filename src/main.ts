@@ -6,10 +6,10 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
+import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
-import {FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
@@ -26,6 +26,7 @@ import {playableCourses} from './world';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {enemyMaterial,enemyStats} from './combat-art';
+import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
@@ -49,7 +50,8 @@ function batch(g:T.Group){
 const teal=basic(0x17d8b9),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
 const friendlyPalette:InkPalette=FRIENDLY_INK;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
-const inkMats=[null,friendlyInkMat,hostileInkMat];
+const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
+const inkMats=[null,friendlyInkMat,hostileInkMat,salmonInkMat];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
 const chamber=new ChamberBackdrop();bg.add(chamber.root);
 const floorHaz=basic(0x142837);scene.add(cube(floorHaz,48,-5.3,-1,130,.4,10));
@@ -78,10 +80,10 @@ const inkStream=new InkStream(inkGlow);scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
 let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,muzzleFlash=0,checkpoint=0,deaths=0,keys=new Set<string>();
 let hostileContact=false;
-const jumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
+const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
-function clearInput(){touchControls.clear();bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
+function clearInput(){touchControls.clear();bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
 const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
 let arrowAim=false;
 let centerAimDirection:-1|1|null=null,waitForStickNeutral=false,pointerAiming=false;
@@ -131,8 +133,8 @@ function makeBlock(b:Block){
 const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {x,y,kind,range=0}=spawn,stats=enemyStats[kind],e=new T.Group();
- const visual=createEnemyVisual(kind,kind==='drone'?droneMat:enemyMaterial(kind));
- const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),hostileInkMat,0,stats.height+.14,1.8);
+ const visual=createEnemyVisual(kind,isSalmon(kind)?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind));
+ const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)?salmonInkMat:hostileInkMat,0,stats.height+.14,1.8);
  const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
  warning.visible=false;e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
  return {kind,x,y,origin:x,range,hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false};
@@ -452,8 +454,8 @@ function shedInk(s:Shot,nx:number,ny:number){
  }
  s.distance=end;
 }
-function burst(x:number,y:number,enemy=false){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,friendlyPalette);m.position.set(x,y,2.3);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
-function damage(){if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return;}if(invuln>0)return;p.health=Math.max(0,p.health-25);damageVeil.hit();invuln=.85;burst(p.x,p.y+.5,true);if(p.health<=0)p.dead=true;}
+function burst(x:number,y:number,enemy=false,palette=friendlyPalette){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,2.3);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
+function damage(amount=25,palette:InkPalette=HOSTILE_INK){if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return;}if(invuln>0)return;p.health=Math.max(0,p.health-amount);damageVeil.hit();invuln=.85;burst(p.x,p.y+.5,false,palette);if(p.health<=0)p.dead=true;}
 function enemyFlash(x:number,y:number,size=.65){
  const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
  particles.push({mesh:flash,vx:0,vy:.7,life:.16});
@@ -545,8 +547,41 @@ function updateEnemies(dt:number){
  for(const e of enemies){
   if(e.hp<=0)continue;
   const stats=enemyStats[e.kind],target=enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
+  const wasAttacking=e.attackTime;
   e.timer-=dt;e.attackTime=Math.max(0,e.attackTime-dt);e.hitTime=Math.max(0,e.hitTime-dt);
   const oldX=e.x;
+  if(isSalmon(e.kind)){
+   const spec=salmonStats[e.kind];
+   const deck=bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
+   const margin=stats.width*.35;
+   const lo=Math.max(e.origin-(e.range??3),deck?deck.x+margin:e.origin);
+   const hi=Math.min(e.origin+(e.range??3),deck?deck.x+deck.w-margin:e.origin);
+   const nearby=target&&Math.abs(target.y-e.y-.5)<1.2;
+   if(wasAttacking>.14&&e.attackTime<=.14){
+    const strikeX=e.x+e.direction*spec.reach*.76;
+    paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
+    burst(strikeX,e.y+.15,false,SALMON_INK);
+    if(!submerged(p)&&Math.abs(p.x-strikeX)<spec.reach*.72&&Math.abs(p.y-e.y)<.85)damage(spec.damage,SALMON_INK);
+   }
+   if(!e.attackTime){
+    const goal=nearby?target.x:e.origin;
+    const dx=goal-e.x;
+    if(Math.abs(dx)>.07)e.direction=dx<0?-1:1;
+    if(nearby&&Math.abs(dx)<=spec.reach){
+     if(e.timer<=0){e.attackTime=spec.windup;e.timer=spec.recovery;}
+    }else if(lo<=hi){
+     e.x=T.MathUtils.clamp(e.x+Math.sign(dx)*Math.min(Math.abs(dx),spec.speed*dt),lo,hi);
+     e.mesh.position.x=e.x;
+    }
+   }
+   e.moving=Math.abs(e.x-oldX)>.12*dt;
+   if(e.moving&&nearby&&deck){
+    const before=deck.ink.top.join('');
+    paint(deck,'top',oldX-deck.x,spec.trail,SALMON_INK_OWNER,bs);
+    if(before!==deck.ink.top.join(''))drawInk(deck);
+   }
+   continue;
+  }
   if(e.range){e.x=e.origin+Math.sin(elapsed*(e.kind==='boss'?.65:1.3)+e.origin)*e.range;e.mesh.position.x=e.x;}
   e.moving=Math.abs(e.x-oldX)>.12*dt;
   e.mesh.position.y=e.y+(e.kind==='drone'||e.kind==='lobber'?Math.sin(elapsed*3+e.x)*.12:0);
@@ -594,8 +629,9 @@ function sim(dt:number){
  elapsed+=dt;invuln=Math.max(0,invuln-dt);cooldown-=dt;muzzleFlash=Math.max(0,muzzleFlash-dt);
  const keyboardMove=Number(pressed('KeyD'))-Number(pressed('KeyA'));
  const bomb=bombInput.consume();
+ const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
  const mobile=inputMode==='touch';
- const input={move:keyboardMove||pad.move||(mobile?touchControls.move:0),up:pressed('KeyW')||pad.up,down:pressed('KeyS')||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:(pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire))&&!bomb.jump&&!bomb.jumpReleased,...jumpInput.consume()};
+ const input={move:keyboardMove||pad.move||(mobile?touchControls.move:0),up:pressed('KeyW')||pad.up,down:pressed('KeyS')||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:(pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire))&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
@@ -603,7 +639,11 @@ function sim(dt:number){
   surgeFlash=1;
  }
  const hostile=hostileInkContact(p);
- if(damageInHostileInk(p,dt)&&!hostileContact){damageVeil.hit();burst(p.x,p.y+.1,true);}
+ if(damageInHostileInk(p,dt)&&!hostileContact){
+  damageVeil.hit();
+  const owner=p.ground?sample(p.ground,'top',p.x-p.ground.x):0;
+  burst(p.x,p.y+.1,false,owner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK);
+ }
  hostileContact=hostile;
  if(!hostile)healInFriendlyInk(p,dt);
  const rolling=isSquidRolling(p);
@@ -719,7 +759,7 @@ const touchInstructions=[
 const keyboardInstructions=[
  'Move with A/D. Aim with the arrow keys or mouse. Hold Enter or left-click to fire.',
  'Jump with Space or right Shift. Reverse direction + jump at swim speed to squid roll.',
- 'Swim up painted walls. Hold and release jump to surge. Hold E or ’ to aim a bomb, release to throw.'
+ 'Swim up painted walls. Hold and release Space to surge. Hold E or ’ to aim a bomb, release to throw.'
 ];
 const gamepadInstructions=[
  'Hold ZL and accelerate through your ink.',
@@ -772,8 +812,8 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)jumpInput.set('rightShift',true);keys.add(e.code);});
-window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')jumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
+window.addEventListener('keydown',e=>{if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if(e.code.startsWith('Arrow')){arrowAim=true;pointerAiming=false;}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)shiftJumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')shiftJumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(arrowAim&&keyboardStick(keys).aiming)return;
  if(inputMode!=='keyboard'&&!deliberate)return;
@@ -868,7 +908,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
  const onWall=p.wall&&(p.charge||p.rollWall||pressed('KeyW','KeyS')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||(p.wall.face==='left'?(pressed('KeyD')||pad.move>.08):(pressed('KeyA')||pad.move<-.08)));
  actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&sample(p.ground,'top',p.x-p.ground.x)===2,facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -880,6 +920,8 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  let surgeCenterX:number|undefined;
  if(p.fluid&&p.wall&&!p.ground&&(p.charge||!submerged(p))&&p.rollTime<=0){
   const {b,face}=p.wall;surgeCenterX=actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0);
+ }else if(liveStyle&&p.fluid&&p.ground&&!submerged(p)&&p.rollTime<=0){
+  actors.alignFluidToGround(p.y);
  }
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);

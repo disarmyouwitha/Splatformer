@@ -466,6 +466,10 @@ export class LiveCuttle{
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
   }
   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
+  if(row==='bomb'){
+   this.gun.visible=true;
+   this.inkling.bombPose(poseIndex,this.gun,this.weapons[this.weapon].grips[0].wrist,this.bomb,mix);
+  }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;

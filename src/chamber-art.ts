@@ -1,4 +1,4 @@
-import {FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
 import * as T from 'three';
 import {texture,basic} from './art';
 import type {Block,Face} from './physics';
@@ -88,7 +88,7 @@ export function paintedFace(b:Block,cell:number,friendly:InkPalette,glow={value:
  const [c,g]=canv(W,H),sx=W/b.w,sy=H/b.h;
  const faces:Face[]=['top','bottom','left','right'];
  for(const f of faces){const a=b.ink[f];let i=0;while(i<a.length){const owner=a[i];if(!owner){i++;continue;}let j=i+1;while(j<a.length&&a[j]===owner)j++;
-   const color=owner===1?friendly:HOSTILE_INK;const horizontal=f==='top'||f==='bottom';const len=Math.min(j*cell,horizontal?b.w:b.h)-i*cell;
+   const color=owner===1?friendly:owner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;const horizontal=f==='top'||f==='bottom';const len=Math.min(j*cell,horizontal?b.w:b.h)-i*cell;
    g.save();
    if(f==='top'){g.translate(i*cell*sx,0);g.scale(sx,sy);}
    if(f==='bottom'){g.translate(i*cell*sx,H);g.scale(sx,-sy);}

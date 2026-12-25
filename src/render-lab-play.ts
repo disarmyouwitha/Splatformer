@@ -6,8 +6,8 @@ import {block,player,ROLL_DURATION,step} from './physics';
 const floor=block(-20,-2,40,2);
 floor.ink.top.fill(1);
 const stage=[floor];
-const jumpKeys=['Space','ShiftRight'];
-const controls=new Set([...jumpKeys,'KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','Enter','NumpadEnter','KeyE','Quote']);
+const jumpKeys=['Space'];
+const controls=new Set([...jumpKeys,'ShiftRight','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','Enter','NumpadEnter','KeyE','Quote']);
 
 export class RenderLabPlay {
  private readonly keys=new Set<string>();
@@ -42,6 +42,7 @@ export class RenderLabPlay {
    if(event.code.startsWith('Arrow'))this.aim=null;
    this.keys.add(event.code);
    if(jumpKeys.includes(event.code))this.jump.set(event.code,true);
+   if(event.code==='ShiftRight'&&!event.repeat)this.shiftJumpPressed=true;
   });
   window.addEventListener('keyup',event=>{
    this.keys.delete(event.code);
@@ -81,7 +82,9 @@ export class RenderLabPlay {
  readonly toggle:(enabled:boolean)=>void;
  readonly poll:()=>void;
 
+ private shiftJumpPressed=false;
  private release(){
+  this.shiftJumpPressed=false;
   this.keys.clear();this.jump.cancel();this.mouse.clear();this.pad=EMPTY_PAD;
   this.bombHeld=false;this.recoil=0;this.aim=null;this.usePad=false;
  }
@@ -112,10 +115,11 @@ export class RenderLabPlay {
   let rollTravel=0;
   while(remaining>0){
    const delta=Math.min(remaining,1/120),x=p.x;
-   step(p,{move,up:false,down:false,fluid,jump:jumping.jump,jumpPressed:first&&jumping.jumpPressed,jumpReleased:first&&jumping.jumpReleased},stage,delta);
+   step(p,{move,up:false,down:false,fluid,jump:jumping.jump,jumpPressed:first&&(jumping.jumpPressed||this.shiftJumpPressed),jumpReleased:first&&jumping.jumpReleased,surgeHeld:jumping.jump,surgeReleased:first&&jumping.jumpReleased},stage,delta);
    if(p.rollTime>0)rollTravel+=p.x-x;
    if(Math.abs(p.x)>16)p.x=0;
    first=false;
+   this.shiftJumpPressed=false;
    remaining-=delta;
   }
   const arrows=keyboardStick(this.keys);

@@ -1,7 +1,9 @@
 export type InkPalette={readonly top:string;readonly body:string;readonly dark:string;readonly light:string};
 
-/** Team ownership is still encoded as 1 (friendly) and 2 (hostile). */
+// Surface owners are 1 for friendly ink, 2 for violet, and 3 for green.
 export const FRIENDLY_INK={top:'#ff9c23',body:'#ef6520',dark:'#8f3019',light:'#ffe3ad'} as const;
 export const CUTTLE_INK={top:'#ff86b2',body:'#eb4f88',dark:'#a6265b',light:'#ffe1ec'} as const;
 export const characterInk=(isInkling:boolean):InkPalette=>isInkling?FRIENDLY_INK:CUTTLE_INK;
 export const HOSTILE_INK={top:'#bc76ff',body:'#8840d9',dark:'#49216e',light:'#ead0ff'} as const;
+export const SALMON_INK={top:'#adf44e',body:'#66ab29',dark:'#264b17',light:'#e5ff9d'} as const;
+export const SALMON_INK_OWNER=3;

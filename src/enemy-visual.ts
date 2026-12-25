@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {enemyStats,enemySpriteMaterial} from './combat-art';
 import {bossArtStage,enemyVertex} from './enemy-motion';
+import {isSalmon,salmonModel,salmonStats} from './salmon-enemy';
 import type {EnemyKind} from './maps';
 
 type AnimationState={
@@ -25,6 +26,32 @@ function readyFrame(name:string,fallback:T.Material){
 
 export function createEnemyVisual(kind:EnemyKind,fallback:T.Material){
  const {width,height,hp}=enemyStats[kind];
+ if(isSalmon(kind)){
+  const {root,loaded,swing}=salmonModel(kind,height);
+  const standIn=new T.Mesh(new T.SphereGeometry(1,12,8),fallback);
+  standIn.scale.set(width*.4,height*.44,width*.3);
+  standIn.position.y=height*.44;
+  root.add(standIn);
+  void loaded.then(()=>{
+   standIn.removeFromParent();
+   standIn.geometry.dispose();
+  }).catch(error=>console.warn('Enemy model unavailable',error));
+  root.position.z=1.62;
+  return {body:root,update(state:AnimationState){
+   const stride=state.time*(kind==='smallfry'?21:kind==='chum'?13:8);
+   const recoil=state.attackTime>0?Math.sin(Math.PI*T.MathUtils.clamp(state.attackTime/salmonStats[kind].windup,0,1)):0;
+   const death=state.hp<=0?1-state.deathTime/.55:0;
+   const strideSwing=state.moving?Math.sin(stride)*.11:0;
+   const phase=1-state.attackTime/salmonStats[kind].windup;
+   const attack=state.attackTime>0?Math.sin(phase*Math.PI*2):0;
+   swing(attack*(kind==='cohock'?1.13:.86)+strideSwing);
+   root.rotation.y=state.direction*.95+strideSwing;
+   root.rotation.z=state.direction*(strideSwing+recoil*.26+death*.55);
+   root.scale.setScalar(1-.4*death);
+   root.scale.y*=1-.13*recoil+(state.hitTime>0?.03*Math.cos(state.hitTime*45):0);
+   root.position.y=(state.moving?Math.abs(Math.sin(stride))*.08:0)-death*.21;
+  }};
+ }
  const geometry=new T.PlaneGeometry(width,height,24,20);
  const body=new T.Mesh(geometry,fallback);
  body.position.set(0,height/2,1.55);

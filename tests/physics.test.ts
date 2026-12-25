@@ -477,3 +477,33 @@ test('a light jump input holds the stride through a midair reversal and zero vel
  run(p,[floor],1,neutral);
  assert.ok(p.ground&&!p.stride);
 });
+
+test('a regular jump input cannot charge or release surge without a surge-eligible input',()=>{
+ const wall=block(4,-2,4,14);
+ paint(wall,'left',6,8);
+ const p=player(3.61,2);
+ p.fluid=true;p.wall={b:wall,face:'left'};
+ run(p,[wall],.42,{...neutral,fluid:true,up:true,jump:true,surgeHeld:false,surgeReleased:false});
+ assert.equal(p.charge,0);
+ run(p,[wall],.42,{...neutral,fluid:true,jump:true,surgeHeld:true,surgeReleased:false});
+ assert.ok(p.charge>.36);
+ step(p,{...neutral,fluid:true,jumpReleased:true,surgeHeld:true,surgeReleased:false},[wall],1/120);
+ assert.ok(p.charge>.36&&p.surgeCrest===null);
+ step(p,{...neutral,fluid:true,surgeHeld:false,surgeReleased:true},[wall],1/120);
+ assert.ok(p.vy>10&&p.surgeCrest!==null);
+});
+
+test('green Salmonid ink slows movement and reduces jump height like violet ink',()=>{
+ const settings=DEFAULT_PHYSICS;
+ const jumpFrom=(owner:number)=>{
+  const deck=block(-5,-2,22,2);
+  deck.ink.top.fill(owner);
+  const p=player(0,0);
+  run(p,[deck],.24,{...neutral,move:1});
+  const speed=p.vx;
+  step(p,{...neutral,move:1,jumpPressed:true},[deck],1/120,settings);
+  return {speed,jump:p.vy,inkJump:p.inkJump};
+ };
+ assert.deepEqual(jumpFrom(3),jumpFrom(2));
+ assert.ok(jumpFrom(3).speed<jumpFrom(1).speed);
+});
