@@ -434,7 +434,7 @@ export class LiveCuttle{
  show(frame:CuttleFrame,motion:RigMotionInput){
   this.group.scale.setScalar(this.presentationScale);
   if(frame.row==='squid'&&frame.index>=2){this.group.visible=false;return false;}
-  const running=motion.grounded&&Math.abs(motion.vx)>.55&&frame.row!=='land'&&frame.row!=='squid';
+  const running=motion.grounded&&(motion.stride||Math.abs(motion.vx)>.55)&&frame.row!=='land'&&frame.row!=='squid';
   const phase=this.rig.advance(motion,running);
   const row=frame.row;
   const [start,length]=ranges[row];

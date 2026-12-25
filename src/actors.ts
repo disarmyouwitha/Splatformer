@@ -17,7 +17,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 }
 
 type CharacterInput = {
- dt:number; vx:number; vy:number; grounded:boolean;hostileFooting?:boolean;charge?:number;
+ dt:number; vx:number; vy:number; grounded:boolean;stride?:boolean;hostileFooting?:boolean;charge?:number;
  facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
@@ -97,7 +97,7 @@ export function avatar(){
     sprites.rollArt.mesh.visible=false;
    }
    if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
-   const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible);
+   const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible,grounded&&input.stride);
    if(input.bombHeld){bombAimTime+=input.dt;bombAnimTime=0;}
    else bombAimTime=0;
    if(input.bombThrown)bombAnimTime=.24;

@@ -14,3 +14,11 @@ test('jump fall landing and entering squid use artist animation rows',()=>{
 test('lab exposes all guest animation names',()=>{
  assert.equal(inklingLabFrame('runshoot',.3,0).row,'walkshoot');assert.equal(inklingLabFrame('squid',.3,0).row,'squid');assert.equal(inklingLabFrame('jump',.7,0).row,'fall');assert.equal(inklingLabFrame('jump',.9,0).row,'land');
 });
+
+test('a moving landing enters the running cycle immediately, even at low speed',()=>{
+ const motion=new InklingMotion();
+ motion.update(.01,.1,7,false,false,false);
+ assert.equal(motion.update(.01,.1,0,true,false,false,true).row,'walk');
+ motion.update(.01,1,-4,false,true,false);
+ assert.equal(motion.update(.01,0,0,true,true,false,true).row,'walkshoot');
+});

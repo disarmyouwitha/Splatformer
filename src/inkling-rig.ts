@@ -160,7 +160,7 @@ export class InklingRig{
    }
   }
   if(!input.grounded&&!run)this.airPose(input);
-  if(input.hostileFooting&&run&&grips&&weapon){
+  if(input.hostileFooting&&run&&grips&&weapon&&input.oneHanded){
    // The original struggling pose drives the whole body. Mount the weapon
    // at the right hand's authored socket and leave both arms untouched.
    const socket=joint(this.girl,'Weapon_R');
@@ -247,7 +247,7 @@ export class InklingRig{
  }
  private airPose(input:RigMotionInput){
   const {vx,vy,landingDistance}=input;
-  const stride=T.MathUtils.smoothstep(Math.abs(vx),.5,5.5);
+  const stride=input.stride?1:T.MathUtils.smoothstep(Math.abs(vx),.5,5.5);
   const rise=T.MathUtils.smoothstep(vy,0,8);
   const fall=T.MathUtils.smoothstep(-vy,0,8);
   const brace=1-T.MathUtils.smoothstep(landingDistance??Infinity,.04,.62);

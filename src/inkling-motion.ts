@@ -17,10 +17,11 @@ export type InklingFrame={row:InklingRow;index:number};
 export function atlasFrame(row:InklingRow,index:number):InklingFrame{return {row,index:Math.max(0,Math.min(atlasRows[row].length-1,index))};}
 export class InklingMotion{
  private phase=0;private current:InklingRow='idle';private airborne=0;private landing=0;private wasGrounded=true;private wasFluid=false;private morph=0;
- update(dt:number,vx:number,vy:number,grounded:boolean,shooting:boolean,fluid:boolean):InklingFrame{
+ update(dt:number,vx:number,vy:number,grounded:boolean,shooting:boolean,fluid:boolean,moving=false):InklingFrame{
   dt=Math.min(.1,Math.max(0,dt));
   if(fluid!==this.wasFluid){this.morph=.24;this.wasFluid=fluid;}
-  if(grounded&&!this.wasGrounded)this.landing=.24;
+  if(grounded&&moving)this.landing=0;
+  else if(grounded&&!this.wasGrounded)this.landing=.24;
   this.wasGrounded=grounded;
   if(this.morph>0){const i=Math.min(3,Math.floor((.24-this.morph)*17));this.morph=Math.max(0,this.morph-dt);return atlasFrame('squid',fluid?i:3-i);}
   const speed=Math.abs(vx);let row:InklingRow='idle',fps=8;
@@ -29,7 +30,7 @@ export class InklingMotion{
   else{
    this.airborne=0;
    if(this.landing>0){let i=Math.floor((.24-this.landing)*12.5);this.landing=Math.max(0,this.landing-dt);return atlasFrame('land',i);}
-   row=speed>.3?(shooting?'walkshoot':'walk'):(shooting?'shoot':'idle');fps=speed>.3?Math.max(6,Math.min(18,5+speed*1.5)):shooting?15:8;
+   row=moving||speed>.3?(shooting?'walkshoot':'walk'):(shooting?'shoot':'idle');fps=speed>.3?Math.max(6,Math.min(18,5+speed*1.5)):shooting?15:8;
   }
   if(row!==this.current){this.phase=0;this.current=row;}
   const len=row==='squid'?4:atlasRows[row].length;

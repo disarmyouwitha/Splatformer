@@ -131,7 +131,7 @@ export class RenderLabPlay {
   actor.group.position.set(this.rollingOffset,p.y*.65,0);
   actor.runner.visible=!p.fluid;
   actor.fluid.visible=p.fluid;
-  actor.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,facing,aimX:aimX/aimLength,aimY:aimY/aimLength,
+  actor.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,stride:p.stride,facing:!p.ground&&p.stride&&!shooting?p.facing:facing,aimX:aimX/aimLength,aimY:aimY/aimLength,
    aiming,ink,recoil,landingDistance:p.y,shooting,visible:!p.fluid,
    rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing),
    bombHeld,bombThrown});

@@ -62,9 +62,9 @@ export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-
  for(let x=0;x<bs[0].w;x+=CELL)paint(bs[0],'top',x,.5);for(let x=0;x<bs[1].w;x+=CELL)paint(bs[1],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
-export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
+export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:{b:Block,face:'left'|'right'}|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,stride:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean};
-export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
+export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
 /** Facing and neutral aim are locked while the squid is visibly rolling. */
 export function isSquidRolling(p:State){return p.fluid&&p.rollTime>0;}
 const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d);
@@ -125,6 +125,8 @@ function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
 
 export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS){
  const wasFluid=p.fluid;
+ // Latch the stride through a reversal, even as horizontal speed crosses zero.
+ p.stride=input.move!==0||(!p.ground&&p.stride);
  const moveFacing=input.move===0?null:input.move>0?1:-1;
  p.surgeFlight=Math.max(0,p.surgeFlight-dt);
  p.rollTime=Math.max(0,p.rollTime-dt);
@@ -242,6 +244,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
    }}
   if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }
+ if(p.ground)p.stride=input.move!==0;
  // Releasing the stick after an exit turn keeps that facing until the
  // residual momentum has stopped or caught up with the new direction.
  if(p.rollExitFacing&&p.vx*p.facing>=-.08)p.rollExitFacing=false;

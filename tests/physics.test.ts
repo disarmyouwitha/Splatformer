@@ -407,3 +407,19 @@ test('a backward roll slides off a dry wall without acquiring a climb',()=>{
  assert.equal(p.charge,0);
  assert.equal(p.y,0);
 });
+
+test('a light jump input holds the stride through a midair reversal and zero velocity',()=>{
+ const floor=block(-10,-2,20,2);
+ const p=player();
+ p.ground=floor;
+ step(p,{...neutral,move:.01,jumpPressed:true},[floor],1/120);
+ assert.ok(p.stride&&!p.ground);
+ step(p,{...neutral,move:-.01},[floor],1/120);
+ assert.equal(p.facing,-1);
+ assert.ok(p.stride);
+ run(p,[floor],.05,neutral);
+ assert.equal(p.vx,0);
+ assert.ok(p.stride);
+ run(p,[floor],1,neutral);
+ assert.ok(p.ground&&!p.stride);
+});
