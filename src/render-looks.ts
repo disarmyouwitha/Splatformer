@@ -4,12 +4,8 @@ export const renderLooks=[
  {name:'Cel + Outline'},
  {name:'Rim Light',rim:.78},
  {name:'Specular Highlights',gloss:.84},
- {name:'Ambient Occlusion (AO)',ao:.85},
  {name:'Global Illumination (GI)',bounce:.82,note:'Live colored bounce-light approximation.'},
- {name:'Volumetric Lighting',beams:.8,note:'Layered atmospheric shafts.'},
- {name:'Pixel Art (Baked)',pixels:56,note:'A live preview of the baked-sprite look.'},
  {name:'Dithered / Retro',pixels:103,dither:.9},
- {name:'Hybrid 2.5D',pixels:155,rim:.18,gloss:.35},
  {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85},
  {name:'MToon · Inkling Girl',keyAngle:-18,shade:.85,outline:.006,rim:.28,gloss:.18,bounce:.12}
 ] as const;
@@ -17,6 +13,8 @@ export const renderLooks=[
 export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,pixels:0,dither:0};
 
 export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
+// Saved looks before the preset removal used the original menu indices.
+const legacyPresets=[0,1,2,3,4,-1,5,-1,-1,6,-1,7,8];
 const storageKey='splatformer.cuttle-look.v1';
 export const defaultPreset=2;
 export const lookRanges={
@@ -43,8 +41,12 @@ export function readGameLook():SavedLook|null{
   const raw=localStorage.getItem(storageKey);
   if(!raw)return null;
   const data=JSON.parse(raw);
-  if(!data||!Number.isInteger(data.preset)||!renderLooks[data.preset])return null;
-  const look=presetLook(data.preset);
+  if(!data||!Number.isInteger(data.preset))return null;
+  const preset=typeof data.presetName==='string'
+   ?renderLooks.findIndex(look=>look.name===data.presetName)
+   :legacyPresets[data.preset];
+  if(!renderLooks[preset])return null;
+  const look=presetLook(preset);
   for(const key of lookKeys){
    if(typeof data[key]!=='number'||!Number.isFinite(data[key]))continue;
    const [min,max]=lookRanges[key];
@@ -56,7 +58,7 @@ export function readGameLook():SavedLook|null{
 }
 
 export function saveGameLook(look:SavedLook){
- try{localStorage.setItem(storageKey,JSON.stringify(look));return true;}
+ try{localStorage.setItem(storageKey,JSON.stringify({...look,presetName:renderLooks[look.preset].name}));return true;}
  catch{return false;}
 }
 
