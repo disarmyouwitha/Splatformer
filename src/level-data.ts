@@ -1,4 +1,4 @@
-import {courses,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
+import {courses,crateSize,gateWidth,patrolLimits,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed'];
@@ -61,6 +61,24 @@ export function removeProp(course:Course,prop:Prop){
  const next=cloneCourse(course);
  if(prop.kind==='gate')delete next.gate;
  else next.crates?.splice(prop.index,1);
+ return next;
+}
+
+export function addEnemy(course:Course,kind:EnemyKind,x:number,y:number){
+ if(course.enemies.length>=60)return course;
+ const next=cloneCourse(course);
+ const index=next.enemies.push({kind,x,y})-1;
+ return moveMarker(next,{kind:'enemy',index},x,y);
+}
+
+export function removeEnemy(course:Course,index:number){
+ if(!course.enemies[index])return course;
+ const next=cloneCourse(course);
+ next.enemies.splice(index,1);
+ for(const puzzle of next.puzzles){
+  if(puzzle.guard===index)delete puzzle.guard;
+  else if(puzzle.guard!==undefined&&puzzle.guard>index)puzzle.guard--;
+ }
  return next;
 }
 

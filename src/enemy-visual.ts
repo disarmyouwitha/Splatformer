@@ -49,11 +49,14 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material){
    const cameraSide=Math.sin((state.cameraYaw??0)-root.rotation.y);
    if(Math.abs(cameraSide)>.04)hand=cameraSide<0?'right':'left';
    // Load the pan behind the fin, drive it forward at the hit frame, then settle.
-   const attack=kind==='chum'
-    ?-.58*T.MathUtils.smoothstep(phase,0,.37)
-      +1.73*T.MathUtils.smoothstep(phase,.37,.65)
-      -1.15*T.MathUtils.smoothstep(phase,.65,1)
-    :Math.sin(phase*Math.PI*2)*(kind==='cohock'?1.13:.86);
+   const impact=1-.14/salmonStats[kind].windup;
+   const load=impact*.57;
+   const follow=impact+(1-impact)*.35;
+   const attack=kind==='smallfry'?0:
+    -.58*T.MathUtils.smoothstep(phase,0,load)
+    +1.65*T.MathUtils.smoothstep(phase,load,impact)
+    +.17*T.MathUtils.smoothstep(phase,impact,follow)
+    -1.24*T.MathUtils.smoothstep(phase,follow,1);
    pose(gait,attack,hand);
    root.rotation.z=state.direction*(strideSwing+recoil*.26+death*.55);
    root.scale.setScalar(1-.4*death);

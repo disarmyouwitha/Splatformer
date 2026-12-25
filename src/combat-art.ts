@@ -24,8 +24,8 @@ export const enemyStats:Record<EnemyKind,{hp:number;width:number;height:number;r
  sentry:{hp:6,width:2.15,height:1.8,range:19,name:'Needle sentry'},
  lobber:{hp:8,width:2.1,height:1.7,range:14,name:'Mortar pod'},
  smallfry:{hp:3,width:.47,height:.44,range:7.5,name:'Smallfry'},
- chum:{hp:7,width:.76,height:.84,range:7,name:'Chum'},
- cohock:{hp:17,width:1.08,height:1.22,range:7,name:'Cohock'},
+ chum:{hp:7,width:1.58,height:1.75,range:7,name:'Chum'},
+ cohock:{hp:17,width:3.14,height:3.55,range:7,name:'Cohock'},
  boss:{hp:42,width:4.3,height:3.2,range:19,name:'Pressure guardian'}
 };
 /**

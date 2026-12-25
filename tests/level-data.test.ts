@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {courses,courseBlocks} from '../src/maps.ts';
 import {hitBlock,paint} from '../src/physics.ts';
 import {paintBlast} from '../src/bomb.ts';
-import {cloneCourse,changePlatform,moveMarker,removePlatform,validCourse,movePatrolEnd,patrolEndpoints} from '../src/level-data.ts';
+import {cloneCourse,changePlatform,moveMarker,removePlatform,validCourse,movePatrolEnd,patrolEndpoints,addEnemy,removeEnemy} from '../src/level-data.ts';
 
 test('all built-in courses can be opened and saved in the editor',()=>{
  for(const course of courses)assert.ok(validCourse(JSON.parse(JSON.stringify(cloneCourse(course)))));
@@ -99,4 +99,20 @@ test('patrol ends edit independently, survive JSON, and stay on the ledge after 
  const resized=changePlatform(serialized,1,[42,3,6,2,'friendly']);
  assert.deepEqual(patrolEndpoints(resized,index),{left:44,right:48});
  assert.deepEqual(patrolEndpoints(course,index),{left:24,right:30});
+});
+
+
+test('adding and deleting enemies preserves the intended guards',()=>{
+ const course=courses[0];
+ const next=addEnemy(course,'cohock',51,0);
+ assert.equal(next.enemies.at(-1)!.kind,'cohock');
+ assert.ok(validCourse(next));
+ assert.equal(next.puzzles[2].guard,3);
+ const shifted=removeEnemy(next,0);
+ assert.equal(shifted.puzzles[2].guard,2);
+ assert.equal(shifted.enemies[2].kind,'boss');
+ const cleared=removeEnemy(shifted,2);
+ assert.equal(cleared.puzzles[2].guard,undefined);
+ assert.ok(validCourse(cleared));
+ assert.equal(course.puzzles[2].guard,3);
 });

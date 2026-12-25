@@ -37,7 +37,7 @@ export function salmonModel(kind:SalmonKind,height:number){
   if(kind==='smallfry')instance.getObjectByName('Enm_CoopWeaponS00__M_CoopWeaponS00')?.removeFromParent();
   // Refresh the skin bind transforms before measuring the cloned mesh.
   instance.updateMatrixWorld(true);
-  if(kind==='chum'){
+  if(kind!=='smallfry'){
    const original=instance.getObjectByName('Enm_CoopWeapon01__M_CoopWeapon01');
    const leftHand=instance.getObjectByName('HandL_2');
    if(original instanceof T.SkinnedMesh&&original.parent&&leftHand){
@@ -96,11 +96,11 @@ export function salmonModel(kind:SalmonKind,height:number){
    else if(role==='leg')bone.rotateX(stride*.32);
    else{
     bone.rotateX(role==='left'?-stride*.32:stride*.32);
-    if(kind==='chum'&&role===hand){
+    if(kind!=='smallfry'&&role===hand){
      const side=role==='right'?1:-1;
      swingAngles.set(swing*.66,side*swing*.88,-side*swing*.20);
      bone.quaternion.premultiply(swingRotation.setFromEuler(swingAngles));
-    }else if(kind!=='chum'&&role==='right')bone.rotateX(swing);
+    }
    }
   }
  }};

@@ -1,5 +1,5 @@
-import {courses,crateSize,gateWidth,type Course,type PatrolLimits,type Platform} from './maps';
-import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
+import {courses,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
+import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
 import {isSalmon} from './salmon-enemy';
 import {fetchWorld,previewCourse,publishCourse} from './world';
@@ -12,6 +12,13 @@ const published=await fetchWorld().catch(()=>null);
 const legacy=oldBrowserLevels();
 const saved=courses.map((course,i)=>cloneCourse(published?.[i]??course));
 const lastSaved=saved.map(c=>JSON.stringify(c));
+const enemyKind=$<HTMLSelectElement>('enemy-kind');
+const enemyButton=$<HTMLButtonElement>('add-enemy');
+const enemyDragType='application/x-splatformer-enemy';
+const propDragType='application/x-splatformer-prop';
+for(const [kind,stats] of Object.entries(enemyStats)){
+ enemyKind.add(new Option(stats.name,kind,kind==='smallfry',kind==='smallfry'));
+}
 const keySource=$<HTMLSelectElement>('key-source');
 const keyBox=$<HTMLInputElement>('has-key');
 const gateHeight=$<HTMLInputElement>('gate-height');
@@ -55,6 +62,7 @@ function sync(){
  $('browser-draft').hidden=!legacy[index]||JSON.stringify(legacy[index])===lastSaved[index];
  $<HTMLButtonElement>('add-gate').disabled=!!course.gate;
  $<HTMLButtonElement>('add-crate').disabled=(course.crates?.length??0)>=60;
+ enemyButton.disabled=course.enemies.length>=60;
  $<HTMLButtonElement>('save').disabled=!published||publishing;
  $('empty').hidden=selected!==null||marker!==null;
  $('platform-properties').hidden=selected===null;
@@ -301,14 +309,39 @@ function addProp(kind:Prop['kind'],at?:{x:number;y:number}){
 }
 for(const [id,kind] of [['add-crate','crate'],['add-gate','gate']] as const){
  $(id).onclick=()=>addProp(kind);
- $(id).ondragstart=e=>e.dataTransfer?.setData('application/x-splatformer-prop',kind);
+ $(id).ondragstart=e=>e.dataTransfer?.setData(propDragType,kind);
 }
-canvas.ondragover=e=>{if(e.dataTransfer?.types.includes('application/x-splatformer-prop'))e.preventDefault();};
+function placeEnemy(kind:EnemyKind,at?:{x:number;y:number}){
+ const deck=selected===null?undefined:course.platforms[selected];
+ const target=at??(deck?{x:deck[0]+deck[2]/2,y:deck[1]}:world(width/2,height/2));
+ const next=addEnemy(course,kind,snapped(target.x),target.y);
+ if(next===course)return;
+ marker={kind:'enemy',index:next.enemies.length-1};
+ selected=null;
+ mutate(next);
+ message(enemyStats[kind].name+' added to the draft.');
+}
+enemyButton.onclick=()=>placeEnemy(enemyKind.value as EnemyKind);
+enemyButton.ondragstart=e=>e.dataTransfer?.setData(enemyDragType,enemyKind.value);
+canvas.ondragover=e=>{
+ if(e.dataTransfer?.types.some(type=>type===propDragType||type===enemyDragType))e.preventDefault();
+};
 canvas.ondrop=e=>{
  e.preventDefault();
- const kind=e.dataTransfer?.getData('application/x-splatformer-prop');
+ const kind=e.dataTransfer?.getData(propDragType);
+ const enemy=e.dataTransfer?.getData(enemyDragType);
  const bounds=canvas.getBoundingClientRect();
- if(kind==='crate'||kind==='gate')addProp(kind,world(e.clientX-bounds.left,e.clientY-bounds.top));
+ const at=world(e.clientX-bounds.left,e.clientY-bounds.top);
+ if(kind==='crate'||kind==='gate')addProp(kind,at);
+ else if(enemy&&Object.hasOwn(enemyStats,enemy))placeEnemy(enemy as EnemyKind,at);
+};
+$('remove-enemy').onclick=()=>{
+ if(marker?.kind!=='enemy')return;
+ const index=marker.index;
+ const clearsGuard=course.puzzles.some(puzzle=>puzzle.guard===index);
+ marker=null;
+ mutate(removeEnemy(course,index));
+ message(clearsGuard?'Enemy removed and its guard requirement cleared.':'Enemy removed from the draft.');
 };
 keyBox.onchange=()=>{
  if(marker?.kind!=='crate')return;

@@ -19,6 +19,10 @@
    <button id="add-gate" draggable="true"><span aria-hidden="true">▥</span> Locked door</button>
   </div>
   <p class="note">Drag onto a ledge or click to add. Place one door and choose its key crate.</p>
+  <div class="section-head lower"><span>ENEMIES</span></div>
+  <label>Enemy type <select id="enemy-kind"></select></label>
+  <button id="add-enemy" draggable="true">+ Add enemy</button>
+  <p class="note">Add to the selected ledge or drag the button onto the map.</p>
   <div class="empty" id="empty">Select a ledge, object, or map marker.</div>
   <div id="prop-properties" hidden>
    <h2 id="prop-title">Crate</h2>
@@ -42,6 +46,7 @@
     <label>Patrol left X <input id="patrol-left" type="number" step=".1"></label>
     <label>Patrol right X <input id="patrol-right" type="number" step=".1"></label>
     <p class="note">Drag either endpoint on the map to adjust the patrol.</p>
+    <button id="remove-enemy" class="danger">Delete enemy</button>
    </div>
   </div>
   <div class="section-head lower"><span>LEVEL DATA</span></div>
