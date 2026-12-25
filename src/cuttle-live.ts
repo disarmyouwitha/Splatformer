@@ -121,7 +121,6 @@ export class LiveCuttle{
  private readonly accent={value:pinkAccent.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
- gripStyle:'original'|'forward'|'right'|'adjusted'='right';
  private presentationScale=1;
  private previewModels?:Record<CuttleWeapon,T.Object3D>;
  private readonly muzzlePoint=new T.Vector3();
@@ -426,7 +425,7 @@ export class LiveCuttle{
   this.fluidGroup.visible=amount>.37;
   if(amount<.31){
    this.gun.visible=true;
-   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,this.weapon==='blaster',this.gripStyle);
+   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,this.weapon==='blaster');
    else this.rig.grip(this.gun,this.weapons[this.weapon].grips,true);
   }
   this.morph.show(amount,toSquid?amount:1-amount,input.facing);
@@ -481,7 +480,7 @@ export class LiveCuttle{
   if(this.inkling?.girl.visible){
    const struggling=motion.hostileFooting&&motion.grounded&&row!=='bomb'&&row!=='squid';
    const run=struggling?this.inklingDamageWalk:stride&&running?this.inklingRun:undefined;
-   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster',this.gripStyle);
+   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;

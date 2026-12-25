@@ -144,7 +144,7 @@ export class InklingRig{
   this.workshop.setTime(time%clip.duration);
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
- animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false,gripStyle:'original'|'forward'|'right'|'adjusted'='original'){
+ animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
    const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;
@@ -204,8 +204,6 @@ export class InklingRig{
    const hold=holdAt(i);
    return hold&&weapon?weapon.localToWorld(hold.offset.clone()):wrist.getWorldPosition(new T.Vector3());
   };
-  const adjustedGrip=gripStyle==='adjusted';
-  const triggerPole=new T.Vector3(-1,-.25,-.28);
   if(grips&&weapon){
    // Follow the animated shoulder line, including the forward lean in runhold_shtr.dmx.
    const local=(node:T.Object3D)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
@@ -215,42 +213,19 @@ export class InklingRig{
    const pitch=weapon.rotation.x;
    const lift=Math.max(0,-Math.sin(pitch));
    const base=center.clone().add(new T.Vector3(-.025,(run?-.42:-.35)+.075*lift,(run ? .33:.28)+.22*lift));
-   if(gripStyle==='forward')base.z+=.06;
    // Local -X points toward her right shoulder and the camera in either facing.
-   if(gripStyle==='right'){
-    const clearance=1-T.MathUtils.smoothstep(Math.abs(pitch),.25,.75);
-    base.x-=(run ? .215 : .17)*clearance;
-   }
+   const clearance=1-T.MathUtils.smoothstep(Math.abs(pitch),.25,.75);
+   base.x-=(run ? .215 : .17)*clearance;
    if(input.grounded&&!run&&!input.legacyFire)base.z-=.024*(input.recoil??0);
    anchor.lerp(base,run ? .95:.87);
    weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
-   if(adjustedGrip){
-    // The support hand can pull the trigger wrist inside the torso. Keep
-    // its lateral clearance while fitting both arms to the same rigid gun.
-    const trigger=this.driver.worldToLocal(wristTarget(1,grips[1].wrist));
-    const down=Math.max(0,Math.sin(pitch));
-    // Bias the elbow out of the sleeve, even with the trigger near eye level.
-    triggerPole.y+=.55*down+.52*lift;
-    const shirtEdge=Math.min(center.x,local(this.spine).x)-.192-.082*lift-.065*down;
-    anchor.y+=.11*lift-.24*down;
-    anchor.x+=Math.min(0,shirtEdge-trigger.x);
-    weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
-   }
    for(let pass=0;pass<8;pass++){
     let adjusted=false;
     for(const [i,{upper,lower,wrist}] of this.arms.entries()){
      const delta=local(upper).sub(this.driver.worldToLocal(wristTarget(i,grips[i].wrist)));
      const reach=(lower.position.length()+wrist.position.length())*this.girl.children[0].scale.x-.012;
      if(delta.lengthSq()<=reach*reach)continue;
-     if(adjustedGrip){
-      // Project onto the reachable circle at this fixed lateral offset.
-      const available=Math.sqrt(Math.max(0,reach*reach-delta.x*delta.x));
-      delta.x=0;
-      if(delta.lengthSq()<1e-10)continue;
-      anchor.addScaledVector(delta,1-available/delta.length());
-     }else{
-      anchor.addScaledVector(delta,1-reach/delta.length());
-     }
+     anchor.addScaledVector(delta,1-reach/delta.length());
      adjusted=true;
      weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
     }
@@ -267,14 +242,12 @@ export class InklingRig{
     const hand=wrist.getWorldPosition(new T.Vector3());
     const target=wristTarget(i,grip.wrist);
     const palm=grip.palm.getWorldPosition(new T.Vector3());
-    const bend=adjustedGrip&&weapon&&side<0?triggerPole:new T.Vector3(side*.5,-1,-.45);
+    const bend=new T.Vector3(side*.5,-1,-.45);
     // During a stride the shifted wrist can line up with the idle bend
     // direction. Keep the elbow on the outside of that line as she runs.
-    if(run&&gripStyle==='right'&&side<0&&weapon){
+    if(run&&side<0&&weapon){
      const down=T.MathUtils.smoothstep(weapon.rotation.x,.55,.84);
-     bend.copy(triggerPole);
-     bend.y-=.4*down;
-     bend.z+=.28*down;
+     bend.set(-1,-.25-.4*down,-.28+.28*down);
     }
     bend.transformDirection(this.driver.matrixWorld);
     const result=solveLimb(shoulder,target,shoulder.distanceTo(elbow),elbow.distanceTo(hand),bend);

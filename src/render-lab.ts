@@ -33,7 +33,6 @@ tankDisplay.group.scale.setScalar(2.2);
 tankDisplay.group.visible=false;
 scene.add(bombDisplay.group,tankDisplay.group);
 const motion=$<HTMLSelectElement>('motion'),cadence=$<HTMLSelectElement>('cadence');
-const grip=$<HTMLSelectElement>('grip');
 const labWeapon=$<HTMLSelectElement>('labWeapon');
 let time=0,last=performance.now();
 let live:LiveCuttle|undefined,blaster:T.Object3D|undefined;
@@ -249,8 +248,6 @@ function frame(now:number){
  bombDisplay.group.visible=false;tankDisplay.group.visible=false;
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=live;
- grip.disabled=model!=='character'||!!clip;
- if(realtime)realtime.gripStyle=grip.value as LiveCuttle['gripStyle'];
  const run=motion.value==='run';
  const legacyFire=motion.value==='shootLegacy';
  const firing=motion.value==='shoot'||legacyFire;
