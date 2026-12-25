@@ -275,7 +275,7 @@ function frame(now:number){
   if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval);
  }else if(realtime&&workshopEnabled()&&clip&&clipSelect.value===clip.name){
   const elapsed=checked('pauseModel')?Math.min(t,clip.duration-.00001):t%clip.duration;
-  realtime.previewWorkshop(clip,elapsed);
+  realtime.previewWorkshop(clip,elapsed,dt);
   scrub.value=String(elapsed);
   $('clipTime').textContent=elapsed.toFixed(2)+' / '+clip.duration.toFixed(2)+' s';
  }else if(motion.value==='swimjump'&&model==='character'){

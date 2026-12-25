@@ -57,6 +57,9 @@ export class InklingRig{
   this.supportPose=this.captureSupport();
   this.stopClip();
  }
+ private readonly head:T.Bone;
+ private readonly headPosition=new T.Vector3();
+ private readonly headVelocity=new T.Vector3();
  private age=0;
  private speed=0;
  readonly girl:T.Group;
@@ -75,6 +78,7 @@ export class InklingRig{
    this.joints.push({source,target,inverseBind,rest:target.getWorldQuaternion(new T.Quaternion())});
   };
   this.hips=joint(girl,'Skl_Root');
+  this.head=joint(girl,'Head');
   this.hipRest=this.hips.position.clone();
   this.sourceHips=joint(driver,'Hips');
   this.sourceRest=new T.Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.indexOf(this.sourceHips)].clone().invert());
@@ -120,18 +124,19 @@ export class InklingRig{
   this.workshop.uncacheClip(this.activeClip);
   this.activeClip=undefined;
  }
- previewClip(clip:T.AnimationClip,time:number){
+ previewClip(clip:T.AnimationClip,time:number,dt=0){
   if(this.activeClip!==clip){
    this.stopClip();
    this.workshop.clipAction(clip).play();
    this.activeClip=clip;
   }
   this.workshop.setTime(time%clip.duration);
+  if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
    if(this.activeClip!==run)this.runTime=0;
-   this.runTime+=input.dt*Math.abs(input.vx)/3.7;
+   this.runTime+=input.dt*Math.abs(input.vx)/(input.hostileFooting?3.2:3.7);
    this.previewClip(run,this.runTime);
   }else{
    this.stopClip();
@@ -149,7 +154,7 @@ export class InklingRig{
     target.quaternion.copy(rotation).premultiply(this.basis);
    }
   }
-  const support=blaster&&this.supportPose?(run?this.captureSupport():this.supportPose):undefined;
+  const support=blaster&&this.supportPose?(run&&!input.hostileFooting?this.captureSupport():this.supportPose):undefined;
   if(grips&&weapon){
    // Follow the animated shoulder line, including the forward lean in runhold_shtr.dmx.
    const local=(node:T.Object3D)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
@@ -225,6 +230,13 @@ export class InklingRig{
  private flow(input:RigMotionInput){
   const dt=Math.min(.05,input.dt);
   this.age+=dt;
+  // Measure motion in the character's own space so camera movement and
+  // left/right mirroring never kick the strands. Each segment lags the last.
+  const head=this.driver.worldToLocal(this.head.getWorldPosition(new T.Vector3()));
+  const measured=dt&&this.age>dt?head.clone().sub(this.headPosition).divideScalar(dt):new T.Vector3();
+  this.headPosition.copy(head);
+  this.headVelocity.lerp(measured,1-Math.exp(-dt*12));
+  const sway=T.MathUtils.clamp(this.headVelocity.z*.75,-.23,.23);
   const speed=Math.min(1,Math.abs(input.vx)/8);
   const acceleration=dt?T.MathUtils.clamp((speed-this.speed)/dt,-6,6):0;
   this.speed=speed;
@@ -232,11 +244,12 @@ export class InklingRig{
   const lift=input.grounded?0:T.MathUtils.clamp(input.vy/10,0,1);
   for(const part of this.hair){
    const {bone,depth,side,rest}=part;
-   const wave=Math.sin(this.age*(5+speed*5)-depth*.85+side*.7);
-   const target=(speed*.66+fall*.73+lift*.15+acceleration*.022+wave*(.035+.08*speed))*(1-depth*.17);
+   const wave=Math.sin(this.age*(3.2+speed*6)-depth*.85+side*.7);
+   const target=(speed*.66+fall*.73+lift*.15+acceleration*.022+sway+wave*(.055+.08*speed))*(1-depth*.17);
    const steps=Math.max(1,Math.ceil(dt*120));
+   const stiffness=115-depth*16;
    for(let i=0;i<steps;i++){
-    part.velocity+=((target-part.angle)*115-part.velocity*17)*dt/steps;
+    part.velocity+=((target-part.angle)*stiffness-part.velocity*(17-depth*1.5))*dt/steps;
     part.angle+=part.velocity*dt/steps;
    }
    // Positive rotation about X sends the hanging hair behind the shoulders.

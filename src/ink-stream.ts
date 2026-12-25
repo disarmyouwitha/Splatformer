@@ -23,6 +23,7 @@ const fragmentShader=`
  uniform vec3 inkEdge;
  uniform vec3 inkBody;
  uniform vec3 inkLight;
+ uniform float inkGlow;
  varying vec2 world;
 
  float merge(float a,float b,float k){
@@ -73,6 +74,7 @@ const fragmentShader=`
   float inner=1.-smoothstep(-.032,-.006,d);
   vec3 color=mix(inkEdge,inkBody,inner);
   color=mix(color,inkLight,shine*.6);
+  color=mix(color,inkLight,.36*inkGlow);
   gl_FragColor=vec4(color,alpha);
  }
 `;
@@ -83,10 +85,10 @@ export class InkStream{
  private body=new T.Color();
  private light=new T.Color();
  private shots=Array.from({length:MAX_SHOTS},()=>new T.Vector4());
- constructor(){
+ constructor(glow={value:0}){
   this.mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
    vertexShader,fragmentShader,
-   uniforms:{shots:{value:this.shots},count:{value:0},muzzle:{value:new T.Vector4()},muzzleAmount:{value:0},
+   uniforms:{inkGlow:glow,shots:{value:this.shots},count:{value:0},muzzle:{value:new T.Vector4()},muzzleAmount:{value:0},
     inkEdge:{value:this.edge},inkBody:{value:this.body},inkLight:{value:this.light}},
    transparent:true,depthWrite:false,toneMapped:false
   }));

@@ -17,7 +17,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 }
 
 type CharacterInput = {
- dt:number; vx:number; vy:number; grounded:boolean;
+ dt:number; vx:number; vy:number; grounded:boolean;hostileFooting?:boolean;charge?:number;
  facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
@@ -61,12 +61,23 @@ export function avatar(){
    if(!enabled)sprites??=loadSprites();
    showLive=enabled;
   },
-  alignFluidToWall(wallX:number,face:'left'|'right'){
+  alignFluidToWall(wallX:number,face:'left'|'right',halfSubmerged=false){
    const sprite=fluid.children.find(child=>child.visible);
    if(!sprite)return;
    // The sprite pivot is on the floor. Rotating that pivot to a wall can
    // leave the artwork suspended away from the physics contact face.
+   fluid.updateWorldMatrix(true,true);
    fluidBounds.setFromObject(sprite);
+   if(halfSubmerged){
+    // Ignore hidden alternate squid meshes when measuring the visible silhouette.
+    const visibleSquid=sprite.children.find(child=>child.visible);
+    if(visibleSquid)fluidBounds.setFromObject(visibleSquid);
+    const center=fluidBounds.getCenter(new T.Vector3());
+    fluid.position.x+=wallX-center.x+(face==='left'?-.12:.12);
+    // Let the wall hide the back half of the squid, leaving the eyes exposed.
+    fluid.position.z=-.48;
+    return;
+   }
    const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
    fluid.position.x+=wallX-edge+(face==='left'?-.015:.015);
   },

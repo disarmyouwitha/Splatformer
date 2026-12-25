@@ -83,7 +83,7 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false){
 }
 
 /** Only physical paint runs are illustrated. No cosmetic decals can falsely imply climbable ink. */
-export function paintedFace(b:Block,cell:number,friendly:InkPalette){
+export function paintedFace(b:Block,cell:number,friendly:InkPalette,glow={value:0}){
  const W=Math.max(64,Math.min(2048,Math.ceil(b.w*104))),H=Math.max(64,Math.min(2048,Math.ceil(b.h*104)));
  const [c,g]=canv(W,H),sx=W/b.w,sy=H/b.h;
  const faces:Face[]=['top','bottom','left','right'];
@@ -101,7 +101,17 @@ export function paintedFace(b:Block,cell:number,friendly:InkPalette){
    g.save();g.clip();const grad=g.createLinearGradient(0,0,0,.37);grad.addColorStop(0,color.top);grad.addColorStop(.48,color.body);grad.addColorStop(1,color.dark);g.fillStyle=grad;g.fillRect(0,0,len,.42);g.strokeStyle=color.light;g.lineWidth=.025;g.globalAlpha=.85;for(let k=i;k<j;k++){if(seed(k+31)>.35){g.beginPath();g.moveTo((k-i)*cell+.035,.04);g.lineTo(Math.min(len,(k-i)*cell+.23),.035+seed(k)*.03);g.stroke();}}g.restore();
    g.restore();i=j;
  }}
- return new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,toneMapped:false});
+ const material=new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,toneMapped:false});
+ // Only orange paint in the mixed ownership texture gets the extra shine.
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.inkGlow=glow;
+  shader.fragmentShader='uniform float inkGlow;\n'+shader.fragmentShader.replace(
+   '#include <map_fragment>',`#include <map_fragment>
+   float friendlyMask=smoothstep(.01,.1,diffuseColor.r-diffuseColor.b);
+   diffuseColor.rgb+=vec3(.23,.085,.015)*friendlyMask*inkGlow;`
+  );
+ };
+ return material;
 }
 type InkEffectKind='drop'|'hit'|'speed';
 function effectTexture(p:InkPalette,kind:InkEffectKind){

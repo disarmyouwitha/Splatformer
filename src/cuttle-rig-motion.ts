@@ -2,7 +2,7 @@ import * as T from 'three';
 import type {CuttleFrame} from './cuttle-live.ts';
 import {runFoot,runPelvis,solveKnee,solveLimb} from './cuttle-gait.ts';
 
-export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;landingDistance?:number};
+export type RigMotionInput={dt:number;vx:number;vy:number;grounded:boolean;facing:number;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;landingDistance?:number};
 type Leg={upper:T.Bone;shin:T.Bone;foot:T.Bone;ankleRest:T.Vector3;footRest:T.Quaternion};
 type Arm={upper:T.Bone;lower:T.Bone;hand:T.Bone;finger:T.Bone;pole:T.Vector3};
 type PoseTransform={position:T.Vector3;rotation:T.Quaternion};

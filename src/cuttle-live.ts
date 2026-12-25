@@ -76,7 +76,7 @@ const softColor=`
   col+=shine*(.055+.32*cuttleEffects.y);
   col+=edge*(.025+.3*cuttleEffects.x)*vec3(.85,.9,1.);
   col+=max(0.,-n.y)*cuttleEffects.z*vec3(.17,.05,.06);
-  col+=edge*cuttleEffects.w*cuttleAccent;
+  col+=(edge*.6+smoothstep(.03,.28,diffuseColor.r-diffuseColor.b)*.28)*cuttleEffects.w*cuttleAccent;
 `;
 const bandColor=`
   float band = clamp((dot(normal, cuttleKey) + 0.115) / 0.20, 0.0, 1.0);
@@ -149,6 +149,8 @@ export class LiveCuttle{
  private readonly originalBody:T.Object3D[]=[];
  private inkling?:InklingRig;
  private inklingRun?:T.AnimationClip;
+ private inklingDamageWalk?:T.AnimationClip;
+ private readonly chargedEyes={value:0};
  private inklingLoad?:Promise<void>;
  private readonly originalHair:T.Object3D[]=[];
  private readonly originalClothes:T.Object3D[]=[];
@@ -238,8 +240,15 @@ export class LiveCuttle{
     material.name=source.name;
     // Keep the renderer's light uniforms bound for lit scenes. The final
     // color uses the same independent key and shadow band as the 2D bake.
-    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:this.accent});
+    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:inkling?this.accent:{value:new T.Color(0)}});
     material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
+    if(source.name==='Squid eyes'){
+     Object.assign(material.uniforms,{chargedEyes:this.chargedEyes});
+     material.fragmentShader='uniform float chargedEyes;\n'+material.fragmentShader.replace(
+      '  #if defined( OUTLINE )\n    col',
+      '  col=mix(col,vec3(1.,.92,.45),chargedEyes);\n  #if defined( OUTLINE )\n    col'
+     );
+    }
     if(inkling){
      Object.assign(material.uniforms,{inklingDitherStrength:this.dither});
      material.fragmentShader='uniform float inklingDitherStrength;\n'+material.fragmentShader.replace(
@@ -296,10 +305,11 @@ export class LiveCuttle{
   }
 
  loadInkling(){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),loadWorkshopClip('runhold_shtr').catch(error=>{
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
-  })]).then(([girl,squid,run])=>{
+  })]).then(([girl,squid,damageWalk,run])=>{
+   this.inklingDamageWalk=damageWalk;
    this.inklingRun=run;
    const rig=new InklingRig(girl.scene,squid.scene,this.model);
    for(const root of [rig.girl,rig.squid]){
@@ -322,12 +332,12 @@ export class LiveCuttle{
    return new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
  }
 
- previewWorkshop(clip:T.AnimationClip,time:number){
+ previewWorkshop(clip:T.AnimationClip,time:number,dt=0){
   if(!this.inkling?.girl.visible)return;
   this.group.visible=true;
   this.group.scale.setScalar(this.presentationScale);
   this.gun.visible=this.bomb.visible=false;
-  this.inkling.previewClip(clip,time);
+  this.inkling.previewClip(clip,time,dt);
  }
 
  setCharacter(isInkling:boolean){
@@ -465,7 +475,7 @@ export class LiveCuttle{
    if(!this.inkling?.girl.visible)this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
   if(this.inkling?.girl.visible){
-   const run=stride&&running?this.inklingRun:undefined;
+   const run=stride&&running?(motion.hostileFooting?this.inklingDamageWalk:this.inklingRun):undefined;
    this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
@@ -474,6 +484,7 @@ export class LiveCuttle{
  }
  showSquid(input:RigMotionInput,progress:number|null,heading:number,launch=false){
   this.fluidGroup.scale.setScalar(this.presentationScale);
+  this.chargedEyes.value=input.charge===1?.72+.28*Math.cos(this.swimPhase*2):0;
   const inkling=this.inkling?.girl.visible?this.inkling:undefined;
   const squid=inkling?.squid??this.squid;
   if(!squid)return false;
@@ -505,6 +516,10 @@ export class LiveCuttle{
   if(inkling){
    squid.scale.multiplyScalar(.52);
    squid.position.y-=.055;
+   if(input.charge){
+    squid.position.y=.35;
+    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,-.36));
+   }
   }
   const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;
   for(const part of inkling?.tentacles??this.squidBones){

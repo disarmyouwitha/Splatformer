@@ -10,12 +10,22 @@ test('painted wall attaches, charges and surges above the lip',()=>{const b=bloc
 test('unpainted wall does not grant wall swimming',()=>{const b=block(4,-2,4,8), ground=block(-8,-2,12,2),p=player(3.61,0);run(p,[ground,b],.8,{...neutral,fluid:true,up:true,move:1});assert.ok(p.y<.1);});
 test('a fall flags player for reconstitution',()=>{const p=player(0,0);run(p,[],1.2);assert.equal(p.dead,true);});
 
-test('backward input no longer launches a wild reverse surge on either wall',()=>{
+test('releasing a charged surge away from either wall follows the full roll arc',()=>{
  for(const face of ['left','right'] as const){
   const b=block(face==='left'?4:-4,-2,4,8);paint(b,face,4,12);
   const away=face==='left'?-1:1,p=player(face==='left'?3.61:.39,2);p.fluid=true;p.wall={b,face};p.charge=1;
   step(p,{...neutral,move:away,fluid:true,jumpReleased:true},[b],1/120);
-  assert.ok(Math.abs(p.vx)<=2.4);assert.ok(p.vy>20);assert.equal(p.surgeFlight,0);
+  assert.equal(p.vx,away*DEFAULT_PHYSICS.rollVelocity);
+  assert.ok(isSquidRolling(p)&&p.surgeFlight>0);
+  const start=2;
+  let peak=p.y;
+  for(let i=0;i<90&&p.y>=start;i++){
+   step(p,{...neutral,move:-away,fluid:true},[b],1/120);
+   peak=Math.max(peak,p.y);
+   assert.equal(p.vx,away*DEFAULT_PHYSICS.rollVelocity);
+  }
+  assert.ok(Math.abs(peak-start-DEFAULT_PHYSICS.rollJumpHeight)<.05);
+  assert.ok(p.surgeArmor>0);
  }
 });
 test('movement controls facing and left boundary is solid and paintable',()=>{
