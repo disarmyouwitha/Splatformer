@@ -6,7 +6,7 @@ import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadWorkshopClip} from '../src/inkling-workshop.ts';
 import {loadSplatBomb} from '../src/splat-bomb-model.ts';
-import {loadLiveCuttle} from '../src/cuttle-live.ts';
+import {loadLiveCuttle,fetchLiveCuttle} from '../src/cuttle-live.ts';
 import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
 
 test('the run cycle loads and pushes off before lifting the swing foot',()=>{
@@ -336,4 +336,36 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  assert.ok(rig.fluidGroup.getObjectByName('Squid__M_Body'));
  assert.equal(rig.fluidGroup.getObjectByName('Roll_Squid_Rig'),undefined);
  rig.dispose();
+});
+
+test('Inkling-only poses follow the current rig through idle and enemy ink without a second skeleton',async()=>{
+ Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
+ const fetchAsset=globalThis.fetch;
+ globalThis.fetch=async path=>String(path).startsWith('/characters/')
+  ?new Response(await readFile(new URL('../public'+String(path),import.meta.url)))
+  :fetchAsset(path);
+ try{
+  const native=await fetchLiveCuttle(true);
+  await native.loadInkling();
+  const rig=await fetchLiveCuttle();
+  await rig.loadInkling();
+  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
+  const stance={...input,hostileFooting:true};
+  assert.equal(native.group.getObjectByName('Hips'),undefined);
+  assert.ok(native.group.getObjectByName('Skl_Root'));
+  for(const motion of [input,stance,{...stance,vx:1.2}]){
+   for(let i=0;i<60;i++){
+    for(const model of [native,rig])model.show({row:'idle',index:0},motion);
+    for(const name of ['Head','Wrist_R','Ankle_L','GunMuzzle']){
+     const position=(model:typeof rig)=>{
+      const root=name==='GunMuzzle'?model.group:model.group.getObjectByName('Skl_Root')!;
+      return root.getObjectByName(name)!.getWorldPosition(new Vector3());
+     };
+     assert.ok(position(native).distanceTo(position(rig))<.012,name+' follows the current pose');
+    }
+   }
+  }
+  native.dispose();
+  rig.dispose();
+ }finally{globalThis.fetch=fetchAsset;}
 });

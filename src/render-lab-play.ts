@@ -96,7 +96,9 @@ export class RenderLabPlay {
   this.jump.set('mouse',this.mouse.jump);
  }
 
- animate(actor:ReturnType<typeof avatar>,dt:number,aimAngle:number,ink:number,fireInterval:number){
+ get offset(){return this.rollingOffset;}
+ get height(){return this.p.y*.65;}
+ animate(actor:ReturnType<typeof avatar>,dt:number,aimAngle:number,ink:number,fireInterval:number,comparison?:ReturnType<typeof avatar>){
   const p=this.p;
   const left=this.keys.has('KeyA');
   const right=this.keys.has('KeyD');
@@ -128,13 +130,16 @@ export class RenderLabPlay {
   this.rollingOffset=p.rollTime>0
    ?Math.max(-.95,Math.min(.95,this.rollingOffset+rollTravel*.32))
    :this.rollingOffset*Math.exp(-dt*9);
-  actor.group.position.set(this.rollingOffset,p.y*.65,0);
-  actor.runner.visible=!p.fluid;
-  actor.fluid.visible=p.fluid;
-  actor.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,stride:p.stride,facing:!p.ground&&p.stride&&!shooting?p.facing:facing,aimX:aimX/aimLength,aimY:aimY/aimLength,
-   aiming,ink,recoil,landingDistance:p.y,shooting,visible:!p.fluid,
-   rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing),
-   bombHeld,bombThrown});
-  actor.fluid.scale.x=p.rollTime>0?1:p.facing;
+  for(const target of [actor,comparison]){
+   if(!target)continue;
+   target.group.position.set(this.rollingOffset,p.y*.65,0);
+   target.runner.visible=!p.fluid;
+   target.fluid.visible=p.fluid;
+   target.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,stride:p.stride,facing:!p.ground&&p.stride&&!shooting?p.facing:facing,aimX:aimX/aimLength,aimY:aimY/aimLength,
+    aiming,ink,recoil,landingDistance:p.y,shooting,visible:!p.fluid,
+    rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing),
+    bombHeld,bombThrown});
+   target.fluid.scale.x=p.rollTime>0?1:p.facing;
+  }
  }
 }

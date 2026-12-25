@@ -19,3 +19,5 @@
 #clipTime{font-variant-numeric:tabular-nums}
 
 #lookSliders label[hidden]{display:none}
+
+#nativeLabel{position:absolute;top:49px;right:20px;font-size:11px;color:#e2cbe0;letter-spacing:1px;pointer-events:none}

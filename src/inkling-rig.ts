@@ -39,8 +39,8 @@ export class InklingRig{
  private readonly arms:{upper:T.Bone;lower:T.Bone;wrist:T.Bone;side:number;fingers:Strand[]}[]=[];
  private readonly hips:T.Bone;
  private readonly hipRest:T.Vector3;
- private readonly sourceHips:T.Bone;
- private readonly sourceRest:T.Vector3;
+ private readonly sourceHips?:T.Bone;
+ private readonly sourceRest=new T.Vector3();
  private readonly workshop:T.AnimationMixer;
  private activeClip?:T.AnimationClip;
  private runTime=0;
@@ -71,12 +71,13 @@ export class InklingRig{
  private speed=0;
  readonly girl:T.Group;
  private readonly driver:T.Group;
- constructor(girl:T.Group,squid:T.Group,driver:T.Group,skeleton:T.Skeleton){
+ constructor(girl:T.Group,squid:T.Group,driver:T.Group,skeleton?:T.Skeleton){
   this.girl=girl;
   this.workshop=new T.AnimationMixer(girl);
   this.driver=driver;
   girl.updateMatrixWorld(true);
   const add=(sourceName:string,targetName:string)=>{
+   if(!skeleton)return;
    const source=joint(driver,sourceName),target=joint(girl,targetName);
    const bind=skeleton.boneInverses[skeleton.bones.indexOf(source)];
    const inverseBind=new T.Quaternion().setFromRotationMatrix(bind);
@@ -87,8 +88,10 @@ export class InklingRig{
   this.spine=joint(girl,'Spine_1');
   this.stance=[this.spine,this.head,joint(girl,'Arm_1_R'),joint(girl,'Arm_2_R')].map(bone=>({bone,pose:bone.quaternion.clone()}));
   this.hipRest=this.hips.position.clone();
-  this.sourceHips=joint(driver,'Hips');
-  this.sourceRest=new T.Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.indexOf(this.sourceHips)].clone().invert());
+  if(skeleton){
+   this.sourceHips=joint(driver,'Hips');
+   this.sourceRest.setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.indexOf(this.sourceHips)].clone().invert());
+  }
   add('Hips','Skl_Root');
   add('Spine','Spine_1');
   add('Chest','Spine_3');
@@ -166,18 +169,20 @@ export class InklingRig{
    }
   }else{
    this.stopClip();
-   this.driver.updateWorldMatrix(true,false);
-   this.driver.worldToLocal(this.sourceHips.getWorldPosition(position));
-   position.sub(this.sourceRest);
-   this.hips.position.copy(this.hipRest);
-   const parent=this.hips.parent!;
-   parent.worldToLocal(this.driver.localToWorld(position));
-   parent.worldToLocal(this.driver.localToWorld(axis.set(0,0,0)));
-   this.hips.position.add(position.sub(axis));
-   for(const {source,target,inverseBind,rest} of this.joints){
-    rigRotation(source,this.driver,rotation).multiply(inverseBind).multiply(rest);
-    rigRotation(target.parent!,this.driver,this.basis).invert();
-    target.quaternion.copy(rotation).premultiply(this.basis);
+   if(this.sourceHips){
+    this.driver.updateWorldMatrix(true,false);
+    this.driver.worldToLocal(this.sourceHips.getWorldPosition(position));
+    position.sub(this.sourceRest);
+    this.hips.position.copy(this.hipRest);
+    const parent=this.hips.parent!;
+    parent.worldToLocal(this.driver.localToWorld(position));
+    parent.worldToLocal(this.driver.localToWorld(axis.set(0,0,0)));
+    this.hips.position.add(position.sub(axis));
+    for(const {source,target,inverseBind,rest} of this.joints){
+     rigRotation(source,this.driver,rotation).multiply(inverseBind).multiply(rest);
+     rigRotation(target.parent!,this.driver,this.basis).invert();
+     target.quaternion.copy(rotation).premultiply(this.basis);
+    }
    }
   }
   if(!input.grounded&&!run)this.airPose(input);
