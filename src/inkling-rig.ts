@@ -268,6 +268,14 @@ export class InklingRig{
     const target=wristTarget(i,grip.wrist);
     const palm=grip.palm.getWorldPosition(new T.Vector3());
     const bend=adjustedGrip&&weapon&&side<0?triggerPole:new T.Vector3(side*.5,-1,-.45);
+    // During a stride the shifted wrist can line up with the idle bend
+    // direction. Keep the elbow on the outside of that line as she runs.
+    if(run&&gripStyle==='right'&&side<0&&weapon){
+     const down=T.MathUtils.smoothstep(weapon.rotation.x,.55,.84);
+     bend.copy(triggerPole);
+     bend.y-=.4*down;
+     bend.z+=.28*down;
+    }
     bend.transformDirection(this.driver.matrixWorld);
     const result=solveLimb(shoulder,target,shoulder.distanceTo(elbow),elbow.distanceTo(hand),bend);
     const aim=(bone:T.Bone,child:T.Bone,point:T.Vector3)=>{

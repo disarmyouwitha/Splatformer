@@ -300,6 +300,18 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  runner.add(rig.group);
  rig.show({row:'idle',index:0},input);
  const rightWrist=joint('Wrist_R');
+ for(const facing of [1,-1]){
+  runner.scale.x=facing;
+  const motion={...input,vx:facing*6.4,facing,aimX:facing,aimY:0,aiming:true};
+  let previous:Vector3|undefined;
+  for(let i=0;i<180;i++){
+   rig.show({row:'walk',index:0},motion);
+   const arm=joint('Arm_2_R').sub(joint('Arm_1_R'));
+   if(previous)assert.ok(arm.distanceTo(previous)<.01,'elbow stays steady during the run');
+   previous=arm;
+  }
+ }
+ runner.scale.x=1;
  rig.gripStyle='original';
  rig.show({row:'idle',index:0},{...input,dt:0});
  const originalWrist=joint('Wrist_R');
