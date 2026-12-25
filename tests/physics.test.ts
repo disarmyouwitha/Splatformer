@@ -374,7 +374,7 @@ test('enemy ink reduces takeoff height by 30% in either form',()=>{
  }
 });
 
-test('enemy ink cancels momentum and held movement until landing in either form',()=>{
+test('enemy ink limits travel but allows air steering in both forms',()=>{
  const floor=block(0,-2,12,2);
  paint(floor,'top',6,2,2);
  for(const fluid of [false,true]){
@@ -384,15 +384,17 @@ test('enemy ink cancels momentum and held movement until landing in either form'
    step(p,{...input,jumpPressed:true},[floor],1/120);
    assert.equal(p.ground,null);
    for(let i=0;i<120&&!p.ground;i++){
-    assert.equal(p.vx,0);
-    assert.equal(p.x,6);
-    assert.equal(p.stride,false);
+    assert.ok(p.vx*move>0&&Math.abs(p.vx)<=DEFAULT_PHYSICS.runSpeed*.3);
+    assert.equal(p.stride,true);
     step(p,input,[floor],1/120);
    }
    assert.equal(p.ground,floor);
-   assert.equal(p.x,6);
-   step(p,input,[floor],1/120);
-   assert.ok(p.vx*move>0);
+   assert.ok((p.x-6)*move>0&&Math.abs(p.x-6)<1.2);
+   const turning=player(6,0);turning.ground=floor;
+   step(turning,{...input,jumpPressed:true},[floor],1/120);
+   run(turning,[floor],.2,{...input,move:-move});
+   assert.ok(turning.vx*move<0);
+   assert.equal(turning.ground,null);
   }
  }
 });

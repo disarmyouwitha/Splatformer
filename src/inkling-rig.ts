@@ -144,7 +144,7 @@ export class InklingRig{
   this.workshop.setTime(time%clip.duration);
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
- animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
+ animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false,adjustedGrip=false){
   if(run){
    const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;
@@ -217,28 +217,34 @@ export class InklingRig{
    if(input.grounded&&!run&&!input.legacyFire)base.z-=.024*(input.recoil??0);
    anchor.lerp(base,run ? .95:.87);
    weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
-   // The support hand can pull the trigger wrist inside the torso. Keep
-   // its lateral clearance while fitting both arms to the same rigid gun.
-   const trigger=this.driver.worldToLocal(wristTarget(1,grips[1].wrist));
-   const down=Math.max(0,Math.sin(pitch));
-   // Bias the elbow out of the sleeve, even with the trigger near eye level.
-   triggerPole.y+=.55*down+.52*lift;
-   const shirtEdge=Math.min(center.x,local(this.spine).x)-.192-.082*lift-.065*down;
-   anchor.y+=.11*lift-.24*down;
-   anchor.x+=Math.min(0,shirtEdge-trigger.x);
-   weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
+   if(adjustedGrip){
+    // The support hand can pull the trigger wrist inside the torso. Keep
+    // its lateral clearance while fitting both arms to the same rigid gun.
+    const trigger=this.driver.worldToLocal(wristTarget(1,grips[1].wrist));
+    const down=Math.max(0,Math.sin(pitch));
+    // Bias the elbow out of the sleeve, even with the trigger near eye level.
+    triggerPole.y+=.55*down+.52*lift;
+    const shirtEdge=Math.min(center.x,local(this.spine).x)-.192-.082*lift-.065*down;
+    anchor.y+=.11*lift-.24*down;
+    anchor.x+=Math.min(0,shirtEdge-trigger.x);
+    weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
+   }
    for(let pass=0;pass<8;pass++){
     let adjusted=false;
     for(const [i,{upper,lower,wrist}] of this.arms.entries()){
      const delta=local(upper).sub(this.driver.worldToLocal(wristTarget(i,grips[i].wrist)));
      const reach=(lower.position.length()+wrist.position.length())*this.girl.children[0].scale.x-.012;
      if(delta.lengthSq()<=reach*reach)continue;
-     // Project onto the reachable circle at this fixed lateral offset.
-     const available=Math.sqrt(Math.max(0,reach*reach-delta.x*delta.x));
-     delta.x=0;
-     if(delta.lengthSq()<1e-10)continue;
+     if(adjustedGrip){
+      // Project onto the reachable circle at this fixed lateral offset.
+      const available=Math.sqrt(Math.max(0,reach*reach-delta.x*delta.x));
+      delta.x=0;
+      if(delta.lengthSq()<1e-10)continue;
+      anchor.addScaledVector(delta,1-available/delta.length());
+     }else{
+      anchor.addScaledVector(delta,1-reach/delta.length());
+     }
      adjusted=true;
-     anchor.addScaledVector(delta,1-available/delta.length());
      weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
     }
     if(!adjusted)break;
@@ -254,7 +260,7 @@ export class InklingRig{
     const hand=wrist.getWorldPosition(new T.Vector3());
     const target=wristTarget(i,grip.wrist);
     const palm=grip.palm.getWorldPosition(new T.Vector3());
-    const bend=weapon&&side<0?triggerPole:new T.Vector3(side*.5,-1,-.45);
+    const bend=adjustedGrip&&weapon&&side<0?triggerPole:new T.Vector3(side*.5,-1,-.45);
     bend.transformDirection(this.driver.matrixWorld);
     const result=solveLimb(shoulder,target,shoulder.distanceTo(elbow),elbow.distanceTo(hand),bend);
     const aim=(bone:T.Bone,child:T.Bone,point:T.Vector3)=>{

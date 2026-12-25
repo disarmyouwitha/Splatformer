@@ -127,7 +127,7 @@ function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
 export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS){
  const wasFluid=p.fluid;
  // Latch the stride through a reversal, even as horizontal speed crosses zero.
- p.stride=!p.inkJump&&(input.move!==0||(!p.ground&&p.stride));
+ p.stride=input.move!==0||(!p.ground&&p.stride);
  const moveFacing=input.move===0?null:input.move>0?1:-1;
  p.surgeFlight=Math.max(0,p.surgeFlight-dt);
  p.rollTime=Math.max(0,p.rollTime-dt);
@@ -208,16 +208,16 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   }
  }else{
   p.charge=0;
-  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed)*(groundInk===2?HOSTILE_SPEED_MULTIPLIER:1);
+  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed)*(groundInk===2||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
   const accel=groundInk===2?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2):swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
-  if(!p.inkJump&&p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
+  if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
   if(input.jumpPressed&&p.ground){
-   // A jump from hostile ink stays vertical until the next landing.
+   // Shed excess momentum at takeoff and keep the ink speed cap in the air.
    p.inkJump=groundInk===2;
    if(p.inkJump){
-    p.vx=0;
-    p.stride=false;
+    const limit=tuning.runSpeed*HOSTILE_SPEED_MULTIPLIER;
+    p.vx=Math.max(-limit,Math.min(limit,p.vx));
    }
    const height=tuning.jumpHeight*(p.inkJump?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
    p.vy=swim?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift:jumpVelocity(height,tuning.gravity);
