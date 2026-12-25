@@ -6,7 +6,7 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
+import {player,step,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
@@ -79,7 +79,7 @@ const inkGlow={value:0};
 const inkStream=new InkStream(inkGlow);scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
 let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,muzzleFlash=0,checkpoint=0,deaths=0,keys=new Set<string>();
-let hostileContact=false;
+let lastHostileOwner=0;
 const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
@@ -372,7 +372,7 @@ function respawn(atSpawner=false){
  launchCharge=0;
  const cp=atSpawner||checkpoint===0?course().start:course().puzzles[checkpoint-1];
  deathEffect.stop();
- p=player(cp.x,cp.y+.02);hostileContact=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
+ p=player(cp.x,cp.y+.02);lastHostileOwner=0;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
@@ -455,7 +455,16 @@ function shedInk(s:Shot,nx:number,ny:number){
  s.distance=end;
 }
 function burst(x:number,y:number,enemy=false,palette=friendlyPalette){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,2.3);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
-function damage(amount=25,palette:InkPalette=HOSTILE_INK){if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return;}if(invuln>0)return;p.health=Math.max(0,p.health-amount);damageVeil.hit();invuln=.85;burst(p.x,p.y+.5,false,palette);if(p.health<=0)p.dead=true;}
+function damage(amount=25,palette:InkPalette=HOSTILE_INK){
+ if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return false;}
+ if(invuln>0)return false;
+ p.health=Math.max(0,p.health-amount);
+ damageVeil.hit(palette);
+ invuln=.85;
+ burst(p.x,p.y+.5,false,palette);
+ if(p.health<=0)p.dead=true;
+ return true;
+}
 function enemyFlash(x:number,y:number,size=.65){
  const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
  particles.push({mesh:flash,vx:0,vy:.7,life:.16});
@@ -553,31 +562,58 @@ function updateEnemies(dt:number){
   if(isSalmon(e.kind)){
    const spec=salmonStats[e.kind];
    const deck=bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
-   const margin=stats.width*.35;
-   const lo=Math.max(e.origin-(e.range??3),deck?deck.x+margin:e.origin);
-   const hi=Math.min(e.origin+(e.range??3),deck?deck.x+deck.w-margin:e.origin);
-   const nearby=target&&Math.abs(target.y-e.y-.5)<1.2;
+   const margin=stats.width*.38;
+   const lo=deck?deck.x+margin:e.origin,hi=deck?deck.x+deck.w-margin:e.origin;
+   const patrolRange=e.range||2.5;
+   const patrolLeft=Math.max(lo,e.origin-patrolRange),patrolRight=Math.min(hi,e.origin+patrolRange);
+   const nearby=!!target&&!!deck&&Math.abs(target.y-e.y-.5)<1.15&&target.x>=deck.x&&target.x<=deck.x+deck.w;
+   const smallfry=e.kind==='smallfry';
+   const dx=p.x-e.x;
+   const touching=!p.dead&&!submerged(p)&&Math.abs(dx)<spec.reach
+    &&p.y>=e.y-.1&&p.y<e.y+stats.height;
+   if(smallfry&&touching&&e.timer<=0&&damage(spec.damage,SALMON_INK)){
+    e.timer=spec.recovery;
+    p.ground=null;
+    p.vx=(Math.sign(dx)||e.direction)*3.6;
+    p.vy=Math.max(p.vy,1.9);
+   }
    if(wasAttacking>.14&&e.attackTime<=.14){
-    const strikeX=e.x+e.direction*spec.reach*.76;
+    const strikeX=e.x+e.direction*spec.reach*.66;
     paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
     burst(strikeX,e.y+.15,false,SALMON_INK);
-    if(!submerged(p)&&Math.abs(p.x-strikeX)<spec.reach*.72&&Math.abs(p.y-e.y)<.85)damage(spec.damage,SALMON_INK);
+    if(nearby&&!submerged(p)&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)damage(spec.damage,SALMON_INK);
    }
-   if(!e.attackTime){
-    const goal=nearby?target.x:e.origin;
-    const dx=goal-e.x;
-    if(Math.abs(dx)>.07)e.direction=dx<0?-1:1;
-    if(nearby&&Math.abs(dx)<=spec.reach){
-     if(e.timer<=0){e.attackTime=spec.windup;e.timer=spec.recovery;}
-    }else if(lo<=hi){
-     e.x=T.MathUtils.clamp(e.x+Math.sign(dx)*Math.min(Math.abs(dx),spec.speed*dt),lo,hi);
+   if(!e.attackTime&&lo<hi){
+    if(!nearby){
+     if(e.x<=patrolLeft+.02)e.direction=1;
+     else if(e.x>=patrolRight-.02)e.direction=-1;
+    }
+    const goal=nearby?T.MathUtils.clamp(target.x,lo,hi):e.direction===1?patrolRight:patrolLeft;
+    const delta=goal-e.x;
+    if(Math.abs(delta)>.015)e.direction=Math.sign(delta);
+    const inReach=nearby&&!smallfry&&Math.abs(target.x-e.x)<=spec.reach;
+    if(inReach&&e.timer<=0){
+     e.attackTime=spec.windup;
+     e.timer=spec.recovery;
+    }else{
+     // A Chum shuffles back into swing range during its recovery.
+     const move=inReach?(Math.abs(delta)<spec.reach*.85?-e.direction*spec.pace*dt:0)
+      :Math.sign(delta)*Math.min(Math.abs(delta),(nearby?spec.speed:spec.pace)*dt);
+     const next=T.MathUtils.clamp(e.x+move,lo,hi);
+     const direction=Math.sign(next-e.x);
+     const height=e.y+stats.height*.35;
+     const blocked=direction&&hitBlock(bs,e.x,height,next+direction*margin,height);
+     if(blocked){
+      if(!nearby)e.direction=-e.direction;
+     }else e.x=next;
      e.mesh.position.x=e.x;
     }
    }
    e.moving=Math.abs(e.x-oldX)>.12*dt;
    if(e.moving&&nearby&&deck){
+    const distance=Math.abs(e.x-oldX);
     const before=deck.ink.top.join('');
-    paint(deck,'top',oldX-deck.x,spec.trail,SALMON_INK_OWNER,bs);
+    paint(deck,'top',(oldX+e.x)/2-deck.x,spec.trail+distance/2,SALMON_INK_OWNER,bs);
     if(before!==deck.ink.top.join(''))drawInk(deck);
    }
    continue;
@@ -638,14 +674,18 @@ function sim(dt:number){
   void surgeReadyCue.play().catch(()=>{});
   surgeFlash=1;
  }
- const hostile=hostileInkContact(p);
- if(damageInHostileInk(p,dt)&&!hostileContact){
-  damageVeil.hit();
-  const owner=p.ground?sample(p.ground,'top',p.x-p.ground.x):0;
-  burst(p.x,p.y+.1,false,owner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK);
+ const hostileOwner=hostileInkOwner(p);
+ const surfaceInk=hostileOwner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;
+ const inkDamaged=damageInHostileInk(p,dt);
+ if(hostileOwner&&p.health<100&&(inkDamaged||hostileOwner!==lastHostileOwner)){
+  damageVeil.setPalette(surfaceInk);
+  if(inkDamaged&&hostileOwner!==lastHostileOwner){
+   damageVeil.hit(surfaceInk);
+   burst(p.x,p.y+.1,false,surfaceInk);
+  }
  }
- hostileContact=hostile;
- if(!hostile)healInFriendlyInk(p,dt);
+ lastHostileOwner=hostileOwner;
+ if(!hostileOwner)healInFriendlyInk(p,dt);
  const rolling=isSquidRolling(p);
  if(!wasRolling&&rolling){
   centerAimDirection=p.rollDirection;waitForStickNeutral=directionalInput()?.aiming??false;

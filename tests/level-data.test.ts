@@ -25,7 +25,7 @@ test('unpainted ledges survive serialized round trips, and occupied ledges canno
  const moved=moveMarker(course,{kind:'start',index:0},25,0);
  assert.equal(moved.start.x,25);
  assert.equal(removePlatform(moved,0),null);
- const guard=moved.enemies.findIndex(e=>e.kind==='cohock'&&e.x===12);
+ const guard=moved.enemies.findIndex(e=>e.kind==='smallfry'&&e.x===11);
  assert.ok(removePlatform(moveMarker(moved,{kind:'enemy',index:guard},26,0),0));
 });
 

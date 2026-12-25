@@ -1,16 +1,18 @@
-import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 /** Organic, edge-anchored hostile ink that thickens as the player's health falls. */
 export class DamageVeil {
  private ctx:CanvasRenderingContext2D;
  private amount=0;
  private flash=0;
+ private palette:InkPalette=HOSTILE_INK;
  private width=0;
  private height=0;
  constructor(private canvas:HTMLCanvasElement){
   this.ctx=canvas.getContext('2d')!;
  }
- hit(){this.flash=1;}
- reset(){this.amount=0;this.flash=0;this.ctx.clearRect(0,0,this.width,this.height);}
+ setPalette(palette:InkPalette){this.palette=palette;}
+ hit(palette:InkPalette=HOSTILE_INK){this.setPalette(palette);this.flash=1;}
+ reset(){this.amount=0;this.flash=0;this.palette=HOSTILE_INK;this.ctx.clearRect(0,0,this.width,this.height);}
  resize(width:number,height:number){
   const dpr=Math.min(devicePixelRatio||1,1.5);
   this.width=width;this.height=height;
@@ -22,7 +24,7 @@ export class DamageVeil {
    this.reset();
    return;
   }
-  const ink=health<=0?FRIENDLY_INK:HOSTILE_INK;
+  const ink=health<=0?FRIENDLY_INK:this.palette;
   // Keep the corners light through surface damage, then thicken for deeper hits.
   const target=health>=70 ? .15+(100-health)*.005 : Math.min(1,.30+(70-health)*.014);
   this.amount+=(target-this.amount)*(1-Math.exp(-dt*9));

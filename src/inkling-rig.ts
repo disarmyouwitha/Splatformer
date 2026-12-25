@@ -256,7 +256,7 @@ export class InklingRig{
   const release=T.MathUtils.smoothstep(index,2,3);
   const recover=T.MathUtils.smoothstep(index,3,5);
   const windup=.72+.28*T.MathUtils.smoothstep(index,0,2);
-  const target=shoulder.clone().add(new T.Vector3(-.15,.25*windup,-.08)
+  const target=shoulder.clone().add(new T.Vector3(-.15,.31*windup,-.085)
    .lerp(new T.Vector3(-.09,.12,.32),release));
   target.lerp(shoulder.clone().add(new T.Vector3(-.12,-.18,.21)),recover);
   // Place the support grip under the left arm with the muzzle pointing back.
@@ -292,6 +292,8 @@ export class InklingRig{
   const palmSide=new T.Vector3().crossVectors(right,fingers).normalize();
   const knuckles=new T.Vector3().crossVectors(fingers,palmSide);
   const raisedWrist=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(fingers,palmSide,knuckles));
+  // Roll the thumb toward the head for the windup, then open the hand forward.
+  raisedWrist.multiply(rotation.setFromAxisAngle(right,-Math.PI/2*(1-.55*release)));
   // Keep the same quaternion signs while recovering. Picking the shortest
   // rotation each frame can suddenly reverse the wrist near a half-turn.
   const previous=this.throwRotations;

@@ -88,9 +88,13 @@ function wallInkOwner(p:State,height:number){
 }
 export function friendlyWallContact(p:State,height=SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
 export const isHostileInk=(owner:number)=>owner===2||owner===SALMON_INK_OWNER;
-export function hostileInkContact(p:State){
- return (!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)))||isHostileInk(wallInkOwner(p,p.fluid?SWIM_HEIGHT:HEIGHT));
+export function hostileInkOwner(p:State){
+ const floor=p.ground?sample(p.ground,'top',p.x-p.ground.x):0;
+ if(isHostileInk(floor))return floor;
+ const wall=wallInkOwner(p,p.fluid?SWIM_HEIGHT:HEIGHT);
+ return isHostileInk(wall)?wall:0;
 }
+export function hostileInkContact(p:State){return hostileInkOwner(p)!==0;}
 // Remember a recent reversal only while grounded on friendly ink. Once a
 // normal jump or a fall leaves the surface, it cannot convert into a roll.
 function rollMomentum(p:State,input:Input,swim:boolean,dt:number,minSpeed:number){
