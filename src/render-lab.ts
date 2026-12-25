@@ -9,7 +9,7 @@ import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
-import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,readGameLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
+import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 import './render-lab.css';
 
@@ -124,7 +124,7 @@ const controls={
 } as const;
 type Effect=keyof typeof controls;
 const effectKeys=Object.keys(controls) as Effect[];
-let currentLook=readGameLook()??presetLook();
+let currentLook=presetLook();
 for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===defaultPreset,index===defaultPreset));
 for(const id of effectKeys){
  const label=document.createElement('label');
@@ -221,7 +221,7 @@ function frame(now:number){
  const model=isLive?modelView.value:'character';
  if(isLive){
   const yaw=angle('orbit'),pitch=angle('tilt'),pivotZ=1.62;
-  const y=model==='squid'?.37:.76;
+  const y=model==='squid'?.37:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing&&!clip?1.48:.76;
   camera.position.set(5*Math.sin(yaw)*Math.cos(pitch),y+5*Math.sin(pitch),pivotZ+5*Math.cos(yaw)*Math.cos(pitch));
   camera.lookAt(0,y,pivotZ);
  }else{
@@ -230,7 +230,7 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=workshopEnabled()&&clip?1.4:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=workshopEnabled()&&clip?1.4:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing?1.76:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','runningJump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  previewActor.group.visible=isLive;
  if(live&&!playing){
@@ -247,17 +247,18 @@ function frame(now:number){
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=live;
  const run=motion.value==='run';
- const jump=motion.value==='jump',fall=motion.value==='fall',drop=motion.value==='drop';
- const jumpTime=time%1.28,jumpDuration=.91;
+ const movingJump=motion.value==='runningJump';
+ const jump=motion.value==='jump'||movingJump,fall=motion.value==='fall',drop=motion.value==='drop';
+ const jumpTime=time%1.05,jumpDuration=.71;
  const jumpPhase=Math.min(1,jumpTime/jumpDuration);
- const jumpVelocity=10*(1-2*jumpPhase);
+ const jumpVelocity=7.85*(1-2*jumpPhase);
  const dropTime=time%1.35,contactTime=.49,hasLanded=dropTime>=contactTime;
  const dropHeight=hasLanded?0:.92*(1-(dropTime/contactTime)**2);
- const lift=drop?dropHeight:jump?4*.92*jumpPhase*(1-jumpPhase):0;
+ const lift=drop?dropHeight:jump?4*1.4*jumpPhase*(1-jumpPhase):0;
  const weapon=cuttleWeapons[labWeapon.value as CuttleWeapon];
  const input={
   dt,recoil:motion.value==='shoot'?Math.max(0,1-(time%weapon.interval)/.077):0,
-  vx:run?6.4:0,
+  vx:run||movingJump?6.4:0,hostileFooting:motion.value==='damageWalk',
   vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
   grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
   landingDistance:drop?dropHeight:jump?lift:undefined,

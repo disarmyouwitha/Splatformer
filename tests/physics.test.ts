@@ -15,14 +15,14 @@ test('releasing a charged surge away from either wall follows the full roll arc'
   const b=block(face==='left'?4:-4,-2,4,8);paint(b,face,4,12);
   const away=face==='left'?-1:1,p=player(face==='left'?3.61:.39,2);p.fluid=true;p.wall={b,face};p.charge=1;
   step(p,{...neutral,move:away,fluid:true,jumpReleased:true},[b],1/120);
-  assert.equal(p.vx,away*DEFAULT_PHYSICS.rollVelocity);
+  assert.equal(p.vx,away*DEFAULT_PHYSICS.wallRollVelocity);
   assert.ok(isSquidRolling(p)&&p.surgeFlight>0);
   const start=2;
   let peak=p.y;
   for(let i=0;i<90&&p.y>=start;i++){
    step(p,{...neutral,move:-away,fluid:true},[b],1/120);
    peak=Math.max(peak,p.y);
-   assert.equal(p.vx,away*DEFAULT_PHYSICS.rollVelocity);
+   assert.equal(p.vx,away*DEFAULT_PHYSICS.wallRollVelocity);
   }
   assert.ok(Math.abs(peak-start-DEFAULT_PHYSICS.rollJumpHeight)<.05);
   assert.ok(p.surgeArmor>0);
@@ -192,7 +192,7 @@ test('flicking away and pressing jump launches an armored roll off either painte
   const p=player(face==='left'?3.61:.39,3);
   p.fluid=true;p.wall={b:wall,face};p.vy=6.7;
   step(p,{...neutral,fluid:true,move:away,jumpPressed:true,jump:true},[wall],1/120);
-  assert.ok(p.vx*away>=9&&p.vy>7);
+  assert.ok(p.vx*away===DEFAULT_PHYSICS.wallRollVelocity&&p.vy>7);
   assert.ok(p.rollTime>0&&p.rollArmor>0&&!p.ground);
   const x=p.x;
   run(p,[wall],.2,{...neutral,fluid:true,move:away});

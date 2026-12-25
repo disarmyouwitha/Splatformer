@@ -475,7 +475,8 @@ export class LiveCuttle{
    if(!this.inkling?.girl.visible)this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
   if(this.inkling?.girl.visible){
-   const run=stride&&running?(motion.hostileFooting?this.inklingDamageWalk:this.inklingRun):undefined;
+   const struggling=motion.hostileFooting&&motion.grounded&&row!=='bomb'&&row!=='squid';
+   const run=struggling?this.inklingDamageWalk:stride&&running?this.inklingRun:undefined;
    this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
   }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;

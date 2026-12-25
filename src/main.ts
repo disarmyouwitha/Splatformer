@@ -188,7 +188,7 @@ function readyToPlay(){
 let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
-let gameLook=appliedGameLook;
+let gameLook=presetLook();
 function applyGameLook(){
  actors.setLook(gameLook);
  inkGlow.value=gameLook.glow;

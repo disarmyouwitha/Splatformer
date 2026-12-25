@@ -1,7 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
- jumpHeight:10.1**2/(2*22),
- swimJumpHeight:9.8**2/(2*22),
+ jumpHeight:1.4,
+ swimJumpHeight:1.4,
  swimMomentumLift:.05,
  gravity:22,
  runSpeed:6.4,
@@ -14,7 +14,7 @@ export const DEFAULT_PHYSICS={
  wallRollJumpHeight:8**2/(2*22),
  rollMinSpeed:5.5,
  rollVelocity:13*.96,
- wallRollVelocity:10,
+ wallRollVelocity:6.6,
  surgeSpeed:21,
  bombThrowSpeed:7,
  bombFuse:1.1
@@ -74,7 +74,7 @@ export function migratePhysicsDefaults(value:unknown):PhysicsTuning{
  const result=migrateRollHeight(value);
  if(!value||typeof value!=='object')return result;
  const legacy=value as Partial<PhysicsTuning>;
- const oldDefaults={bombThrowSpeed:11,airAcceleration:9,swimMomentumLift:.24};
+ const oldDefaults={bombThrowSpeed:11,airAcceleration:9,swimMomentumLift:.24,jumpHeight:10.1**2/(2*22),swimJumpHeight:9.8**2/(2*22),wallRollVelocity:10};
  for(const key of Object.keys(oldDefaults) as (keyof typeof oldDefaults)[]){
   if(legacy[key]===oldDefaults[key])result[key]=DEFAULT_PHYSICS[key];
  }

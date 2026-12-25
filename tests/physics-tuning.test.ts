@@ -6,9 +6,10 @@ import {DEFAULT_PHYSICS,validatePhysics,migratePhysicsDefaults,jumpVelocity} fro
 const neutral:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const dt=1/120;
 
-test('jump heights are independently tunable while preserving default launch velocities',()=>{
- assert.ok(Math.abs(jumpVelocity(DEFAULT_PHYSICS.jumpHeight,22)-10.1)<1e-9);
- assert.ok(Math.abs(jumpVelocity(DEFAULT_PHYSICS.swimJumpHeight,22)-9.8)<1e-9);
+test('jump heights are independently tunable with matching defaults',()=>{
+ assert.equal(DEFAULT_PHYSICS.jumpHeight,1.4);
+ assert.equal(DEFAULT_PHYSICS.swimJumpHeight,1.4);
+ assert.equal(DEFAULT_PHYSICS.wallRollVelocity,6.6);
  const floor=block(-25,-2,50,2);paint(floor,'top',25,30);
  for(const fluid of [false,true]){
   const p=player(0,0);p.ground=floor;

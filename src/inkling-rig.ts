@@ -57,9 +57,12 @@ export class InklingRig{
   this.supportPose=this.captureSupport();
   this.stopClip();
  }
+ private readonly legs:{thigh:T.Bone;knee:T.Bone;ankle:T.Bone;side:number}[]=[];
  private readonly head:T.Bone;
  private readonly headPosition=new T.Vector3();
  private readonly headVelocity=new T.Vector3();
+ private readonly headRotation=new T.Quaternion();
+ private headTurn=0;
  private age=0;
  private speed=0;
  readonly girl:T.Group;
@@ -97,6 +100,8 @@ export class InklingRig{
     fingers.push(strand(joint(girl,'Finger_'+finger+'_'+(depth+1)+'_'+side),depth,side==='L'?1:-1));
    }
    this.arms.push({upper:joint(girl,'Arm_1_'+side),lower:joint(girl,'Arm_2_'+side),wrist:joint(girl,'Wrist_'+side),side:side==='L'?1:-1,fingers});
+   this.legs.push({thigh:joint(girl,'Leg_1_'+side),knee:joint(girl,'Leg_2_'+side),
+    ankle:joint(girl,'Ankle_'+side),side:side==='L'?1:-1});
    add('upper_leg'+side,'Leg_1_'+side);
    add('lower_leg'+side,'Leg_2_'+side);
    add('foot'+side,'Ankle_'+side);
@@ -136,7 +141,7 @@ export class InklingRig{
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
    if(this.activeClip!==run)this.runTime=0;
-   this.runTime+=input.dt*Math.abs(input.vx)/(input.hostileFooting?3.2:3.7);
+   this.runTime+=input.dt*(input.hostileFooting?1:Math.abs(input.vx)/3.7);
    this.previewClip(run,this.runTime);
   }else{
    this.stopClip();
@@ -153,6 +158,20 @@ export class InklingRig{
     rigRotation(target.parent!,this.driver,this.basis).invert();
     target.quaternion.copy(rotation).premultiply(this.basis);
    }
+  }
+  if(!input.grounded&&!run)this.airPose(input);
+  if(input.hostileFooting&&run&&grips&&weapon){
+   // The original struggling pose drives the whole body. Mount the weapon
+   // at the right hand's authored socket and leave both arms untouched.
+   const socket=joint(this.girl,'Weapon_R');
+   const parent=weapon.parent!;
+   weapon.quaternion.copy(rigRotation(parent,this.driver,this.basis).invert())
+    .multiply(rigRotation(socket,this.driver,rotation));
+   const target=parent.worldToLocal(socket.getWorldPosition(new T.Vector3()));
+   const offset=weapon.worldToLocal(grips[1].palm.getWorldPosition(new T.Vector3()));
+   weapon.position.copy(target).sub(offset.applyQuaternion(weapon.quaternion));
+   this.flow(input);
+   return;
   }
   const support=blaster&&this.supportPose?(run&&!input.hostileFooting?this.captureSupport():this.supportPose):undefined;
   if(grips&&weapon){
@@ -226,6 +245,30 @@ export class InklingRig{
   }
   this.flow(input);
  }
+ private airPose(input:RigMotionInput){
+  const {vx,vy,landingDistance}=input;
+  const stride=T.MathUtils.smoothstep(Math.abs(vx),.5,5.5);
+  const rise=T.MathUtils.smoothstep(vy,0,8);
+  const fall=T.MathUtils.smoothstep(-vy,0,8);
+  const brace=1-T.MathUtils.smoothstep(landingDistance??Infinity,.04,.62);
+  const lean=(.035+.47*stride)*(1-.25*fall)+.16*brace;
+  this.hips.quaternion.setFromAxisAngle(right,lean);
+  const torso=joint(this.girl,'Spine_1');
+  torso.quaternion.set(.5,.5,.5,.5).premultiply(rotation.setFromAxisAngle(right,.12*stride-.05*rise));
+  this.head.quaternion.setFromAxisAngle(normal,-lean*.67+.1*rise-.08*fall);
+  for(const {thigh,knee,ankle,side} of this.legs){
+   const lead=side===1;
+   const upright=lead?.17+.07*rise:.06+.06*fall;
+   const reach=lead?1.08+.13*rise-.24*fall:-.54-.13*rise+.22*fall;
+   const hip=T.MathUtils.lerp(upright,reach,stride);
+   const bend=T.MathUtils.lerp(lead?.69:.94,lead?.43:1.14,stride);
+   const flex=T.MathUtils.lerp(hip,lead?.63:.29,brace);
+   const tuck=T.MathUtils.lerp(bend,lead?.85:.92,brace);
+   thigh.quaternion.setFromAxisAngle(normal,(lead?0:Math.PI)+flex+lean);
+   knee.quaternion.setFromAxisAngle(normal,-tuck);
+   ankle.quaternion.setFromAxisAngle(normal,Math.PI/2+T.MathUtils.lerp(-.23,lead?-.32:.47,stride)*(1-brace));
+  }
+ }
  private readonly basis=new T.Quaternion();
  private flow(input:RigMotionInput){
   const dt=Math.min(.05,input.dt);
@@ -236,7 +279,12 @@ export class InklingRig{
   const measured=dt&&this.age>dt?head.clone().sub(this.headPosition).divideScalar(dt):new T.Vector3();
   this.headPosition.copy(head);
   this.headVelocity.lerp(measured,1-Math.exp(-dt*12));
-  const sway=T.MathUtils.clamp(this.headVelocity.z*.75,-.23,.23);
+  const headPose=rigRotation(this.head,this.driver,new T.Quaternion());
+  const delta=headPose.clone().multiply(this.headRotation.clone().invert());
+  const turn=dt&&this.age>dt?2*delta.x*Math.sign(delta.w)/dt:0;
+  this.headRotation.copy(headPose);
+  this.headTurn=T.MathUtils.lerp(this.headTurn,turn,1-Math.exp(-dt*9));
+  const sway=T.MathUtils.clamp(this.headVelocity.z*1.25+this.headTurn*.13,-.34,.34);
   const speed=Math.min(1,Math.abs(input.vx)/8);
   const acceleration=dt?T.MathUtils.clamp((speed-this.speed)/dt,-6,6):0;
   this.speed=speed;
@@ -245,18 +293,18 @@ export class InklingRig{
   for(const part of this.hair){
    const {bone,depth,side,rest}=part;
    const wave=Math.sin(this.age*(3.2+speed*6)-depth*.85+side*.7);
-   const target=(speed*.66+fall*.73+lift*.15+acceleration*.022+sway+wave*(.055+.08*speed))*(1-depth*.17);
+   const target=(speed*.66+fall*.73+lift*.15+acceleration*.022+sway+wave*(.09+.07*speed))*(1-depth*.17);
    const steps=Math.max(1,Math.ceil(dt*120));
-   const stiffness=115-depth*16;
+   const stiffness=96-depth*15;
    for(let i=0;i<steps;i++){
-    part.velocity+=((target-part.angle)*stiffness-part.velocity*(17-depth*1.5))*dt/steps;
+    part.velocity+=((target-part.angle)*stiffness-part.velocity*(13-depth*1.8))*dt/steps;
     part.angle+=part.velocity*dt/steps;
    }
    // Positive rotation about X sends the hanging hair behind the shoulders.
    const parent=bone.parent!;
    rigRotation(parent,this.driver,this.basis).invert();
    axis.copy(right).applyQuaternion(this.basis);
-   bone.quaternion.copy(rest).premultiply(rotation.setFromAxisAngle(axis,part.angle*(depth===0?.85:.33)));
+   bone.quaternion.copy(rest).premultiply(rotation.setFromAxisAngle(axis,part.angle*(depth===0?.92:.42)));
   }
  }
 }
