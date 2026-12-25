@@ -30,7 +30,7 @@ export const courses:Course[]=[
  {x:27,y:0,name:'01 / MOMENTUM CHANNEL',tip:'Build swim speed and leap the nine-meter canal.'},
  {x:51,y:10,name:'02 / SURGE LOCK',tip:'Paint the wall, charge your jump as you swim, release to surge.'},
  {x:79,y:10,name:'03 / RECLAIM THE DECK',tip:'Cross the gap right, then bomb the yellow target (hold R / E, then release).',ink:{block:5,at:7}}],
- enemies:[{kind:'drone',x:44,y:2},{kind:'lobber',x:62,y:10},{kind:'rival',x:84,y:10,range:2}]},
+ enemies:[{kind:'drone',x:44,y:2},{kind:'lobber',x:62,y:10},{kind:'rival',x:84,y:10,range:2},{kind:'cohock',x:56.5,y:10,range:1.5}]},
  {name:'03 · Undercover Foundry',start:{x:1,y:0},
  platforms:[[-4,0,15,2,'friendly'],[15,0,20,2,'hostile'],[35,6,5,8,'wall'],[26,7,5,1,'friendly'],[17,9,4,1,'friendly'],[24,11,4,1,'friendly'],[34,12,15,2,'friendly'],[54,12,17,2,'friendly']],
  puzzles:[
