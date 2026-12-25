@@ -13,3 +13,7 @@
 
 .views{flex-wrap:wrap}
 .views #effect{max-width:100%}
+
+#workshop:not([hidden]){display:grid;gap:10px;min-width:0}
+#clip{max-width:100%;min-width:0}
+#clipTime{font-variant-numeric:tabular-nums}

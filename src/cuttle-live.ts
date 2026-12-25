@@ -10,6 +10,7 @@ import {defaultCuttleLook} from './render-looks.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
+import {loadWorkshopClip} from './inkling-workshop.ts';
 import {InklingRig} from './inkling-rig.ts';
 import {squidJumpPose} from './squid-jump.ts';
 import {CuttleRigMotion,type RigMotionInput} from './cuttle-rig-motion.ts';
@@ -135,11 +136,12 @@ export class LiveCuttle{
  private readonly model:T.Group;
  private readonly originalBody:T.Object3D[]=[];
  private inkling?:InklingRig;
+ private inklingRun?:T.AnimationClip;
  private inklingLoad?:Promise<void>;
  private readonly originalHair:T.Object3D[]=[];
  private readonly originalClothes:T.Object3D[]=[];
  private readonly hat:T.Object3D|null;
- constructor(model:T.Group,clip:T.AnimationClip){
+ constructor(model:T.Group,clip:T.AnimationClip,sprayer=new T.Group()){
   this.model=model;
   this.hat=model.getObjectByName('cap')??null;
   const hairNames=new Set(['hair','hairbase','tentacle']);
@@ -156,8 +158,11 @@ export class LiveCuttle{
   if(!this.gun||!this.bomb)throw new Error('The Cuttle model is missing its weapon rig.');
   const rifle=this.gun.getObjectByName('Ink_rifle') as T.Group|undefined;
   if(!rifle)throw new Error('The Cuttle model is missing the ink rifle.');
-  const sprayer=new T.Group();
-  for(const child of [...this.gun.children])if(child!==rifle)sprayer.add(child);
+  const embedded=sprayer.children.length===0;
+  for(const child of [...this.gun.children])if(child!==rifle){
+   if(embedded)sprayer.add(child);
+   else this.gun.remove(child);
+  }
   this.gun.add(sprayer);
   this.weapons={blaster:weaponModel(sprayer),rifle:weaponModel(rifle,'Rifle')};
   this.setWeapon('blaster');
@@ -273,11 +278,11 @@ export class LiveCuttle{
   }
 
  loadInkling(){
-  this.inklingLoad??=Promise.all(['Girl','Squid'].map(async name=>{
-   const response=await fetch('/characters/inkling/Inkling-'+name+'.glb');
-   if(!response.ok)throw new Error('Could not load Inkling '+name+' ('+response.status+').');
-   return new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
-  })).then(([girl,squid])=>{
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),loadWorkshopClip('run').catch(error=>{
+   console.warn('Using procedural run',error);
+   return undefined;
+  })]).then(([girl,squid,run])=>{
+   this.inklingRun=run;
    const rig=new InklingRig(girl.scene,squid.scene,this.model);
    for(const root of [rig.girl,rig.squid]){
     const meshes:T.Mesh[]=[];
@@ -290,6 +295,20 @@ export class LiveCuttle{
    this.inkling=rig;
   }).catch(error=>{this.inklingLoad=undefined;throw error;});
   return this.inklingLoad;
+ }
+
+ private async loadInklingModel(name:string){
+   const response=await fetch('/characters/inkling/Inkling-'+name+'.glb');
+   if(!response.ok)throw new Error('Could not load Inkling '+name+' ('+response.status+').');
+   return new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+ }
+
+ previewWorkshop(clip:T.AnimationClip,time:number){
+  if(!this.inkling?.girl.visible)return;
+  this.group.visible=true;
+  this.group.scale.setScalar(this.presentationScale);
+  this.gun.visible=this.bomb.visible=false;
+  this.inkling.previewClip(clip,time);
  }
 
  setCharacter(isInkling:boolean){
@@ -376,7 +395,8 @@ export class LiveCuttle{
   this.fluidGroup.visible=amount>.37;
   if(amount<.31){
    this.gun.visible=true;
-   this.rig.grip(this.gun,this.weapons[this.weapon].grips,true);
+   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun);
+   else this.rig.grip(this.gun,this.weapons[this.weapon].grips,true);
   }
   this.morph.show(amount,toSquid?amount:1-amount,input.facing);
   return true;
@@ -422,9 +442,12 @@ export class LiveCuttle{
    const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
-   this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
+   if(!this.inkling?.girl.visible)this.rig.grip(this.gun,this.weapons[this.weapon].grips,aiming||this.weapon==='rifle'||row==='jump'||row==='idle'||running);
   }
-  if(this.inkling?.girl.visible)this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined);
+  if(this.inkling?.girl.visible){
+   const run=row==='walk'&&running&&Math.abs(motion.vx)>3?this.inklingRun:undefined;
+   this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun);
+  }
   this.bomb.visible=frame.row==='bomb'&&frame.index<3;
   this.group.visible=true;
   return true;
@@ -499,12 +522,17 @@ export class LiveCuttle{
  }
 }
 export async function fetchLiveCuttle(){
- const response=await fetch('/characters/cuttle/cuttle.glb?v=ink-form',{cache:'no-cache'});
+ const [response,weapon]=await Promise.all([
+  fetch('/characters/cuttle/cuttle.glb?v=ink-form',{cache:'no-cache'}),
+  fetch('/characters/inkling/Tentatek.glb')
+ ]);
+ if(!weapon.ok)throw new Error('Could not load the Tentatek Splattershot.');
+ const sprayer=(await new GLTFLoader().parseAsync(await weapon.arrayBuffer(),'')).scene;
  if(!response.ok)throw new Error('Could not fetch the Cuttle model ('+response.status+').');
- return loadLiveCuttle(await response.arrayBuffer());
+ return loadLiveCuttle(await response.arrayBuffer(),sprayer);
 }
 
-export async function loadLiveCuttle(bytes:ArrayBuffer){
+export async function loadLiveCuttle(bytes:ArrayBuffer,sprayer?:T.Group){
  const view=new DataView(bytes);
  if(view.byteLength<20||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2)
   throw new Error('The Cuttle asset is not a glTF 2.0 binary.');
@@ -517,5 +545,5 @@ export async function loadLiveCuttle(bytes:ArrayBuffer){
  const duration=Math.max(0,...gltf.animations.map(clip=>clip.duration));
  if(duration<2)throw new Error('The Cuttle asset is missing its gameplay animations.');
  const tracks=gltf.animations.flatMap(clip=>clip.tracks);
- return new LiveCuttle(gltf.scene,new T.AnimationClip('Gameplay poses',duration+1/24,tracks));
+ return new LiveCuttle(gltf.scene,new T.AnimationClip('Gameplay poses',duration+1/24,tracks),sprayer);
 }

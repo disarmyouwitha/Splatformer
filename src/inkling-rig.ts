@@ -41,12 +41,16 @@ export class InklingRig{
  private readonly hipRest:T.Vector3;
  private readonly sourceHips:T.Bone;
  private readonly sourceRest:T.Vector3;
+ private readonly workshop:T.AnimationMixer;
+ private activeClip?:T.AnimationClip;
+ private runTime=0;
  private age=0;
  private speed=0;
  readonly girl:T.Group;
  private readonly driver:T.Group;
  constructor(girl:T.Group,squid:T.Group,driver:T.Group){
   this.girl=girl;
+  this.workshop=new T.AnimationMixer(girl);
   this.driver=driver;
   const body=driver.getObjectByName('Bodybase') as T.SkinnedMesh;
   const skeleton=body.skeleton;
@@ -72,7 +76,7 @@ export class InklingRig{
    add('lower_arm'+side,'Arm_2_'+side);
    add('hand'+side,'Wrist_'+side);
    const fingers:Strand[]=[];
-   for(const finger of ['B','C','D','E'])for(let depth=0;depth<3;depth++){
+   for(const finger of ['B','C','D','E','A'])for(let depth=0;depth<3;depth++){
     fingers.push(strand(joint(girl,'Finger_'+finger+'_'+(depth+1)+'_'+side),depth,side==='L'?1:-1));
    }
    this.arms.push({upper:joint(girl,'Arm_1_'+side),lower:joint(girl,'Arm_2_'+side),wrist:joint(girl,'Wrist_'+side),side:side==='L'?1:-1,fingers});
@@ -97,31 +101,77 @@ export class InklingRig{
    this.tentacles.push(strand(bone,Number(match[1]??match[4])-1,match[2]==='L'||/[AB]/.test(match[3])?1:-1));
   });
  }
- animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>){
-  this.driver.updateWorldMatrix(true,false);
-  this.driver.worldToLocal(this.sourceHips.getWorldPosition(position));
-  position.sub(this.sourceRest);
-  this.hips.position.copy(this.hipRest);
-  const parent=this.hips.parent!;
-  parent.worldToLocal(this.driver.localToWorld(position));
-  parent.worldToLocal(this.driver.localToWorld(axis.set(0,0,0)));
-  this.hips.position.add(position.sub(axis));
-  for(const {source,target,inverseBind,rest} of this.joints){
-   rigRotation(source,this.driver,rotation).multiply(inverseBind).multiply(rest);
-   rigRotation(target.parent!,this.driver,this.basis).invert();
-   target.quaternion.copy(rotation).premultiply(this.basis);
+ stopClip(){
+  if(!this.activeClip)return;
+  this.workshop.stopAllAction();
+  this.workshop.uncacheClip(this.activeClip);
+  this.activeClip=undefined;
+ }
+ previewClip(clip:T.AnimationClip,time:number){
+  if(this.activeClip!==clip){
+   this.stopClip();
+   this.workshop.clipAction(clip).play();
+   this.activeClip=clip;
+  }
+  this.workshop.setTime(time%clip.duration);
+ }
+ animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D){
+  if(run){
+   if(this.activeClip!==run)this.runTime=0;
+   this.runTime+=input.dt*Math.abs(input.vx)/3.7;
+   this.previewClip(run,this.runTime);
+  }else{
+   this.stopClip();
+   this.driver.updateWorldMatrix(true,false);
+   this.driver.worldToLocal(this.sourceHips.getWorldPosition(position));
+   position.sub(this.sourceRest);
+   this.hips.position.copy(this.hipRest);
+   const parent=this.hips.parent!;
+   parent.worldToLocal(this.driver.localToWorld(position));
+   parent.worldToLocal(this.driver.localToWorld(axis.set(0,0,0)));
+   this.hips.position.add(position.sub(axis));
+   for(const {source,target,inverseBind,rest} of this.joints){
+    rigRotation(source,this.driver,rotation).multiply(inverseBind).multiply(rest);
+    rigRotation(target.parent!,this.driver,this.basis).invert();
+    target.quaternion.copy(rotation).premultiply(this.basis);
+   }
+  }
+  if(grips&&weapon){
+   // Follow the animated shoulder line, including the forward lean in run.dmx.
+   const local=(node:T.Object3D)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
+   const center=local(this.arms[0].upper).lerp(local(this.arms[1].upper),.5);
+   const anchor=local(weapon);
+   const pitch=weapon.rotation.x;
+   const lift=Math.max(0,-Math.sin(pitch));
+   const base=center.add(new T.Vector3(-.025,-.35+.075*lift,.28+.22*lift));
+   anchor.lerp(base,run?.95:.87);
+   weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
+   for(let pass=0;pass<8;pass++){
+    let adjusted=false;
+    for(const [i,{upper,lower,wrist}] of this.arms.entries()){
+     const delta=local(upper).sub(local(grips[i].wrist));
+     const reach=(lower.position.length()+wrist.position.length())*this.girl.children[0].scale.x-.012;
+     const excess=delta.length()-reach;
+     if(excess<=0)continue;
+     adjusted=true;
+     anchor.addScaledVector(delta.normalize(),excess);
+     weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
+    }
+    if(!adjusted)break;
+   }
   }
   for(const [i,arm] of this.arms.entries()){
    const {upper,lower,wrist,side,fingers}=arm;
    const grip=grips?.[i];
+   if(run&&!grip)continue;
    if(grip){
     const shoulder=upper.getWorldPosition(new T.Vector3());
     const elbow=lower.getWorldPosition(new T.Vector3());
     const hand=wrist.getWorldPosition(new T.Vector3());
     const target=grip.wrist.getWorldPosition(new T.Vector3());
     const palm=grip.palm.getWorldPosition(new T.Vector3());
-    target.addScaledVector(palm.clone().sub(target).normalize(),-.05);
-    const bend=elbow.clone().sub(shoulder);
+    const bend=new T.Vector3(side*.5,-1,-.45);
+    bend.transformDirection(this.driver.matrixWorld);
     const result=solveLimb(shoulder,target,shoulder.distanceTo(elbow),elbow.distanceTo(hand),bend);
     const aim=(bone:T.Bone,child:T.Bone,point:T.Vector3)=>{
      const to=bone.parent!.worldToLocal(point).sub(bone.position).normalize();
@@ -130,14 +180,21 @@ export class InklingRig{
     };
     aim(upper,lower,result.knee);
     aim(lower,wrist,result.ankle);
-    aim(wrist,fingers[3].bone,palm);
+    // Match the knuckles to the grip and turn the fingers toward the handle.
+    wrist.parent!.updateWorldMatrix(true,false);
+    const inverse=wrist.parent!.matrixWorld.clone().invert();
+    const localX=palm.sub(target).transformDirection(inverse).multiplyScalar(side);
+    const localZ=right.clone().transformDirection(grip.palm.matrixWorld).transformDirection(inverse).multiplyScalar(side);
+    const localY=new T.Vector3().crossVectors(localZ,localX).normalize();
+    localZ.crossVectors(localX,localY);
+    wrist.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(localX,localY,localZ));
    }
    for(const finger of fingers){
     finger.bone.quaternion.copy(finger.rest);
     if(!grip)continue;
-    rigRotation(finger.bone.parent!,wrist,this.basis).invert();
-    axis.copy(normal).applyQuaternion(this.basis);
-    finger.bone.quaternion.premultiply(rotation.setFromAxisAngle(axis,-side*[.42,.74,.64][finger.depth]));
+    if(finger.bone.name.startsWith('Finger_A_')){
+     finger.bone.rotateZ(side*[.55,.68,.6][finger.depth]);
+    }else finger.bone.rotateZ(-side*[.37,.95,.8][finger.depth]);
    }
   }
   this.flow(input);

@@ -1,3 +1,4 @@
+import {loadWorkshopClip,workshopNames} from './inkling-workshop';
 import {squidJumpPose} from './squid-jump';
 import {RaivoSpawn} from './raivo-spawn';
 import {InklingAtlas} from './inkling-atlas';
@@ -59,9 +60,51 @@ replay.onclick=()=>{
  effect.play(origin.x*camera.right,origin.y*camera.top);
  if(play.active)canvas.focus({preventScroll:true});
 };
+const clipSelect=$<HTMLSelectElement>('clip');
+const scrub=$<HTMLInputElement>('scrub');
+let clip:T.AnimationClip|undefined;
+const workshop=$('workshop');
+const workshopEnabled=()=>style.value==='inkling'&&modelView.value==='character'&&!play.active;
+function refreshWorkshop(){
+ workshop.hidden=!workshopEnabled();
+ if(workshop.hidden)clearWorkshop();
+}
+workshopNames().then(names=>{
+ for(const name of names)clipSelect.add(new Option(name+'.dmx',name));
+}).catch(()=>{$('clipTime').textContent='Workshop list unavailable';});
+function clearWorkshop(){
+ clipSelect.value='';
+ clip=undefined;
+ scrub.disabled=true;
+ scrub.value='0';
+ $('clipTime').textContent='';
+}
+clipSelect.onchange=async()=>{
+ if(play.active)play.toggle(false);
+ clip=undefined;
+ scrub.disabled=true;
+ const name=clipSelect.value;
+ $('clipTime').textContent=name?'Loading…':'';
+ if(!name)return;
+ try{
+  const loaded=await loadWorkshopClip(name);
+  if(clipSelect.value!==name)return;
+  clip=loaded;
+  scrub.max=String(clip.duration);
+  scrub.disabled=false;
+  time=0;
+ }catch{
+  if(clipSelect.value===name)$('clipTime').textContent='Clip unavailable';
+ }
+};
+scrub.oninput=()=>{
+ $<HTMLInputElement>('pauseModel').checked=true;
+ time=scrub.valueAsNumber;
+};
 const playButton=$<HTMLButtonElement>('playPreview');
 const playAvailable=()=>!!live&&isLiveStyle()&&modelView.value==='character';
 const play=new RenderLabPlay(canvas,playAvailable,active=>{
+ refreshWorkshop();
  playButton.setAttribute('aria-pressed',String(active));
  playButton.textContent=active?'Return to animation preview':'Play controls';
  time=0;
@@ -150,7 +193,7 @@ $<HTMLButtonElement>('applyLook').onclick=()=>{
   ?'Look applied and saved for this browser.'
   :'Your browser blocked saving the look.';
 };
-modelView.onchange=refreshPlay;
+modelView.onchange=()=>{refreshPlay();refreshWorkshop();};
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
 function updateCharacter(){
  const isInkling=style.value==='inkling';
@@ -167,6 +210,7 @@ function updateCharacter(){
  tankDisplay.setPalette(characterInk(isInkling));
 }
 function applyStyle(){
+ refreshWorkshop();
  const model3d=isLiveStyle();
  time=0;
  modelControls.hidden=!model3d;
@@ -206,7 +250,7 @@ function applyStyle(){
 style.onchange=applyStyle;
 applyStyle();
 showLook(currentLook);
-motion.onchange=()=>{if(play.active)play.toggle(false);time=0;};
+motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
  const isLive=isLiveStyle()&&!!live;
  const dt=isLive&&checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
@@ -225,7 +269,7 @@ function frame(now:number){
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
+ const hh=workshopEnabled()&&clip?1.4:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
  camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
  guest.mesh.visible=false;guest.mesh.rotation.z=0;rollArt.mesh.visible=false;
  previewActor.group.visible=isLive;
@@ -269,6 +313,11 @@ function frame(now:number){
   blaster.visible=true;
  }else if(playing){
   if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval);
+ }else if(realtime&&workshopEnabled()&&clip&&clipSelect.value===clip.name){
+  const elapsed=checked('pauseModel')?Math.min(t,clip.duration-.00001):t%clip.duration;
+  realtime.previewWorkshop(clip,elapsed);
+  scrub.value=String(elapsed);
+  $('clipTime').textContent=elapsed.toFixed(2)+' / '+clip.duration.toFixed(2)+' s';
  }else if(motion.value==='swimjump'&&model==='character'){
   const phase=Math.min(1,(time%1.28)/.91);
   const height=4*.92*phase*(1-phase);
