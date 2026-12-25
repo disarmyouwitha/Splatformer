@@ -5,7 +5,7 @@ export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
-export const HOSTILE_SPEED_MULTIPLIER=.5;
+export const HOSTILE_SPEED_MULTIPLIER=.3;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number};
 const rollInput=():RollInput=>({reverseSpeed:0,reverseTime:0,wallJumpTime:0});

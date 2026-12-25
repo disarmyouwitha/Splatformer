@@ -460,7 +460,7 @@ export class LiveCuttle{
   this.rig.restorePose();
   // Hold the planted firing stance between shots. The recoil impulse is
   // applied separately so the head never cycles through the five recoil poses.
-  const poseIndex=row==='shoot'&&motion.grounded?0:Math.min(length-1,index);
+  const poseIndex=row==='shoot'&&motion.grounded&&!motion.legacyFire?0:Math.min(length-1,index);
   this.mixer.setTime((start+poseIndex+1)/24);
   this.rig.capturePose();
   const mix=this.poseBlendDuration?1-(1-Math.min(1,this.rowTime/this.poseBlendDuration))**2:1;
@@ -518,7 +518,8 @@ export class LiveCuttle{
    squid.scale.set(1.36-.29*flat,1.87,1.45-.36*flat);
   }else squid.scale.setScalar(1.61);
   if(inkling){
-   squid.scale.multiplyScalar(.52);
+   // Apply a further 8% to the squid mesh, including rolls and launches.
+   squid.scale.multiplyScalar(.52*.92);
    squid.position.y-=.055;
    if(input.charge){
     squid.position.y=.35;

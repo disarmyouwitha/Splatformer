@@ -45,6 +45,7 @@ export class InklingRig{
  private activeClip?:T.AnimationClip;
  private runTime=0;
  private planted=false;
+ private inkStep=0;
  private readonly spine:T.Bone;
  private readonly stance:{bone:T.Bone;pose:T.Quaternion}[];
  private readonly holdPoses:{wrist:T.Quaternion;fingers:T.Quaternion[];offset:T.Vector3}[]=[];
@@ -61,13 +62,15 @@ export class InklingRig{
   this.holdPoses.push(this.captureHold(0),this.captureHold(1));
   this.stopClip();
  }
- private readonly legs:{thigh:T.Bone;knee:T.Bone;ankle:T.Bone;side:number}[]=[];
+ private readonly legs:{thigh:T.Bone;knee:T.Bone;ankle:T.Bone;sole:T.Quaternion;side:number}[]=[];
  private readonly head:T.Bone;
  private readonly headPosition=new T.Vector3();
  private readonly headVelocity=new T.Vector3();
  private readonly headRotation=new T.Quaternion();
  private headTurn=0;
  private age=0;
+ private lastRecoil=0;
+ private shotAge=Infinity;
  private speed=0;
  readonly girl:T.Group;
  private readonly driver:T.Group;
@@ -106,7 +109,8 @@ export class InklingRig{
     fingers.push(strand(joint(girl,'Finger_'+finger+'_'+(depth+1)+'_'+side),depth,side==='L'?1:-1));
    }
    this.arms.push({upper:joint(girl,'Arm_1_'+side),lower:joint(girl,'Arm_2_'+side),wrist:joint(girl,'Wrist_'+side),side:side==='L'?1:-1,fingers});
-   this.legs.push({thigh:joint(girl,'Leg_1_'+side),knee:joint(girl,'Leg_2_'+side),ankle:joint(girl,'Ankle_'+side),side:side==='L'?1:-1});
+   this.legs.push({thigh:joint(girl,'Leg_1_'+side),knee:joint(girl,'Leg_2_'+side),
+    ankle:joint(girl,'Ankle_'+side),sole:joint(girl,'Ankle_'+side).getWorldQuaternion(new T.Quaternion()),side:side==='L'?1:-1});
    add('upper_leg'+side,'Leg_1_'+side);
    add('lower_leg'+side,'Leg_2_'+side);
    add('foot'+side,'Ankle_'+side);
@@ -145,11 +149,15 @@ export class InklingRig{
  }
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
   if(run){
-   const planted=input.hostileFooting&&Math.abs(input.vx)<.08;
+   const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;
-   if(entering)this.runTime=0;
-   this.planted=!!planted;
-   this.runTime+=input.dt*(input.hostileFooting?1:Math.abs(input.vx)/3.7);
+   if(entering)this.runTime=this.inkStep=0;
+   // Rebind on stopping so constant leg tracks overwrite the last IK step.
+   if(entering&&planted)this.stopClip();
+   this.planted=planted;
+   // Fit the full damage gesture into a four-unit crossing at normal speed.
+   const playback=input.hostileFooting?(planted?1:run.duration/2):Math.abs(input.vx)/3.7;
+   this.runTime+=input.dt*playback;
    this.previewClip(run,planted?0:this.runTime);
    if(planted){
     // The mixer skips unchanged samples. Always bend from the original pose.
@@ -157,6 +165,8 @@ export class InklingRig{
      for(const {bone,pose} of this.stance)pose.copy(bone.quaternion);
     }
     this.inkStruggle();
+   }else if(input.hostileFooting){
+    this.inkGait(input);
    }
   }else{
    this.stopClip();
@@ -190,10 +200,11 @@ export class InklingRig{
   }
   // The wrist joints in the weapon-hold clip are expressed relative to
   // Weapon_R. Use both authored hand poses on the Tentatek at its native size.
-  const holds=blaster&&this.holdPoses.length?this.holdPoses:undefined;
-  const wristTarget=(i:number)=>holds&&weapon
-   ?weapon.localToWorld(holds[i].offset.clone())
-   :grips![i].wrist.getWorldPosition(new T.Vector3());
+  const holdAt=(i:number)=>blaster&&!(input.legacyFire&&i===1)?this.holdPoses[i]:undefined;
+  const wristTarget=(i:number,wrist:T.Object3D)=>{
+   const hold=holdAt(i);
+   return hold&&weapon?weapon.localToWorld(hold.offset.clone()):wrist.getWorldPosition(new T.Vector3());
+  };
   if(grips&&weapon){
    // Follow the animated shoulder line, including the forward lean in runhold_shtr.dmx.
    const local=(node:T.Object3D)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
@@ -203,13 +214,13 @@ export class InklingRig{
    const pitch=weapon.rotation.x;
    const lift=Math.max(0,-Math.sin(pitch));
    const base=center.add(new T.Vector3(-.025,(run?-.42:-.35)+.075*lift,(run ? .33:.28)+.22*lift));
-   if(input.grounded&&!run)base.z-=.024*(input.recoil??0);
+   if(input.grounded&&!run&&!input.legacyFire)base.z-=.024*(input.recoil??0);
    anchor.lerp(base,run ? .95:.87);
    weapon.position.copy(weapon.parent!.worldToLocal(this.driver.localToWorld(anchor.clone())));
    for(let pass=0;pass<8;pass++){
     let adjusted=false;
     for(const [i,{upper,lower,wrist}] of this.arms.entries()){
-     const delta=local(upper).sub(this.driver.worldToLocal(wristTarget(i)));
+     const delta=local(upper).sub(this.driver.worldToLocal(wristTarget(i,grips[i].wrist)));
      const reach=(lower.position.length()+wrist.position.length())*this.girl.children[0].scale.x-.012;
      const excess=delta.length()-reach;
      if(excess<=0)continue;
@@ -228,7 +239,7 @@ export class InklingRig{
     const shoulder=upper.getWorldPosition(new T.Vector3());
     const elbow=lower.getWorldPosition(new T.Vector3());
     const hand=wrist.getWorldPosition(new T.Vector3());
-    const target=wristTarget(i);
+    const target=wristTarget(i,grip.wrist);
     const palm=grip.palm.getWorldPosition(new T.Vector3());
     const bend=new T.Vector3(side*.5,-1,-.45);
     bend.transformDirection(this.driver.matrixWorld);
@@ -240,8 +251,8 @@ export class InklingRig{
     };
     aim(upper,lower,result.knee);
     aim(lower,wrist,result.ankle);
-    if(holds&&weapon){
-     const hold=holds[i];
+    const hold=holdAt(i);
+    if(hold&&weapon){
      // The DMX weapon joint follows the trigger hand. Preserve the other
      // hand's rotation relative to that joint, including its palm-up roll.
      const basis=rigRotation(wrist.parent!,this.driver,this.basis).invert();
@@ -271,7 +282,7 @@ export class InklingRig{
  // Keep the stance from the opening frame fixed while the shoulders and
  // head alternate between folding over the gun and pulling back for air.
  private inkStruggle(){
-  const beat=this.runTime*Math.PI*2/2.3;
+  const beat=this.runTime*Math.PI*2/1.55;
   const bend=.5-.5*Math.cos(beat);
   const twist=Math.sin(beat);
   for(const {bone,pose} of this.stance)bone.quaternion.copy(pose);
@@ -284,6 +295,35 @@ export class InklingRig{
    const localAxis=rigRotation(bone.parent!,this.driver,this.basis).invert();
    bone.quaternion.premultiply(rotation.setFromAxisAngle(axis.copy(right).applyQuaternion(localAxis),angle));
    if(bone===upper)bone.quaternion.premultiply(rotation.setFromAxisAngle(axis.copy(normal).applyQuaternion(localAxis),.46));
+  }
+ }
+ // Slide the planted shoe back at ground speed, even during the long
+ // opening of walkdamage. Only travel advances the alternating steps.
+ private inkGait(input:RigMotionInput){
+  const speed=Math.abs(input.vx);
+  const forward=Math.sign(input.vx)*input.facing;
+  const stepLength=.30;
+  const scale=this.driver.scale.x*this.driver.parent!.scale.y;
+  this.inkStep=(this.inkStep+input.dt*speed/(2*stepLength*scale))%1;
+  for(const {thigh,knee,ankle,sole,side} of this.legs){
+   const phase=(this.inkStep+(side===1?0:.5))%1;
+   const swing=Math.max(0,(phase-.5)*2);
+   const reach=phase<.5?.5-2*phase:T.MathUtils.smootherstep(swing,0,1)-.5;
+   const lift=Math.sin(swing*Math.PI);
+   const target=new T.Vector3(side*.115,.136+lift*.19,
+    reach*stepLength*forward);
+   const local=(node:T.Bone)=>this.driver.worldToLocal(node.getWorldPosition(new T.Vector3()));
+   const hip=local(thigh),shin=local(knee),foot=local(ankle);
+   const result=solveLimb(hip,target,hip.distanceTo(shin),shin.distanceTo(foot),new T.Vector3(side*.18,0,1));
+   const aim=(bone:T.Bone,child:T.Bone,to:T.Vector3)=>{
+    const dir=bone.parent!.worldToLocal(this.driver.localToWorld(to)).sub(bone.position).normalize();
+    const from=child.position.clone().applyQuaternion(bone.quaternion).normalize();
+    bone.quaternion.premultiply(rotation.setFromUnitVectors(from,dir));
+   };
+   aim(thigh,knee,result.knee);
+   aim(knee,ankle,result.ankle);
+   const basis=rigRotation(ankle.parent!,this.driver,this.basis).invert();
+   ankle.quaternion.copy(basis).multiply(rotation.setFromAxisAngle(right,lift*.32)).multiply(sole);
   }
  }
  private airPose(input:RigMotionInput){
@@ -314,6 +354,12 @@ export class InklingRig{
  private flow(input:RigMotionInput){
   const dt=Math.min(.05,input.dt);
   this.age+=dt;
+  // A shot sends a short wave from the roots to the tips independently of
+  // head movement. Let the last pulse settle after the trigger is released.
+  const recoil=input.grounded&&!input.legacyFire?(input.recoil??0):0;
+  if(recoil>this.lastRecoil)this.shotAge=0;
+  else this.shotAge+=dt;
+  this.lastRecoil=recoil;
   // Measure motion in the character's own space so camera movement and
   // left/right mirroring never kick the strands. Each segment lags the last.
   const head=this.driver.worldToLocal(this.head.getWorldPosition(new T.Vector3()));
@@ -342,10 +388,12 @@ export class InklingRig{
     part.angle+=part.velocity*dt/steps;
    }
    // Positive rotation about X sends the hanging hair behind the shoulders.
+   const pulse=Math.max(0,this.shotAge-depth*.012);
+   const flick=pulse<.3?Math.sin(pulse*57)*Math.exp(-pulse*18)*(.18+.025*depth):0;
    const parent=bone.parent!;
    rigRotation(parent,this.driver,this.basis).invert();
    axis.copy(right).applyQuaternion(this.basis);
-   bone.quaternion.copy(rest).premultiply(rotation.setFromAxisAngle(axis,part.angle*(depth===0?.92:.42)));
+   bone.quaternion.copy(rest).premultiply(rotation.setFromAxisAngle(axis,part.angle*(depth===0?.92:.42)+flick));
   }
  }
 }

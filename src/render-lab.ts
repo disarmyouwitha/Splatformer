@@ -1,3 +1,5 @@
+import {HOSTILE_SPEED_MULTIPLIER} from './physics';
+import {DEFAULT_PHYSICS} from './physics-tuning';
 import {loadWorkshopClip,workshopNames} from './inkling-workshop';
 import {RaivoSpawn} from './raivo-spawn';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
@@ -247,6 +249,8 @@ function frame(now:number){
  const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
  const realtime=live;
  const run=motion.value==='run';
+ const legacyFire=motion.value==='shootLegacy';
+ const firing=motion.value==='shoot'||legacyFire;
  const movingJump=motion.value==='runningJump';
  const jump=motion.value==='jump'||movingJump,fall=motion.value==='fall',drop=motion.value==='drop';
  const jumpTime=time%1.05,jumpDuration=.71;
@@ -257,8 +261,8 @@ function frame(now:number){
  const lift=drop?dropHeight:jump?4*1.4*jumpPhase*(1-jumpPhase):0;
  const weapon=cuttleWeapons[labWeapon.value as CuttleWeapon];
  const input={
-  dt,recoil:motion.value==='shoot'?Math.max(0,1-(time%weapon.interval)/.077):0,
-  vx:run||movingJump?6.4:motion.value.startsWith('damageWalk')?3.2:0,hostileFooting:motion.value.startsWith('damage'),
+  dt,legacyFire,recoil:firing?Math.max(0,1-(time%weapon.interval)/.077):0,
+  vx:run||movingJump?6.4:motion.value==='damageWalk'?DEFAULT_PHYSICS.runSpeed*HOSTILE_SPEED_MULTIPLIER:0,hostileFooting:motion.value.startsWith('damage'),
   stride:movingJump,
   vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
   grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
@@ -306,7 +310,7 @@ function frame(now:number){
    realtime.fluidGroup.position.set(-.95+phase*1.9,Math.sin(phase*Math.PI)*.85,1.62);
   }
  }else{
-  let source=inklingLabFrame(motion.value,t,0);
+  let source=inklingLabFrame(firing?'shoot':motion.value,t,0);
   if(drop||jump){
    const landed=drop?hasLanded:jumpPhase>=1;
    const sinceContact=drop?dropTime-contactTime:jumpTime-jumpDuration;
