@@ -18,8 +18,13 @@ export class DamageVeil {
   this.ctx.setTransform(dpr,0,0,dpr,0,0);
  }
  update(health:number,dt:number){
+  if(health>=100){
+   this.reset();
+   return;
+  }
   const ink=health<=0?FRIENDLY_INK:HOSTILE_INK;
-  const target=Math.max(0,Math.min(1,(68-health)/48));
+  // Keep the corners light through surface damage, then thicken for deeper hits.
+  const target=health>=70 ? .15+(100-health)*.005 : Math.min(1,.30+(70-health)*.014);
   this.amount+=(target-this.amount)*(1-Math.exp(-dt*9));
   this.flash=Math.max(0,this.flash-dt*2.8);
   const amount=Math.min(1,this.amount+this.flash*.22),ctx=this.ctx,w=this.width,h=this.height;
@@ -28,7 +33,7 @@ export class DamageVeil {
   const centerX=w*.5,centerY=h*.48;
   // A smooth irregular hole leaves the combat action visible in the middle.
   const points: [number,number][]=[];
-  const rx=w*(.75-.40*amount),ry=h*(.75-.39*amount);
+  const rx=w*(.62-.27*amount),ry=h*(.62-.26*amount);
   for(let i=0;i<96;i++){
    const a=i*Math.PI*2/96;
    const ripple=1+(.065+.08*amount)*Math.sin(a*7+.5)+.058*Math.cos(a*13-1.1)+.05*Math.sin(a*23)+.023*Math.cos(a*37+.4);

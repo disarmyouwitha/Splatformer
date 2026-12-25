@@ -3,6 +3,7 @@ import {HEIGHT, SWIM_HEIGHT, sample, friendlyWallContact, hostileInkContact, typ
 export const DETECTION_RANGE = 11;
 export const FORGET_AFTER = 2.5;
 export const HOSTILE_INK_DAMAGE_PER_SECOND=12;
+const HOSTILE_INK_HEALTH_FLOOR=70;
 
 export type EnemyAttention = {
   lastSeen: {x: number; y: number} | null;
@@ -26,8 +27,8 @@ export function healInFriendlyInk(p:State,dt:number){
 
 /** Sustained contact drains health independently of bullet-hit invulnerability. */
 export function damageInHostileInk(p:State,dt:number){
- if(p.dead||p.health<=1||!hostileInkContact(p)||p.rollArmor>0||p.surgeArmor>0)return false;
- p.health=Math.max(1,p.health-dt*HOSTILE_INK_DAMAGE_PER_SECOND);
+ if(p.dead||p.health<=HOSTILE_INK_HEALTH_FLOOR||!hostileInkContact(p)||p.rollArmor>0||p.surgeArmor>0)return false;
+ p.health=Math.max(HOSTILE_INK_HEALTH_FLOOR,p.health-dt*HOSTILE_INK_DAMAGE_PER_SECOND);
  return true;
 }
 

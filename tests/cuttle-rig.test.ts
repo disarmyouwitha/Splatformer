@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {Color,Group,Mesh,Vector3} from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {CUTTLE_INK,FRIENDLY_INK} from '../src/ink-palette.ts';
+import {loadWorkshopClip} from '../src/inkling-workshop.ts';
 import {loadLiveCuttle} from '../src/cuttle-live.ts';
 import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
 
@@ -214,13 +215,18 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:8,height:8,close(){}})});
  const read=async(path:string)=>readFile(new URL('../public/characters/'+path,import.meta.url));
  const model=await read('cuttle/cuttle.glb');
- const rig=await loadLiveCuttle(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength));
+ const sprayer=await read('inkling/Tentatek.glb');
+ const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
+ const gunAsset=await new GLTFLoader().parseAsync(sprayer.buffer.slice(sprayer.byteOffset,sprayer.byteOffset+sprayer.byteLength),'');
+ const rig=await loadLiveCuttle(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength),gunAsset.scene);
  const fetchAsset=globalThis.fetch;
+ let damageWalk;
  try{
   globalThis.fetch=async path=>String(path).startsWith('/characters/')
    ?new Response(await read(String(path).replace('/characters/','')))
    :fetchAsset(path);
   await rig.loadInkling();
+  damageWalk=await loadWorkshopClip('walkdamage');
  }finally{globalThis.fetch=fetchAsset;}
  rig.setCharacter(true);
  const input={dt:1/120,vx:0,vy:0,grounded:true,facing:1};
@@ -237,32 +243,42 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
   if(i===93)assert.ok(head().distanceTo(lifted)>.15);
  }
  assert.ok(head().distanceTo(lifted)<.001);
- // Stopping mid-stride must plant both feet. Moving again in either
- // direction should start the walk immediately, even in the DMX intro.
+ // Sample each authored track directly, including the long planted opening.
+ // No custom stride or arm solver should modify the moving pose.
+ const inklingRoot=rig.group.getObjectByName('Skl_Root')!.parent!;
+ const authored=damageWalk.tracks.map(track=>{
+  const [name,property]=track.name.split('.');
+  const bone=inklingRoot.getObjectByName(name)!;
+  const value=property==='position'?bone.position:bone.quaternion;
+  return {name,value,sampler:track.createInterpolant()};
+ });
  for(const facing of [1,-1]){
   for(const {name,start} of feet)assert.ok(joint(name).distanceTo(start)<1e-5);
-  const lifts=[0,0];
-  for(let i=0;i<60;i++){
+  for(let i=1;i<=240;i++){
    rig.show({row:'walk',index:0},{...stance,vx:facing*1.92,facing});
-   const heights=feet.map(({name})=>joint(name).y);
-   assert.ok(Math.min(...heights)<.16);
-   heights.forEach((height,j)=>lifts[j]=Math.max(lifts[j],height));
+   if(i%11!==1)continue;
+   for(const {name,value,sampler} of authored){
+    const expected=sampler.evaluate(damageWalk.duration*i/240);
+    const error=value.toArray().reduce((sum,v,j)=>sum+Math.abs(v-expected[j]),0);
+    assert.ok(error<.0001,name+' diverged from walkdamage at sample '+i);
+   }
   }
-  assert.ok(lifts.every(lift=>lift>.25));
   for(let i=0;i<30;i++)rig.show({row:'idle',index:0},stance);
  }
- const shots=[],flicks=[];
+ const shots=[],hairMotion=[];
  const tip=rig.group.getObjectByName('Hair_4_L')!;
  const point=()=>tip.getWorldPosition(new Vector3());
  for(let i=0;i<120;i++){
   rig.show({row:'shoot',index:i%5},{...input,shooting:true,aimX:1,aimY:0,recoil:1-(i%12)/12});
   if(i>=60){
    shots.push(head().z);
-   flicks.push(skull.worldToLocal(point()).z);
+   hairMotion.push(skull.worldToLocal(point()).z);
   }
  }
  assert.ok(Math.max(...shots)-Math.min(...shots)<.03);
- assert.ok(Math.max(...flicks)-Math.min(...flicks)>.035);
+ // Consecutive shots should barely disturb the settled tips relative to
+ // the head. The old per-shot pulse displaced them by over .04 each shot.
+ assert.ok(Math.max(...hairMotion)-Math.min(...hairMotion)<.025);
  const original=[];
  for(let i=0;i<120;i++){
   rig.show({row:'shoot',index:Math.floor(i/8)%5},{...input,legacyFire:true,shooting:true,aimX:1,aimY:0,recoil:1-(i%12)/12});
@@ -286,9 +302,25 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
   const grip=['L','R'].map(side=>({side,point:fingertip(side)}));
   for(let i=0;i<72;i++){
    rig.show({row:'walk',index:0},{...input,vx:facing*6,facing});
+   assert.ok(joint('Spine_1').x-joint('Wrist_R').x>.18,'trigger wrist stays outside the shirt');
    for(const {side,point} of grip)assert.ok(fingertip(side).distanceTo(point)<.01,'running grip stays attached');
   }
  }
+ // The left hand used to pull the rear grip into the chest. Check both
+ // weapon geometries and the lean at the extremes of each aim direction.
+ for(const weapon of ['blaster','rifle'] as const){
+  rig.setWeapon(weapon);
+  for(const row of ['idle','walk','walkshoot','shoot','jump','fall'] as const){
+   for(const aimY of [0,-2,2]){
+    const moving=row.startsWith('walk');
+    const motion={...input,aimX:1,aimY,aiming:true,shooting:row.includes('shoot'),
+     grounded:row!=='jump'&&row!=='fall',vx:moving?6:0,vy:row==='jump'?6:row==='fall'?-6:0};
+    for(let i=0;i<36;i++)rig.show({row,index:0},motion);
+    assert.ok(joint('Spine_1').x-joint('Wrist_R').x>.18,weapon+' wrist clearance during '+row);
+   }
+  }
+ }
+ rig.setWeapon('blaster');
  for(const row of ['idle','walk','shoot','jump','fall'] as const){
   const motion={...input,vx:row==='walk'?8:0,grounded:row!=='jump'&&row!=='fall',
    vy:row==='jump'?6:row==='fall'?-8:0,shooting:row==='shoot',aimX:1,aimY:.35};
@@ -301,6 +333,13 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
     assert.ok(head.y>ankle.y+.35,row+' stays upright while facing '+facing);
    }
   }
+ }
+ for(const progress of [null,.4]){
+  rig.showSquid(input,progress,0);
+  const form=rig.fluidGroup.getObjectByName('Sqd_arm3_L')!;
+  let root=form;
+  while(root.parent!==rig.fluidGroup)root=root.parent!;
+  assert.ok(Math.abs(root.scale.y-(progress===null?1.87:1.61)*.52)<1e-5);
  }
  const arm=rig.fluidGroup.getObjectByName('Sqd_arm3_L')!;
  rig.showSquid(input,null,0);

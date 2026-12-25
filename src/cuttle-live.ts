@@ -518,8 +518,8 @@ export class LiveCuttle{
    squid.scale.set(1.36-.29*flat,1.87,1.45-.36*flat);
   }else squid.scale.setScalar(1.61);
   if(inkling){
-   // Apply a further 8% to the squid mesh, including rolls and launches.
-   squid.scale.multiplyScalar(.52*.92);
+   // Both forms inherit the same presentation scale.
+   squid.scale.multiplyScalar(.52);
    squid.position.y-=.055;
    if(input.charge){
     squid.position.y=.35;
