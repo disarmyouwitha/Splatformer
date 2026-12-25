@@ -161,6 +161,7 @@ export class InklingRig{
    if(planted){
     // The mixer skips unchanged samples. Always bend from the original pose.
     if(entering){
+     this.plantFeet();
      for(const {bone,pose} of this.stance)pose.copy(bone.quaternion);
     }
     this.inkStruggle();
@@ -290,6 +291,29 @@ export class InklingRig{
    }
   }
   this.flow(input);
+ }
+ // Adjust the planted pose once, preserving sole height and shoe orientation.
+ // Walking always samples the untouched workshop clip.
+ private plantFeet(){
+  const local=(bone:T.Bone)=>this.driver.worldToLocal(bone.getWorldPosition(new T.Vector3()));
+  const feet=this.legs.map(({ankle})=>local(ankle));
+  const inward=feet[1].clone().sub(feet[0]).multiplyScalar(.09);
+  inward.y=0;
+  for(const [i,{thigh,knee,ankle,side}] of this.legs.entries()){
+   const hip=local(thigh),shin=local(knee),foot=feet[i];
+   const sole=rigRotation(ankle,this.driver,new T.Quaternion());
+   const target=foot.clone().addScaledVector(inward,side);
+   const pose=solveLimb(hip,target,hip.distanceTo(shin),shin.distanceTo(foot),shin.sub(hip));
+   const aim=(bone:T.Bone,child:T.Bone,to:T.Vector3)=>{
+    const direction=bone.parent!.worldToLocal(this.driver.localToWorld(to)).sub(bone.position).normalize();
+    const from=child.position.clone().applyQuaternion(bone.quaternion).normalize();
+    bone.quaternion.premultiply(rotation.setFromUnitVectors(from,direction));
+   };
+   aim(thigh,knee,pose.knee);
+   aim(knee,ankle,pose.ankle);
+   rigRotation(ankle.parent!,this.driver,this.basis).invert();
+   ankle.quaternion.copy(this.basis).multiply(sole);
+  }
  }
  // Keep the stance from the opening frame fixed while the shoulders and
  // head alternate between folding over the gun and pulling back for air.

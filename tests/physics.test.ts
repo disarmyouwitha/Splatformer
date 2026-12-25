@@ -358,6 +358,22 @@ test('direct ink splash stops at a covered wall seam',()=>{
  assert.ok(deck.ink.right.every(c=>c===0));
 });
 
+test('enemy ink reduces takeoff height by 30% in either form',()=>{
+ const floor=block(0,-2,12,2);
+ paint(floor,'top',3,1,2);
+ paint(floor,'top',9,1,1);
+ for(const fluid of [false,true]){
+  for(const x of [3,6,9]){
+   const p=player(x,0);p.ground=floor;
+   step(p,{...neutral,fluid,jump:true,jumpPressed:true},[floor],1/120);
+   const launch=p.vy+DEFAULT_PHYSICS.gravity/120;
+   const height=launch**2/(2*DEFAULT_PHYSICS.gravity);
+   const normal=fluid&&x===9?DEFAULT_PHYSICS.swimJumpHeight:DEFAULT_PHYSICS.jumpHeight;
+   assert.ok(Math.abs(height-normal*(x===3?.7:1))<1e-6);
+  }
+ }
+});
+
 test('enemy ink limits ground movement to 30% and leaving it restores ordinary movement',()=>{
  const floor=block(-80,-2,160,2);paint(floor,'top',80,100,2);
  for(const fluid of [false,true]){

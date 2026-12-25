@@ -234,7 +234,11 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
  const skull=rig.group.getObjectByName('Spine_1')!.getObjectByName('Head')!;
  const head=()=>rig.model.worldToLocal(skull.getWorldPosition(new Vector3()));
  const stance={...input,hostileFooting:true};
+ rig.previewWorkshop(damageWalk,0);
+ const spread=()=>joint('Ankle_L').sub(joint('Ankle_R')).setY(0).length();
+ const originalSpread=spread();
  rig.show({row:'idle',index:0},stance);
+ assert.ok(Math.abs(spread()/originalSpread-.82)<.001);
  const feet=['Ankle_L','Ankle_R'].map(name=>({name,start:joint(name)}));
  const lifted=head();
  for(let i=1;i<=186;i++){

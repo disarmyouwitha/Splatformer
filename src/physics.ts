@@ -6,6 +6,7 @@ export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROL
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
 export const HOSTILE_SPEED_MULTIPLIER=.3;
+const HOSTILE_JUMP_HEIGHT_MULTIPLIER=.7;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number};
 const rollInput=():RollInput=>({reverseSpeed:0,reverseTime:0,wallJumpTime:0});
@@ -212,7 +213,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
   if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
   if(input.jumpPressed&&p.ground){
-   p.vy=swim?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift:jumpVelocity(tuning.jumpHeight,tuning.gravity);
+   const height=tuning.jumpHeight*(groundInk===2?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
+   p.vy=swim?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift:jumpVelocity(height,tuning.gravity);
    p.ground=null;
   }
   p.vy-=tuning.gravity*dt;
