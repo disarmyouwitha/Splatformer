@@ -3,6 +3,7 @@ import {DEFAULT_PHYSICS} from './physics-tuning.ts';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {characterInk} from './ink-palette.ts';
+import {InklingTransform} from './inkling-transform.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {InkTank,setTankLevel} from './ink-tank.ts';
@@ -134,6 +135,8 @@ export class LiveCuttle{
  private lastRow:PoseRow|undefined;
  readonly group=new T.Group();
  readonly fluidGroup=new T.Group();
+ private transform?:InklingTransform;
+ private readonly coat={value:0};
  private readonly morph=new CuttleMorph();
  readonly morphGroup=this.morph.group;
  private readonly squid:T.Object3D|null;
@@ -257,7 +260,21 @@ export class LiveCuttle{
      );
     }
     if(inkling){
-     Object.assign(material.uniforms,{inklingDitherStrength:this.dither});
+     Object.assign(material.uniforms,{inklingDitherStrength:this.dither,inkCoat:this.coat});
+     material.vertexShader='varying vec3 inkPosition;\n'+material.vertexShader.replace(
+      '#include <project_vertex>','inkPosition=transformed;\n  #include <project_vertex>'
+     );
+     material.fragmentShader='varying vec3 inkPosition;\nuniform float inkCoat;\n'+material.fragmentShader.replace(
+      '  #if defined( OUTLINE )\n    col',
+      `  if(inkCoat>0.){
+          float wave=sin(inkPosition.x*30.+inkPosition.y*14.)*.07;
+          float wet=smoothstep(0.,.16,inkCoat*1.65-.22-inkPosition.y+wave);
+          float gleam=pow(max(0.,dot(normalize(normal),normalize(vec3(-.22,.48,1.)))),24.);
+          col=mix(col,vec3(1.,.19,.018)*(.86+.3*normal.y)+gleam*.52,wet);
+        }
+        #if defined( OUTLINE )
+    col`
+     );
      material.fragmentShader='uniform float inklingDitherStrength;\n'+material.fragmentShader.replace(
       '  #if defined( OUTLINE )\n    col',inklingDither+'  #if defined( OUTLINE )\n    col'
      );
@@ -313,10 +330,12 @@ export class LiveCuttle{
   }
 
  loadInkling(){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),this.loadInklingModel('Hybrid'),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
-  })]).then(([girl,squid,damageWalk,run])=>{
+  })]).then(([girl,squid,blob,hybrid,damageWalk,run])=>{
+   this.transform=new InklingTransform(blob.scene,hybrid.scene);
+   this.morphGroup.add(this.transform.group);
    this.inklingDamageWalk=damageWalk;
    this.inklingRun=run;
    const rig=new InklingRig(girl.scene,squid.scene,this.model);
@@ -429,6 +448,18 @@ export class LiveCuttle{
  }
  showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0){
   if(!this.squid)return false;
+  if(this.inkling?.girl.visible&&this.transform&&rollProgress===null){
+   const progress=toSquid?amount:1-amount;
+   this.morphGroup.visible=true;
+   this.morph.setSplashVisible(false);
+   this.transform.show(progress,toSquid,input.facing,this.model.rotation.y,this.presentationScale);
+   this.group.visible=this.fluidGroup.visible=false;
+   if(this.transform.formVisible)return true;
+   if(toSquid)return this.showSquid(input,null,heading);
+   this.show({row:input.grounded?'idle':'fall',index:0},input);
+   this.coat.value=1-T.MathUtils.smoothstep(progress,.64,1);
+   return true;
+  }
   this.show({row:'squid',index:T.MathUtils.smoothstep(amount,0,.55)},input);
   this.showSquid(input,rollProgress,heading);
   const curl=T.MathUtils.smoothstep(amount,0,.61);
@@ -442,10 +473,14 @@ export class LiveCuttle{
    if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,this.weapon==='blaster');
    else this.rig.grip(this.gun,this.weapons[this.weapon].grips,true);
   }
+  this.morphGroup.visible=true;
+  if(this.transform)this.transform.group.visible=false;
+  this.morph.setSplashVisible(true);
   this.morph.show(amount,toSquid?amount:1-amount,input.facing);
   return true;
  }
  show(frame:CuttleFrame,motion:RigMotionInput){
+  this.coat.value=0;
   this.group.scale.setScalar(this.presentationScale);
   if(frame.row==='squid'&&frame.index>=2){this.group.visible=false;return false;}
   const running=motion.grounded&&(motion.stride||Math.abs(motion.vx)>.55)&&frame.row!=='land'&&frame.row!=='squid';
@@ -559,6 +594,7 @@ export class LiveCuttle{
  }
  dispose(){
   this.mixer.stopAllAction();
+  this.transform?.dispose();
   this.morph.dispose();
   this.heldBomb.dispose();
   this.inkTank.dispose();

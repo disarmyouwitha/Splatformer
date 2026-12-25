@@ -36,6 +36,10 @@ export class CuttleMorph{
   this.group.add(this.core,this.arc,...this.drops);
   this.group.visible=false;
  }
+ setSplashVisible(visible:boolean){
+  this.core.visible=this.arc.visible=visible;
+  for(const drop of this.drops)drop.visible=visible;
+ }
  setPalette(palette:InkPalette){
   this.ink.color.set(palette.top);
   this.shine.color.set(palette.light);

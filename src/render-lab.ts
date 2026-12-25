@@ -1,3 +1,4 @@
+import {diveDuration,emergeDuration} from './inkling-transform';
 import {HOSTILE_SPEED_MULTIPLIER} from './physics';
 import {DEFAULT_PHYSICS} from './physics-tuning';
 import {loadWorkshopClip,workshopNames} from './inkling-workshop';
@@ -303,13 +304,17 @@ function frame(now:number){
   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
   realtime.fluidGroup.position.set(0,0,1.62);
  }else if(realtime&&motion.value==='squid'){
-  const beat=time%1.4;
+  const beat=checked('pauseModel')?Math.min(time,1.4):time%1.4;
+  scrub.disabled=false;
+  scrub.max='1.4';
+  scrub.value=String(beat);
+  $('clipTime').textContent=beat.toFixed(3)+' / 1.4 s';
   const sink=beat<.72;
-  const amount=sink?T.MathUtils.clamp((beat-.2)/.21,0,1):1-T.MathUtils.clamp((beat-.72)/.21,0,1);
+  const amount=sink?T.MathUtils.clamp((beat-.2)/diveDuration,0,1):1-T.MathUtils.clamp((beat-.72)/emergeDuration,0,1);
   realtime.group.position.y=0;
   realtime.fluidGroup.position.set(0,0,1.62);
   if(amount===0)realtime.show(atlasFrame('idle',0),input);
-  else if(amount===1)realtime.showSquid({...input,vx:5},null,0);
+  else if(amount===1)realtime.showSquid(input,null,0);
   else realtime.showMorph(input,amount,sink);
  }else if(motion.value==='roll'){
   const phase=(t%1.25)/1.25;

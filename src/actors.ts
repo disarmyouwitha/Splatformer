@@ -1,3 +1,4 @@
+import {diveDuration,emergeDuration} from './inkling-transform.ts';
 import {squidJumpPose} from './squid-jump';
 import {InklingAtlas} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
@@ -103,7 +104,7 @@ export function avatar(){
    else bombAimTime=0;
    if(input.bombThrown)bombAnimTime=.24;
    else bombAnimTime=Math.max(0,bombAnimTime-input.dt);
-   const morphDelta=input.dt/.21;
+   const morphDelta=input.dt/(input.visible?emergeDuration:diveDuration);
    morphAmount=input.visible?Math.max(0,morphAmount-morphDelta):Math.min(1,morphAmount+morphDelta);
    if(showLive&&live&&morphAmount>0&&morphAmount<1&&live.showMorph(input,morphAmount,!input.visible,rollProgress,rollHeading)){
     runner.visible=live.group.visible;
