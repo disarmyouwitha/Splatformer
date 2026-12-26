@@ -32,7 +32,7 @@ import {PadTracker,preferredGamepad,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,ty
 import {JumpInput,MouseChord,combatPose,keyboardMovement} from './input';
 import {basic} from './art';
 import {connectSwitch2,type Switch2Usb} from './switch2-usb';
-import {courseBlocks,patrolLimits,type EnemyKind,type PatrolLimits} from './maps';
+import {courseBlocks,nextCampaignCourse,patrolLimits,type EnemyKind,type PatrolLimits} from './maps';
 import {playableCourses} from './world';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
@@ -496,7 +496,7 @@ function updateJumpPadCue(){
  jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
  jumpPadCue.style.setProperty('--pad-charge',String(launchCharge/launchChargeTime));
  jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
- const title=courseIndex===courses.length-1?'SUPER JUMP TO FINISH':'SUPER JUMP TO NEXT LEVEL';
+ const title=nextCampaignCourse(courses,courseIndex)<0?'SUPER JUMP TO FINISH':'SUPER JUMP TO NEXT LEVEL';
  const control=jumpPadControl();
  const instruction=charging
   ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-launchCharge)*10)/10).toFixed(1)}s`
@@ -512,7 +512,7 @@ function startLaunch(){
  checkpoint=course().puzzles.length;
  clearInput();
  clearProjectiles();
- toast(courseIndex===courses.length-1?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
+ toast(square?'LAB CLEARED':nextCampaignCourse(courses,courseIndex)<0?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
 }
 function updateLaunch(dt:number){
  if(!launch)return;
@@ -529,8 +529,9 @@ function updateLaunch(dt:number){
  const seam=launch.arriving?1-launch.time/.18:(launch.time-launchLegTime+.18)/.18;
  el('launch-veil').style.opacity=String(.92*T.MathUtils.smoothstep(seam,0,1));
  if(launch.time<launchLegTime)return;
- if(!launch.arriving&&courseIndex<courses.length-1){
-  courseIndex++;
+ const next=nextCampaignCourse(courses,courseIndex);
+ if(!launch.arriving&&next>=0){
+  courseIndex=next;
   const {x,y}=course().start;
   launch={x,y,time:0,arriving:true};
   checkpoint=0;deaths=0;elapsed=0;launchCharge=0;
@@ -556,7 +557,7 @@ function updateLaunch(dt:number){
  complete=true;
  active=false;
  el('overlay').hidden=false;
- el('overlay').querySelector('h1')!.innerHTML='CAMPAIGN <span>CLEARED</span>';
+ el('overlay').querySelector('h1')!.innerHTML=square?'LAB <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
  el('overlay').querySelector('p')!.textContent=course().name+' · '+elapsed.toFixed(1)+' seconds · '+deaths+' reconstitutions';
  el('start').textContent='PLAY AGAIN';
 }
@@ -570,7 +571,10 @@ function respawn(atSpawner=false){
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
 function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
-function nextCourse(){if(courseIndex<courses.length-1)courseIndex++;else courseIndex=0;reset();}
+function nextCourse(){
+ if(!square){const next=nextCampaignCourse(courses,courseIndex);courseIndex=next<0?courses.findIndex(course=>!course.square):next;}
+ reset();
+}
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):square?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();rebuild();respawn();

@@ -115,6 +115,9 @@ export const courses:Course[]=[
    {x:9.6,y:13,name:'03 / FAR-RIGHT TOWER',tip:'Turn again and cross to the tallest tower to reach the launch pad. The near-right tower is open for practice.'}
   ],enemies:[]}
 ];
+export function nextCampaignCourse(levels:readonly Course[],index:number){
+ return levels[index]?.square?-1:levels.findIndex((course,i)=>i>index&&!course.square);
+}
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'));
  const solids=blocks.filter((_,i)=>course.platforms[i][4]!=='glass');

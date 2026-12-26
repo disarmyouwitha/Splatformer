@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courses} from '../src/maps.ts';
+import {courses,nextCampaignCourse} from '../src/maps.ts';
 import {player,step,type Input} from '../src/physics.ts';
 import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,changePlatform,cloneCourse} from '../src/level-data.ts';
@@ -138,4 +138,12 @@ test('walk-through glass remains visible in the layout and is excluded from shot
   assert.ok(!arena.blocks(false,p).includes(glass.block));
   arena.rotate(p,direction);
  }
+});
+
+test('the selectable lab stays out of the campaign launch sequence',()=>{
+ const lab=courses.indexOf(course);
+ assert.ok(lab>0);
+ assert.equal(nextCampaignCourse(courses,lab-2),lab-1);
+ assert.equal(nextCampaignCourse(courses,lab-1),-1);
+ assert.equal(nextCampaignCourse(courses,lab),-1);
 });
