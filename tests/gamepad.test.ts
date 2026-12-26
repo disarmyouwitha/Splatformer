@@ -104,3 +104,12 @@ test('a virtual pad in slot zero does not mask a connected Nintendo Pro controll
  assert.equal(preferredGamepad([virtual,{...controller,connected:false}]),virtual);
  assert.equal(preferredGamepad([null]),null);
 });
+
+test('shoulder travel preserves analog input on standard and raw sticks',()=>{
+ const standard=decodePad(pad([0,-.6,0,0]));
+ const raw=decodePad({...pad([0,.6,0,0,0,0]),mapping:'',id:'Switch 2 Pro Controller (Vendor: 057e Product: 2069)'});
+ assert.ok(standard.forward>0&&standard.forward<1);
+ assert.equal(raw.forward,standard.forward);
+ assert.equal(decodePad(pad([0,1,0,0])).forward,-1);
+ assert.equal(decodePad(pad([0,0,0,0],[12])).forward,0);
+});

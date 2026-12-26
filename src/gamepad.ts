@@ -3,8 +3,8 @@
  * Chrome/Edge/Safari expose the standard mapping when supported by the OS.
  */
 export type PadLike = {index:number;id:string;mapping:string;connected:boolean;axes:readonly number[];buttons:readonly {pressed:boolean;value:number}[]};
-export type PadInput={move:number;up:boolean;down:boolean;fluid:boolean;fire:boolean;bomb:boolean;jump:boolean;pause:boolean;checkpoint:boolean;swapWeapon:boolean;directionalToggle:boolean;cameraToggle:boolean;cameraReset:boolean;cameraLeft:boolean;cameraRight:boolean;cycleLook:boolean;cycleInk:boolean;aimX:number;aimY:number;aiming:boolean;activity:boolean};
-export const EMPTY_PAD:PadInput={move:0,up:false,down:false,fluid:false,fire:false,bomb:false,jump:false,pause:false,checkpoint:false,swapWeapon:false,directionalToggle:false,cameraToggle:false,cameraReset:false,cameraLeft:false,cameraRight:false,cycleLook:false,cycleInk:false,aimX:0,aimY:0,aiming:false,activity:false};
+export type PadInput={move:number;forward:number;up:boolean;down:boolean;fluid:boolean;fire:boolean;bomb:boolean;jump:boolean;pause:boolean;checkpoint:boolean;swapWeapon:boolean;directionalToggle:boolean;cameraToggle:boolean;cameraReset:boolean;cameraLeft:boolean;cameraRight:boolean;cycleLook:boolean;cycleInk:boolean;aimX:number;aimY:number;aiming:boolean;activity:boolean};
+export const EMPTY_PAD:PadInput={move:0,forward:0,up:false,down:false,fluid:false,fire:false,bomb:false,jump:false,pause:false,checkpoint:false,swapWeapon:false,directionalToggle:false,cameraToggle:false,cameraReset:false,cameraLeft:false,cameraRight:false,cycleLook:false,cycleInk:false,aimX:0,aimY:0,aiming:false,activity:false};
 const axis=(n:number|undefined)=>Number.isFinite(n)?Math.max(-1,Math.min(1,n!)):0;
 export function stick(x:number,y:number,deadzone=.18):[number,number]{
  x=axis(x);y=axis(y);const length=Math.hypot(x,y);if(length<=deadzone)return [0,0];
@@ -28,7 +28,7 @@ export function decodePad(pad:PadLike|null|undefined):PadInput{
  const move=Math.abs(x)>.06?x:0;
  const up=y<-.25,down=y>.25,fluid=b(raw?13:6),fire=b(raw?5:7),bomb=b(raw?4:5),jump=b(0),pause=b(raw?6:9),checkpoint=b(raw?14:8),swapWeapon=b(3),cameraReset=b(2),cameraToggle=b(raw?11:12),directionalToggle=b(raw?8:13),cameraLeft=b(raw?10:14),cameraRight=b(raw?9:15),cycleLook=b(raw?15:10),cycleInk=b(raw?7:11);
  const aiming=Math.hypot(ax,ay)>.03;
- return {move,up,down,fluid,fire,bomb,jump,pause,checkpoint,swapWeapon,directionalToggle,cameraToggle,cameraReset,cameraLeft,cameraRight,cycleLook,cycleInk,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||swapWeapon||directionalToggle||cameraToggle||cameraReset||cameraLeft||cameraRight||cycleLook||cycleInk||aiming};
+ return {move,forward:up||down?-y:0,up,down,fluid,fire,bomb,jump,pause,checkpoint,swapWeapon,directionalToggle,cameraToggle,cameraReset,cameraLeft,cameraRight,cycleLook,cycleInk,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||swapWeapon||directionalToggle||cameraToggle||cameraReset||cameraLeft||cameraRight||cycleLook||cycleInk||aiming};
 }
 /** A released aim stick points straight along the character's facing direction. */
 export function padAimDirection(pad:Pick<PadInput,'aimX'|'aimY'|'aiming'>,facing:-1|1):[number,number]{

@@ -59,7 +59,7 @@ export class CameraLab{
    input.oninput=update;update();
    row.append(output,input);this.controls.append(row);
   }
-  const movement=['KeyA','KeyD','ArrowLeft','ArrowRight','KeyQ','KeyE'];
+  const movement=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyQ','KeyE'];
   window.addEventListener('keydown',event=>{
    if(!this.active||!movement.includes(event.code))return;
    if(event.target instanceof HTMLInputElement&&event.code.startsWith('Arrow'))return;
@@ -115,14 +115,17 @@ export class CameraLab{
    this.disableShoulder();
    this.setSlider('cameraOrbit',this.motion.stepOrbit(pad.cameraLeftPressed?-45:45,this.settings));
   }
-  const move=keyboardMovement(this.keys).move||this.holdMove||pad.move;
+  const keyboard=keyboardMovement(this.keys);
+  const horizontal=keyboard.move||this.holdMove||pad.move;
+  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
+  const {move,trackMove}=this.motion.movement(horizontal,forward,this.settings);
   const aim=(this.keys.has('KeyQ')?-1:this.keys.has('KeyE')?1:0)||this.aim||(pad.aiming?pad.aimX:0);
   this.vx=T.MathUtils.damp(this.vx,move*5,13,dt);
   const next=T.MathUtils.clamp(this.x+this.vx*dt,-7.6,7.6);
   const velocity=dt?(next-this.x)/dt:0;
   this.x=next;
   if(Math.abs(velocity)>.18)this.facing=Math.sign(velocity);
-  this.motion.track(dt,move,velocity,this.settings);
+  this.motion.track(dt,trackMove,velocity,this.settings);
   const orbit=this.motion.update(dt,this.settings),tilt=T.MathUtils.degToRad(this.settings.cameraTilt);
   const facing=Math.abs(aim)>.12?Math.sign(aim):this.facing;
   this.actor.group.position.set(this.x,0,-1.62);

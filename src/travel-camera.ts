@@ -12,6 +12,15 @@ export class TravelCamera{
  private initialized=false;
  private goal=0;
 
+ // Backing up relative to the camera must not trigger an automatic
+ // reversal, or a held stick would repeatedly change world direction.
+ movement(horizontal:number,forward:number,settings:CameraSettings){
+  if(settings.shoulderCamera&&Math.abs(forward)>Math.abs(horizontal)){
+   return {move:forward*this.direction,trackMove:0};
+  }
+  return {move:horizontal,trackMove:horizontal};
+ }
+
  track(dt:number,move:number,velocity:number,settings:CameraSettings){
   const opposite=move*this.direction<-.06&&velocity*this.direction<-.28;
   if(!settings.directionalCamera&&!settings.shoulderCamera){

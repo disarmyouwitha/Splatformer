@@ -906,10 +906,15 @@ function sim(dt:number){
  const bomb=bombInput.consume();
  const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
  const mobile=inputMode==='touch';
- const input={move:keyboard.move||pad.move||(mobile?touchControls.move:0),up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:(pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire))&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
+ const fluidHeld=pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire);
+ const wallControl=fluidHeld&&p.wall&&friendlyWallContact(p);
+ const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
+ const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
+ const {move,trackMove}=travelCamera.movement(horizontal,wallControl?0:forward,physicsConsole.settings);
+ const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
- travelCamera.track(dt,input.move,(p.x-beforeMoveX)/dt,physicsConsole.settings);
+ travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
   void surgeReadyCue.play().catch(()=>{});

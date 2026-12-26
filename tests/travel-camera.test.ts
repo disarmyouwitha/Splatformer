@@ -44,3 +44,25 @@ test('camera steps keep the same turn direction across a full circle both ways',
   }
  }
 });
+
+test('shoulder controls follow the view and holding back never flips it',()=>{
+ const camera=new TravelCamera();
+ const settings={...DEFAULT_PHYSICS,shoulderCamera:1,cameraFlipDelay:.2};
+ for(const direction of [1,-1] as const){
+  camera.direction=direction;
+  assert.equal(camera.movement(0,1,settings).move,direction);
+  const back=camera.movement(.1,-.8,settings);
+  assert.equal(back.move,-.8*direction);
+  camera.track(1,back.trackMove,back.move*5,settings);
+  assert.equal(camera.direction,direction);
+  const turn=camera.movement(-direction,.1,settings);
+  camera.track(.3,turn.trackMove,turn.move*5,settings);
+  assert.equal(camera.direction,-direction);
+ }
+});
+
+test('side view keeps vertical input separate from travel',()=>{
+ const camera=new TravelCamera();
+ assert.equal(camera.movement(0,1,DEFAULT_PHYSICS).move,0);
+ assert.equal(camera.movement(.4,-1,DEFAULT_PHYSICS).move,.4);
+});
