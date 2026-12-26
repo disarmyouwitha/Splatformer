@@ -253,3 +253,51 @@ test('front-plane coverage remains stable while physical marks stay on their own
  arena.rotate(p,-1);
  assert.equal(sample(floor,'top',12),1);
 });
+
+test('a projected wall contact survives switching between aligned towers, but fixed walls keep their own lane',()=>{
+ const draft=cloneCourse(course);
+ draft.platforms[1][4]=draft.platforms[4][4]=null;
+ const room=new SquareCourse(draft);
+ room.setFlatInk(true);
+ const near=room.surfaces[1],far=room.surfaces[4];
+ room.z=near.z;
+ room.splat(near.block,'right',5,near.z,.7,.5,1);
+ room.z=far.z;
+ room.syncInk();
+ assert.equal(sample(far.block,'right',5),1);
+ const p=player(far.block.x+far.block.w+.39,4.7);
+ p.fluid=true;
+ p.wall={b:far.block,face:'right'};
+ step(p,{move:-1,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false},room.blocks(true,p),1/120);
+ assert.ok(p.vy>0);
+ draft.platforms[1][8]={fixedDepth:true};
+ const fixed=new SquareCourse(draft);
+ fixed.setFlatInk(true);
+ const wall=fixed.surfaces[1];
+ fixed.z=wall.z;
+ fixed.splat(wall.block,'right',5,wall.z,.7,.5,1);
+ assert.equal(sample(wall.block,'right',5),1);
+ fixed.z+=1;
+ fixed.syncInk();
+ assert.equal(sample(wall.block,'right',5),0);
+ assert.equal(sample(fixed.surfaces[4].block,'right',5),0);
+});
+
+test('a ghost floor frames a free-play layout without taking shots or supporting movement',()=>{
+ const draft=cloneCourse(course);
+ draft.ghostFloor=true;
+ draft.puzzles=[];
+ assert.equal(validCourse(draft),false);
+ draft.platforms.push([-1.5,0,3,.6,null,null,9.6,3]);
+ assert.equal(courseProblem(draft),null);
+ const room=new SquareCourse(draft);
+ const p=player(0,0);
+ for(let i=0;i<4;i++){
+  const floor=room.surfaces[0].block;
+  assert.ok(!room.blocks(true,p).includes(floor));
+  assert.ok(!room.shotBlocks(0).includes(floor));
+  room.splat(floor,'top',12,0,.7,.5,1);
+  assert.equal(room.splats.length,0);
+  room.rotate(p,1);
+ }
+});

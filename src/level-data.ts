@@ -30,10 +30,11 @@ export function validCourse(value:unknown):value is Course{
  if(!value||typeof value!=='object')return false;
  const c=value as Course;
  if(typeof c.name!=='string'||!c.name.trim()||c.name.length>140||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1||c.platforms.length>120||
-    !Array.isArray(c.puzzles)||c.puzzles.length!==3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
+    !Array.isArray(c.puzzles)||(c.square?c.puzzles.length>3:c.puzzles.length!==3)||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
+ if(c.ghostFloor!==undefined&&(!c.square||c.ghostFloor!==true))return false;
  if(c.square!==undefined&&(c.square!==true||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass'))return false;
  if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=9&&validWallAppearance(p[8])&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||(coats.includes(p[4])||(c.square&&p[4]==='glass')))))return false;
- const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
+ const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
@@ -106,7 +107,7 @@ export function courseProblem(c:Course){
  for(const [i,r] of props.entries()){
   const intersects=(x:number,y:number,w:number,h:number)=>
    x<r.x+r.width-.001&&x+w>r.x+.001&&y<r.y+r.height-.001&&y+h>r.y+.001;
-  if(c.platforms.some(([x,top,w,h,coat])=>coat!=='glass'&&intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
+  if(c.platforms.some(([x,top,w,h,coat],i)=>!(i===0&&c.ghostFloor)&&coat!=='glass'&&intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
   if(props.slice(i+1).some(b=>intersects(b.x,b.y,b.width,b.height)))return 'Separate overlapping crates and doors.';
   if(intersects(c.start.x-.39,c.start.y,.78,1.15))return 'Move the crate or door away from the player spawn.';
  }
@@ -151,7 +152,7 @@ function fitEnemy(c:Course,m:Marker,b:Platform){
 }
 export function patrolEndpoints(course:Course,index:number,margin=0):PatrolLimits{
  const enemy=course.enemies[index];
- const deck=course.platforms.find(b=>markerOnPlatform(enemy,b));
+ const deck=course.platforms.find((b,i)=>!(i===0&&course.ghostFloor)&&markerOnPlatform(enemy,b));
  if(!deck)return {left:enemy.x,right:enemy.x};
  const limits=patrolLimits(enemy);
  return {
@@ -163,7 +164,7 @@ export function movePatrolEnd(course:Course,index:number,side:keyof PatrolLimits
  const next=cloneCourse(course);
  const enemy=next.enemies[index];
  const endpoints=patrolEndpoints(next,index,margin);
- const deck=next.platforms.find(b=>markerOnPlatform(enemy,b));
+ const deck=next.platforms.find((b,i)=>!(i===0&&next.ghostFloor)&&markerOnPlatform(enemy,b));
  if(!deck)return next;
  const limits={left:enemy.x-endpoints.left,right:endpoints.right-enemy.x};
  limits[side]=side==='left'?enemy.x-clamp(x,Math.min(deck[0]+margin,enemy.x),enemy.x)
@@ -179,7 +180,7 @@ export function changePlatform(course:Course,index:number,next:Platform){
  c.platforms[index]=dimensions;
  const mapX=(x:number,marker?:Marker)=>safeX(next,next[0]+(x-old[0])/old[2]*next[2],marker);
  for(const entry of courseMarkers(course)){
-  if(!markerOnPlatform(entry,old))continue;
+  if((index===0&&course.ghostFloor)||!markerOnPlatform(entry,old))continue;
   const point=markerData(c,entry.marker);
   point.x=mapX(entry.x,entry.marker);point.y=next[1];
   if(entry.marker.kind==='enemy'){
@@ -194,11 +195,11 @@ export function changePlatform(course:Course,index:number,next:Platform){
  for(const puzzle of c.puzzles)if(puzzle.ink?.block===index)puzzle.ink.at=mapX(old[0]+puzzle.ink.at)-next[0];
  return c;
 }
-export function moveMarker(course:Course,marker:Marker,x:number,y:number){
+export function moveMarker(course:Course,marker:Marker,x:number,y:number,platform?:number){
  const c=cloneCourse(course),point=markerData(c,marker);
  let winner=0,distance=Infinity;
  for(const [i,b] of c.platforms.entries()){
-  if(b[4]==='glass')continue;
+  if(b[4]==='glass'||(i===0&&c.ghostFloor)||(platform!==undefined&&platform!==i))continue;
   const dx=x-clamp(x,b[0],b[0]+b[2]),dy=y-b[1],d=dx*dx+dy*dy;
   if(d<distance){distance=d;winner=i;}
  }

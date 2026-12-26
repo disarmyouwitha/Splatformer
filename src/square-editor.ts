@@ -2,7 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {areaTheme,terrainMaterials} from './chamber-art';
-import {courseMarkers} from './level-data';
+import {courseMarkers,type Marker} from './level-data';
 import type {Course} from './maps';
 import {squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course';
 
@@ -26,7 +26,7 @@ export class SquareEditor{
  private readonly aim=new T.Vector2();
  private readonly ray=new T.Raycaster();
 
- constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null)=>void,
+ constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker)=>void,
   move:(index:number,x:number,top:number,z:number)=>void){
   this.renderer=new T.WebGLRenderer({canvas,antialias:true});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -59,12 +59,14 @@ export class SquareEditor{
    const rect=canvas.getBoundingClientRect();
    this.aim.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
    this.ray.setFromCamera(this.aim,this.camera);
-   const hit=this.ray.intersectObjects(this.boxes.children,false).find(item=>item.object.userData.index!==undefined);
-   select(hit?.object.userData.index??null);
+   const hits=this.ray.intersectObjects(this.boxes.children,false);
+   const dot=hits.find(item=>item.object.userData.marker);
+   const hit=hits.find(item=>item.object.userData.index!==undefined);
+   select(dot?null:hit?.object.userData.index??null,dot?.object.userData.marker);
   });
  }
 
- update(course:Course,selected:number|null,grid:boolean,snap:boolean){
+ update(course:Course,selected:number|null,grid:boolean,snap:boolean,selectedMarker:Marker|null){
   this.transform.detach();
   for(const object of this.boxes.children){
    if(object.userData.index!==undefined){
@@ -74,10 +76,18 @@ export class SquareEditor{
   }
   this.boxes.clear();
   this.grid.visible=grid;
+  this.grid.position.y=course.platforms[0][1];
   this.transform.setTranslationSnap(snap?.4:null);
   for(const [index,platform] of course.platforms.entries()){
    const appearance=platform[8];
    const model=squarePlatform(course,index);
+   if(index===0&&course.ghostFloor){
+    const outline=new T.LineSegments(this.edges,this.selection);
+    outline.position.set(model.x,platform[1],model.z);
+    outline.scale.set(model.width,.001,model.depth);
+    this.boxes.add(outline);
+    continue;
+   }
    const material=new T.MeshStandardMaterial({
     color:appearance?.color??(model.coat?deckColors[model.coat]:0x426985),
     roughness:.88,transparent:model.coat==='glass',opacity:model.coat==='glass'?.28:1,depthWrite:model.coat!=='glass'
@@ -100,6 +110,8 @@ export class SquareEditor{
    const model=squarePlatform(course,i);
    const spawn=point.marker.kind==='start';
    const marker=new T.Mesh(this.dot,spawn?this.spawn:this.marker);
+   marker.userData.marker=point.marker;
+   if(selectedMarker?.kind===point.marker.kind&&selectedMarker.index===point.marker.index)marker.scale.setScalar(1.65);
    const z=spawn&&i===0?squareSpawnDepth(course):model.z;
    marker.position.set(point.x,point.y+.34,z);
    this.boxes.add(marker);

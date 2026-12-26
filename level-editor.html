@@ -14,6 +14,8 @@
   <div class="section-head"><span>PLATFORMS</span><button id="add" title="Add platform">+ Add ledge</button></div>
   <button id="add-wall">+ Add uninkable wall</button>
   <button id="add-glass" hidden>+ Add glass</button>
+  <label id="ghost-row" hidden>Ghost floor <input type="checkbox" id="ghost-floor"></label>
+  <label id="marker-row" hidden>Attached object <select id="marker-select"></select></label>
   <div class="section-head lower"><span>OBJECTS</span></div>
   <div class="object-tools">
    <button id="add-crate" draggable="true"><span aria-hidden="true">⊠</span> Crate</button>
@@ -53,6 +55,8 @@
    <div class="row"><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div>
   </div>
   <div id="marker-properties" hidden><h2 id="marker-title">Marker</h2><p>Drag onto a platform to move this spawn, checkpoint, or enemy.</p><div class="readout" id="marker-position"></div>
+   <label id="move-row" hidden>Move to platform <select id="move-marker"></select></label>
+   <button id="remove-marker" class="danger" hidden>Delete marker</button>
    <div id="patrol-properties" hidden>
     <label>Patrol left X <input id="patrol-left" type="number" step=".1"></label>
     <label>Patrol right X <input id="patrol-right" type="number" step=".1"></label>

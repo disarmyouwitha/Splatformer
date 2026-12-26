@@ -1,5 +1,5 @@
 import {SquareEditor} from './square-editor';
-import {squarePlatform} from './square-course';
+import {squarePlatform,squareDeckAt,squareSpawnDepth} from './square-course';
 import {courses,wallTextures,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
 import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
@@ -50,14 +50,46 @@ for(const [i,c] of saved.entries()){const o=document.createElement('option');o.v
 selector.value=String(index);
 const canvas3d=$<HTMLCanvasElement>('editor-3d');
 const viewButton=$<HTMLButtonElement>('view-3d');
+const markerSelect=$<HTMLSelectElement>('marker-select');
+const moveSelect=$<HTMLSelectElement>('move-marker');
+const ghostFloor=$<HTMLInputElement>('ghost-floor');
+markerSelect.onchange=()=>{
+ marker=markerSelect.value?courseMarkers(course)[Number(markerSelect.value)].marker:null;
+ selected=null;sync();
+};
+moveSelect.onchange=()=>{
+ if(!marker||!moveSelect.value)return;
+ const index=Number(moveSelect.value),b=course.platforms[index];
+ mutate(moveMarker(course,marker,b[0]+b[2]/2,b[1],index));
+};
+$('remove-marker').onclick=()=>{
+ if(!course.square||marker?.kind!=='puzzle')return;
+ const next=cloneCourse(course);
+ next.puzzles.splice(marker.index,1);
+ marker=null;mutate(next);
+};
+function changeFloor(){
+ const next=cloneCourse(course);
+ if(ghostFloor.checked){
+  next.ghostFloor=true;
+  const {x,y}=next.start;
+  if(squareDeckAt(next,x,y)<0){
+   if(next.platforms.length>=120){message('Remove a platform to make space for a spawn ledge.');sync();return;}
+   next.platforms.push([x-1.5,y,3,.6,null,null,squareSpawnDepth(next),3]);
+  }
+  if(!validCourse(next)){message('Move any other objects on the floor to a platform first.');sync();return;}
+ }else delete next.ghostFloor;
+ selected=null;marker=null;mutate(next);
+}
+ghostFloor.onchange=changeFloor;
 const editorHelp=$('editor-help');
 const sideHelp=editorHelp.textContent;
 const positionZ=$<HTMLInputElement>('pz'),sizeZ=$<HTMLInputElement>('pd');
 function get3d(){
  if(view3d)return view3d;
  try{
-  view3d=new SquareEditor(canvas3d,next=>{
-   selected=next;marker=null;sync();
+  view3d=new SquareEditor(canvas3d,(next,object)=>{
+   selected=next;marker=object??null;sync();
   },(i,x,y,z)=>{
    if(!course.square)return;
    const current=squarePlatform(course,i),b=course.platforms[i];
@@ -100,9 +132,26 @@ function sync(){
  viewButton.hidden=!course.square;
  viewButton.setAttribute('aria-pressed',String(show3d));
  viewButton.textContent=show3d?'Side view':'3D view';
- editorHelp.textContent=show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a block and drag its axes':sideHelp;
+ editorHelp.textContent=show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a marker or drag a block by its axes':sideHelp;
  $('depth-properties').hidden=!course.square;
  $('add-glass').hidden=!course.square;
+ $('ghost-row').hidden=$('marker-row').hidden=!course.square;
+ ghostFloor.checked=!!course.ghostFloor;
+ const entries=courseMarkers(course);
+ markerSelect.replaceChildren(new Option('Select an object…',''));
+ for(const [i,entry] of entries.entries()){
+  markerSelect.add(new Option(entry.label,String(i)));
+  if(marker?.kind===entry.marker.kind&&marker.index===entry.marker.index)markerSelect.value=String(i);
+ }
+ $('remove-marker').hidden=!course.square||marker?.kind!=='puzzle';
+ $('move-row').hidden=!course.square||!marker;
+ if(course.square&&marker){
+  moveSelect.replaceChildren(new Option('Choose a platform…',''));
+  for(const [i,b] of course.platforms.entries()){
+   if(b[4]==='glass'||(i===0&&course.ghostFloor))continue;
+   moveSelect.add(new Option('Platform '+(i+1)+' · Y '+round(b[1]),String(i)));
+  }
+ }
  const glass=coat.querySelector<HTMLOptionElement>('option[value=glass]')!;
  glass.hidden=!course.square;glass.disabled=!course.square||selected===0;
  const prop=marker&&isProp(marker)?marker:null;
@@ -228,7 +277,7 @@ function drawProp(prop:Prop,active:boolean){
  ctx.restore();
 }
 function draw(){
- if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap);return;}
+ if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap,marker);return;}
  ctx.clearRect(0,0,width,height);ctx.fillStyle='#102631';ctx.fillRect(0,0,width,height);
  if(grid){
   const unit=scale*gridSize,major=scale*2;
@@ -242,6 +291,7 @@ function draw(){
   ctx.strokeStyle='#557b7c';ctx.beginPath();ctx.moveTo(0,oy);ctx.lineTo(width,oy);ctx.moveTo(ox,0);ctx.lineTo(ox,height);ctx.stroke();
  }
  for(const [i,b] of course.platforms.entries()){
+  if(i===0&&course.ghostFloor)continue;
   const r=rect(b),c=b[4]==='hostile'?'#bc76ff':b[4]==='friendly'||b[4]==='wall'?'#ff9c23':'#a4afb0';
   ctx.fillStyle=b[8]?.color?(b[8].color+(b[4]==='glass'?'45':'95')):b[4]==='glass'?'#69daf32b':i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
   ctx.strokeStyle=i===selected?'#76f5d6':b[4]==='glass'?'#8deaff':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
@@ -310,7 +360,7 @@ canvas.addEventListener('pointerdown',e=>{
   return at.x>=bounds.x&&at.x<=bounds.x+bounds.w&&at.y>=bounds.y&&at.y<=bounds.y+bounds.h;
  })??entries.find(m=>{const q=screen(m.x,m.y);return !isProp(m.marker)&&Math.hypot(q.x-at.x,q.y-11-at.y)<11;});
  if(m){marker=m.marker;selected=null;start('marker');sync();return;}
- const hit=course.platforms.reduce((last,b,i)=>p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y<=b[1]&&p.y>=b[1]-b[3]?i:last,-1);
+ const hit=course.platforms.reduce((last,b,i)=>!(i===0&&course.ghostFloor)&&p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y<=b[1]&&p.y>=b[1]-b[3]?i:last,-1);
  selected=hit>=0?hit:null;marker=null;if(selected!==null)start('move');sync();
 });
 canvas.addEventListener('pointermove',e=>{
@@ -500,7 +550,10 @@ $('add').onclick=()=>addPlatform(4,1,'friendly');
 $('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
 $('add-glass').onclick=()=>addPlatform(3,2.5,'glass');
 $('duplicate').onclick=()=>{if(selected===null)return;const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;b[0]=snapped(b[0]+1.5);b[1]=snapped(b[1]+2);next.platforms.push(b);selected=next.platforms.length-1;mutate(next);};
-$('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){message('Move attached markers, crates, and the door off this ledge first.');return;}selected=null;mutate(next);};
+$('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){
+ if(course.square&&selected===0){ghostFloor.checked=true;changeFloor();return;}
+ message('Select an attached object to move or delete it first.');return;
+ }selected=null;mutate(next);};
 function undoEdit(){if(!undo.length)return;redo.push(cloneCourse(course));course=undo.pop()!;selected=null;marker=null;sync();}
 function redoEdit(){if(!redo.length)return;undo.push(cloneCourse(course));course=redo.pop()!;selected=null;marker=null;sync();}
 $('undo').onclick=undoEdit;$('redo').onclick=redoEdit;
@@ -549,7 +602,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'){space=true;e.preventDefault();}
  if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)redoEdit();else undoEdit();}
  if(e.code!=='Delete'&&e.code!=='Backspace')return;
- const button=marker?.kind==='enemy'?'remove-enemy':marker&&isProp(marker)?'remove-prop':selected!==null?'delete':null;
+ const button=marker?.kind==='enemy'?'remove-enemy':marker&&isProp(marker)?'remove-prop':course.square&&marker?.kind==='puzzle'?'remove-marker':selected!==null?'delete':null;
  if(button){e.preventDefault();$(button).click();}
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;});

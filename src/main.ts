@@ -1,4 +1,5 @@
 import {placeOrbitCamera} from './orbit-camera';
+import {SupportSilhouette} from './support-silhouette';
 import {SquareInkRender} from './square-ink';
 import {SquareCourse} from './square-course';
 import {ShoulderCamera} from './shoulder-camera';
@@ -55,6 +56,7 @@ const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const modelLook=new ModelLook();
 const scene=new T.Scene();
+const silhouette=new SupportSilhouette();scene.add(silhouette.group);
 const squareInk=new SquareInkRender();scene.add(squareInk.group,squareInk.rims);scene.background=new T.Color(0x293d50);
 const runoff=new InkRunoff(scene);
 const sideCamera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
@@ -105,9 +107,15 @@ const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 type SquareView='side'|'top'|'angle';
 let squareView:SquareView='side';
-let lastOverview:SquareView='top';
+const localToggle=el('local-splats') as HTMLInputElement;
+try{localToggle.checked=localStorage.getItem('splatformer.local-splats')==='1';}catch{}
+let localInk:SquareCourse|undefined;
+localToggle.onchange=()=>{
+ try{localStorage.setItem('splatformer.local-splats',localToggle.checked?'1':'0');}catch{}
+ for(const block of paintGroups.keys())drawInk(block);
+ localToggle.blur();
+};
 function setSquareView(view:SquareView){
- if(view!=='side')lastOverview=view;
  squareView=view;
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
  if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
@@ -117,6 +125,13 @@ let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
 const flatSide=()=>!!square?.flatInk&&squareView==='side'&&squareTurn===0;
 const drawDepth=()=>flatSide()?square!.foregroundDepth+.26:playDepth();
+function playerDepth(){
+ if(!flatSide())return playDepth();
+ const support=p.ground??p.wall?.b;
+ const surface=square!.surfaces.find(s=>s.block===support);
+ // Place the sprite just in front of its support, behind nearer structures.
+ return surface?surface.z+surface.depth/2+.34:playDepth();
+}
 function goalInPlane(goal:{x:number;y:number;z?:number}){
  if(!square)return true;
  return square.flatInk?!!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0})
@@ -154,7 +169,7 @@ let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
 const travelCamera=new TravelCamera();
 function clearInput(){travelCamera.clearReversal();touchControls.clear();bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
-const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
+const padTracker=new PadTracker(false);let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
 let centerAimDirection:-1|1|null=null,waitForStickNeutral=false,pointerAiming=false;
 let pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3(),cameraX=8,cameraY=3;
 const touchControls=createTouchControls({
@@ -202,21 +217,30 @@ function drawInk(b:Block){
  clearPaint(g);
  const faces:Face[]=g.userData.verticalOnly?['left','right']:['top','bottom','left','right'];
  const rounded=inkUniforms.inkFinish.value>=0;
+ const localized=!!localInk&&localToggle.checked;
  const ink=square?.authoredInk(b)??b.ink;
  for(const f of faces){const a=ink[f],trailCells=square?undefined:b.trail?.[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}const trail=!!trailCells?.has(i);let j=i+1;while(j<a.length&&a[j]===a[i]&&trail===!!trailCells?.has(j))j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
- if(rounded||square){
+ if(rounded||square||localized){
   const horizontal=f==='top'||f==='bottom';
   const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
   const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;
   const material=rounded?activeInkMaterial(coatings[a[i]]!):mat;
   const coat=square?faceInk(len,g.userData.depth,f,x,y,material,trail)
-   :inkCoating(len,f,x,y,(horizontal?x:y)-len/2,material,trail);
+   :inkCoating(len,f,x,y,(horizontal?x:y)-len/2,material,trail,localized?.24:platformDepth);
+  if(localized){
+   coat.position.z=platformDepth/2-.062;
+   if(trail||a[i]===SALMON_INK_OWNER||localInk?.authoredInk(b)[f][i]===a[i]){
+    const strip=faceInk(len,.85,f,x,y,material,false);
+    strip.userData.inkCoat=a[i];
+    g.add(strip);
+   }
+  }
   coat.userData.inkCoat=a[i];
   g.add(coat);
  }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,platformDepth));}
  else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,trail?platformDepth*.22:platformDepth));}
  i=j;}}batch(g);
- if(square||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
+ if(square||localized||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
@@ -283,21 +307,21 @@ function clearProjectiles(){
 function rebuild(turning=false){
  if(!turning){
   square=course().square?new SquareCourse(course()):undefined;
+  localInk=undefined;
   squareTurn=0;
   if(square){square.z=square.start.z;square.setFlatInk(flatInkToggle.checked);setSquareView('side');}
   resize();
  }
  el('square-views').hidden=!square;
- el('pad-orbit-hint').textContent=square?'Rotate view ±90°':'Orbit −45° / +45°';
- el('pad-orbit-keys').textContent=square?'← / A':'← / →';
- el('pad-x-hint').textContent=square?'Top / side view':'Swap weapon';
- el('pad-reset-hint').lastChild!.textContent=square?' Side / overview':' Reset camera';
- el('pad-up-hint').hidden=el('pad-down-hint').hidden=!!square;
+ el('local-paint').hidden=!!square;
+ el('pad-orbit-keys').parentElement!.hidden=!square;
+ el('pad-x-hint').textContent=square?'Side / top / ¾':'Swap weapon';
+ el('pad-reset-hint').hidden=!!square;
  el('tuning-cameraOrbit').closest('fieldset')!.hidden=!!square;
  hazard.visible=floorHaz.visible=!square;
  chamber.root.visible=true;
  chamber.setTheme(square?'spillway':areaTheme(courseIndex));
- launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
+ launchPad?.dispose();launchPad=undefined;spawnPad?.dispose();spawnShield?.dispose();
  runoff.clear();
  for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
  for(const slab of group.children){
@@ -318,8 +342,8 @@ function rebuild(turning=false){
   square.syncInk();
   bs=square.blocks(projected(),p);
   roomBounds.makeEmpty();
-  square.surfaces.forEach(({block,z,depth,glass},index)=>{
-   makeBlock(block,index,z,depth,glass);
+  square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
+   if(!ghost)makeBlock(block,index,z,depth,glass);
    roomBounds.expandByPoint(new T.Vector3(block.x,block.y,z-depth/2));
    roomBounds.expandByPoint(new T.Vector3(block.x+block.w,block.y+block.h,z+depth/2));
   });
@@ -340,6 +364,7 @@ function rebuild(turning=false){
   }
  }else{
   bs=courseBlocks(course());
+  localInk=new SquareCourse(course(),{blocks:bs,depth:platformDepth});
   bs.forEach((block,index)=>makeBlock(block,index));
  }
  courseProps=new CourseProps(course(),bs,group,modelLook);
@@ -508,7 +533,7 @@ function loadCharacter(){
 
 function exitReady(){
  const goal=exitGoal();
- return (!square||checkpoint>=2)
+ return !!goal&&(!square||checkpoint>=goals().length-1)
   &&(!course().gate||courseProps.gateOpen)
   &&(goal.guard===undefined||enemies[goal.guard]?.hp===0)
   &&(!goal.ink||bombObjectives.has(course().puzzles.length-1));
@@ -526,6 +551,7 @@ function onLaunchPad(goal=exitGoal()){
 
 function updateJumpPadCue(){
  const goal=exitGoal();
+ if(!goal){jumpPadCue.hidden=true;return;}
  screenCue.set(goal.x,goal.y+1.65,goalDepth(goal)).project(camera);
  const x=.5+screenCue.x*.5,y=.5-screenCue.y*.5;
  const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
@@ -689,7 +715,11 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  if(square){
   const radius=droplet?.23:enemy?.48:.62;
   square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
- }else if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs))drawInk(hit.b);
+ }else{
+  const radius=enemy?.65:droplet?INK_DRIP_RADIUS:1.05;
+  if(paint(hit.b,hit.face,hit.at,radius,enemy?2:1,bs))drawInk(hit.b);
+  localInk?.splat(hit.b,hit.face,hit.at,0,radius,radius*.76,enemy?2:1);
+ }
  if(!droplet){
   burst(hit.x,hit.y,enemy,friendlyPalette,square?.faceDepth(hit.b,z)??z);
   const point=facePoint(hit.b,hit.face,hit.at);
@@ -762,7 +792,7 @@ function hurtEnemy(e:Enemy,amount:number){
   e.warning.visible=false;e.deathTime=.55;e.bar.visible=false;
   burst(e.x,e.y+enemyStats[e.kind].height*.5);
   if(e.kind==='boss'){enemyFlash(e.x,e.y+1.5,4);burst(e.x-1,e.y+1.5);burst(e.x+1,e.y+1.5);}
-  const clearedExit=e===enemies[exitGoal().guard??-1]&&exitReady();
+  const clearedExit=e===enemies[exitGoal()?.guard??-1]&&exitReady();
   toast(clearedExit?'GUARDIAN DOWN — LAUNCH PAD READY':enemyStats[e.kind].name.toUpperCase()+' DISABLED');
  }
 }
@@ -803,6 +833,14 @@ function explode(x:number,y:number,hostile=false){
   }
  }else for(const block of paintBlast(bs,x,y,radius,owner)){
   drawInk(block);
+  for(const face of ['top','bottom','left','right'] as const){
+   const at=face==='top'||face==='bottom'?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
+   const point=facePoint(block,face,at);
+   const distance=Math.hypot(x-point.x,y-point.y);
+   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,bs))continue;
+   const span=Math.sqrt(radius**2-distance**2)*.83;
+   localInk?.splat(block,face,at,0,span,span*.65,owner);
+  }
   const top=T.MathUtils.clamp(x-block.x,0,block.w);
   const side=T.MathUtils.clamp(y-block.y,0,block.h);
   if(Math.hypot(x-block.x-top,y-block.y-block.h)<radius)runoff.splash(block,'top',top,owner);
@@ -1081,10 +1119,11 @@ function sim(dt:number){
  const wallNeighbors=square&&p.wall?square.physicalNeighbors(p.wall.b):bs;
  const newWallInk=input.up&&!input.down?advanceWallCoat(p,wallNeighbors):null;
  if(newWallInk){
-  if(square&&p.coatWall){
+  if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   square.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
-  }else drawInk(newWallInk);
+   (square??localInk)?.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
+  }
+  if(!square)drawInk(newWallInk);
   burst(p.x,p.y+.32);
  }
  const shielded=protectedBySpawn();
@@ -1263,7 +1302,7 @@ function controlsHud(){
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=goals()[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=goals()[Math.min(checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/Math.max(1,goals().length)*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
@@ -1282,24 +1321,12 @@ function pollController(){
   toast(cuttleWeapons[gameWeapon].name);
  }
  if(square){
-  if(next.swapWeaponPressed)setSquareView(squareView==='top'?'side':'top');
-  if(next.cameraResetPressed)setSquareView(squareView==='side'?lastOverview:'side');
-  const leftTurn=next.cameraLeftPressed;
-  const rightTurn=next.faceRightPressed||next.cameraRightPressed;
+  if(next.swapWeaponPressed)setSquareView(squareView==='side'?'top':squareView==='top'?'angle':'side');
+  const leftTurn=next.cameraResetPressed;
+  const rightTurn=next.faceRightPressed;
   if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);
- }else{
-  if(next.directionalTogglePressed){
-   physicsConsole.toggleCamera('directionalCamera');
-   toast(physicsConsole.settings.directionalCamera?'DIRECTIONAL CAMERA ON':'DIRECTIONAL CAMERA OFF');
-  }
-  if(next.cameraResetPressed){
-   physicsConsole.setCameraView(DEFAULT_PHYSICS.cameraOrbit,DEFAULT_PHYSICS.cameraTilt);
-  }else if(next.cameraTogglePressed){
-   physicsConsole.toggleCamera('shoulderCamera');
-   toast(physicsConsole.settings.shoulderCamera?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
-  }else if(next.cameraLeftPressed!==next.cameraRightPressed){
-   physicsConsole.setCameraView(travelCamera.stepOrbit(next.cameraLeftPressed?-45:45,physicsConsole.settings));
-  }
+ }else if(next.cameraResetPressed){
+  physicsConsole.setCameraView(DEFAULT_PHYSICS.cameraOrbit,DEFAULT_PHYSICS.cameraTilt);
  }
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.cycleInkPressed)cycleInkFinish();
@@ -1511,7 +1538,8 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
- actors.group.position.z=drawDepth();
+ actors.group.position.z=playerDepth();
+ silhouette.update(squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
@@ -1542,7 +1570,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&(!!square?.flatInk||inkUniforms.inkFinish.value>=0);
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),projected());
+ squareInk.update(square??(localToggle.checked?localInk:undefined),owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);

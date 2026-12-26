@@ -19,14 +19,14 @@ export function preferredGamepad<T extends PadLike>(devices:readonly (T|null)[])
  const available=devices.filter((d):d is T=>!!d?.connected);
  return available.find(d=>isSwitch2ProRaw(d)||/Nintendo|Pro Controller|057e.*20(?:69|09)/i.test(d.id))??available[0]??null;
 }
-export function decodePad(pad:PadLike|null|undefined):PadInput{
+export function decodePad(pad:PadLike|null|undefined,allowDpad=true):PadInput{
  if(!pad?.connected)return {...EMPTY_PAD};
  const b=(i:number)=>!!pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.5);
  const raw=isSwitch2ProRaw(pad);
  const [x,y]=stick(axis(pad.axes[0]),axis(pad.axes[1])*(raw?-1:1));
  const [ax,ay]=stick(axis(pad.axes[raw?3:2]),axis(pad.axes[raw?5:3])*(raw?1:-1),.20);
  const move=Math.abs(x)>.06?x:0;
- const up=y<-.25,down=y>.25,fluid=b(raw?13:6),fire=b(raw?5:7),bomb=b(raw?4:5),jump=b(0),pause=b(raw?6:9),checkpoint=b(raw?14:8),swapWeapon=b(3),cameraReset=b(2),faceRight=b(1),cameraToggle=b(raw?11:12),directionalToggle=b(raw?8:13),cameraLeft=b(raw?10:14),cameraRight=b(raw?9:15),cycleLook=b(raw?15:10),cycleInk=b(raw?7:11);
+ const up=y<-.25,down=y>.25,fluid=b(raw?13:6),fire=b(raw?5:7),bomb=b(raw?4:5),jump=b(0),pause=b(raw?6:9),checkpoint=b(raw?14:8),swapWeapon=b(3),cameraReset=b(2),faceRight=b(1),cameraToggle=allowDpad&&b(raw?11:12),directionalToggle=allowDpad&&b(raw?8:13),cameraLeft=allowDpad&&b(raw?10:14),cameraRight=allowDpad&&b(raw?9:15),cycleLook=b(raw?15:10),cycleInk=b(raw?7:11);
  const aiming=Math.hypot(ax,ay)>.03;
  return {move,forward:up||down?-y:0,up,down,fluid,fire,bomb,jump,pause,checkpoint,swapWeapon,directionalToggle,cameraToggle,cameraReset,faceRight,cameraLeft,cameraRight,cycleLook,cycleInk,aimX:ax,aimY:ay,aiming,activity:!!move||up||down||fluid||fire||bomb||jump||pause||checkpoint||swapWeapon||directionalToggle||cameraToggle||cameraReset||faceRight||cameraLeft||cameraRight||cycleLook||cycleInk||aiming};
 }
@@ -59,9 +59,11 @@ export class StickReboundFilter{
  clear(){this.direction=0;this.lastStrongAt=-Infinity;this.pendingSince=null;}
 }
 export class PadTracker{
+ private readonly allowDpad:boolean;
+ constructor(allowDpad=true){this.allowDpad=allowDpad;}
  private previous={...EMPTY_PAD};private index:number|null=null;private rebound=new StickReboundFilter();
  update(pad:PadLike|null,now=performance.now()){
-  const current=decodePad(pad);const changed=this.index!==(pad?.index??null);
+  const current=decodePad(pad,this.allowDpad);const changed=this.index!==(pad?.index??null);
   const was=changed?EMPTY_PAD:this.previous;
   // Disconnects must never act like the player intentionally released a charged surge.
   const edges={bombPressed:current.bomb&&!was.bomb,jumpPressed:current.jump&&!was.jump,jumpReleased:!!pad&&!changed&&!current.jump&&was.jump,pausePressed:current.pause&&!was.pause,checkpointPressed:current.checkpoint&&!was.checkpoint,cameraTogglePressed:!changed&&current.cameraToggle&&!was.cameraToggle,swapWeaponPressed:!changed&&current.swapWeapon&&!was.swapWeapon,directionalTogglePressed:!changed&&current.directionalToggle&&!was.directionalToggle,cameraResetPressed:!changed&&current.cameraReset&&!was.cameraReset,faceRightPressed:!changed&&current.faceRight&&!was.faceRight,cycleLookPressed:!changed&&current.cycleLook&&!was.cycleLook,cycleInkPressed:!changed&&current.cycleInk&&!was.cycleInk,cameraLeftPressed:!changed&&current.cameraLeft&&!was.cameraLeft,cameraRightPressed:!changed&&current.cameraRight&&!was.cameraRight};

@@ -18,7 +18,7 @@ export type Platform=[x:number,top:number,width:number,height:number,coat?:'frie
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
-export type Course={square?:true;name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn};
+export type Course={square?:true;ghostFloor?:true;name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn};
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],
@@ -125,12 +125,12 @@ export function nextCampaignCourse(levels:readonly Course[],index:number){
 }
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'));
- const solids=blocks.filter((_,i)=>course.platforms[i][4]!=='glass');
+ const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass');
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
-  const neighbors=lane?blocks.filter((_,i)=>course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
+  const neighbors=lane?blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
   if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
   // Prepainted areas also respect the surrounding geometry.
   for(const face of Object.keys(b.ink) as Face[]){

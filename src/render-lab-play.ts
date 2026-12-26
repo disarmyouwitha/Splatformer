@@ -13,7 +13,7 @@ export class RenderLabPlay {
  private readonly keys=new Set<string>();
  private readonly jump=new JumpInput();
  private readonly mouse=new MouseChord();
- private readonly tracker=new PadTracker();
+ private readonly tracker=new PadTracker(false);
  private pad:PadInput=EMPTY_PAD;
  private p=player(0);
  private aim:[number,number]|null=null;

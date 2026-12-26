@@ -3,7 +3,7 @@ import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,facePoint,type Block,type Face,ty
 
 const cornerWidth=4.8;
 type Point={x:number;y:number;z:number};
-type Surface={block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
+type Surface={ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
  radius:number;width:number;owner:number;trail:boolean};
 
@@ -31,11 +31,12 @@ export function squareSpawnDepth(course:Course){
 }
 
 export function squareDeckAt(course:Course,x:number,y:number){
- return course.platforms.findIndex(([left,top,width,,coat])=>coat!=='glass'&&Math.abs(top-y)<.001&&x>=left&&x<=left+width);
+ return course.platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&course.ghostFloor)&&coat!=='glass'&&Math.abs(top-y)<.001&&x>=left&&x<=left+width);
 }
 
 export class SquareCourse{
  private index=0;
+ private readonly visualOnly:boolean;
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
@@ -44,7 +45,13 @@ export class SquareCourse{
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
  z=0;
 
- constructor(course:Course){
+ constructor(course:Course,local?:{blocks:Block[];depth:number}){
+  this.visualOnly=!!local;
+  if(local){
+   const surfaces=local.blocks.map(block=>({block,z:0,depth:local.depth,glass:false,fixedDepth:false,initial:structuredClone(block.ink)}));
+   this.views=[{surfaces,start:{...course.start,z:0},puzzles:[]}];
+   return;
+  }
   const deck=squarePlatform(course,0);
   const solids=course.platforms.map((_,index)=>squarePlatform(course,index));
   this.views=Array.from({length:4},(_,turn)=>{
@@ -56,7 +63,7 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
+    return {block,ghost:i===0&&course.ghostFloor,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
    });
    const legacyStart=squareSpawnDepth(course);
    const point=({x,y}:{x:number;y:number},fallback=deck.z):Point=>{
@@ -88,10 +95,11 @@ export class SquareCourse{
  }
 
  blocks(projected=false,player?:State){
-  if(!projected)return this.surfaces.filter(surface=>this.inPlane(surface)).map(({block})=>block);
+  if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
-  const local=this.surfaces.filter(surface=>this.inPlane(surface));
+  const local=this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface));
   return this.surfaces.filter(surface=>{
+   if(surface.ghost)return false;
    if(this.inPlane(surface))return true;
    if(surface.glass||surface.fixedDepth)return false;
    const {block:b}=surface;
@@ -122,7 +130,7 @@ export class SquareCourse{
  physicalNeighbors(block:Block){
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return [];
-  return this.surfaces.filter(item=>Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
+  return this.surfaces.filter(item=>!item.ghost&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
  }
 
@@ -139,15 +147,15 @@ export class SquareCourse{
  }
 
  shotBlocks(depth:number){
-  return this.surfaces.filter(s=>Math.abs(depth-s.z)<=s.depth/2+.0001)
+  return this.surfaces.filter(s=>!s.ghost&&Math.abs(depth-s.z)<=s.depth/2+.0001)
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
 
  visibleRim(block:Block,x:number,y:number){
   const surface=this.surfaces.find(item=>item.block===block);
-  if(!surface||surface.glass)return undefined;
+  if(!surface||surface.glass||surface.ghost)return undefined;
   const front=surface.z+surface.depth/2;
-  return this.surfaces.some(other=>!other.glass&&other!==surface&&other.z+other.depth/2>front+.001&&
+  return this.surfaces.some(other=>!other.ghost&&!other.glass&&other!==surface&&other.z+other.depth/2>front+.001&&
    x>other.block.x&&x<other.block.x+other.block.w&&y>other.block.y&&y<other.block.y+other.block.h)
    ?undefined:front;
  }
@@ -159,7 +167,7 @@ export class SquareCourse{
 
  splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
   const platform=this.surfaces.findIndex(s=>s.block===block);
-  if(platform<0||!block.paintable||this.surfaces[platform].glass)return;
+  if(platform<0||!block.paintable||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
   const surface=this.surfaces[platform];
   // Use the actual impact lane when it reaches this surface. A projected
@@ -172,6 +180,7 @@ export class SquareCourse{
    this.sampledDepth=NaN;
   }
   this.splats.push(mark);
+  if(this.visualOnly){this.inkRevision++;return;}
   if(this.sampledDepth!==this.z)this.syncInk();
   else{this.sampleSplat(mark);this.inkRevision++;}
  }
@@ -193,22 +202,34 @@ export class SquareCourse{
   const horizontal=mark.face==='top'||mark.face==='bottom';
   if(!horizontal&&delta%2)return;
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
-  const cells=b.ink[face];
   const center=quarterTurn(mark.x,mark.z,delta);
   const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
-  for(let i=0;i<cells.length;i++){
-   const {x,y}=facePoint(b,face,faceCellCenter(b,face,i));
-   if(this.frontPlane){
-    if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
-   }else{
-    const old=quarterTurn(x,this.z,-delta);
-    const along=horizontal?old.x-mark.x:y-mark.y;
-    const across=old.z-mark.z;
-    if((along/mark.radius)**2+(across/mark.width)**2>1)continue;
+  const projected=this.frontPlane&&!this.surfaces[mark.platform].fixedDepth;
+  // Coincident edges can change which block supplies the contact as the
+  // player climbs. Share coverage on the projected edge, not the 3D stamp.
+  const targets=projected?this.surfaces.filter(s=>{
+   if(s.ghost||s.fixedDepth||!s.block.paintable)return false;
+   const edge=facePoint(s.block,face,0);
+   if(horizontal)return Math.abs(edge.y-mark.y)<.001&&
+    center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w;
+   return Math.abs(edge.x-center.x)<.001&&mark.y+projectedRadius>=s.block.y&&mark.y-projectedRadius<=s.block.y+s.block.h;
+  }).map(s=>s.block):[b];
+  for(const target of targets){
+   const cells=target.ink[face];
+   for(let i=0;i<cells.length;i++){
+    const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
+    if(projected){
+     if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
+    }else{
+     const old=quarterTurn(x,this.z,-delta);
+     const along=horizontal?old.x-mark.x:y-mark.y;
+     const across=old.z-mark.z;
+     if((along/mark.radius)**2+(across/mark.width)**2>1)continue;
+    }
+    cells[i]=mark.owner;
+    if(mark.trail)((target.trail??={})[face]??=new Set()).add(i);
+    else target.trail?.[face]?.delete(i);
    }
-   cells[i]=mark.owner;
-   if(mark.trail)((b.trail??={})[face]??=new Set()).add(i);
-   else b.trail?.[face]?.delete(i);
   }
  }
 

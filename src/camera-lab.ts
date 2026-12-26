@@ -15,7 +15,7 @@ export class CameraLab{
  private motion=new TravelCamera();
  private readonly shoulder=new ShoulderCamera();
  private readonly slabs:Block[]=[];
- private readonly pad=new PadTracker();
+ private readonly pad=new PadTracker(false);
  private readonly keys=new Set<string>();
  private readonly controls=document.getElementById('cameraSliders')!;
  private readonly readout=document.getElementById('cameraReadout')!;
@@ -104,16 +104,10 @@ export class CameraLab{
   let connected:Gamepad|null=null;
   try{if(document.hasFocus())connected=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
   const pad=this.pad.update(connected);
-  if(pad.directionalTogglePressed)this.sliders.get('directionalCamera')!.click();
   if(pad.cameraResetPressed){
    this.disableShoulder();
    this.setSlider('cameraOrbit',DEFAULT_PHYSICS.cameraOrbit);
    this.setSlider('cameraTilt',DEFAULT_PHYSICS.cameraTilt);
-  }else if(pad.cameraTogglePressed){
-   this.sliders.get('shoulderCamera')!.click();
-  }else if(pad.cameraLeftPressed!==pad.cameraRightPressed){
-   this.disableShoulder();
-   this.setSlider('cameraOrbit',this.motion.stepOrbit(pad.cameraLeftPressed?-45:45,this.settings));
   }
   const keyboard=keyboardMovement(this.keys);
   const horizontal=keyboard.move||this.holdMove||pad.move;
