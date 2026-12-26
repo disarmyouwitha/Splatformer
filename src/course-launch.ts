@@ -23,7 +23,7 @@ export class CourseLaunchPad{
    .quadraticCurveTo(-.55,.21,0,.11).lineTo(0,-.11),8
  ),this.trailMaterial);
  private readonly ring:T.Mesh;
- constructor(x:number,y:number){
+ constructor(x:number,y:number,private readonly exit=false){
   this.group.position.set(x,y,1.76);
   const base=new T.Mesh(new T.CylinderGeometry(.65,.72,.16,8),new T.MeshBasicMaterial({color:'#332a47',toneMapped:false}));
   base.position.y=.09;
@@ -46,11 +46,11 @@ export class CourseLaunchPad{
   this.trail.visible=false;
  }
  update(ready:boolean,now:number,palette:InkPalette,charge=0){
-  this.light.color.set(ready?palette.top:'#697389');
+  this.light.color.set(ready?(this.exit?'#d6fa57':palette.top):'#697389');
   this.trailMaterial.color.set(palette.top);
   this.ring.visible=ready;
   this.ring.position.y=.51+Math.sin(now*.006)*.095;
-  this.ring.scale.setScalar(.9+.13*Math.sin(now*.008)+charge*.9);
+  this.ring.scale.setScalar(this.exit?1.55+.24*Math.sin(now*.008)+charge: .9+.13*Math.sin(now*.008)+charge*.9);
  }
  showTrail(x:number,y:number,heading:number,strength:number){
   this.trail.visible=strength>0;

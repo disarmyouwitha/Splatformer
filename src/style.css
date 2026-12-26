@@ -103,12 +103,26 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 
 #launch-veil{position:absolute;inset:0;background:#ffa9d2;opacity:0;pointer-events:none;z-index:1}
 
-#jump-pad-cue{position:absolute;z-index:1;translate:-50% -100%;display:grid;gap:4px;width:max-content;max-width:196px;padding:8px 12px;color:#fff3e0;background:#142e3a;border:2px solid #d6fa57;box-shadow:3px 3px #0b1824;text-align:center;pointer-events:none}
-#jump-pad-cue[hidden]{display:none}
-#jump-pad-cue::after{content:"";position:absolute;bottom:-9px;left:50%;translate:-50% 0;border:7px solid transparent;border-top-color:#d6fa57;border-bottom:0}
-#jump-pad-title{font-size:10px;letter-spacing:.09em;color:#d6fa57}
-#jump-pad-instruction{font-size:13px;font-weight:800}
-#jump-pad-charge{height:4px;background:#ffffff30;overflow:hidden}
+#jump-pad-cue{
+ --cue-inset:min(150px,48vw);position:absolute;z-index:3;translate:-50% -100%;display:grid;
+ gap:6px;width:max-content;max-width:min(290px,94vw);padding:8px 12px 10px;
+ color:#fff3e0;background:#142e3a;border:2px solid #d6fa57;box-shadow:4px 4px #0b1824;
+ text-align:center;pointer-events:none
+}
+#jump-pad-cue[hidden],#jump-pad-arrow{display:none}
+#jump-pad-cue::after{
+ content:"";position:absolute;bottom:-13px;left:50%;translate:-50% 0;
+ border:11px solid transparent;border-top-color:#d6fa57;border-bottom:0
+}
+#jump-pad-title{padding:4px 8px;background:#d6fa57;color:#18242a;font-size:clamp(12px,2vw,16px);font-weight:1000}
+#jump-pad-instruction{font-size:clamp(11px,1.8vw,13px);font-weight:800}
+#jump-pad-cue[data-offscreen=true]{translate:-50% -50%;grid-template-columns:auto 1fr;align-items:center;text-align:left}
+#jump-pad-cue[data-offscreen=true]::after{display:none}
+#jump-pad-cue[data-offscreen=true] #jump-pad-arrow{
+ display:block;grid-row:span 2;rotate:var(--pad-direction);color:#d6fa57;font-size:24px;line-height:1
+}
+#jump-pad-charge{height:7px;background:#eaff9c33;overflow:hidden;display:none}
+#jump-pad-cue[data-charging=true] #jump-pad-charge{display:block}
 #jump-pad-charge i{display:block;width:100%;height:100%;background:#d6fa57;transform:scaleX(var(--pad-charge,0));transform-origin:left}
 #usb-start{display:block;margin:12px auto 0;background:#183e4c;border:1px solid #7fbeba;color:#b7f1e7;font-size:11px;padding:8px 12px;cursor:pointer}
 #usb-start[hidden],#pad-help[hidden]{display:none}

@@ -174,7 +174,7 @@ function rebuild(){
  scene.add(spawnPad.trail);
  course().puzzles.forEach((stage,i)=>{
   if(stage===exitGoal()){
-   launchPad=new CourseLaunchPad(stage.x,stage.y);
+   launchPad=new CourseLaunchPad(stage.x,stage.y,true);
    group.add(launchPad.group);
    scene.add(launchPad.trail);
   }else{
@@ -296,23 +296,32 @@ const jumpPadInstruction=el('jump-pad-instruction');
 function jumpPadControl(){
  return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
 }
+function onLaunchPad(goal=exitGoal()){
+ return !!p.ground&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
+}
+
 function updateJumpPadCue(){
  const goal=exitGoal();
  const x=.5+(goal.x-cameraX)/viewW;
  const y=.5-(goal.y+1.65-cameraY)/viewH;
- const show=active&&!launch&&exitReady()&&x>.025&&x<.975&&y>.07&&y<.93;
+ const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
+ const show=active&&!launch&&!p.dead&&exitReady()&&(!offscreen||checkpoint>=course().puzzles.length-1);
  jumpPadCue.hidden=!show;
  if(!show)return;
- // Keep the whole hint readable near the edge of the screen.
- jumpPadCue.style.left=`clamp(100px, ${x*100}%, calc(100% - 100px))`;
- jumpPadCue.style.top=`${y*100}%`;
- jumpPadCue.style.setProperty('--pad-charge',String(launchCharge/launchChargeTime));
  const charging=launchCharge>0;
- const title=charging?'CHARGING SQUID JUMP':courseIndex===courses.length-1?'JUMP PAD · FINISH':'JUMP PAD · NEXT LEVEL';
+ const onPad=onLaunchPad(goal);
+ jumpPadCue.dataset.offscreen=String(offscreen);
+ jumpPadCue.dataset.charging=String(charging);
+ jumpPadCue.style.left=`clamp(var(--cue-inset), ${x*100}%, calc(100% - var(--cue-inset)))`;
+ jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
+ jumpPadCue.style.setProperty('--pad-charge',String(launchCharge/launchChargeTime));
+ jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
+ const title=courseIndex===courses.length-1?'SUPER JUMP TO FINISH':'SUPER JUMP TO NEXT LEVEL';
  const control=jumpPadControl();
  const instruction=charging
   ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-launchCharge)*10)/10).toFixed(1)}s`
-  :`Hold ${control} for ${launchChargeTime}s`;
+  :onPad?`Hold ${control} to launch`
+   :offscreen?'Follow the arrow to the jump pad':`Stand on the pad and hold ${control}`;
  if(jumpPadTitle.textContent!==title)jumpPadTitle.textContent=title;
  if(jumpPadInstruction.textContent!==instruction)jumpPadInstruction.textContent=instruction;
 }
@@ -795,7 +804,7 @@ function sim(dt:number){
   toast(course().gate?'KEY FOUND — RETURN TO THE DOOR':'KEY FOUND');
  }else if(event==='gate')toast(exitReady()?'DOOR OPEN — EXIT PAD READY':'DOOR OPEN');
  const exit=exitGoal();
- const onExit=!!p.ground&&exitReady()&&Math.abs(p.x-exit.x)<.86&&Math.abs(p.y-exit.y)<.15;
+ const onExit=exitReady()&&onLaunchPad(exit);
  launchCharge=onExit&&input.fluid?Math.min(launchChargeTime,launchCharge+dt):0;
  if(launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
  const goal=course().puzzles[checkpoint];
@@ -883,7 +892,7 @@ function controlsHud(){
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Stand on the jump pad and hold ${jumpPadControl()} for ${launchChargeTime} seconds.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=course().puzzles[Math.min(checkpoint,2)];el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/3*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
