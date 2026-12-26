@@ -533,7 +533,12 @@ export class LiveCuttle{
   }
   if(input.wallNormal&&progress===null&&!launch){
    // The mantle follows the climb axis and the eyes face out of the wall.
-   squid.quaternion.setFromAxisAngle(squidAxis,input.wallNormal*Math.PI/2);
+   // A small outward turn exposes the eyes in the flat gameplay view.
+   const angle=input.wallPeek?Math.PI*.39:Math.PI/2;
+   squid.quaternion.setFromAxisAngle(squidAxis,input.wallNormal*angle);
+   if(input.wallStruggle){
+    squid.quaternion.multiply(this.spin.setFromAxisAngle(squidWave,Math.sin(this.swimPhase*1.9)*.16));
+   }
   }
   const overhang=progress===null&&!launch?input.overhang??0:0;
   const dt=Math.min(input.dt,.05);
@@ -559,7 +564,7 @@ export class LiveCuttle{
     bone.quaternion.premultiply(this.spin.setFromAxisAngle(this.bendAxis,-drape*(bone.name==='Sqd_head0'?.78:.22)));
    }
   }
-  const amplitude=overhang>0?0:launch?.28:progress===null?(input.grounded?.10:.055):.058;
+  const amplitude=overhang>0?0:input.wallStruggle ? .24 : launch?.28:progress===null?(input.grounded?.10:.055):.058;
   for(const part of inkling.tentacles){
    part.bone.quaternion.copy(part.rest).multiply(this.spin.setFromAxisAngle(squidWave,
     Math.sin(this.swimPhase-part.depth*.85+part.side*.75)*amplitude));

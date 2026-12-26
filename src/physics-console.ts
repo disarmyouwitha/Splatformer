@@ -31,6 +31,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));}catch{}};
  function sync(key:keyof PhysicsTuning){
   const entry=entries.get(key)!;
+  if(entry.input.type==='checkbox'){entry.input.checked=!!settings[key];return;}
   entry.input.value=String(settings[key]);
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
@@ -41,12 +42,13 @@ export function createPhysicsConsole(notify:(message:string)=>void){
    const row=document.createElement('div');row.className='physics-row';
    const label=document.createElement('label');label.htmlFor='tuning-'+control.key;label.textContent=control.label;
    const output=document.createElement('output');output.htmlFor=label.htmlFor;
-   const input=document.createElement('input');input.type='range';input.id=label.htmlFor;
+   const input=document.createElement('input');input.type=control.toggle?'checkbox':'range';input.id=label.htmlFor;
    input.min=String(control.min);input.max=String(control.max);input.step=String(control.step);
    entries.set(control.key,{input,output,unit:control.unit});
    sync(control.key);
-   input.addEventListener('input',()=>{settings[control.key]=input.valueAsNumber;sync(control.key);save();});
-   row.append(label,output,input);group.append(row);
+   input.addEventListener('input',()=>{settings[control.key]=control.toggle?Number(input.checked):input.valueAsNumber;sync(control.key);save();});
+   if(control.toggle)row.append(label,input);else row.append(label,output,input);
+   group.append(row);
   }
   controls.append(group);
  }

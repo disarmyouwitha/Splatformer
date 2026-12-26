@@ -18,7 +18,7 @@ export function activeInkMaterial(materials:ReturnType<typeof inkCoatMaterials>)
 }
 
 /** One continuous skin per painted run, with rounded banks over both rims. */
-export function inkCoating(length:number,face:Face,x:number,y:number,seed:number,material:T.Material){
+export function inkCoating(length:number,face:Face,x:number,y:number,seed:number,material:T.Material,trail=false){
  const steps=Math.max(8,Math.ceil(length/.08));
  const half=platformDepth/2;
  const points:number[]=[],indices:number[]=[];
@@ -58,7 +58,9 @@ export function inkCoating(length:number,face:Face,x:number,y:number,seed:number
    const edgeBite=Math.min(.12,length*.19)*endWave**2;
    const first=1-T.MathUtils.smoothstep(s,0,.24);
    const last=1-T.MathUtils.smoothstep(length-s,0,.24);
-   points.push(s-length/2+(first-last)*edgeBite,outward,z);
+   const ripple=trail?Math.sin(along*4.5)*.045:0;
+   const depth=trail?z*.22+ripple:z;
+   points.push(s-length/2+(first-last)*edgeBite,trail?outward*.62:outward,depth);
    if(i===steps)continue;
    const a=i*sides+j,b=i*sides+(j+1)%sides;
    indices.push(a,b,a+sides,b,b+sides,a+sides);
@@ -66,7 +68,7 @@ export function inkCoating(length:number,face:Face,x:number,y:number,seed:number
  }
  // Small beads mark where the film broke away onto the platform's front panel.
  // Fold these into the coating mesh so paint runs still use one draw call each.
- for(let s=.19;s<length-.12;){
+ for(let s=.19;!trail&&s<length-.12;){
   const key=seed*11+s*7;
   const r=.018+grain(key+2)*.045;
   const x=s-length/2;

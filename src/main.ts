@@ -148,16 +148,16 @@ function drawInk(b:Block){
  clearPaint(g);
  const faces:Face[]=['top','bottom','left','right'];
  const rounded=inkUniforms.inkFinish.value>=0;
- for(const f of faces){const a=b.ink[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}let j=i+1;while(j<a.length&&a[j]===a[i])j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
+ for(const f of faces){const a=b.ink[f],trailCells=b.trail?.[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}const trail=!!trailCells?.has(i);let j=i+1;while(j<a.length&&a[j]===a[i]&&trail===!!trailCells?.has(j))j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
  if(rounded){
   const horizontal=f==='top'||f==='bottom';
   const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
   const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;
-  const coat=inkCoating(len,f,x,y,(horizontal?x:y)-len/2,activeInkMaterial(coatings[a[i]]!));
+  const coat=inkCoating(len,f,x,y,(horizontal?x:y)-len/2,activeInkMaterial(coatings[a[i]]!),trail);
   coat.userData.inkCoat=a[i];
   g.add(coat);
  }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,platformDepth));}
- else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,platformDepth));}
+ else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,trail?platformDepth*.22:platformDepth));}
  i=j;}}batch(g);
  if(rounded||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
@@ -535,9 +535,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   }
   return;
  }
- const before=hit.b.ink[hit.face].join('');
- paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs);
- if(before!==hit.b.ink[hit.face].join(''))drawInk(hit.b);
+ if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs))drawInk(hit.b);
  if(!droplet){
   burst(hit.x,hit.y,enemy);
   runoff.splash(hit.b,hit.face,hit.at,enemy?2:1);
@@ -881,7 +879,7 @@ function updateEnemies(dt:number){
 function animateEnemies(dt:number){
  for(const e of enemies){
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
-  e.visual.update({cameraYaw:T.MathUtils.degToRad(physicsConsole.settings.cameraOrbit),rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
+  e.visual.update({cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
 const pressed=(...names:string[])=>names.some(n=>keys.has(n));
@@ -1189,7 +1187,7 @@ function distanceToLanding(){
  }
  return nearest;
 }
-let last=performance.now(),acc=0,hudTick=0;
+let last=performance.now(),acc=0,hudTick=0,travelDirection=1,cameraOrbit=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
 
  runoff.update(active?dt:0);
@@ -1197,7 +1195,12 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- const orbit=T.MathUtils.degToRad(physicsConsole.settings.cameraOrbit);
+ if(!launch&&Math.abs(p.vx)>.35)travelDirection=Math.sign(p.vx);
+ const preferredOrbit=T.MathUtils.degToRad(physicsConsole.settings.cameraOrbit);
+ if(physicsConsole.settings.directionalCamera){
+  cameraOrbit=T.MathUtils.damp(cameraOrbit,preferredOrbit*travelDirection,6,dt);
+ }else cameraOrbit=preferredOrbit;
+ const orbit=cameraOrbit;
  const tilt=T.MathUtils.degToRad(physicsConsole.settings.cameraTilt);
  const radius=26,levelRadius=radius*Math.cos(tilt);
  camera.position.set(cameraX+levelRadius*Math.sin(orbit),cameraY+radius*Math.sin(tilt),levelRadius*Math.cos(orbit));
@@ -1212,7 +1215,11 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
  const surgingWall=p.fluid&&!p.ground&&p.surgeCrest!==null;
  const onWall=p.wall&&(surgingWall||p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||p.ledgeHang||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)));
- const wallPose=liveStyle&&p.fluid&&onWall&&p.rollTime<=0&&p.wall;
+ const coatContact=p.wall??(p.wallCoatDelay>0?p.coatWall:null);
+ const onTrail=coatContact?.b.trail?.[coatContact.face]?.has(Math.floor((p.y+.31-coatContact.b.y)/CELL));
+ const struggling=p.fluid&&!p.ground&&!p.charge&&!surgingWall&&p.rollTime<=0&&
+  (!!p.wallCoatDelay||!!(onWall&&onTrail));
+ const wallPose=liveStyle&&p.fluid&&p.rollTime<=0&&(onWall?p.wall:struggling?coatContact:null);
  const wallNormal=wallPose?(wallPose.face==='left'?-1:1):undefined;
  let overhang=0,ledgeEdge:number|undefined;
  if(p.fluid&&p.ground&&!onWall&&p.rollTime<=0){
@@ -1224,7 +1231,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   }
  }
  actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -1233,7 +1240,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   actors.fluid.scale.x=p.wall.face==='left'?1:-1;
   actors.fluid.scale.y=1;
  }
- if(p.fluid&&p.wall&&!p.ground&&(p.charge||surgingWall||!submerged(p))&&p.rollTime<=0){
+ if(p.fluid&&p.wall&&!p.ground&&(p.charge||surgingWall||struggling||!submerged(p))&&p.rollTime<=0){
   const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0||surgingWall);
  }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
@@ -1254,7 +1261,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(launchPad)launchPad.trail.position.z=0;
  if(spawnPad)spawnPad.trail.position.z=0;
  if(active&&!launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
- updateWake(now,overhang>0);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
+ updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=0;if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);

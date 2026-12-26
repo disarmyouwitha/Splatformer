@@ -139,3 +139,5 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
  .top{flex-wrap:wrap}
  .mission{top:118px}
 }
+
+.physics-row input[type=checkbox]{grid-column:2;width:16px;justify-self:end}

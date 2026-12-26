@@ -144,7 +144,7 @@ export function paintedFace(b:Block,cell:number,friendly:InkPalette,glow={value:
  const W=Math.max(64,Math.min(2048,Math.ceil(b.w*104))),H=Math.max(64,Math.min(2048,Math.ceil(b.h*104)));
  const [c,g]=canv(W,H),sx=W/b.w,sy=H/b.h;
  const faces:Face[]=['top','bottom','left','right'];
- for(const f of faces){const a=b.ink[f];let i=0;while(i<a.length){const owner=a[i];if(!owner){i++;continue;}let j=i+1;while(j<a.length&&a[j]===owner)j++;
+ for(const f of faces){const a=b.ink[f];let i=0;while(i<a.length){const owner=a[i];if(!owner||b.trail?.[f]?.has(i)){i++;continue;}let j=i+1;while(j<a.length&&a[j]===owner&&!b.trail?.[f]?.has(j))j++;
    const color=owner===1?friendly:owner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;const horizontal=f==='top'||f==='bottom';const len=Math.min(j*cell,horizontal?b.w:b.h)-i*cell;
    g.save();
    if(f==='top'){g.translate(i*cell*sx,0);g.scale(sx,sy);}

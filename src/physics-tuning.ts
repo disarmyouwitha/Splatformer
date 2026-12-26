@@ -2,6 +2,7 @@ const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  cameraOrbit:0,
  cameraTilt:0,
+ directionalCamera:0,
  characterAngle:66,
  squidTilt:69,
  jumpHeight:1.4,
@@ -24,11 +25,12 @@ export const DEFAULT_PHYSICS={
  bombFuse:1.1
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
-type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
+type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number;toggle?:boolean};
 export const physicsSections:{name:string;controls:Control[]}[]=[
  {name:'Camera',controls:[
   {key:'cameraOrbit',label:'Orbit (0° = side view)',unit:'°',min:-45,max:45,step:1},
-  {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-25,max:40,step:1}
+  {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-25,max:40,step:1},
+  {key:'directionalCamera',label:'Directional camera',unit:'',min:0,max:1,step:1,toggle:true}
  ]},
  {name:'Character view',controls:[
   {key:'characterAngle',label:'Inkling angle (90° = side view)',unit:'°',min:30,max:90,step:1},
@@ -65,9 +67,9 @@ export function validatePhysics(value:unknown):PhysicsTuning{
  const result={...DEFAULT_PHYSICS};
  if(!value||typeof value!=='object')return result;
  const stored=value as Partial<PhysicsTuning>;
- for(const {controls} of physicsSections)for(const {key,min,max} of controls){
+ for(const {controls} of physicsSections)for(const {key,min,max,toggle} of controls){
   const n=stored[key];
-  if(typeof n==='number'&&Number.isFinite(n))result[key]=Math.min(max,Math.max(min,n));
+  if(typeof n==='number'&&Number.isFinite(n))result[key]=toggle?Number(n>=.5):Math.min(max,Math.max(min,n));
  }
  return result;
 }

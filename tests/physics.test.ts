@@ -525,6 +525,10 @@ test('holding up extends friendly wall ink one dry cell at a time with a recoil 
  }
  assert.equal(coats,5);
  assert.deepEqual(wall.ink.left.slice(5,11),[1,1,1,1,1,2]);
+ assert.deepEqual([...wall.trail!.left!],[5,6,7,8,9]);
+ assert.equal(paint(wall,'left',2.2,.1,1,[wall]),true);
+ assert.deepEqual([...wall.trail!.left!],[6,7,8,9]);
+ assert.equal(paint(wall,'left',2.2,.1,1,[wall]),false);
  assert.ok(p.y>3&&p.ink<100);
 });
 

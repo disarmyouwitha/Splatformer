@@ -18,7 +18,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 }
 
 type CharacterInput = {
- overhang?:number;wallNormal?:-1|1;
+ overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;
  dt:number; vx:number; vy:number; grounded:boolean;stride?:boolean;hostileFooting?:boolean;charge?:number;
  facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
@@ -79,7 +79,7 @@ export function avatar(centered=false){
    // Let the soft edge of the mantle drag against the platform.
    if(Number.isFinite(bottom))fluid.position.y+=y-.032-bottom;
   },
-  alignFluidToWall(wallX:number,face:'left'|'right',halfSubmerged=false){
+  alignFluidToWall(wallX:number,face:'left'|'right',peeking=false){
    const sprite=fluid.children.find(child=>child.visible);
    if(!sprite)return;
    // The sprite pivot is on the floor. Rotating that pivot to a wall can
@@ -90,10 +90,10 @@ export function avatar(centered=false){
    // Center the posed squid across the wall's depth, independent of its tilt.
    fluid.position.z-=(fluidBounds.min.z+fluidBounds.max.z)*.5;
    const outside=face==='left'?-1:1;
-   if(halfSubmerged){
+   if(peeking){
     const width=fluidBounds.max.x-fluidBounds.min.x;
     const center=(fluidBounds.min.x+fluidBounds.max.x)*.5;
-    fluid.position.x+=wallX+outside*width*.22-center;
+    fluid.position.x+=wallX+outside*(width*.44+.025)-center;
    }else{
     const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
     fluid.position.x+=wallX-edge+outside*.055;

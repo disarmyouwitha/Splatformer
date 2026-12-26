@@ -1,7 +1,7 @@
 import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
-export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>};
+export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
@@ -54,19 +54,24 @@ export function faceVisibleFrom(b:Block,face:Face,at:number,x:number,y:number,bl
  return !blocks.some(solid=>crossesSolid(solid,x,y,p.x,p.y));
 }
 export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:readonly Block[]=[]){
- if(!b.paintable)return;
+ if(!b.paintable)return false;
+ let changed=false;
  const a=b.ink[face];
  for(let i=0;i<a.length;i++){
   const center=faceCellCenter(b,face,i);
-  if(Math.abs(center-at)<=radius&&faceExposed(b,face,center,blocks))a[i]=owner;
+  if(Math.abs(center-at)>radius||!faceExposed(b,face,center,blocks))continue;
+  const widened=b.trail?.[face]?.delete(i);
+  changed=changed||a[i]!==owner||!!widened;
+  a[i]=owner;
  }
+ return changed;
 }
 export function sample(b:Block,face:Face,at:number){const a=b.ink[face];return a[Math.max(0,Math.min(a.length-1,Math.floor(at/CELL)))]||0;}
 export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-2,4,9),block(34,5,14,2),block(53,5,11,2),block(64,5,4,7),block(68,10,15,2),block(88,10,17,2),block(-6,-12,2,44)];
  for(let x=0;x<bs[0].w;x+=CELL)paint(bs[0],'top',x,.5);for(let x=0;x<bs[1].w;x+=CELL)paint(bs[1],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
-export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,wallCoatDelay:number,ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
+export type State={x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,surgeHeld?:boolean,surgeReleased?:boolean};
 export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
 /** Facing and neutral aim are locked while the squid is visibly rolling. */
@@ -179,6 +184,8 @@ export function advanceWallCoat(p:State,blocks:Block[]){
   ||!faceExposed(b,face,faceCellCenter(b,face,index),blocks))return null;
  const away=face==='left'?-1:1;
  b.ink[face][index]=1;
+ ((b.trail??={})[face]??=new Set()).add(index);
+ p.coatWall=p.wall;
  p.ink-=4;
  p.wallCoatDelay=.24;
  p.wall=null;p.rollWall=null;p.ledgeHang=null;

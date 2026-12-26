@@ -84,9 +84,10 @@ export function paintBlast(blocks:Block[],x:number,y:number,radius=BLAST_RADIUS,
   for(const face of faces){
    const cells=b.ink[face];
    for(let i=0;i<cells.length;i++){
-    if(cells[i]===owner)continue;
+    if(cells[i]===owner&&!b.trail?.[face]?.has(i))continue;
     const at=faceCellCenter(b,face,i),p=facePoint(b,face,at);
     if(Math.hypot(p.x-x,p.y-y)>radius||!faceVisibleFrom(b,face,at,x,y,blocks))continue;
+    b.trail?.[face]?.delete(i);
     cells[i]=owner;dirty=true;
    }
   }
