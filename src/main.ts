@@ -70,13 +70,14 @@ const chamber=new ChamberBackdrop();bg.add(chamber.root);
 const floorHaz=basic(0x142837);scene.add(cube(floorHaz,48,-5.3,-1,130,.4,10));
 const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
-let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar();
+let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let group=new T.Group();scene.add(group);scene.add(actors.group);
 type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;rise:number;exposed:number;stun:number;shieldHits:number};
 type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
-const bombPreview=new BombPreview();scene.add(bombPreview.group);
+const bombPreview=new BombPreview();
+bombPreview.group.position.z=-3.3;scene.add(bombPreview.group);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
 let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
 const bombObjectives=new Set<number>();
@@ -179,7 +180,8 @@ const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {x,y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
  const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
- const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,stats.height+.14,1.8);
+ visual.body.position.z=0;
+ const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,stats.height+.14,0);
  const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
  warning.visible=false;bar.visible=kind!=='maws';e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
  return {kind,x,y,origin:x,patrol:patrolLimits(spawn),hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0};
@@ -222,11 +224,13 @@ function rebuild(){
  courseProps=new CourseProps(course(),bs,group,modelLook);
  spawnPad=new CourseLaunchPad(course().start.x,course().start.y,false,modelLook);
  spawnShield=new SpawnShield(course().start.x,course().start.y,modelLook);
+ spawnPad.group.position.z=spawnShield.group.position.z=0;
  group.add(spawnPad.group,spawnShield.group);
  scene.add(spawnPad.trail);
  course().puzzles.forEach((stage,i)=>{
   if(stage===exitGoal()){
    launchPad=new CourseLaunchPad(stage.x,stage.y,true,modelLook);
+   launchPad.group.position.z=0;
    group.add(launchPad.group);
    scene.add(launchPad.trail);
   }else{
@@ -237,7 +241,7 @@ function rebuild(){
  });
  for(const {x,y} of course().eggs??[]){
   const egg=goldenEgg(modelLook);
-  egg.position.set(x,y,1.65);
+  egg.position.set(x,y,0);
   group.add(egg);
  }
  enemies=course().enemies.map(makeEnemy);batch(group);clearProjectiles();
@@ -507,7 +511,7 @@ function updateAim(){
  const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);v.addScaledVector(cameraForward,-v.z/cameraForward.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
- if(m){m.position.set(x,y,2.1);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
+ if(m){m.position.set(x,y,0);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
 function protectedBySpawn(){return !p.dead&&spawnShield.contains(p.x,p.y+.55);}
@@ -624,6 +628,7 @@ function throwBomb(){
  const model=new SplatBombModel(friendlyPalette,modelLook);
  const mesh=model.group;
  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
+ mesh.position.z=0;
  scene.add(mesh);
  bombs.push({...b,mesh,model});
 }
@@ -669,6 +674,7 @@ function updateBombs(dt:number){
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
+  b.mesh.position.z=0;
   const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
@@ -854,7 +860,7 @@ function updateEnemies(dt:number){
   e.aimAngle=Math.atan2(aimY,Math.abs(aimX));
   if(e.kind==='sentry'&&e.timer<.65&&e.timer>0){
    e.warning.visible=true;
-   const pos=e.warning.geometry.attributes.position;pos.setXYZ(0,origin.x,origin.y,2.25);pos.setXYZ(1,target.x-e.x,target.y-e.mesh.position.y,2.25);pos.needsUpdate=true;e.warning.geometry.computeBoundingSphere();
+   const pos=e.warning.geometry.attributes.position;pos.setXYZ(0,origin.x,origin.y,0);pos.setXYZ(1,target.x-e.x,target.y-e.mesh.position.y,0);pos.needsUpdate=true;e.warning.geometry.computeBoundingSphere();
   }
   if(e.timer>0)continue;
   e.attackTime=.24;e.attackSlot=slot;e.attackCount++;
@@ -875,7 +881,7 @@ function updateEnemies(dt:number){
 function animateEnemies(dt:number){
  for(const e of enemies){
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
-  e.visual.update({rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
+  e.visual.update({cameraYaw:T.MathUtils.degToRad(physicsConsole.settings.cameraOrbit),rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
 const pressed=(...names:string[])=>names.some(n=>keys.has(n));
@@ -968,7 +974,7 @@ function sim(dt:number){
  }
  kill=true;break;}}}
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
- else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,2.1);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
+ else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,0);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
  if(p.dead){
   deaths++;
@@ -1130,11 +1136,11 @@ const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:tru
 for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
 
 function updateWake(now:number,peeking:boolean){
- const sub=!peeking&&!p.dead&&!p.charge&&submerged(p);wake.visible=sub;
+ const sub=!peeking&&!p.dead&&!p.charge&&p.surgeCrest===null&&submerged(p);wake.visible=sub;
  if(!sub)return;
  actors.fluid.visible=false;
  const w=p.wall&&!p.ground?p.wall:null;const d=p.facing;
- wake.position.set(p.x,p.y+.07,1.65);wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
+ wake.position.set(p.x,p.y+.07,0);wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
  if(w){wake.position.x=w.face==='left'?w.b.x-.12:w.b.x+w.b.w+.12;wake.position.y=p.y+.35;wake.position.z=0;}
  wake.scale.x=w?1:d;
  for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
@@ -1147,7 +1153,7 @@ scene.add(rollShield.mesh);
 function kineticFX(dt:number,now:number){
  const velocity=Math.hypot(p.vx,p.vy);surgeFlash=Math.max(0,surgeFlash-dt*2.5);
  speedFX.visible=active&&(velocity>7||p.charge>.15||surgeFlash>0);
- speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),2.12);
+ speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),0);
  speedFX.rotation.z=Math.atan2(p.vy,p.vx||p.facing);
  for(let i=0;i<streaks.length;i++){
   const m=streaks[i],t=(now*.0017+i*.161)%1;
@@ -1166,7 +1172,7 @@ function kineticFX(dt:number,now:number){
  }
  const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
  rollShield.mesh.visible=!p.dead&&protection>0;
- rollShield.mesh.position.set(p.x,p.y+.34,2.15);
+ rollShield.mesh.position.set(p.x,p.y+.34,0);
  rollShield.mesh.scale.setScalar(.49*(1+(1-protection)*.35));
  rollShield.level.value=.35+.65*protection;
  rollShield.flicker.value=surgeFlash*.32;
@@ -1204,7 +1210,10 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const weaponPose=firing()||muzzleFlash>0;
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
- const onWall=p.wall&&(p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||p.ledgeHang||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)));
+ const surgingWall=p.fluid&&!p.ground&&p.surgeCrest!==null;
+ const onWall=p.wall&&(surgingWall||p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||p.ledgeHang||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)));
+ const wallPose=liveStyle&&p.fluid&&onWall&&p.rollTime<=0&&p.wall;
+ const wallNormal=wallPose?(wallPose.face==='left'?-1:1):undefined;
  let overhang=0,ledgeEdge:number|undefined;
  if(p.fluid&&p.ground&&!onWall&&p.rollTime<=0){
   const b=p.ground,edge=p.facing===1?b.x+b.w:b.x;
@@ -1215,17 +1224,17 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   }
  }
  actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
  bombThrown=false;actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
- if(p.charge&&p.wall){
+ if(p.charge&&p.wall&&!wallPose){
   actors.fluid.scale.x=p.wall.face==='left'?1:-1;
   actors.fluid.scale.y=1;
  }
- if(p.fluid&&p.wall&&!p.ground&&(p.charge||!submerged(p))&&p.rollTime<=0){
-  const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0);
+ if(p.fluid&&p.wall&&!p.ground&&(p.charge||surgingWall||!submerged(p))&&p.rollTime<=0){
+  const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0||surgingWall);
  }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
@@ -1242,11 +1251,13 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const heading=Math.atan2(p.vy,p.vx);
  launchPad?.showTrail(p.x,p.y,heading,inFlight&&!launch?.arriving?Math.min(1,launch!.time*9):0);
  spawnPad?.showTrail(p.x,p.y,heading,inFlight&&launch?.arriving?1:0);
+ if(launchPad)launchPad.trail.position.z=0;
+ if(spawnPad)spawnPad.trail.position.z=0;
  if(active&&!launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
  updateWake(now,overhang>0);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=0;if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
   toast('RESPAWNED AT SPAWNER');

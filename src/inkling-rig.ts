@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {solveLimb} from './cuttle-gait.ts';
-export type RigMotionInput={overhang?:number;dt:number;vx:number;vy:number;grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number};
+export type RigMotionInput={overhang?:number;wallNormal?:-1|1;dt:number;vx:number;vy:number;grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number};
 
 type Strand={bone:T.Bone;rest:T.Quaternion;depth:number;side:number;angle:number;velocity:number};
 const up=new T.Vector3(0,1,0);

@@ -1,6 +1,6 @@
 import {diveDuration,emergeDuration} from './inkling-transform.ts';
 import {squidJumpPose} from './squid-jump';
-import {InklingAtlas} from './inkling-atlas';
+import {InklingAtlas,INKLING_UNIT} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
 import type {SavedLook} from './render-looks';
@@ -18,12 +18,12 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 }
 
 type CharacterInput = {
- overhang?:number;
+ overhang?:number;wallNormal?:-1|1;
  dt:number; vx:number; vy:number; grounded:boolean;stride?:boolean;hostileFooting?:boolean;charge?:number;
  facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number; shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
-export function avatar(){
+export function avatar(centered=false){
  const group=new T.Group(),runner=new T.Group(),fluid=new T.Group();
  group.add(runner,fluid);
  fluid.visible=false;
@@ -50,7 +50,13 @@ export function avatar(){
   },
   attachLive(model:LiveCuttle,scale=1){
    baseScale=scale;
-   live=model;model.setScale(scale);runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
+   live=model;model.setScale(scale);
+   if(centered){
+    model.group.position.z=0;
+    model.fluidGroup.position.z=0;
+    model.morphGroup.position.z=-1.62;
+   }
+   runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
   loadInkling(){return live?.loadInkling();},
   setInklingScale(){
@@ -132,13 +138,13 @@ export function avatar(){
      }
      if(live.show(liveFrame,input))return;
     }
-    if(!showLive)sprites?.inklingArt.show(frame);
+    if(!showLive)sprites?.inklingArt.show(frame,INKLING_UNIT,centered?0:undefined);
    }
    else if(showLive&&live?.showSquid(input,rollProgress,rollHeading,input.launching))return;
    else if(!showLive&&sprites){
     const {rollArt,inklingSwim}=sprites;
-    if(rollProgress!==null&&rollArt.ready){rollArt.show(rollProgress,1.27,rollHeading);return;}
-    inklingSwim.show(frame);
+    if(rollProgress!==null&&rollArt.ready){rollArt.show(rollProgress,centered?0:1.27,rollHeading);return;}
+    inklingSwim.show(frame,INKLING_UNIT,centered?0:undefined);
     const pose=squidJumpPose(input);
     inklingSwim.mesh.rotation.z=frame.index>=4?pose.pitch:0;
     if(frame.index>=4)inklingSwim.mesh.position.y+=Math.abs(pose.pitch)*.46;

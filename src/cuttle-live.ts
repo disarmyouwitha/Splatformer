@@ -531,6 +531,10 @@ export class LiveCuttle{
    const peekTilt=Math.max(this.squidTilt,-Math.PI/4);
    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,peekTilt));
   }
+  if(input.wallNormal&&progress===null&&!launch){
+   // The mantle follows the climb axis and the eyes face out of the wall.
+   squid.quaternion.setFromAxisAngle(squidAxis,input.wallNormal*Math.PI/2);
+  }
   const overhang=progress===null&&!launch?input.overhang??0:0;
   const dt=Math.min(input.dt,.05);
   const maxDrape=.82;
