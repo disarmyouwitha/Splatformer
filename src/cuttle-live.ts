@@ -33,10 +33,9 @@ function jumpIndex(progress:number){
 }
 
 const squidAxis=new T.Vector3(0,1,0),screenNormal=new T.Vector3(0,0,1),squidWave=new T.Vector3(1,0,0);
-const swimForward=new T.Vector3(.97,.12,-.15).normalize();
-const swimAcross=new T.Vector3().crossVectors(swimForward,screenNormal).normalize();
-const swimFace=new T.Vector3().crossVectors(swimAcross,swimForward);
-const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(swimAcross,swimForward,swimFace));
+// The mounted squid points along +Y. Align it to world +X before rolling
+// around its length so the tilt slider never steers it across the platform.
+const squidSwim=new T.Quaternion().setFromAxisAngle(screenNormal,-Math.PI/2);
 const modelScale=1.09;
 type CuttleLook=typeof defaultCuttleLook&{preset?:number;dither?:number;rim?:number;gloss?:number;bounce?:number;glow?:number};
 const orangeAccent=new T.Color('#ff7122').multiplyScalar(.5);
@@ -502,7 +501,7 @@ export class LiveCuttle{
    squid.position.set(0,.26+.13*Math.abs(this.swimPitch)+.012*Math.sin(this.swimPhase)*settle,0);
    // Point the mantle toward the side of the screen with the eyes toward the camera.
    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
-   squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,this.swimPitch-.09*settle));
+   squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,this.swimPitch));
   }else{
    this.swimPitch=this.tailBend=0;
    const spin=Math.min(1,progress/.8)*Math.PI*2;
@@ -552,7 +551,6 @@ export class LiveCuttle{
   const drape=progress===null&&!launch&&!input.charge?T.MathUtils.clamp(this.ledgeBend,0,maxDrape):0;
   if(overhang>0){
    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
-   squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,-Math.asin(swimForward.y)));
   }
   for(const {bone,rest} of this.mantleJoints){
    bone.quaternion.copy(rest);
