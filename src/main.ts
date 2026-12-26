@@ -53,7 +53,7 @@ const deathEffect=new RaivoSpawn(canvas);
 el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
 const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
-const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const modelLook=new ModelLook();
 const scene=new T.Scene();
 const silhouette=new SupportSilhouette();scene.add(silhouette.group);
@@ -242,6 +242,12 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
   return;
  }
  const panels=terrainMaterials(index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex),course().platforms[index][8]);
+ // Only opaque terrain can reveal a hidden character or ledge.
+ if(square)for(const material of panels.unique){
+  material.stencilWrite=true;
+  material.stencilRef=1;
+  material.stencilZPass=T.ReplaceStencilOp;
+ }
  const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,depth),panels.faces);
  slab.position.set(b.x+b.w/2,b.y+b.h/2,z);
  slab.userData.terrainMaterials=panels.unique;

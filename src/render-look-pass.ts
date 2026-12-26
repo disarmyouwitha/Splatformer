@@ -36,10 +36,17 @@ const fragmentShader=`
  }
 `;
 
+function depthStencilTexture(){
+ const texture=new T.DepthTexture(1,1,T.UnsignedInt248Type);
+ texture.format=T.DepthStencilFormat;
+ return texture;
+}
+
 export class RenderLookPass{
  private readonly target=new T.WebGLRenderTarget(1,1,{
   minFilter:T.NearestFilter,magFilter:T.NearestFilter,
-  depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
+  stencilBuffer:true,
+  depthTexture:depthStencilTexture()
  });
  private readonly size=new T.Vector2();
  private readonly screen=new T.Scene();

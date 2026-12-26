@@ -6,7 +6,8 @@ import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK} from './ink-palette';
 // Draw only where a nearer solid already occupies the depth buffer.
 function hidden(color:T.ColorRepresentation,opacity:number){
  return new T.MeshBasicMaterial({color,opacity,transparent:true,depthWrite:false,
-  depthFunc:T.GreaterDepth,side:T.DoubleSide,toneMapped:false});
+  depthFunc:T.GreaterDepth,side:T.DoubleSide,toneMapped:false,
+  stencilWrite:true,stencilRef:1,stencilFunc:T.EqualStencilFunc});
 }
 
 export class SupportSilhouette{
@@ -64,6 +65,12 @@ export class SupportSilhouette{
    }
   }
   this.actor.clear();
+  // A skinned mesh's world transform can differ from its posed vertices.
+  // Skip the proxy entirely when no nearer structure overlaps the player.
+  const blocked=arena.surfaces.some(({block:b,z,depth,glass,ghost})=>
+   !glass&&!ghost&&b!==support&&z+depth/2>model.position.z&&
+   b.x<p.x+1.6&&b.x+b.w>p.x-1.6&&b.y<p.y+2&&b.y+b.h>p.y-.1);
+  if(!blocked)return;
   model.updateMatrixWorld(true);
   model.traverseVisible(source=>{
    if(!(source instanceof T.Mesh)||source.userData.outline)return;
