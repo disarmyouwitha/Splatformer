@@ -39,9 +39,9 @@ test('L3 and R3 have separate press edges on standard and raw Switch 2 controlle
   assert.equal(tracker.update(controller([r3])).cycleInkPressed,false);
   assert.equal(tracker.update(controller([])).cycleInkPressed,false);
   assert.equal(tracker.update(controller([r3])).cycleInkPressed,true);
-  const weaponClick=tracker.update(controller([3]));
-  assert.equal(weaponClick.swapWeaponPressed,true);
-  assert.equal(weaponClick.cycleInkPressed,false);
+  const resetClick=tracker.update(controller([3]));
+  assert.equal(resetClick.cameraResetPressed,true);
+  assert.equal(resetClick.cycleInkPressed,false);
   assert.equal(tracker.update(controller([2])).cameraLeftPressed,true);
   assert.equal(tracker.update(controller([2])).cameraLeftPressed,false);
   assert.equal(tracker.update(controller([1])).cameraRightPressed,true);

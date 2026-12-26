@@ -84,14 +84,20 @@ export class CameraLab{
   scene.add(this.actor.group);
   this.actor.group.position.set(0,0,0);
  }
+ private setSlider(key:'cameraOrbit'|'cameraTilt',value:number){
+  const input=this.sliders.get(key)!;
+  input.value=String(value);
+  input.dispatchEvent(new Event('input'));
+ }
  render(renderer:T.WebGLRenderer,dt:number,aspect:number){
   let connected:Gamepad|null=null;
   try{if(document.hasFocus())connected=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
   const pad=this.pad.update(connected);
-  if(pad.cameraLeftPressed!==pad.cameraRightPressed){
-   const input=this.sliders.get('cameraOrbit')!;
-   input.value=String(this.motion.setAngle(pad.cameraLeftPressed?-45:45,this.settings));
-   input.dispatchEvent(new Event('input'));
+  if(pad.cameraResetPressed){
+   this.setSlider('cameraOrbit',DEFAULT_PHYSICS.cameraOrbit);
+   this.setSlider('cameraTilt',DEFAULT_PHYSICS.cameraTilt);
+  }else if(pad.cameraLeftPressed!==pad.cameraRightPressed){
+   this.setSlider('cameraOrbit',this.motion.stepOrbit(pad.cameraLeftPressed?-45:45,this.settings));
   }
   const move=keyboardMovement(this.keys).move||this.holdMove||pad.move;
   const aim=(this.keys.has('KeyQ')?-1:this.keys.has('KeyE')?1:0)||this.aim||(pad.aiming?pad.aimX:0);
@@ -115,7 +121,7 @@ export class CameraLab{
   this.camera.left=-2.85*aspect;this.camera.right=2.85*aspect;
   this.camera.top=2.85;this.camera.bottom=-2.85;
   this.camera.updateProjectionMatrix();
-  this.readout.textContent=Math.round(T.MathUtils.radToDeg(orbit))+'° orbit';
+  this.readout.textContent=Math.round(T.MathUtils.euclideanModulo(T.MathUtils.radToDeg(orbit)+180,360)-180)+'° orbit';
   renderer.render(this.scene,this.camera);
  }
 }

@@ -125,9 +125,6 @@ const play=new RenderLabPlay(canvas,playAvailable,active=>{
  playButton.textContent=active?'Return to animation preview':'Play controls';
  time=0;
 },()=>{
- labWeapon.value=labWeapon.value==='blaster'?'rifle':'blaster';
- updateLook();
-},()=>{
  lookSelect.value=String(nextRenderPreset(currentLook.preset));
  lookSelect.dispatchEvent(new Event('change'));
 });
@@ -190,7 +187,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  if(cameraActive){
-  $('modeHint').textContent='A / D to move · Q / E to aim · Y / A on controller for −45° / +45°';
+  $('modeHint').textContent='A / D to move · Q / E to aim · Y / A to orbit · X to reset view';
   return;
  }
  if(inkActive){

@@ -1,5 +1,8 @@
 import type {PhysicsTuning} from './physics-tuning';
 
+const turn=2*Math.PI;
+const wrap=(value:number,period:number)=>((value+period/2)%period+period)%period-period/2;
+
 type CameraSettings=Pick<PhysicsTuning,'cameraOrbit'|'directionalCamera'|'cameraFlipDelay'|'cameraEaseTime'>;
 
 export class TravelCamera{
@@ -7,6 +10,7 @@ export class TravelCamera{
  orbit=0;
  private reversingFor=0;
  private initialized=false;
+ private goal=0;
 
  track(dt:number,move:number,velocity:number,settings:CameraSettings){
   const opposite=move*this.direction<-.06&&velocity*this.direction<-.28;
@@ -22,15 +26,18 @@ export class TravelCamera{
 
  clearReversal(){this.reversingFor=0;}
 
- setAngle(degrees:number,settings:CameraSettings){
-  // Preserve the chosen side until the next deliberate movement reversal.
-  return degrees*(settings.directionalCamera?this.direction:1);
+ stepOrbit(degrees:number,settings:CameraSettings){
+  const orientation=settings.directionalCamera?this.direction:1;
+  return wrap(settings.cameraOrbit+degrees*orientation,360);
  }
 
  update(dt:number,settings:CameraSettings){
   const target=settings.cameraOrbit*Math.PI/180*(settings.directionalCamera?this.direction:1);
+  // Unwrap the goal rather than the interpolated angle. Rapid presses keep
+  // turning the same way even when the camera is still easing toward the target.
+  this.goal=this.initialized?this.goal+wrap(target-this.goal,turn):target;
   const blend=!this.initialized||settings.cameraEaseTime===0?1:1-Math.exp(-3*dt/settings.cameraEaseTime);
-  this.orbit+=(target-this.orbit)*blend;
+  this.orbit+=(this.goal-this.orbit)*blend;
   this.initialized=true;
   return this.orbit;
  }

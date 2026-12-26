@@ -23,7 +23,7 @@ export class RenderLabPlay {
  private rollingOffset=0;
  active=false;
 
- constructor(canvas:HTMLCanvasElement,available:()=>boolean,onToggle:(active:boolean)=>void,swapWeapon:()=>void,cycleLook:()=>void){
+ constructor(canvas:HTMLCanvasElement,available:()=>boolean,onToggle:(active:boolean)=>void,cycleLook:()=>void){
   this.toggle=(enabled)=>{
    this.active=enabled;
    this.p=player(0);this.p.ground=floor;
@@ -74,7 +74,6 @@ export class RenderLabPlay {
     this.jump.cancel('pad');
     this.bombHeld=false;
    }
-   if(this.active&&next.swapWeaponPressed)swapWeapon();
    if(next.cycleLookPressed)cycleLook();
   };
  }

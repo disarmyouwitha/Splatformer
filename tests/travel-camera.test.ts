@@ -20,15 +20,27 @@ test('orbit waits for sustained movement in the opposite direction',()=>{
  assert.equal(camera.update(.01,settings),Math.PI/4);
 });
 
-test('manual camera presets use the requested angle and honor easing',()=>{
+test('manual camera steps honor easing and the current direction',()=>{
  const camera=new TravelCamera();
  const settings={...DEFAULT_PHYSICS,cameraOrbit:0,directionalCamera:1,cameraFlipDelay:0,cameraEaseTime:.5};
  camera.update(0,settings);
  camera.track(.01,-1,-3,settings);
- settings.cameraOrbit=camera.setAngle(45,settings);
+ settings.cameraOrbit=camera.stepOrbit(45,settings);
  const partial=camera.update(.1,settings);
  assert.ok(partial>0&&partial<Math.PI/4);
  assert.ok(Math.abs(camera.update(2,settings)-Math.PI/4)<.00001);
  camera.track(.01,1,3,settings);
  assert.ok(Math.abs(camera.update(2,settings)+Math.PI/4)<.00001);
+});
+
+test('camera steps keep the same turn direction across a full circle both ways',()=>{
+ for(const direction of [-1,1]){
+  const camera=new TravelCamera();
+  const settings={...DEFAULT_PHYSICS,cameraEaseTime:0};
+  camera.update(0,settings);
+  for(let i=1;i<=10;i++){
+   settings.cameraOrbit=camera.stepOrbit(direction*45,settings);
+   assert.ok(Math.abs(camera.update(1/60,settings)-direction*i*Math.PI/4)<.00001);
+  }
+ }
 });

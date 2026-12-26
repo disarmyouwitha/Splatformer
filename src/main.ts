@@ -1,3 +1,4 @@
+import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
 import {InkRunoff} from './ink-runoff';
@@ -318,7 +319,7 @@ function toggleFriendAlias(){
  liveStyle=!liveStyle;
  actors.setLiveStyle(liveStyle);
  el('lookControl').hidden=el('weaponControl').hidden=!liveStyle;
- el('weaponPadHint').hidden=el('lookPadHint').hidden=!liveStyle;
+ el('lookPadHint').hidden=!liveStyle;
  el('sprite-credit').textContent=liveStyle?'Inkling Girl · supplied rig':'Inkling sprite sheet by FriendAlias · used with artist permission';
  if(closeView)resize();
  toast(liveStyle?'Inkling Girl':'FriendAlias 2D');
@@ -343,12 +344,6 @@ weaponSelect.onchange=()=>{
  setWeapon(weaponSelect.value==='rifle'?'rifle':'blaster');
  weaponSelect.blur();
 };
-function cycleWeapon(){
- if(!liveStyle)return;
- const weapon=gameWeapon==='blaster'?'rifle':'blaster';
- setWeapon(weapon);
- toast(cuttleWeapons[weapon].name);
-}
 let bombThrown=false;
 function loadCharacter(){
  liveLoad??=actors.loadLive().then(()=>actors.loadInkling()).catch(error=>{
@@ -365,7 +360,6 @@ function loadCharacter(){
   readyToPlay();
   el('lookControl').hidden=false;
   el('weaponControl').hidden=false;
-  el('weaponPadHint').hidden=false;
   el('lookPadHint').hidden=false;
   el('sprite-credit').hidden=false;
   el('sprite-credit').textContent='Inkling Girl · supplied rig';
@@ -510,7 +504,10 @@ function updateAim(){
   else aim.set(...padAimDirection(directional,p.facing)).normalize();
   target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
  }
- const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);v.addScaledVector(cameraForward,-v.z/cameraForward.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
+ const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const depth=cameraForward.z;
+ // At a profile view the aim ray is nearly parallel to the play plane.
+ v.addScaledVector(cameraForward,-v.z*depth/Math.max(depth*depth,.04));
+ v.z=0;target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,0);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
@@ -1095,9 +1092,10 @@ function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
- if(next.swapWeaponPressed)cycleWeapon();
- if(next.cameraLeftPressed!==next.cameraRightPressed){
-  physicsConsole.setCameraOrbit(travelCamera.setAngle(next.cameraLeftPressed?-45:45,physicsConsole.settings));
+ if(next.cameraResetPressed){
+  physicsConsole.setCameraView(DEFAULT_PHYSICS.cameraOrbit,DEFAULT_PHYSICS.cameraTilt);
+ }else if(next.cameraLeftPressed!==next.cameraRightPressed){
+  physicsConsole.setCameraView(travelCamera.stepOrbit(next.cameraLeftPressed?-45:45,physicsConsole.settings));
  }
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.cycleInkPressed)cycleInkFinish();
@@ -1251,7 +1249,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
  }
- reticle.position.copy(target).addScaledVector(cameraForward,3/cameraForward.z);
+ reticle.position.copy(target).addScaledVector(cameraForward,-3);
  reticle.quaternion.copy(camera.quaternion);
  reticle.visible=active&&!launch&&!p.dead&&!p.fluid;
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
