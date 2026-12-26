@@ -5,11 +5,11 @@
 <header class="toolbar">
  <a class="brand" href="/">SPLAT<span>FORMER</span><small>LEVEL EDITOR</small></a>
  <label class="course-picker">COURSE <select id="course" aria-label="Select course"></select></label>
- <div class="tools"><button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button><button id="grid" aria-pressed="true">Grid on</button><button id="snap" aria-pressed="true">Snap on</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+ <div class="tools"><button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button><button id="grid" aria-pressed="true">Grid on</button><button id="snap" aria-pressed="true">Snap on</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="view-3d" hidden aria-pressed="false">3D view</button></div>
  <div class="actions"><button id="play">▶ Playtest</button><button id="save" class="primary" disabled>Save to World</button></div>
 </header>
 <main class="workspace">
- <section class="canvas-wrap"><canvas id="editor" aria-label="Level map editor"></canvas><div id="status" role="status">Loading the shared world…</div><div class="canvas-help">Drag platforms and objects · Drag edges to resize · Space + drag to pan · Scroll to zoom</div></section>
+ <section class="canvas-wrap"><canvas id="editor" aria-label="Level map editor"></canvas><canvas id="editor-3d" aria-label="3D level map editor" hidden></canvas><div id="status" role="status">Loading the shared world…</div><div class="canvas-help" id="editor-help">Drag platforms and objects · Drag edges to resize · Space + drag to pan · Scroll to zoom</div></section>
  <aside class="inspector">
   <div class="section-head"><span>PLATFORMS</span><button id="add" title="Add platform">+ Add ledge</button></div>
   <button id="add-wall">+ Add uninkable wall</button>
@@ -39,6 +39,10 @@
    <label>Top height <input id="py" type="number" step=".2"></label>
    <label>Width <input id="pw" type="number" min=".8" max="150" step=".2"></label>
    <label>Thickness <input id="ph" type="number" min=".4" max="100" step=".2"></label>
+   <div id="depth-properties" hidden>
+    <label>Z position <input id="pz" type="number" min="-1000" max="1000" step=".2"></label>
+    <label>Depth <input id="pd" type="number" min=".8" max="150" step=".2"></label>
+   </div>
    <label>Surface <select id="coat"><option value="">Unpainted · accepts ink</option><option value="friendly">Friendly ink</option><option value="hostile">Enemy violet</option><option value="wall">Climbable wall</option><option value="sealed">Uninkable · sealed metal</option></select></label>
    <div class="row"><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div>
   </div>

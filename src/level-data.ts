@@ -10,8 +10,13 @@ const point=(value:unknown):value is {x:number;y:number}=>{
 };
 export function cloneCourse(course:Course):Course{
  const cloned=structuredClone(course);
- for(const platform of cloned.platforms)if(platform[4]==null&&platform[5]==null)platform.length=4;
+ for(const platform of cloned.platforms)while(platform.length>4&&platform.at(-1)==null)platform.pop();
  return cloned;
+}
+function validPlatformDepth(p:Platform,square:boolean){
+ return (p[5]==null||(square&&(p[5]===-1||p[5]===1)))&&
+  (p[6]==null||(square&&finite(p[6])))&&
+  (p[7]==null||(square&&finite(p[7])&&p[7]>=.8&&p[7]<=150));
 }
 export function validCourse(value:unknown):value is Course{
  if(!value||typeof value!=='object')return false;
@@ -19,7 +24,7 @@ export function validCourse(value:unknown):value is Course{
  if(typeof c.name!=='string'||!c.name.trim()||c.name.length>140||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1||c.platforms.length>120||
     !Array.isArray(c.puzzles)||c.puzzles.length!==3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
  if(c.square!==undefined&&(c.square!==true||c.platforms[0]?.[5]!=null))return false;
- if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=6&&(p[5]==null||(c.square&&(p[5]===-1||p[5]===1)))&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
+ if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=8&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
@@ -161,7 +166,9 @@ export function movePatrolEnd(course:Course,index:number,side:keyof PatrolLimits
 /** Keep entities and targets attached to their platform throughout a move or resize. */
 export function changePlatform(course:Course,index:number,next:Platform){
  const old=course.platforms[index],c=cloneCourse(course);
- c.platforms[index]=old[5]?[next[0],next[1],next[2],next[3],next[4]??null,old[5]]:next[4]?[...next]:[next[0],next[1],next[2],next[3]];
+ const dimensions=next.slice(0,4) as Platform;
+ if(next[4]!=null||old.length>5)dimensions.push(next[4]??null,...old.slice(5));
+ c.platforms[index]=dimensions;
  const mapX=(x:number,marker?:Marker)=>safeX(next,next[0]+(x-old[0])/old[2]*next[2],marker);
  for(const entry of courseMarkers(course)){
   if(!markerOnPlatform(entry,old))continue;

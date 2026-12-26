@@ -5,7 +5,7 @@ import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
 import {InkRunoff} from './ink-runoff';
-import {inkCoating,inkCoatMaterials,activeInkMaterial,platformDepth} from './ink-coating';
+import {faceInk,inkCoating,inkCoatMaterials,activeInkMaterial,platformDepth} from './ink-coating';
 import {inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
@@ -79,6 +79,11 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let square:SquareCourse|undefined;
+const projectedToggle=el('square-projected') as HTMLInputElement;
+const projectedKey='splatformer.four-corners.projected';
+try{projectedToggle.checked=localStorage.getItem(projectedKey)!=='0';}
+catch{projectedToggle.checked=true;}
+const projected=()=>!!square&&projectedToggle.checked;
 const squareTurnSeconds=.24;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
@@ -163,17 +168,19 @@ function drawInk(b:Block){
  const faces:Face[]=g.userData.verticalOnly?['left','right']:['top','bottom','left','right'];
  const rounded=inkUniforms.inkFinish.value>=0;
  for(const f of faces){const a=b.ink[f],trailCells=b.trail?.[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}const trail=!!trailCells?.has(i);let j=i+1;while(j<a.length&&a[j]===a[i]&&trail===!!trailCells?.has(j))j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
- if(rounded){
+ if(rounded||square){
   const horizontal=f==='top'||f==='bottom';
   const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
   const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;
-  const coat=inkCoating(len,f,x,y,(horizontal?x:y)-len/2,activeInkMaterial(coatings[a[i]]!),trail);
+  const material=rounded?activeInkMaterial(coatings[a[i]]!):mat;
+  const coat=square?faceInk(len,g.userData.depth,f,x,y,material,trail)
+   :inkCoating(len,f,x,y,(horizontal?x:y)-len/2,material,trail);
   coat.userData.inkCoat=a[i];
   g.add(coat);
  }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,platformDepth));}
  else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,trail?platformDepth*.22:platformDepth));}
  i=j;}}batch(g);
- if(rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
+ if(square||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth){
@@ -184,19 +191,14 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth){
  const frontPanel=chamberPanel(index,b.w,b.h,!b.paintable,theme);
  const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,depth),[sidePanel,sidePanel,deckPanel,sidePanel,frontPanel,sidePanel]);
  slab.position.set(b.x+b.w/2,b.y+b.h/2,z);
- if(square&&index>0&&!bs.includes(b)){
-  for(const material of [sidePanel,deckPanel,frontPanel]){
-   material.transparent=true;material.opacity=.24;material.depthWrite=false;
-  }
- }
  slab.userData.terrainMaterials=[sidePanel,deckPanel,frontPanel];
  group.add(slab);
- if(!square||bs.includes(b))group.add(
+ group.add(
   cube(trim,b.x+b.w/2,b.y+b.h-.035,z+depth/2+.03,b.w,.075,.16),
   cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16));
  const paintGroup=new T.Group();
- paintGroup.position.z=z;paintGroup.scale.z=depth/platformDepth;
- paintGroup.visible=!square||bs.includes(b);
+ paintGroup.position.z=z;paintGroup.userData.depth=depth;
+ if(!square)paintGroup.scale.z=depth/platformDepth;
  paintGroups.set(b,paintGroup);group.add(paintGroup);drawInk(b);
 }
 const droneMat=droneArt();
@@ -259,17 +261,17 @@ function rebuild(turning=false){
  }
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();
  if(square){
-  bs=square.blocks();
+  bs=square.blocks(projected(),p);
   square.surfaces.forEach(({block,z,depth},index)=>makeBlock(block,index,z,depth));
   const perpendicular=new T.Group();
   perpendicular.rotation.y=Math.PI/2;
   group.add(perpendicular);
   for(const [i,{block,z,depth}] of square.perpendicularSurfaces.entries()){
-   if(i===0||!bs.includes(square.surfaces[i].block))continue;
+   if(i===0)continue;
    const paintGroup=new T.Group();
    paintGroup.userData.verticalOnly=true;
    paintGroup.position.z=z;
-   paintGroup.scale.z=depth/platformDepth;
+   paintGroup.userData.depth=depth;
    perpendicular.add(paintGroup);
    paintGroups.set(block,paintGroup);
    drawInk(block);
@@ -308,6 +310,7 @@ function rebuild(turning=false){
  enemies=course().enemies.map(makeEnemy);batch(group);clearProjectiles();
  for(const s of particles)scene.remove(s.mesh);particles=[];
  mapSelect.value=String(courseIndex);
+ (el('editor-link') as HTMLAnchorElement).href='/level-editor.html?map='+courseIndex;
  if(square)el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
 }
 function rotateSquare(dir:-1|1){
@@ -607,6 +610,7 @@ function playerShotDirection(origin:{x:number;y:number}){
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
+const shotBlocks=()=>projected()?bs.slice().reverse():bs;
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1){
  if(courseProps.isCrate(hit.b)){
   if(!enemy&&!droplet){
@@ -615,16 +619,16 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   }
   return;
  }
- if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs))drawInk(hit.b);
+ if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,square?.physicalNeighbors(hit.b)??bs))drawInk(hit.b);
  if(!droplet){
   burst(hit.x,hit.y,enemy);
-  runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,playDepth());
+  runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,square?.faceDepth(hit.b,playDepth()));
  }
 }
 function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
  const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
- const blocked=hitBlock(bs,p.x,p.y+.73,origin.x,origin.y);
+ const blocked=hitBlock(shotBlocks(),p.x,p.y+.73,origin.x,origin.y);
  if(blocked)paintImpact(blocked,false,false,weapon.damage);
  else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage);
 }
@@ -712,13 +716,14 @@ function throwBomb(){
 }
 function explode(x:number,y:number,hostile=false){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
- for(const block of paintBlast(bs,x,y,radius,owner)){
+ for(const block of paintBlast(square?.blocks()??bs,x,y,radius,owner)){
   drawInk(block);
   const top=T.MathUtils.clamp(x-block.x,0,block.w);
   const side=T.MathUtils.clamp(y-block.y,0,block.h);
-  if(Math.hypot(x-block.x-top,y-block.y-block.h)<radius)runoff.splash(block,'top',top,owner,playDepth());
-  if(Math.hypot(x-block.x,y-block.y-side)<radius)runoff.splash(block,'left',side,owner,playDepth());
-  if(Math.hypot(x-block.x-block.w,y-block.y-side)<radius)runoff.splash(block,'right',side,owner,playDepth());
+  const z=square?.faceDepth(block,playDepth());
+  if(Math.hypot(x-block.x-top,y-block.y-block.h)<radius)runoff.splash(block,'top',top,owner,z);
+  if(Math.hypot(x-block.x,y-block.y-side)<radius)runoff.splash(block,'left',side,owner,z);
+  if(Math.hypot(x-block.x-block.w,y-block.y-side)<radius)runoff.splash(block,'right',side,owner,z);
  }
  const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
  flash.position.set(x,y+.35,playDepth()+2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
@@ -979,8 +984,10 @@ function sim(dt:number){
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
  const {move,trackMove}=square?{move:horizontal,trackMove:0}:travelCamera.movement(horizontal,wallControl?0:forward,physicsConsole.settings);
  const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
+ if(square)bs=square.blocks(projected(),p);
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
+ if(projected())square?.followSupport(p);
  travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
@@ -1031,7 +1038,7 @@ function sim(dt:number){
  const nx=next.x,ny=next.y;
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
- let kill=s.life<=0;const hit=hitBlock(bs,s.x,s.y,nx,ny);
+ let kill=s.life<=0;const hit=hitBlock(shotBlocks(),s.x,s.y,nx,ny);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){
   spawnShield.flash(shield.x,shield.y);
@@ -1214,6 +1221,10 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
+projectedToggle.onchange=()=>{
+ try{localStorage.setItem(projectedKey,projectedToggle.checked?'1':'0');}catch{}
+ projectedToggle.blur();
+};
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
 window.addEventListener('keydown',e=>{

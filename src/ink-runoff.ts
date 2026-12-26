@@ -15,7 +15,7 @@ export class InkRunoff{
   this.group.clear();
   this.drops.length=0;
  }
- splash(block:Block,face:Face,at:number,owner=1,z=0){
+ splash(block:Block,face:Face,at:number,owner=1,surfaceZ=1.69){
   if(inkUniforms.inkFinish.value<0||!block.paintable||face==='bottom')return;
   const top=face==='top';
   const end=top?block.w:block.h;
@@ -28,7 +28,7 @@ export class InkRunoff{
    const y=block.y+(top?block.h:offset);
    const corner=top&&Math.min(offset,end-offset)<.45;
    const targetX=corner?(offset<end/2?block.x-.055:block.x+block.w+.055):x;
-   mesh.position.set(x,y,z+1.69);
+   mesh.position.set(x,y,surfaceZ);
    this.group.add(mesh);
    const length=Math.min(top ? .65 : offset,.38+Math.random()*.74);
    this.drops.push({mesh,block,face,at:offset,age:0,length,targetX,owner,speed:.7+Math.random()*.75});

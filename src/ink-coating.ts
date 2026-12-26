@@ -94,3 +94,24 @@ export function inkCoating(length:number,face:Face,x:number,y:number,seed:number
  coat.rotation.z=face==='left'?Math.PI/2:face==='right'?-Math.PI/2:face==='bottom'?Math.PI:0;
  return coat;
 }
+
+/** A surface-only coat for the square room. It stays inside the face bounds
+ * so a perpendicular view cannot expose a second shell beyond the block. */
+export function faceInk(length:number,depth:number,face:Face,x:number,y:number,material:T.Material,trail:boolean){
+ const width=trail?depth*.22:depth;
+ const geometry=new T.PlaneGeometry(length,width,Math.max(2,Math.ceil(length/.14)),8);
+ geometry.rotateX(-Math.PI/2);
+ const points=geometry.attributes.position;
+ for(let i=0;i<points.count;i++){
+  const along=points.getX(i),across=points.getZ(i);
+  const edge=Math.abs(across)/(width/2);
+  const scallop=.016+.04*(.5+.5*Math.sin((x+y+along)*24+edge*4));
+  points.setZ(i,across*(1-edge**4*scallop));
+  points.setY(i,.016+.009*Math.sin(along*16+across*6)*Math.sin(across*11));
+ }
+ geometry.computeVertexNormals();
+ const coat=new T.Mesh(geometry,material);
+ coat.position.set(x,y,0);
+ coat.rotation.z=face==='left'?Math.PI/2:face==='right'?-Math.PI/2:face==='bottom'?Math.PI:0;
+ return coat;
+}

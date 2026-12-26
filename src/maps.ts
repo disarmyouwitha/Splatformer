@@ -9,7 +9,7 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|null, lane?:-1|1];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|null, lane?:-1|1|null,z?:number|null,depth?:number|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
@@ -105,7 +105,9 @@ export const courses:Course[]=[
   platforms:[
    [-12,0,24,1.4],
    [-12,8,4.8,8,'wall',1],[7.2,11,4.8,11,'wall',1],
-   [7.2,13,4.8,13,'wall',-1],[-12,9.5,4.8,9.5,'wall',-1]
+   [7.2,13,4.8,13,'wall',-1],[-12,9.5,4.8,9.5,'wall',-1],
+   [-3.2,1.2,2.8,.55,null,null,9.4,3.2],
+   [-6.4,1.2,2.8,.55,null,null,6.2,3.2]
   ],
   puzzles:[
    {x:-9.6,y:8,name:'01 / NEAR-LEFT TOWER',tip:'Head left. Paint up the wall facing the center, then swim to the top.'},

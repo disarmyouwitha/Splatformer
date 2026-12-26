@@ -1,0 +1,131 @@
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {TransformControls} from 'three/addons/controls/TransformControls.js';
+import {courseMarkers} from './level-data';
+import type {Course} from './maps';
+import {squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course';
+
+const deckColors={wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386};
+
+export class SquareEditor{
+ private readonly renderer:T.WebGLRenderer;
+ private readonly camera=new T.PerspectiveCamera(42,1,.05,600);
+ private readonly scene=new T.Scene();
+ private readonly orbit:OrbitControls;
+ private readonly transform:TransformControls;
+ private readonly boxes=new T.Group();
+ private readonly grid=new T.GridHelper(200,100,0x548482,0x294550);
+ private readonly cube=new T.BoxGeometry();
+ private readonly edges=new T.EdgesGeometry(this.cube);
+ private readonly line=new T.LineBasicMaterial({color:0xb8d2d1});
+ private readonly dot=new T.SphereGeometry(.26,14,10);
+ private readonly spawn=new T.MeshBasicMaterial({color:0x62ead3});
+ private readonly marker=new T.MeshBasicMaterial({color:0xffce77});
+ private readonly aim=new T.Vector2();
+ private readonly ray=new T.Raycaster();
+
+ constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null)=>void,
+  move:(index:number,x:number,top:number,z:number)=>void){
+  this.renderer=new T.WebGLRenderer({canvas,antialias:true});
+  this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  this.scene.background=new T.Color(0x102631);
+  const light=new T.DirectionalLight(0xffe5c4,2.4);
+  light.position.set(8,18,12);
+  this.scene.add(new T.HemisphereLight(0xc6e8ff,0x20304a,2.2),light,this.boxes,this.grid);
+  this.orbit=new OrbitControls(this.camera,canvas);
+  this.orbit.addEventListener('change',this.render);
+  this.transform=new TransformControls(this.camera,canvas);
+  this.transform.setSize(.82);
+  this.scene.add(this.transform.getHelper());
+  this.transform.addEventListener('change',this.render);
+  this.transform.addEventListener('dragging-changed',event=>{this.orbit.enabled=!event.value;});
+  this.transform.addEventListener('mouseUp',()=>{
+   const object=this.transform.object;
+   if(!object)return;
+   const {index,width,height}=object.userData;
+   const {x,y,z}=object.position;
+   move(index,x-width/2,y+height/2,z);
+  });
+  const start=new T.Vector2();
+  let pick=true;
+  canvas.addEventListener('pointerdown',event=>{
+   start.set(event.clientX,event.clientY);
+   pick=event.button===0&&this.transform.axis===null;
+  });
+  canvas.addEventListener('pointerup',event=>{
+   if(!pick||Math.hypot(event.clientX-start.x,event.clientY-start.y)>5)return;
+   const rect=canvas.getBoundingClientRect();
+   this.aim.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
+   this.ray.setFromCamera(this.aim,this.camera);
+   const hit=this.ray.intersectObjects(this.boxes.children,false).find(item=>item.object.userData.index!==undefined);
+   select(hit?.object.userData.index??null);
+  });
+ }
+
+ update(course:Course,selected:number|null,grid:boolean,snap:boolean){
+  this.transform.detach();
+  for(const object of this.boxes.children){
+   if(object.userData.index!==undefined)(object as T.Mesh<T.BoxGeometry,T.MeshStandardMaterial>).material.dispose();
+  }
+  this.boxes.clear();
+  this.grid.visible=grid;
+  this.transform.setTranslationSnap(snap?.4:null);
+  for(const [index] of course.platforms.entries()){
+   const model=squarePlatform(course,index);
+   const material=new T.MeshStandardMaterial({
+    color:selected===index?0x40b9ac:(model.coat?deckColors[model.coat]:0x426985),
+    roughness:.88
+   });
+   const solid=new T.Mesh(this.cube,material);
+   solid.position.set(model.x,model.y,model.z);
+   solid.scale.set(model.width,model.height,model.depth);
+   solid.userData={index,width:model.width,height:model.height};
+   solid.add(new T.LineSegments(this.edges,this.line));
+   this.boxes.add(solid);
+   if(selected===index)this.transform.attach(solid);
+  }
+  for(const point of courseMarkers(course)){
+   const i=squareDeckAt(course,point.x,point.y);
+   if(i<0)continue;
+   const model=squarePlatform(course,i);
+   const spawn=point.marker.kind==='start';
+   const marker=new T.Mesh(this.dot,spawn?this.spawn:this.marker);
+   const z=spawn&&i===0?squareSpawnDepth(course):model.z;
+   marker.position.set(point.x,point.y+.34,z);
+   this.boxes.add(marker);
+  }
+  this.resize();
+ }
+
+ fit(course:Course){
+  const bounds=new T.Box3();
+  for(const [i] of course.platforms.entries()){
+   const {x,y,z,width,height,depth}=squarePlatform(course,i);
+   bounds.expandByPoint(new T.Vector3(x-width/2,y-height/2,z-depth/2));
+   bounds.expandByPoint(new T.Vector3(x+width/2,y+height/2,z+depth/2));
+  }
+  bounds.getCenter(this.orbit.target);
+  const radius=bounds.getSize(new T.Vector3()).length()/2;
+  this.camera.position.copy(this.orbit.target).addScaledVector(new T.Vector3(1,.8,1.2).normalize(),radius*2.9);
+  this.orbit.maxDistance=radius*10;
+  this.orbit.update();
+ }
+
+ zoom(factor:number){
+  this.camera.position.sub(this.orbit.target).multiplyScalar(1/factor).add(this.orbit.target);
+  this.orbit.update();
+ }
+
+ resize(){
+  const {clientWidth:w,clientHeight:h}=this.canvas;
+  if(!w||!h)return;
+  this.renderer.setSize(w,h,false);
+  this.camera.aspect=w/h;
+  this.camera.updateProjectionMatrix();
+  this.render();
+ }
+
+ private render=()=>{
+  if(!this.canvas.hidden)this.renderer.render(this.scene,this.camera);
+ };
+}

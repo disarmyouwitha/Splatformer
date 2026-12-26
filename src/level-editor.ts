@@ -1,3 +1,5 @@
+import {SquareEditor} from './square-editor';
+import {squarePlatform} from './square-course';
 import {courses,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
 import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
@@ -23,7 +25,10 @@ const keySource=$<HTMLSelectElement>('key-source');
 const keyBox=$<HTMLInputElement>('has-key');
 const gateHeight=$<HTMLInputElement>('gate-height');
 let publishing=false;
-let index=0,course=cloneCourse(saved[index]),selected:number|null=null,marker:Marker|null=null;
+const mapIndex=Number(new URLSearchParams(location.search).get('map'));
+let index=Number.isInteger(mapIndex)&&saved[mapIndex]?mapIndex:0;
+let course=cloneCourse(saved[index]),selected:number|null=null,marker:Marker|null=null;
+let use3d=!!course.square,view3d:SquareEditor|undefined;
 let grid=true,snap=true,scale=24,ox=40,oy=200,width=1,height=1,space=false;
 let undo:Course[]=[],redo:Course[]=[];
 const gridSize=.4,handles=['nw','n','ne','e','se','s','sw','w'] as const;
@@ -42,6 +47,32 @@ function markDraft(){
  document.title=(dirty?'• ':'')+course.name+' · Level Editor';
 }
 for(const [i,c] of saved.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=c.name;selector.add(o);}
+selector.value=String(index);
+const canvas3d=$<HTMLCanvasElement>('editor-3d');
+const viewButton=$<HTMLButtonElement>('view-3d');
+const editorHelp=$('editor-help');
+const sideHelp=editorHelp.textContent;
+const positionZ=$<HTMLInputElement>('pz'),sizeZ=$<HTMLInputElement>('pd');
+function get3d(){
+ if(view3d)return view3d;
+ try{
+  view3d=new SquareEditor(canvas3d,next=>{
+   selected=next;marker=null;sync();
+  },(i,x,y,z)=>{
+   if(!course.square)return;
+   const current=squarePlatform(course,i),b=course.platforms[i];
+   if(Math.abs(x-b[0])+Math.abs(y-b[1])+Math.abs(z-current.z)<1e-7)return;
+   const next=changePlatform(course,i,[round(x),round(y),b[2],b[3],b[4]]);
+   next.platforms[i][6]=round(z);
+   mutate(next);
+  });
+  view3d.fit(course);
+  return view3d;
+ }catch{
+  use3d=false;
+  message('The 3D view needs WebGL. The side editor is still available.');
+ }
+}
 const inputs=[$<HTMLInputElement>('px'),$<HTMLInputElement>('py'),$<HTMLInputElement>('pw'),$<HTMLInputElement>('ph')];
 const coat=$<HTMLSelectElement>('coat');
 const patrolSides=['left','right'] as const;
@@ -57,6 +88,15 @@ function patrolHandles(c:Course,i:number){
  return {left,right};
 }
 function sync(){
+ if(use3d&&course.square)get3d();
+ const show3d=!!course.square&&use3d;
+ canvas3d.hidden=!show3d;
+ canvas.style.visibility=show3d?'hidden':'visible';
+ viewButton.hidden=!course.square;
+ viewButton.setAttribute('aria-pressed',String(show3d));
+ viewButton.textContent=show3d?'Side view':'3D view';
+ editorHelp.textContent=show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a block and drag its axes':sideHelp;
+ $('depth-properties').hidden=!course.square;
  const prop=marker&&isProp(marker)?marker:null;
  $('prop-properties').hidden=!prop;
  $('browser-draft').hidden=!legacy[index]||JSON.stringify(legacy[index])===lastSaved[index];
@@ -80,6 +120,11 @@ function sync(){
   $('selected-title').textContent='Ledge '+(selected+1);
   inputs.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(round(b[i] as number));});
   coat.value=b[4]??'';
+  if(course.square){
+   const {z,depth}=squarePlatform(course,selected);
+   if(document.activeElement!==positionZ)positionZ.value=String(round(z));
+   if(document.activeElement!==sizeZ)sizeZ.value=String(round(depth));
+  }
  }else if(marker){
   const entry=courseMarkers(course).find(m=>m.marker.kind===marker!.kind&&m.marker.index===marker!.index)!;
   if(prop){
@@ -109,6 +154,7 @@ function sync(){
  draw();
 }
 function fit(){
+ if(use3d&&course.square)get3d()?.fit(course);
  const left=Math.min(...course.platforms.map(b=>b[0])),right=Math.max(...course.platforms.map(b=>b[0]+b[2]));
  const bottom=Math.min(...course.platforms.map(b=>b[1]-b[3]));
  const top=Math.max(...course.platforms.map(b=>b[1]),...(course.crates??[]).map(c=>c.y+crateSize),course.gate?course.gate.y+course.gate.height:-Infinity);
@@ -168,6 +214,7 @@ function drawProp(prop:Prop,active:boolean){
  ctx.restore();
 }
 function draw(){
+ if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap);return;}
  ctx.clearRect(0,0,width,height);ctx.fillStyle='#102631';ctx.fillRect(0,0,width,height);
  if(grid){
   const unit=scale*gridSize,major=scale*2;
@@ -371,9 +418,9 @@ $('remove-prop').onclick=()=>{
  marker=null;mutate(next);
  if(course.gate&&!course.crates?.some(c=>c.key))message('Choose another key crate for the door.');
 };
-function zoom(factor:number,x=width/2,y=height/2){const p=world(x,y);scale=clamp(scale*factor,3,120);ox=x-p.x*scale;oy=y+p.y*scale;draw();}
+function zoom(factor:number,x=width/2,y=height/2){if(use3d&&course.square){view3d?.zoom(factor);return;}const p=world(x,y);scale=clamp(scale*factor,3,120);ox=x-p.x*scale;oy=y+p.y*scale;draw();}
 canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.001),e.clientX-r.left,e.clientY-r.top);},{passive:false});
-selector.onchange=()=>{saved[index]=cloneCourse(course);index=Number(selector.value);course=cloneCourse(saved[index]);selected=null;marker=null;undo=[];redo=[];fit();sync();};
+selector.onchange=()=>{saved[index]=cloneCourse(course);index=Number(selector.value);course=cloneCourse(saved[index]);selected=null;marker=null;undo=[];redo=[];use3d=!!course.square;fit();sync();};
 for(const input of inputs)input.addEventListener('change',()=>{
  if(selected===null)return;const values=inputs.map(i=>i.valueAsNumber);
  if(values.some(v=>!Number.isFinite(v))){sync();return;}
@@ -386,10 +433,27 @@ for(const side of patrolSides)patrolInputs[side].onchange=()=>{
  if(Number.isFinite(input.valueAsNumber))mutate(movePatrolEnd(course,marker.index,side,round(input.valueAsNumber),margin));
  input.value=String(round(patrolEndpoints(course,marker.index,margin)[side]));
 };
-coat.onchange=()=>{if(selected===null)return;const next=cloneCourse(course);if(coat.value)next.platforms[selected][4]=coat.value as Platform[4];else next.platforms[selected].length=4;mutate(next);};
+viewButton.onclick=()=>{use3d=!use3d;sync();if(use3d)view3d?.fit(course);};
+for(const [input,field] of [[positionZ,6],[sizeZ,7]] as const)input.onchange=()=>{
+ if(selected===null||!course.square)return;
+ if(!Number.isFinite(input.valueAsNumber)){sync();return;}
+ const next=cloneCourse(course);
+ next.platforms[selected][field]=round(clamp(input.valueAsNumber,Number(input.min),Number(input.max)));
+ mutate(next);
+};
+coat.onchange=()=>{
+ if(selected===null)return;
+ const next=cloneCourse(course);
+ next.platforms[selected][4]=(coat.value||null) as Platform[4];
+ mutate(cloneCourse(next));
+};
 function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
  const at=world(width/2,height/2),next=cloneCourse(course);
- next.platforms.push([snapped(at.x-w/2),snapped(at.y+topOffset),w,h,surface]);
+ if(course.square){
+  const deck=squarePlatform(course,0);
+  const z=selected!==null?squarePlatform(course,selected).z:deck.z;
+  next.platforms.push([snapped(deck.x-w/2),snapped(deck.y+deck.height/2+h),w,h,surface,null,z,w]);
+ }else next.platforms.push([snapped(at.x-w/2),snapped(at.y+topOffset),w,h,surface]);
  selected=next.platforms.length-1;
  marker=null;
  mutate(next);
@@ -402,7 +466,7 @@ function undoEdit(){if(!undo.length)return;redo.push(cloneCourse(course));course
 function redoEdit(){if(!redo.length)return;undo.push(cloneCourse(course));course=redo.pop()!;selected=null;marker=null;sync();}
 $('undo').onclick=undoEdit;$('redo').onclick=redoEdit;
 $('grid').onclick=()=>{grid=!grid;$('grid').textContent=grid?'Grid on':'Grid off';$('grid').setAttribute('aria-pressed',String(grid));draw();};
-$('snap').onclick=()=>{snap=!snap;$('snap').textContent=snap?'Snap on':'Snap off';$('snap').setAttribute('aria-pressed',String(snap));};
+$('snap').onclick=()=>{snap=!snap;$('snap').textContent=snap?'Snap on':'Snap off';$('snap').setAttribute('aria-pressed',String(snap));draw();};
 $('fit').onclick=fit;$('zoom-in').onclick=()=>zoom(1.2);$('zoom-out').onclick=()=>zoom(1/1.2);
 function checkDraft(){
  const problem=courseProblem(course);
@@ -451,5 +515,6 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space')space=false;});
 window.addEventListener('blur',()=>{space=false;});
-new ResizeObserver(resize).observe(canvas);resize();sync();
+new ResizeObserver(resize).observe(canvas);
+new ResizeObserver(()=>view3d?.resize()).observe(canvas3d);resize();sync();
 message(!published?'World offline. Publishing is disabled until you reload.':legacy[index]?'A previous browser draft is available under Level Data.':'Editing the shared world. Playtest before publishing.');

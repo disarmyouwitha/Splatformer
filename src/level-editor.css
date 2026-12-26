@@ -8,3 +8,5 @@
 #has-key{width:17px;height:17px;accent-color:#ffcb73}
 #remove-prop,#browser-draft{width:100%;margin-top:12px}
 #browser-draft{color:#ffca77;border-color:#a88656}
+#editor-3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#editor-3d[hidden]{display:none}

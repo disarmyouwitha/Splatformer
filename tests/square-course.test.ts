@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses} from '../src/maps.ts';
 import {player,step,type Input} from '../src/physics.ts';
-import {quarterTurn,SquareCourse} from '../src/square-course.ts';
-import {validCourse,courseProblem} from '../src/level-data.ts';
+import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
+import {validCourse,courseProblem,changePlatform,cloneCourse} from '../src/level-data.ts';
 
 const course=courses.find(course=>course.square)!;
 
@@ -13,7 +13,7 @@ test('the square deck has four paintable towers and all views keep the same worl
  const arena=new SquareCourse(course);
  const deck=arena.surfaces[0];
  assert.equal(deck.depth,deck.block.w);
- assert.equal(new Set(arena.surfaces.slice(1).map(({block,z})=>[block.x,z].join(','))).size,4);
+ assert.equal(new Set(arena.surfaces.slice(1,5).map(({block,z})=>[block.x,z].join(','))).size,4);
  const state=player(4,3);
  arena.z=arena.start.z;
  const world={x:state.x,z:arena.z};
@@ -24,19 +24,20 @@ test('the square deck has four paintable towers and all views keep the same worl
  }
 });
 
-test('all four corner walls accept a squid climb from their active slice',()=>{
- const arena=new SquareCourse(course);
- for(const surface of arena.surfaces.slice(1)){
-  const {block,z}=surface;
-  arena.z=z;
-  const fromLeft=block.x>0;
-  const face=fromLeft?'left':'right';
-  block.ink[face].fill(1);
-  const p=player(fromLeft?block.x-1:block.x+block.w+1);
-  const blocks=arena.blocks();
-  const input:Input={move:fromLeft?1:-1,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
-  for(let i=0;i<420&&p.ground!==block;i++)step(p,input,blocks,1/120);
-  assert.equal(p.ground,block);
+test('all four corner walls accept a squid climb in both collision modes',()=>{
+ for(const projected of [false,true]){
+  const arena=new SquareCourse(course);
+  for(const surface of arena.surfaces.slice(1,5)){
+   const {block,z}=surface;
+   arena.z=z;
+   const fromLeft=block.x>0;
+   const face=fromLeft?'left':'right';
+   block.ink[face].fill(1);
+   const p=player(fromLeft?block.x-1:block.x+block.w+1);
+   const input:Input={move:fromLeft?1:-1,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
+   for(let i=0;i<420&&p.ground!==block;i++)step(p,input,arena.blocks(projected,p),1/120);
+   assert.equal(p.ground,block);
+  }
  }
 });
 
@@ -54,4 +55,44 @@ test('paint and deck contact survive repeated quarter turns',()=>{
  for(let i=0;i<2;i++)arena.rotate(p,1);
  assert.equal(p.ground,original.block);
  assert.equal(original.block.ink.right[12],1);
+});
+
+test('two screen-aligned ledges at separate depths can be crossed only in projected mode',()=>{
+ const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(const projected of [false,true]){
+  const arena=new SquareCourse(course);
+  const original=arena.surfaces[5];
+  const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
+  p.ground=original.block;
+  arena.z=original.z;
+  arena.rotate(p,1);
+  const target=arena.surfaces[6];
+  assert.equal(arena.blocks(projected,p).includes(target.block),projected);
+  for(let frame=0;frame<110&&p.ground!==target.block;frame++){
+   step(p,input,arena.blocks(projected,p),1/120);
+   if(projected)arena.followSupport(p);
+  }
+  assert.equal(p.ground===target.block,projected);
+  assert.equal(arena.z===target.z,projected);
+ }
+});
+
+test('projected silhouettes do not count as physical neighbors for painting',()=>{
+ const arena=new SquareCourse(course);
+ const near=arena.surfaces[1],far=arena.surfaces[4];
+ assert.equal(near.block.x,far.block.x);
+ assert.equal(arena.physicalNeighbors(near.block).includes(far.block),false);
+});
+
+test('depth edits survive the existing platform tools and JSON round trip',()=>{
+ const edited=cloneCourse(course);
+ edited.platforms[5][6]=10;
+ edited.platforms[5][7]=2.4;
+ const moved=changePlatform(edited,5,[2,1.4,3.6,.8,null]);
+ const imported=JSON.parse(JSON.stringify(moved));
+ assert.ok(validCourse(imported));
+ const shape=squarePlatform(cloneCourse(imported),5);
+ assert.equal(shape.z,10);
+ assert.equal(shape.depth,2.4);
+ assert.equal(shape.height,.8);
 });
