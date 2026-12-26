@@ -11,14 +11,20 @@ export class TravelCamera{
  private reversingFor=0;
  private initialized=false;
  private goal=0;
+ private backingDirection:1|-1|null=null;
 
- // Backing up relative to the camera must not trigger an automatic
- // reversal, or a held stick would repeatedly change world direction.
  movement(horizontal:number,forward:number,settings:CameraSettings){
-  if(settings.shoulderCamera&&Math.abs(forward)>Math.abs(horizontal)){
-   return {move:forward*this.direction,trackMove:0};
+  const vertical=Math.abs(forward)>Math.abs(horizontal);
+  // Keep the initial heading through a shoulder turn so a held stick
+  // doesn't reverse movement and flip the camera back again.
+  const backing=vertical&&forward<0&&settings.shoulderCamera&&settings.directionalCamera;
+  this.backingDirection=backing?(this.backingDirection??this.direction):null;
+  if(!vertical||(!settings.shoulderCamera&&!settings.directionalCamera)){
+   return {move:horizontal,trackMove:horizontal};
   }
-  return {move:horizontal,trackMove:horizontal};
+  const heading=settings.shoulderCamera?(this.backingDirection??this.direction):1;
+  const move=forward*heading;
+  return {move,trackMove:settings.directionalCamera?move:0};
  }
 
  track(dt:number,move:number,velocity:number,settings:CameraSettings){
@@ -38,7 +44,7 @@ export class TravelCamera{
   this.reversingFor=0;
  }
 
- clearReversal(){this.reversingFor=0;}
+ clearReversal(){this.reversingFor=0;this.backingDirection=null;}
 
  stepOrbit(degrees:number,settings:CameraSettings){
   const orientation=settings.directionalCamera?this.direction:1;

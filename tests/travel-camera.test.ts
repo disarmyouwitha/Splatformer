@@ -66,3 +66,33 @@ test('side view keeps vertical input separate from travel',()=>{
  assert.equal(camera.movement(0,1,DEFAULT_PHYSICS).move,0);
  assert.equal(camera.movement(.4,-1,DEFAULT_PHYSICS).move,.4);
 });
+
+test('directional view tracks stick up and down like right and left after the delay',()=>{
+ const camera=new TravelCamera();
+ const settings={...DEFAULT_PHYSICS,directionalCamera:1,cameraOrbit:-45,cameraFlipDelay:.2,cameraEaseTime:0};
+ assert.equal(camera.update(0,settings),-Math.PI/4);
+ for(const forward of [-1,1]){
+  const input=camera.movement(.1,forward,settings);
+  assert.equal(input.move,forward);
+  camera.track(.15,input.trackMove,forward*4,settings);
+  assert.equal(camera.direction,-forward);
+  camera.track(.05,input.trackMove,forward*4,settings);
+  assert.equal(camera.direction,forward);
+  assert.equal(camera.update(.1,settings),-forward*Math.PI/4);
+ }
+});
+
+test('directional shoulder view turns once per sustained backward press',()=>{
+ const camera=new TravelCamera();
+ const settings={...DEFAULT_PHYSICS,shoulderCamera:1,directionalCamera:1,cameraFlipDelay:.2};
+ for(const facing of [1,-1]){
+  for(let i=0;i<10;i++){
+   const held=camera.movement(0,-.75,settings);
+   assert.equal(held.move,-.75*facing);
+   camera.track(.1,held.trackMove,held.move*4,settings);
+   assert.equal(camera.direction,i===0?facing:-facing);
+  }
+  camera.movement(0,0,settings);
+  assert.equal(camera.movement(0,1,settings).move,-facing);
+ }
+});

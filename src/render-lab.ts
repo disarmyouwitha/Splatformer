@@ -190,7 +190,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  if(cameraActive){
-  $('modeHint').textContent='A / D move · W / S forward / back in shoulder view · Q / E aim · D-pad ↑ shoulder · ↓ directional · ← / → orbit · Y reset';
+  $('modeHint').textContent='A / D move · W / S forward / back in shoulder or directional view · Q / E aim · D-pad ↑ shoulder · ↓ directional · ← / → orbit · Y reset';
   return;
  }
  if(inkActive){
