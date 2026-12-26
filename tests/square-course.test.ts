@@ -24,12 +24,14 @@ test('the square deck has four paintable towers and all views keep the same worl
  }
 });
 
-test('all four corner walls accept a squid climb in both collision modes',()=>{
+test('all four corner walls accept a squid climb in their own lane and the tallest wins in projection',()=>{
  for(const projected of [false,true]){
   const arena=new SquareCourse(course);
   for(const surface of arena.surfaces.slice(1,5)){
-   const {block,z}=surface;
+   const {z}=surface;
    arena.z=z;
+   const block=projected?arena.blocks(true).find(b=>b.x===surface.block.x&&b.w===surface.block.w)!:surface.block;
+   if(projected)assert.ok(block.h>=surface.block.h);
    const fromLeft=block.x>0;
    const face=fromLeft?'left':'right';
    block.ink[face].fill(1);
@@ -299,5 +301,19 @@ test('a ghost floor frames a free-play layout without taking shots or supporting
   room.splat(floor,'top',12,0,.7,.5,1);
   assert.equal(room.splats.length,0);
   room.rotate(p,1);
+ }
+});
+
+test('Four Corners 2 starts with an invisible spawn ledge and no goals or visible terrain',()=>{
+ const blank=courses.find(level=>level.name.endsWith('Four Corners 2'))!;
+ assert.equal(courseProblem(blank),null);
+ const room=new SquareCourse(blank);
+ assert.equal(room.puzzles.length,0);
+ assert.equal(room.surfaces.filter(s=>!s.invisible&&!s.ghost).length,0);
+ for(const projected of [true,false]){
+  const blocks=room.blocks(projected);
+  assert.equal(blocks.length,1);
+  assert.equal(blocks[0].paintable,false);
+  assert.equal(blocks[0].y+blocks[0].h,room.start.y);
  }
 });

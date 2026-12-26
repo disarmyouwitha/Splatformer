@@ -14,7 +14,7 @@ export const wallTextures={
  spire:'Spire panels',spillway:'Spillway panels',battery:'Battery panels',plain:'Solid color'
 } as const;
 export type WallAppearance={texture?:keyof typeof wallTextures;color?:string;fixedDepth?:boolean};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|null, lane?:-1|1|null,z?:number|null,depth?:number|null,appearance?:WallAppearance|null];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null, lane?:-1|1|null,z?:number|null,depth?:number|null,appearance?:WallAppearance|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
@@ -118,13 +118,16 @@ export const courses:Course[]=[
    {x:-9.6,y:8,name:'01 / NEAR-LEFT TOWER',tip:'Head left. Paint up the wall facing the center, then swim to the top.'},
    {x:-9.6,y:9.5,name:'02 / FAR-LEFT TOWER',tip:'From the tower top, turn the room a quarter turn and cross toward the far corner. Paint and climb the next wall.'},
    {x:9.6,y:13,name:'03 / FAR-RIGHT TOWER',tip:'Turn again and cross to the tallest tower to reach the launch pad. The near-right tower is open for practice.'}
-  ],enemies:[]}
+  ],enemies:[]},
+ {name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:0,y:0},
+  platforms:[[-12,0,24,1.4],[-1.5,0,3,.6,'invisible',null,0,3]],
+  puzzles:[],enemies:[]}
 ];
 export function nextCampaignCourse(levels:readonly Course[],index:number){
  return levels[index]?.square?-1:levels.findIndex((course,i)=>i>index&&!course.square);
 }
 export function courseBlocks(course:Course):Block[]{
- const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'));
+ const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'&&coat!=='invisible'));
  const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass');
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];

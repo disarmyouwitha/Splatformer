@@ -13,6 +13,7 @@ export class SquareInkRender{
  private view=-1;
  private revision=-1;
  private active=new Set<Block>();
+ private laneOnly=false;
  readonly rims=new T.Group();
  private readonly layers=new Map<number,T.Mesh<T.BufferGeometry,T.Material>>();
 
@@ -63,7 +64,7 @@ export class SquareInkRender{
  private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material,active:Set<Block>){
   const batches=new Map<number,T.BufferGeometry[]>();
   for(const [index,{block:b,glass,fixedDepth,ghost}] of arena.surfaces.entries()){
-   if(glass||ghost||(!active.has(b)&&(!arena.flatInk||fixedDepth)))continue;
+   if(glass||ghost||(!active.has(b)&&(this.laneOnly||!arena.flatInk||fixedDepth)))continue;
    for(const face of ['top','left','right'] as const){
     const size=face==='top'?b.w:b.h;
     const twins=active.has(b)?[]:Array.from(active).filter(other=>{
@@ -75,7 +76,7 @@ export class SquareInkRender{
      // A projected twin can supply the visible edge even when the
      // collision solver picked the matching block farther back.
      const {x,y,nx,ny}=facePoint(b,face,faceCellCenter(b,face,k));
-     if(arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
+     if(!this.laneOnly&&arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
      if(!active.has(b)&&!twins.some(other=>{
       const at=face==='top'?x-other.x:y-other.y;
       return at>=0&&at<(face==='top'?other.w:other.h)&&other.ink[face][Math.floor(at/CELL)]===owner;
@@ -112,19 +113,20 @@ export class SquareInkRender{
   }
  }
 
- update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,blocks?:readonly Block[]){
+ update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,blocks?:readonly Block[],laneOnly=false){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
   const changed=(blocks?.length??0)!==this.active.size||blocks?.some(b=>!this.active.has(b));
-  if(this.course!==arena||this.view!==view||this.revision!==revision||changed){
+  if(this.course!==arena||this.view!==view||this.revision!==revision||changed||this.laneOnly!==laneOnly){
    for(const mesh of this.layers.values())mesh.geometry.dispose();
    this.layers.clear();
    this.group.clear();
    for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
    this.rims.clear();
-   this.course=arena;this.view=view;this.revision=revision;this.active=new Set(blocks);
+   this.course=arena;this.view=view;this.revision=revision;this.active=new Set(blocks);this.laneOnly=laneOnly;
    if(arena&&blocks)this.rebuildRims(arena,material,this.active);
    const buffers=new Map<number,number[]>();
    if(arena)for(const mark of arena.splats){
+    if(laneOnly&&!this.active.has(arena.surfaces[mark.platform].block))continue;
     const positions=buffers.get(mark.owner)??[];
     this.stamp(positions,arena,mark);
     buffers.set(mark.owner,positions);

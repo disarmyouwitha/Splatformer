@@ -62,6 +62,17 @@ moveSelect.onchange=()=>{
  const index=Number(moveSelect.value),b=course.platforms[index];
  mutate(moveMarker(course,marker,b[0]+b[2]/2,b[1],index));
 };
+$('add-marker').onclick=()=>{
+ if(!course.square||selected===null||course.puzzles.length>=3)return;
+ const b=course.platforms[selected];
+ if(b[4]==='glass')return;
+ const next=cloneCourse(course);
+ const index=next.puzzles.length;
+ next.puzzles.push({x:b[0]+b[2]/2,y:b[1],name:'Marker '+(index+1),tip:'Reach the next marker.'});
+ marker={kind:'puzzle',index};
+ selected=null;
+ mutate(next);
+};
 $('remove-marker').onclick=()=>{
  if(!course.square||marker?.kind!=='puzzle')return;
  const next=cloneCourse(course);
@@ -137,6 +148,11 @@ function sync(){
  $('add-glass').hidden=!course.square;
  $('ghost-row').hidden=$('marker-row').hidden=!course.square;
  ghostFloor.checked=!!course.ghostFloor;
+ const addMarker=$<HTMLButtonElement>('add-marker');
+ addMarker.hidden=!course.square;
+ addMarker.disabled=selected===null||course.platforms[selected][4]==='glass'||course.puzzles.length>=3;
+ addMarker.textContent=course.puzzles.length?'+ Add next marker':'+ Add launch pad';
+ addMarker.title='Select a ledge first. The last marker is the launch pad.';
  const entries=courseMarkers(course);
  markerSelect.replaceChildren(new Option('Select an object…',''));
  for(const [i,entry] of entries.entries()){
@@ -179,7 +195,8 @@ function sync(){
   coat.value=b[4]??'';
   projectionMode.disabled=b[4]==='glass'||selected===0;
   projectionMode.value=b[4]==='glass'||b[8]?.fixedDepth?'fixed':'aligned';
-  textureInput.disabled=b[4]==='glass';
+  textureInput.disabled=b[4]==='glass'||b[4]==='invisible';
+  tintInput.disabled=b[4]==='invisible';
   textureInput.value=b[8]?.texture??'';
   tintInput.value=b[8]?.color??(b[4]==='glass'?'#6ddeef':'#ffffff');
   defaultTint.disabled=!b[8]?.color;
@@ -293,8 +310,8 @@ function draw(){
  for(const [i,b] of course.platforms.entries()){
   if(i===0&&course.ghostFloor)continue;
   const r=rect(b),c=b[4]==='hostile'?'#bc76ff':b[4]==='friendly'||b[4]==='wall'?'#ff9c23':'#a4afb0';
-  ctx.fillStyle=b[8]?.color?(b[8].color+(b[4]==='glass'?'45':'95')):b[4]==='glass'?'#69daf32b':i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
-  ctx.strokeStyle=i===selected?'#76f5d6':b[4]==='glass'?'#8deaff':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
+  ctx.fillStyle=b[4]==='invisible'?'#ed8cec2c':b[8]?.color?(b[8].color+(b[4]==='glass'?'45':'95')):b[4]==='glass'?'#69daf32b':i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
+  ctx.strokeStyle=i===selected?'#76f5d6':b[4]==='invisible'?'#e59ee8':b[4]==='glass'?'#8deaff':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
   ctx.fillStyle=c;ctx.fillRect(r.x,r.y,r.w,Math.min(5,r.h));
   if(b[4]==='sealed'){
    ctx.save();
@@ -548,6 +565,7 @@ function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
 }
 $('add').onclick=()=>addPlatform(4,1,'friendly');
 $('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
+$('add-invisible').onclick=()=>addPlatform(4,.6,'invisible');
 $('add-glass').onclick=()=>addPlatform(3,2.5,'glass');
 $('duplicate').onclick=()=>{if(selected===null)return;const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;b[0]=snapped(b[0]+1.5);b[1]=snapped(b[1]+2);next.platforms.push(b);selected=next.platforms.length-1;mutate(next);};
 $('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){

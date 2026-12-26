@@ -6,7 +6,7 @@ import {courseMarkers,type Marker} from './level-data';
 import type {Course} from './maps';
 import {squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course';
 
-const deckColors={wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386,glass:0x65d9ee};
+const deckColors={invisible:0xe59ee8,wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386,glass:0x65d9ee};
 
 export class SquareEditor{
  private readonly renderer:T.WebGLRenderer;
@@ -90,9 +90,9 @@ export class SquareEditor{
    }
    const material=new T.MeshStandardMaterial({
     color:appearance?.color??(model.coat?deckColors[model.coat]:0x426985),
-    roughness:.88,transparent:model.coat==='glass',opacity:model.coat==='glass'?.28:1,depthWrite:model.coat!=='glass'
+    roughness:.88,transparent:model.coat==='glass'||model.coat==='invisible',opacity:model.coat==='invisible'?.14:model.coat==='glass'?.28:1,depthWrite:model.coat!=='glass'&&model.coat!=='invisible'
    });
-   const textured=appearance?.texture&&model.coat!=='glass'
+   const textured=appearance?.texture&&model.coat!=='glass'&&model.coat!=='invisible'
     ?terrainMaterials(index,model.width,model.height,model.depth,model.coat==='sealed',areaTheme(8),appearance)
     :undefined;
    const solid=new T.Mesh(this.cube,textured?.faces??material);

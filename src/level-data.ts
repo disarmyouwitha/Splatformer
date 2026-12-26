@@ -1,7 +1,7 @@
 import {courses,crateSize,gateWidth,patrolLimits,wallTextures,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
-const coats=['friendly','hostile','wall','sealed'];
+const coats=['friendly','hostile','wall','sealed','invisible'];
 const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'];
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1000;
 const point=(value:unknown):value is {x:number;y:number}=>{

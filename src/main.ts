@@ -103,6 +103,13 @@ const projected=()=>!!square&&projectedToggle.checked;
 const flatInkToggle=el('square-flat-ink') as HTMLInputElement;
 const flatInkKey='splatformer.four-corners.front-plane-ink';
 try{flatInkToggle.checked=localStorage.getItem(flatInkKey)!=='0';}catch{flatInkToggle.checked=true;}
+const middleToggle=el('square-middle-ink') as HTMLInputElement;
+const middleKey='splatformer.four-corners.middle-ink';
+try{middleToggle.checked=localStorage.getItem(middleKey)!=='0';}catch{}
+middleToggle.onchange=()=>{
+ try{localStorage.setItem(middleKey,middleToggle.checked?'1':'0');}catch{}
+ middleToggle.blur();
+};
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 type SquareView='side'|'top'|'angle';
@@ -115,7 +122,7 @@ function setSquareView(view:SquareView){
 const squareTurnSeconds=.24;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
-const flatSide=()=>!!square?.flatInk&&squareView==='side'&&squareTurn===0;
+const flatSide=()=>projected()&&!!square?.flatInk&&squareView==='side'&&squareTurn===0;
 const drawDepth=()=>flatSide()?square!.foregroundDepth+.26:playDepth();
 function playerDepth(){
  if(!flatSide())return playDepth();
@@ -226,7 +233,9 @@ function drawInk(b:Block){
  if(square||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
+const squarePanels=new Map<Block,{slab:T.Mesh;materials:T.MeshBasicMaterial[];colors:T.Color[];trim:T.Group}>();
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
+ if(course().platforms[index][4]==='invisible')return;
  if(glass){
   const geometry=new T.BoxGeometry(b.w,b.h,depth);
   const color=course().platforms[index][8]?.color;
@@ -252,9 +261,15 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
  slab.position.set(b.x+b.w/2,b.y+b.h/2,z);
  slab.userData.terrainMaterials=panels.unique;
  group.add(slab);
- group.add(
+ const edging=[
   cube(trim,b.x+b.w/2,b.y+b.h-.035,z+depth/2+.03,b.w,.075,.16),
-  cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16));
+  cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16)];
+ if(square){
+  const edges=new T.Group();
+  edges.add(...edging);
+  group.add(edges);
+  squarePanels.set(b,{slab,materials:panels.unique,colors:panels.unique.map(m=>m.color.clone()),trim:edges});
+ }else group.add(...edging);
  const paintGroup=new T.Group();
  paintGroup.position.z=z;paintGroup.userData.depth=depth;
  if(!square)paintGroup.scale.z=depth/platformDepth;
@@ -326,7 +341,7 @@ function rebuild(turning=false){
   if(edges){edges.geometry.dispose();edges.material.dispose();}
   for(const material of materials){material.map?.dispose();material.dispose();}
  }
- group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();
+ group.clear();squarePanels.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();
  if(square){
   square.syncInk();
   bs=square.blocks(projected(),p);
@@ -342,7 +357,7 @@ function rebuild(turning=false){
   perpendicular.rotation.y=Math.PI/2;
   group.add(perpendicular);
   for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
-   if(i===0||glass)continue;
+   if(i===0||glass||course().platforms[i][4]==='invisible')continue;
    const paintGroup=new T.Group();
    paintGroup.userData.verticalOnly=true;
    paintGroup.position.z=z;
@@ -1334,6 +1349,7 @@ startButton.addEventListener('click',()=>{
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
 projectedToggle.onchange=()=>{
+ if(square)bs=square.blocks(projected(),p);
  try{localStorage.setItem(projectedKey,projectedToggle.checked?'1':'0');}catch{}
  projectedToggle.blur();
 };
@@ -1441,6 +1457,36 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0,cameraOrbit=0;
 const roomSize=new T.Vector3();
+const distantTint=new T.Color(0x538097);
+function updateSquareVisibility(){
+ if(!square)return;
+ const depthView=!projected()&&squareView==='side'&&squareTurn===0;
+ const middle=middleToggle.checked;
+ squareInk.group.visible=middle;
+ for(const [i,surface] of square.surfaces.entries()){
+  const {block,z,depth}=surface;
+  const entry=squarePanels.get(block);
+  if(!entry)continue;
+  const gap=Math.abs(z-square.z)-depth/2;
+  const distant=depthView&&gap>HALF;
+  const fade=distant?T.MathUtils.clamp(.56+gap*.012,.56,.76):0;
+  entry.slab.renderOrder=distant?-1:0;
+  for(const [j,material] of entry.materials.entries()){
+   material.color.copy(entry.colors[j]).lerp(distantTint,fade);
+   if(material.transparent!==distant){
+    material.transparent=distant;
+    material.needsUpdate=true;
+   }
+   material.opacity=1-fade;
+   material.depthWrite=material.stencilWrite=!distant;
+  }
+  entry.trim.visible=!distant;
+  const coating=paintGroups.get(block);
+  if(coating)coating.visible=middle&&!distant;
+  const perpendicular=paintGroups.get(square.perpendicularSurfaces[i].block);
+  if(perpendicular)perpendicular.visible=middle&&!distant;
+ }
+}
 function frameSquareOverview(yaw:number,tilt:number){
  roomBounds.getSize(roomSize);
  const sin=Math.abs(Math.sin(yaw)),cos=Math.abs(Math.cos(yaw));
@@ -1529,7 +1575,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
  actors.group.position.z=playerDepth();
- silhouette.update(squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
+ silhouette.update(projected()&&squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
@@ -1559,8 +1605,9 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&(!!square?.flatInk||inkUniforms.inkFinish.value>=0);
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined);
+ updateSquareVisibility();
+ squareInk.rims.visible=!!square&&(!middleToggle.checked||(squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0)));
+ squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);

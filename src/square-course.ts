@@ -3,7 +3,7 @@ import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,facePoint,type Block,type Face,ty
 
 const cornerWidth=4.8;
 type Point={x:number;y:number;z:number};
-type Surface={ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
+type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
  radius:number;width:number;owner:number;trail:boolean};
 
@@ -56,7 +56,7 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,ghost:i===0&&course.ghostFloor,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
+    return {block,invisible:solids[i].coat==='invisible',ghost:i===0&&course.ghostFloor,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
    });
    const legacyStart=squareSpawnDepth(course);
    const point=({x,y}:{x:number;y:number},fallback=deck.z):Point=>{
@@ -90,15 +90,21 @@ export class SquareCourse{
  blocks(projected=false,player?:State){
   if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
-  const local=this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface));
+  const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.fixedDepth&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
-   if(this.inPlane(surface))return true;
-   if(surface.glass||surface.fixedDepth)return false;
+   if(surface.glass||surface.fixedDepth)return this.inPlane(surface);
    const {block:b}=surface;
-   // An exactly overlapping tower face belongs to the tower in your lane.
-   // A hidden taller twin must not block you from stepping onto its roof.
-   if(local.some(({block:a})=>Math.abs(a.x-b.x)<.01&&Math.abs(a.w-b.w)<.01&&a.y<b.y+b.h&&b.y<a.y+a.h))return false;
+   // A projected tower has one climbable outline. Keep a lower roof
+   // under a runner already standing inside the taller projection.
+   if(!surface.invisible&&aligned.some(other=>{
+    const a=other.block;
+    if(Math.abs(a.x-b.x)>.01||Math.abs(a.w-b.w)>.01||a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
+    if(player&&player.x>b.x+.05&&player.x<b.x+b.w-.05&&player.y<a.y+a.h-.015&&player.y+height>a.y+.015)return false;
+    return a.y+a.h>b.y+b.h+.01||
+     (Math.abs(a.y+a.h-b.y-b.h)<=.01&&this.inPlane(other)&&!this.inPlane(surface));
+   }))return false;
+   if(this.inPlane(surface))return true;
    if(!player)return true;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
@@ -146,9 +152,9 @@ export class SquareCourse{
 
  visibleRim(block:Block,x:number,y:number){
   const surface=this.surfaces.find(item=>item.block===block);
-  if(!surface||surface.glass||surface.ghost)return undefined;
+  if(!surface||surface.glass||surface.ghost||surface.invisible)return undefined;
   const front=surface.z+surface.depth/2;
-  return this.surfaces.some(other=>!other.ghost&&!other.glass&&other!==surface&&other.z+other.depth/2>front+.001&&
+  return this.surfaces.some(other=>!other.ghost&&!other.glass&&!other.invisible&&other!==surface&&other.z+other.depth/2>front+.001&&
    x>other.block.x&&x<other.block.x+other.block.w&&y>other.block.y&&y<other.block.y+other.block.h)
    ?undefined:front;
  }
