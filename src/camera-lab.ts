@@ -14,7 +14,7 @@ export class CameraLab{
  private readonly keys=new Set<string>();
  private readonly controls=document.getElementById('cameraSliders')!;
  private readonly readout=document.getElementById('cameraReadout')!;
- private readonly settings={...DEFAULT_PHYSICS,cameraOrbit:-35,cameraTilt:15,directionalCamera:1};
+ private readonly settings={...DEFAULT_PHYSICS,directionalCamera:1};
  private readonly sliders=new Map<string,HTMLInputElement>();
  private active=false;
  private x=0;

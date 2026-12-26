@@ -1,7 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
- cameraOrbit:0,
- cameraTilt:10,
+ cameraOrbit:-5,
+ cameraTilt:5,
  directionalCamera:0,
  cameraFlipDelay:.18,
  cameraEaseTime:.48,

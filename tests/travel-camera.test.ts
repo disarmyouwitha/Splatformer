@@ -36,7 +36,7 @@ test('manual camera steps honor easing and the current direction',()=>{
 test('camera steps keep the same turn direction across a full circle both ways',()=>{
  for(const direction of [-1,1]){
   const camera=new TravelCamera();
-  const settings={...DEFAULT_PHYSICS,cameraEaseTime:0};
+  const settings={...DEFAULT_PHYSICS,cameraOrbit:0,cameraEaseTime:0};
   camera.update(0,settings);
   for(let i=1;i<=10;i++){
    settings.cameraOrbit=camera.stepOrbit(direction*45,settings);
