@@ -22,3 +22,11 @@ test('a moving landing enters the running cycle immediately, even at low speed',
  motion.update(.01,1,-4,false,true,false);
  assert.equal(motion.update(.01,0,0,true,true,false,true).row,'walkshoot');
 });
+
+test('momentum alone carries a squid roll landing into a moving pose',()=>{
+ const motion=new InklingMotion();
+ motion.update(.01,6.6,-2,false,false,false);
+ assert.equal(motion.update(.01,6.6,0,true,false,false).row,'walk');
+ motion.update(.01,-6.6,-2,false,true,false);
+ assert.equal(motion.update(.01,-6.6,0,true,true,false).row,'walkshoot');
+});

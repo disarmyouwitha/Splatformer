@@ -7,10 +7,23 @@
 </head>
 <body>
 <main class="lab">
-<header><a href="/" class="return">‹ Movement lab</a><div class="mark">SPLAT<span>FORMER</span></div><div class="tag">CHARACTER RENDER LAB</div></header>
+<header><a href="/" class="return">‹ Movement lab</a><div class="mark">SPLAT<span>FORMER</span></div><div class="tag">RENDER LAB</div></header>
 <section class="workbench">
  <div class="viewport"><canvas id="preview" tabindex="0" aria-label="Character animation preview" aria-describedby="playHelp"></canvas><div class="viewportLabel"><b id="styleTitle">Inkling Girl</b><span id="sourceLabel">Inkling rig</span></div><div class="hint" id="modeHint">Loading the live rig…</div></div>
  <aside>
+  <div class="views lab-tabs"><button type="button" id="characterTab" aria-pressed="true">Characters</button><button type="button" id="inkTab" aria-pressed="false">3D ink</button></div>
+  <div id="inkControls" class="controls" hidden>
+   <label>Action <select id="inkAction"><option value="burst">Burst</option><option value="jet">Jet</option><option value="pour">Pour</option></select></label>
+   <label>Ink color <input id="inkColor" type="color" value="#ff791a"></label>
+   <div class="views"><button type="button" id="inkLaunch">Replay</button><button type="button" id="inkClear">Clear</button><button type="button" id="inkReset">Reset ink</button></div>
+   <label>Gravity <output id="gravityValue"></output><input type="range" id="gravity" min="-5" max="25" step="0.1" value="9.8"></label>
+   <label>Viscosity <output id="viscosityValue"></output><input type="range" id="viscosity" min="0" max="12" step="0.1" value="3"></label>
+   <label>Cohesion <output id="cohesionValue"></output><input type="range" id="cohesion" min="0" max="18" step="0.1" value="5"></label>
+   <label>Launch force <output id="powerValue"></output><input type="range" id="power" min="1" max="10" step="0.1" value="5"></label>
+   <label>Droplets <output id="amountValue"></output><input type="range" id="amount" min="8" max="100" step="1" value="56"></label>
+   <label>Playback speed <output id="speedValue"></output><input type="range" id="speed" min="0.1" max="1.5" step="0.05" value="1"></label>
+  </div>
+  <div id="characterControls">
   <div class="heading"><span>VISUAL DEVELOPMENT</span><h1>Character<br>style studio.</h1><p>Preview character animations and tune the lighting.</p></div>
   <div class="controls">
    <label id="inklingMotion">Animation <select id="motion"><option value="idle">Idle</option><option value="run">Run · runhold_shtr.dmx</option><option value="damageIdle">Enemy ink · standing</option><option value="damageWalk">Enemy ink · walkdamage.dmx (5×)</option><option value="jump">Jump in place</option><option value="runningJump">Running jump</option><option value="fall">Fall</option><option value="drop">Drop and land</option><option value="pose">Neutral pose</option><option value="shoot">Fire in place · steady</option><option value="backpedal">Fire while backpedaling</option><option value="shootLegacy">Fire in place · original</option><option value="squid">Transform · quick smear</option><option value="squidNoBlob">Transform · no blob</option><option value="swimjump">Squid jump</option><option value="roll">Squid roll</option><option value="bomb">Bomb throw · standing</option><option value="bombRun">Bomb throw · running</option></select></label>
@@ -25,10 +38,12 @@
     <button type="button" id="replayEffect">Replay effect</button></div>
    <p id="playHelp" class="play-help">A/D, arrows, or left stick to move · Mouse or right stick to aim · Space / B to jump · Left Shift / ZL to swim · Enter / ZR to fire · Hold E, apostrophe, or R to aim a bomb, release to throw · L3 to cycle render looks.</p>
   </div>
+  </div>
   <form id="modelControls" class="controls model-controls" hidden>
    <label>Model <select id="modelView"><option value="character">Character</option><option value="blaster">Weapon</option><option value="squid">Roll squid</option><option value="bomb">Splat bomb</option><option value="tank">Ink tank</option><option value="smallfry">Smallfry</option><option value="chum">Chum</option><option value="cohock">Cohock</option></select></label>
    <label>Orbit <input id="orbit" type="range" min="-180" max="180" value="-38"></label>
    <label>Camera tilt <input id="tilt" type="range" min="-45" max="65" value="0"></label>
+   <div id="characterOptions">
    <label>Weapon <select id="labWeapon"><option value="blaster">Tentatek Splattershot</option><option value="rifle">Ink rifle</option></select></label>
    <label>Weapon aim <input id="weaponAim" type="range" min="-180" max="180" value="0"></label>
    <label>Render look <select id="renderLook"></select></label>
@@ -43,8 +58,9 @@
    <label>Outline width <input id="outline" type="range" min="0" max=".018" step=".001" value=".007"></label>
    <label>Tank fill <input id="tankInk" type="range" min="0" max="100" value="100"></label>
    <label>Wireframe <input id="wireframe" type="checkbox"></label>
+   </div>
    <label>Pause animation <input id="pauseModel" type="checkbox"></label>
-   <div class="views"><button type="reset">Reset 3D view</button></div>
+   <div id="resetView" class="views"><button type="reset">Reset 3D view</button></div>
   </form>
   <div class="credit" id="guestCredit">Inkling sprite sheet by FriendAlias. Used with artist permission. Squid roll frames are a generated extension.</div>
  </aside>

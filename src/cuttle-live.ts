@@ -410,11 +410,14 @@ export class LiveCuttle{
   this.coat.value=0;
   this.group.scale.setScalar(this.presentationScale);
   if(frame.row==='squid'&&frame.index>=2){this.group.visible=false;return false;}
-  const running=motion.grounded&&(motion.stride||Math.abs(motion.vx)>.55)&&frame.row!=='land'&&frame.row!=='squid';
+  const running=motion.grounded&&(motion.stride||Math.abs(motion.vx)>.3)&&frame.row!=='squid';
   if(!this.native||!this.inkling)return false;
   const phase=this.native.advance(motion,running);
   const throwing=frame.row==='bomb';
-  const row=throwing?(motion.grounded?(running?'walk':'idle'):motion.vy>=-.8?'jump':'fall'):frame.row;
+  // A roll can end during the transform or landing pose. Resolve the feet
+  // from current ground motion, including the momentum carried out of a roll.
+  const row=running?(motion.shooting?'walkshoot':'walk')
+   :throwing?(motion.grounded?'idle':motion.vy>=-.8?'jump':'fall'):frame.row;
   const [start,length]=ranges[row];
   const stride=row==='walk'||row==='walkshoot';
   const changed=this.lastRow!==row;
@@ -530,14 +533,15 @@ export class LiveCuttle{
   }
   const overhang=progress===null&&!launch?input.overhang??0:0;
   const dt=Math.min(input.dt,.05);
-  const target=overhang*1.38;
+  const maxDrape=.82;
+  const target=overhang*maxDrape;
   // A damped hinge at the neck lets the mantle drop independently of the feet.
   for(let t=dt;t>0;t-=1/120){
    const h=Math.min(t,1/120);
    this.ledgeVelocity+=((target-this.ledgeBend)*240-this.ledgeVelocity*24)*h;
    this.ledgeBend+=this.ledgeVelocity*h;
   }
-  const drape=progress===null&&!launch&&!input.charge?Math.max(0,this.ledgeBend):0;
+  const drape=progress===null&&!launch&&!input.charge?T.MathUtils.clamp(this.ledgeBend,0,maxDrape):0;
   if(overhang>0){
    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
    squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,-Math.asin(swimForward.y)));

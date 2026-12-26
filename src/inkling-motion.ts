@@ -20,7 +20,7 @@ export class InklingMotion{
  update(dt:number,vx:number,vy:number,grounded:boolean,shooting:boolean,fluid:boolean,moving=false):InklingFrame{
   dt=Math.min(.1,Math.max(0,dt));
   if(fluid!==this.wasFluid){this.morph=.24;this.wasFluid=fluid;}
-  if(grounded&&moving)this.landing=0;
+  if(grounded&&(moving||Math.abs(vx)>.3))this.landing=0;
   else if(grounded&&!this.wasGrounded)this.landing=.24;
   this.wasGrounded=grounded;
   if(this.morph>0){const i=Math.min(3,Math.floor((.24-this.morph)*17));this.morph=Math.max(0,this.morph-dt);return atlasFrame('squid',fluid?i:3-i);}

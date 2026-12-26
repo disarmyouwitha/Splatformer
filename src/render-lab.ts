@@ -1,3 +1,4 @@
+import {InkLab} from './ink-lab';
 import {diveDuration,emergeDuration} from './inkling-transform';
 import {HOSTILE_SPEED_MULTIPLIER} from './physics';
 import {DEFAULT_PHYSICS} from './physics-tuning';
@@ -25,6 +26,8 @@ import './render-lab.css';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=$<HTMLCanvasElement>('preview');
+let inkLab:InkLab|undefined;
+let inkActive=false;
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 const lookPass=new RenderLookPass();
@@ -112,7 +115,7 @@ scrub.oninput=()=>{
  time=scrub.valueAsNumber;
 };
 const playButton=$<HTMLButtonElement>('playPreview');
-const playAvailable=()=>!!live&&modelView.value==='character';
+const playAvailable=()=>!inkActive&&!!live&&modelView.value==='character';
 const play=new RenderLabPlay(canvas,playAvailable,active=>{
  refreshWorkshop();
  playButton.setAttribute('aria-pressed',String(active));
@@ -183,6 +186,10 @@ function showLook(look:SavedLook){
  updateLook();
 }
 function setLookHint(){
+ if(inkActive){
+  $('modeHint').textContent='Drag across the tray to pour ink. Orbit and tilt to inspect the surface.';
+  return;
+ }
  const preset=renderLooks[Number(lookSelect.value)];
  if(selectedSalmon())$('modeHint').textContent='Previewing the same poses and render looks used in gameplay.';
  else if(live)$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while the character moves.';
@@ -228,6 +235,24 @@ function refreshModel(){
  refreshPlay();
  refreshWorkshop();
 }
+function switchLab(ink:boolean){
+ inkActive=ink;
+ if(ink&&play.active)play.toggle(false);
+ if(ink)inkLab??=new InkLab(canvas);
+ inkLab?.setActive(ink);
+ $('characterTab').setAttribute('aria-pressed',String(!ink));
+ $('inkTab').setAttribute('aria-pressed',String(ink));
+ $('inkControls').hidden=!ink;
+ for(const id of ['characterControls','characterOptions','resetView','guestCredit'])$(id).hidden=ink;
+ modelView.parentElement!.hidden=ink;
+ if(ink){
+  $('styleTitle').textContent='3D ink';
+  $('sourceLabel').textContent='Fluid experiment';
+  setLookHint();
+ }else refreshModel();
+}
+$('inkTab').onclick=()=>switchLab(true);
+$('characterTab').onclick=()=>switchLab(false);
 modelView.onchange=refreshModel;
 salmonMotion.onchange=()=>{time=0;};
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
@@ -267,9 +292,16 @@ motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
  const isLive=!!live;
  const salmonKind=selectedSalmon();
- const dt=!isLive&&!salmonKind?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
+ const dt=!isLive&&!salmonKind&&!inkActive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
  last=now;time+=dt;
  play.poll();
+ if(inkActive&&inkLab){
+  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=renderer.getPixelRatio();
+  if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))renderer.setSize(width,height,false);
+  inkLab.render(renderer,dt,width/Math.max(1,height),angle('orbit'),angle('tilt'));
+  requestAnimationFrame(frame);
+  return;
+ }
  const playing=isLive&&play.active;
  const model=isLive||salmonKind?modelView.value:'character';
  if(isLive||salmonKind){

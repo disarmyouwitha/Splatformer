@@ -131,7 +131,7 @@ export function avatar(){
      if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,bombAimTime*13)};
      else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:5-2*bombAnimTime/.24};
      else if(frame.row==='squid'){
-      liveFrame=shooting?atlasFrame('shoot',0):atlasFrame(grounded?'idle':vy>=-.8?'jump':'fall',0);
+      liveFrame=atlasFrame(grounded?(shooting?'shoot':'idle'):vy>=-.8?'jump':'fall',0);
      }
      if(live.show(liveFrame,input))return;
     }

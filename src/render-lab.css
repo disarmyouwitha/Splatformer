@@ -21,3 +21,9 @@
 #lookSliders label[hidden]{display:none}
 
 .controls label[hidden]{display:none}
+
+#inkControls[hidden],#resetView[hidden]{display:none}
+#characterOptions:not([hidden]){display:grid;gap:8px}
+#inkControls output{color:#d6fa57;font-variant-numeric:tabular-nums}
+#inkControls input[type=color]{width:82px;height:34px;background:#33283e;border:1px solid #766183}
+.lab-tabs{margin-bottom:18px}

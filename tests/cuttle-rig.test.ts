@@ -186,6 +186,16 @@ test('Inkling Girl follows the live poses and switches to her own articulated sq
    assert.ok(Math.abs(thigh.quaternion.toArray().reduce((dot,value,index)=>dot+value*expected[index],0))>.9999);
   }
  }
+ // On the first visible frame of a moving transformation, the legs
+ // already follow the authored run instead of the stationary reveal.
+ rig.show({row:'idle',index:0},input);
+ for(let i=1;i<=12;i++){
+  const moving={...input,vx:6.6};
+  if(i<=6)rig.showMorph(moving,.35,false);
+  else rig.show({row:'land',index:0},moving);
+  const expected=sample.evaluate((i*input.dt*6.6/3.7)%runClip.duration);
+  assert.ok(Math.abs(thigh.quaternion.toArray().reduce((dot,value,index)=>dot+value*expected[index],0))>.9999);
+ }
  // Re-entering squid form during the wet reveal must clear the shared shader.
  const squidBody=rig.fluidGroup.getObjectByName('Squid__M_Body')!;
  assert.ok(squidBody instanceof Mesh&&squidBody.material instanceof MToonMaterial);
