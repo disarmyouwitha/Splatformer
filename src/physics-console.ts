@@ -69,6 +69,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   catch{notify('COULD NOT COPY SETTINGS');}
  });
  return {settings,toggle,setCameraView:(orbit:number,tilt=settings.cameraTilt)=>{
+  settings.shoulderCamera=0;sync('shoulderCamera');
   settings.cameraOrbit=orbit;settings.cameraTilt=tilt;
   sync('cameraOrbit');sync('cameraTilt');save();
  },close:()=>setOpen(false),isOpen:()=>!panel.hidden};

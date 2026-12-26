@@ -3,7 +3,7 @@ import type {PhysicsTuning} from './physics-tuning';
 const turn=2*Math.PI;
 const wrap=(value:number,period:number)=>((value+period/2)%period+period)%period-period/2;
 
-type CameraSettings=Pick<PhysicsTuning,'cameraOrbit'|'directionalCamera'|'cameraFlipDelay'|'cameraEaseTime'>;
+type CameraSettings=Pick<PhysicsTuning,'cameraOrbit'|'directionalCamera'|'shoulderCamera'|'cameraFlipDelay'|'cameraEaseTime'>;
 
 export class TravelCamera{
  direction:1|-1=1;
@@ -14,7 +14,12 @@ export class TravelCamera{
 
  track(dt:number,move:number,velocity:number,settings:CameraSettings){
   const opposite=move*this.direction<-.06&&velocity*this.direction<-.28;
-  if(!settings.directionalCamera||!opposite){
+  if(!settings.directionalCamera&&!settings.shoulderCamera){
+   if(opposite)this.direction=this.direction===1?-1:1;
+   this.reversingFor=0;
+   return;
+  }
+  if(!opposite){
    this.reversingFor=0;
    return;
   }

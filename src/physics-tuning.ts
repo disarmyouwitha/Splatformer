@@ -1,7 +1,8 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
- cameraOrbit:-5,
- cameraTilt:5,
+ cameraOrbit:0,
+ cameraTilt:0,
+ shoulderCamera:0,
  directionalCamera:0,
  cameraFlipDelay:.18,
  cameraEaseTime:.48,
@@ -30,6 +31,7 @@ export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number;toggle?:boolean};
 export const physicsSections:{name:string;controls:Control[]}[]=[
  {name:'Camera',controls:[
+  {key:'shoulderCamera',label:'Over-the-shoulder view',unit:'',min:0,max:1,step:1,toggle:true},
   {key:'cameraOrbit',label:'Orbit (0° = side view)',unit:'°',min:-180,max:180,step:1},
   {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-25,max:40,step:1},
   {key:'directionalCamera',label:'Directional camera',unit:'',min:0,max:1,step:1,toggle:true},

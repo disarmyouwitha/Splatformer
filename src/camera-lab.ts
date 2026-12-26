@@ -1,3 +1,5 @@
+import {ShoulderCamera} from './shoulder-camera';
+import {block,type Block} from './physics';
 import * as T from 'three';
 import type {avatar} from './actors';
 import {keyboardMovement} from './input';
@@ -10,6 +12,8 @@ export class CameraLab{
  private readonly scene=new T.Scene();
  private readonly camera=new T.OrthographicCamera(-5,5,3,-3,.1,60);
  private motion=new TravelCamera();
+ private readonly shoulder=new ShoulderCamera();
+ private readonly slabs:Block[]=[];
  private readonly pad=new PadTracker();
  private readonly keys=new Set<string>();
  private readonly controls=document.getElementById('cameraSliders')!;
@@ -33,8 +37,9 @@ export class CameraLab{
    const top=chamberPanel(0,w,2.9,false,'spillway');
    const side=chamberPanel(1,2.9,h,!paintable,'spillway');
    const face=chamberPanel(0,w,h,!paintable,'spillway');
-   const block=new T.Mesh(new T.BoxGeometry(w,h,2.9),[side,side,top,side,face,side]);
-   block.position.set(x,y,0);this.scene.add(block);
+   const mesh=new T.Mesh(new T.BoxGeometry(w,h,2.9),[side,side,top,side,face,side]);
+   mesh.position.set(x,y,0);this.scene.add(mesh);
+   this.slabs.push(block(x-w/2,y-h/2,w,h));
   };
   slab(0,-.7,18,1.4);slab(-8.7,1.1,.6,2.2,false);slab(8.7,1.6,.6,3.2,false);
   slab(-4.8,2.9,3.2,.5);slab(4.8,3.7,4,.5);
@@ -84,6 +89,10 @@ export class CameraLab{
   scene.add(this.actor.group);
   this.actor.group.position.set(0,0,0);
  }
+ private disableShoulder(){
+  const toggle=this.sliders.get('shoulderCamera')!;
+  toggle.checked=false;toggle.dispatchEvent(new Event('input'));
+ }
  private setSlider(key:'cameraOrbit'|'cameraTilt',value:number){
   const input=this.sliders.get(key)!;
   input.value=String(value);
@@ -94,9 +103,11 @@ export class CameraLab{
   try{if(document.hasFocus())connected=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
   const pad=this.pad.update(connected);
   if(pad.cameraResetPressed){
+   this.disableShoulder();
    this.setSlider('cameraOrbit',DEFAULT_PHYSICS.cameraOrbit);
    this.setSlider('cameraTilt',DEFAULT_PHYSICS.cameraTilt);
   }else if(pad.cameraLeftPressed!==pad.cameraRightPressed){
+   this.disableShoulder();
    this.setSlider('cameraOrbit',this.motion.stepOrbit(pad.cameraLeftPressed?-45:45,this.settings));
   }
   const move=keyboardMovement(this.keys).move||this.holdMove||pad.move;
@@ -111,9 +122,16 @@ export class CameraLab{
   const facing=Math.abs(aim)>.12?Math.sign(aim):this.facing;
   this.actor.group.position.set(this.x,0,-1.62);
   this.actor.group.visible=this.actor.runner.visible=true;this.actor.fluid.visible=false;
-  this.actor.setCharacterAngle(DEFAULT_PHYSICS.characterAngle,DEFAULT_PHYSICS.squidTilt);
+  this.actor.setCharacterAngle(this.settings.shoulderCamera?90:DEFAULT_PHYSICS.characterAngle,DEFAULT_PHYSICS.squidTilt);
   this.actor.animate({dt,vx:velocity,vy:0,grounded:true,stride:Math.abs(velocity)>.28,facing,aimX:aim||facing,aimY:pad.aimY,
    aiming:Math.abs(aim)>.12,visible:true,shooting:false,rollProgress:null,rollHeading:0,bombHeld:false,bombThrown:false});
+  if(this.settings.shoulderCamera){
+   const camera=this.shoulder.place(dt,this.x,0,this.motion.direction,aspect,this.settings.cameraEaseTime,this.slabs);
+   this.readout.textContent='Over-the-shoulder view';
+   renderer.render(this.scene,camera);
+   return;
+  }
+  this.shoulder.disable();
   this.follow=T.MathUtils.damp(this.follow,this.x+this.motion.direction*.7,4,dt);
   const radius=20,level=radius*Math.cos(tilt);
   this.camera.position.set(this.follow+level*Math.sin(orbit),1.55+radius*Math.sin(tilt),level*Math.cos(orbit));

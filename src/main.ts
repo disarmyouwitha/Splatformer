@@ -1,3 +1,4 @@
+import {ShoulderCamera} from './shoulder-camera';
 import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
@@ -52,7 +53,9 @@ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer
 const modelLook=new ModelLook();
 const scene=new T.Scene();scene.background=new T.Color(0x293d50);
 const runoff=new InkRunoff(scene);
-const camera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
+const sideCamera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
+const shoulderCamera=new ShoulderCamera(),pointerRay=new T.Vector3();
+let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
 let viewW=28,viewH=16,closeView=false;
 const ambient=new T.HemisphereLight(0xd7ecff,0x405074,2.3);scene.add(ambient);const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);scene.add(key);const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);scene.add(rim);
@@ -479,7 +482,7 @@ function respawn(atSpawner=false){
 function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){if(courseIndex<courses.length-1)courseIndex++;else courseIndex=0;reset();}
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):10.8;viewW=viewH*w/h;camera.left=-viewW/2;camera.right=viewW/2;camera.top=viewH/2;camera.bottom=-viewH/2;camera.updateProjectionMatrix();}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();rebuild();respawn();
 function updateAim(){
  const directional=directionalInput();
@@ -504,10 +507,20 @@ function updateAim(){
   else aim.set(...padAimDirection(directional,p.facing)).normalize();
   target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
  }
- const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const depth=cameraForward.z;
- // At a profile view the aim ray is nearly parallel to the play plane.
- v.addScaledVector(cameraForward,-v.z*depth/Math.max(depth*depth,.04));
- v.z=0;target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
+ const v=pointerRay.set(pointer.x,pointer.y,0).unproject(camera);
+ if(camera instanceof T.PerspectiveCamera){
+  v.sub(camera.position).normalize();
+  const towardPlane=-camera.position.z*v.z;
+  const distance=towardPlane>0?Math.min(24,-camera.position.z/v.z):24;
+  target.copy(camera.position).addScaledVector(v,distance);
+ }else{
+  const depth=cameraForward.z;
+  // Limit the pick distance when the ray grazes the play plane.
+  target.copy(v).addScaledVector(cameraForward,-v.z*depth/Math.max(depth*depth,.04));
+ }
+ target.z=0;
+ aim.set(target.x-p.x,target.y-p.y-.73).normalize();
+}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,0);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
@@ -1200,12 +1213,20 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- const orbit=cameraOrbit=travelCamera.update(dt,physicsConsole.settings);
- const tilt=T.MathUtils.degToRad(physicsConsole.settings.cameraTilt);
- const radius=26,levelRadius=radius*Math.cos(tilt);
- camera.position.set(cameraX+levelRadius*Math.sin(orbit),cameraY+radius*Math.sin(tilt),levelRadius*Math.cos(orbit));
- camera.lookAt(cameraX,cameraY,0);
- camera.updateMatrixWorld();
+ const settings=physicsConsole.settings;
+ const orbit=travelCamera.update(dt,settings);
+ const tilt=T.MathUtils.degToRad(settings.cameraTilt);
+ if(settings.shoulderCamera&&!launch){
+  camera=shoulderCamera.place(dt,p.x,p.y,travelCamera.direction,viewW/viewH,settings.cameraEaseTime,bs);
+  cameraOrbit=Math.atan2(camera.position.x-p.x,camera.position.z);
+ }else{
+  shoulderCamera.disable();
+  camera=sideCamera;cameraOrbit=orbit;
+  const radius=26,levelRadius=radius*Math.cos(tilt);
+  sideCamera.position.set(cameraX+levelRadius*Math.sin(orbit),cameraY+radius*Math.sin(tilt),levelRadius*Math.cos(orbit));
+  sideCamera.lookAt(cameraX,cameraY,0);
+  sideCamera.updateMatrixWorld();
+ }
  camera.getWorldDirection(cameraForward);
  chamber.update(cameraX,cameraY);
  updateAim();
@@ -1230,7 +1251,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
    if(overhang>0)ledgeEdge=edge;
   }
  }
- actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
+ actors.setCharacterAngle(camera===sideCamera?settings.characterAngle:90,settings.squidTilt);
  const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
@@ -1249,7 +1270,15 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
  }
- reticle.position.copy(target).addScaledVector(cameraForward,-3);
+ if(camera instanceof T.PerspectiveCamera&&inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null){
+  reticle.position.set(pointer.x,pointer.y,0).unproject(camera);
+ }else{
+  reticle.position.copy(target);
+  if(camera===sideCamera)reticle.position.addScaledVector(cameraForward,-3);
+ }
+ const scale=camera instanceof T.PerspectiveCamera?
+  reticle.position.distanceTo(camera.position)*.105:1;
+ reticle.scale.setScalar(scale);
  reticle.quaternion.copy(camera.quaternion);
  reticle.visible=active&&!launch&&!p.dead&&!p.fluid;
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
