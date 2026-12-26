@@ -1,7 +1,7 @@
 import {placeOrbitCamera} from './orbit-camera';
 import {SupportSilhouette} from './support-silhouette';
 import {SquareInkRender} from './square-ink';
-import {SquareCourse} from './square-course';
+import {SquareCourse,quarterTurn} from './square-course';
 import {ShoulderCamera} from './shoulder-camera';
 import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
@@ -128,7 +128,8 @@ function setSquareView(view:SquareView){
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
  if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
 }
-const squareTurnSeconds=.24;
+const squareTurnSeconds=.24,centerSeconds=.14;
+let centerFrom:{x:number;z:number}|undefined;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
 const flatSide=()=>projected()&&!!square?.flatInk&&squareView==='side'&&squareTurn===0;
@@ -414,8 +415,11 @@ function rebuild(turning=false){
 }
 function rotateSquare(dir:-1|1){
  if(!square||!active||launch||p.dead||squareTurn>0)return;
+ const before={x:p.x,z:square.z};
  square.rotate(p,dir);
- squareTurnDir=dir;squareTurn=squareTurnSeconds;
+ centerFrom=quarterTurn(before.x,before.z,dir);
+ const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
+ squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
  rebuild(true);
  cameraX=p.x;
  centerAimDirection=p.facing;
@@ -1113,7 +1117,10 @@ function sim(dt:number){
  p.spawnInk=protectedBySpawn();
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
- if(projected()&&square){square.followSupport(p);square.syncInk();}
+ if(square){
+  square.followSupport(p);
+  square.syncInk();
+ }
  travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
@@ -1517,6 +1524,9 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  runoff.update(active?dt:0);
  spawnShield.update(dt,active&&protectedBySpawn());
  const inFlight=!!launch&&launch.time<launchLegTime;
+ const centering=centerFrom?T.MathUtils.smoothstep(squareTurn,squareTurnSeconds,squareTurnSeconds+centerSeconds):0;
+ const renderX=T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering);
+ const renderZ=T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering);
  const cx=launch?p.x+.55:square&&!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
  else if(square&&!followToggle.checked)cameraX=p.x;
@@ -1534,7 +1544,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
    const spin=-turn*squareTurnDir*Math.PI/2;
    if(squareView==='side'){
     cameraOrbit=spin;
-    placeOrbitCamera(sideCamera,cameraX,cameraY,34,cameraOrbit,0,playDepth());
+    placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
    }else{
     camera=overviewCamera;
     cameraOrbit=spin+(squareView==='angle'?Math.PI/5:0);
@@ -1587,7 +1597,8 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
- actors.group.position.z=playerDepth();
+ actors.group.position.x=renderX;
+ actors.group.position.z=renderZ;
  silhouette.update(squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
@@ -1620,7 +1631,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  updateSquareVisibility();
  squareInk.rims.visible=!!square&&(!middleToggle.checked||(squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0)));
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0,fadedBlocks);
+ squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0,fadedBlocks,squareView==='angle'&&!middleToggle.checked);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);

@@ -166,7 +166,7 @@ test('the selectable lab stays out of the campaign launch sequence',()=>{
  assert.equal(nextCampaignCourse(courses,lab),-1);
 });
 
-test('front-plane ink supports a depth-changing ledge without moving the runner depth',()=>{
+test('front-plane ink supports a depth-changing ledge and centers the runner on its track',()=>{
  const arena=new SquareCourse(course);
  const original=arena.surfaces[5];
  const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
@@ -184,7 +184,7 @@ test('front-plane ink supports a depth-changing ledge without moving the runner 
  }
  assert.equal(p.ground,target.block);
  assert.equal(p.fluid,true);
- assert.equal(arena.z,depth);
+ assert.equal(arena.z,target.z);
  assert.equal(sample(p.ground,'top',p.x-p.ground.x),1);
  arena.setFlatInk(false);
  assert.equal(sample(p.ground,'top',p.x-p.ground.x),0);
@@ -335,4 +335,39 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
   assert.equal(hit?.b,deck);
   room.rotate(p,1);
  }
+});
+
+test('grounded turns center the new track and keep the player outside a central tower',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-5,0,10,1,null,null,0,10]);
+ const room=new SquareCourse(draft);
+ const p=player(3,0);
+ p.ground=room.surfaces[2].block;
+ room.z=2;
+ room.followSupport(p);
+ assert.equal(Math.abs(room.z),0);
+ assert.equal(p.x,3);
+ room.rotate(p,1);
+ assert.ok(p.x===0);
+ assert.equal(room.z,4);
+ draft.platforms.push([-2,8,4,8,null,null,0,4,{fixedDepth:true}]);
+ const blocked=new SquareCourse(draft);
+ p.ground=blocked.surfaces[2].block;
+ p.x=3;
+ blocked.rotate(p,-1);
+ assert.equal(blocked.z,-4);
+ assert.ok(p.x===0);
+});
+
+test('edge-only overview reads both painted faces without changing the active plane',()=>{
+ const arena=new SquareCourse(course);
+ const wall=arena.surfaces[1].block;
+ arena.z=arena.surfaces[1].z;
+ arena.splat(wall,'right',5,arena.z,.64,.54,1);
+ arena.rotate(player(0,0),-1);
+ const actual=arena.surfaces[1].block;
+ const before=structuredClone(actual.ink);
+ const side=arena.overviewInk(1)[1].block;
+ assert.equal(sample(side,'right',5),1);
+ assert.deepEqual(actual.ink,before);
 });

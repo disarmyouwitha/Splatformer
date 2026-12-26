@@ -4,7 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {areaTheme,terrainMaterials} from './chamber-art';
 import {courseMarkers,type Marker} from './level-data';
 import type {Course} from './maps';
-import {squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course';
+import {squareDeckAt,squarePlatform,squareSpawnDepth,squareGridSize} from './square-course';
 
 const deckColors={invisible:0xe59ee8,wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386,glass:0x65d9ee};
 
@@ -15,7 +15,7 @@ export class SquareEditor{
  private readonly orbit:OrbitControls;
  private readonly transform:TransformControls;
  private readonly boxes=new T.Group();
- private readonly grid=new T.GridHelper(200,100,0x548482,0x294550);
+ private readonly grid=new T.GridHelper(200,200/squareGridSize,0x548482,0x294550);
  private readonly cube=new T.BoxGeometry();
  private readonly edges=new T.EdgesGeometry(this.cube);
  private readonly line=new T.LineBasicMaterial({color:0xb8d2d1});
@@ -76,7 +76,8 @@ export class SquareEditor{
   }
   this.boxes.clear();
   this.grid.visible=grid;
-  this.grid.position.y=course.platforms[0][1];
+  const origin=squarePlatform(course,0);
+  this.grid.position.set(origin.x+squareGridSize/2,course.platforms[0][1],origin.z+squareGridSize/2);
   this.transform.setTranslationSnap(snap?.4:null);
   for(const [index,platform] of course.platforms.entries()){
    const appearance=platform[8];

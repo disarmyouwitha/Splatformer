@@ -2,6 +2,16 @@ import {courseBlocks,type Course} from './maps.ts';
 import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
+export const squareGridSize=4;
+export const snapSquareTrack=(n:number)=>Math.round(n/squareGridSize)*squareGridSize;
+
+function trackPositions(center:number,width:number){
+ const half=width/2-HALF;
+ const first=Math.ceil((center-half)/squareGridSize);
+ const last=Math.floor((center+half)/squareGridSize);
+ if(width<=squareGridSize||last<first)return [center];
+ return Array.from({length:last-first+1},(_,i)=>(first+i)*squareGridSize);
+}
 type Point={x:number;y:number;z:number};
 type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
@@ -120,11 +130,36 @@ export class SquareCourse{
   }).sort((a,b)=>Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z).map(({block})=>block);
  }
 
+ private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
+  const height=player.fluid?SWIM_HEIGHT:HEIGHT;
+  return surfaces.filter(s=>s!==track&&!s.ghost&&
+   Math.abs(s.z-z)<s.depth/2+HALF&&
+   s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
+ }
+
  followSupport(player:State){
-  if(this.frontPlane)return;
-  const support=player.ground??player.wall?.b;
-  const surface=this.surfaces.find(({block})=>block===support);
-  if(surface&&!this.inPlane(surface))this.z=surface.z;
+  const support=player.ground??(!this.frontPlane?player.wall?.b:undefined);
+  const surface=this.surfaces.find(s=>s.block===support);
+  if(!surface)return;
+  const lanes=trackPositions(surface.z,surface.depth).sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z));
+  const z=lanes.find(z=>this.clearTrack(player,surface,player.x,z));
+  if(z!==undefined)this.z=z;
+ }
+
+ private clearTrack(player:State,track:Surface,x:number,z:number,surfaces=this.surfaces){
+  return this.blockers(player,track,z,surfaces).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
+ }
+
+ private turnLanding(player:State,dir:-1|1,ground:number){
+  const point=quarterTurn(player.x,this.z,dir);
+  const surfaces=this.views[(this.index+dir+4)%4].surfaces;
+  const track=surfaces[ground];
+  if(!track)return point;
+  const {block:b,z}=track;
+  const rows=trackPositions(b.x+b.w/2,b.w),lanes=trackPositions(z,track.depth);
+  const candidates=rows.flatMap(x=>lanes.map(z=>({x,z})));
+  return candidates.sort((a,b)=>Math.hypot(a.x-point.x,a.z-point.z)-Math.hypot(b.x-point.x,b.z-point.z))
+   .find(({x,z})=>this.clearTrack(player,track,x,z,surfaces))??point;
  }
 
  faceDepth(block:Block,depth:number){
@@ -201,18 +236,26 @@ export class SquareCourse{
   for(const mark of this.splats)this.sampleSplat(mark);
  }
 
- private sampleSplat(mark:SquareSplat){
-  const b=this.surfaces[mark.platform].block;
-  const delta=this.view-mark.view;
+ // Edge-only overview needs the ink on the adjacent face too. Sample it
+ // into temporary blocks so the current movement plane stays untouched.
+ overviewInk(side:0|1){
+  const surfaces=(side?this.perpendicularSurfaces:this.surfaces).map(s=>({...s,block:{...s.block,ink:structuredClone(s.initial),trail:undefined}}));
+  for(const mark of this.splats)this.sampleSplat(mark,surfaces,this.view+side,true);
+  return surfaces;
+ }
+
+ private sampleSplat(mark:SquareSplat,surfaces=this.surfaces,view=this.view,overview=false){
+  const b=surfaces[mark.platform].block;
+  const delta=view-mark.view;
   const horizontal=mark.face==='top'||mark.face==='bottom';
   if(!horizontal&&delta%2)return;
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
   const center=quarterTurn(mark.x,mark.z,delta);
   const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
-  const projected=this.frontPlane&&!this.surfaces[mark.platform].fixedDepth;
+  const projected=overview||this.frontPlane&&!surfaces[mark.platform].fixedDepth;
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
-  const targets=projected?this.surfaces.filter(s=>{
+  const targets=projected&&!overview?surfaces.filter(s=>{
    if(s.ghost||s.fixedDepth||!s.block.paintable)return false;
    const edge=facePoint(s.block,face,0);
    if(horizontal)return Math.abs(edge.y-mark.y)<.001&&
@@ -255,13 +298,13 @@ export class SquareCourse{
     else other.trail[face]=new Set([...cells].map(cell=>block.ink[face].length-1-cell));
    }
   }
-  const point=quarterTurn(player.x,this.z,dir);
+  const ground=previous.findIndex(({block})=>block===player.ground);
+  const point=this.turnLanding(player,dir,ground);
   this.index=(this.index+dir+4)%4;
   this.sampledDepth=NaN;
   this.z=point.z;
   player.x=point.x;
   player.vx=0;
-  const ground=previous.findIndex(({block})=>block===player.ground);
   player.ground=this.surfaces[ground]?.block??null;
   player.wall=null;
   player.coatWall=undefined;
