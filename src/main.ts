@@ -562,14 +562,32 @@ function updateBombs(dt:number){
   if(expired||direct){explode(b.x,b.y);removeBomb(b);bombs.splice(i,1);}
  }
 }
+function salmonHit(enemy:Enemy,amount:number){
+ if(!damage(amount,SALMON_INK))return false;
+ p.ground=null;
+ p.vx=(Math.sign(p.x-enemy.x)||enemy.direction)*3.6;
+ p.vy=Math.max(p.vy,1.9);
+ return true;
+}
+
+function salmonPlayerDeck(){
+ if(p.ground&&!courseProps.isCrate(p.ground))return p.ground;
+ // An airborne player still belongs to the highest ledge below their feet.
+ // A gap, or a landing on a different ledge, breaks pursuit.
+ let deck:Block|null=null;
+ for(const b of bs){
+  const top=b.y+b.h;
+  if(p.x<b.x||p.x>b.x+b.w||top>p.y+.04||courseProps.isCrate(b))continue;
+  if(!deck||top>deck.y+deck.h)deck=b;
+ }
+ return deck;
+}
+
 function updateEnemies(dt:number){
- const safe=protectedBySpawn();
+ const playerDeck=p.dead||protectedBySpawn()?null:salmonPlayerDeck();
  for(const e of enemies){
   if(e.hp<=0)continue;
   const stats=enemyStats[e.kind];
-  const target=isSalmon(e.kind)
-   ?(!safe&&!p.dead&&(e.kind==='smallfry'||Math.hypot(p.x-e.x,p.y-e.y)<stats.range)?{x:p.x,y:p.y+.5}:null)
-   :enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
   const outside=spawnShield.enemyBoundary(e.x,e.y+Math.min(stats.height*.5,.7),stats.width*.45);
   if(outside!==e.x){
    const next=e.x+Math.sign(outside-e.x)*Math.min(Math.abs(outside-e.x),dt*13);
@@ -591,34 +609,29 @@ function updateEnemies(dt:number){
    const patrolLeft=Math.min(e.origin,Math.max(lo,e.origin-e.patrol.left));
    const patrolRight=Math.max(e.origin,Math.min(hi,e.origin+e.patrol.right));
    const smallfry=e.kind==='smallfry';
-   const nearby=!safe&&!!target&&!!deck&&(smallfry||
-    (Math.abs(target.y-e.y-.5)<1.15&&target.x>=deck.x&&target.x<=deck.x+deck.w));
+   const nearby=!!deck&&playerDeck===deck;
    const dx=p.x-e.x;
-   const touching=!safe&&!p.dead&&Math.abs(dx)<spec.reach
-    &&p.y>=e.y-.1&&p.y<e.y+stats.height;
-   if(smallfry&&touching&&e.timer<=0&&damage(spec.damage,SALMON_INK)){
+   const touching=nearby&&Math.abs(dx)<spec.reach&&p.y>=e.y-.1&&p.y<e.y+stats.height;
+   if(smallfry&&touching&&e.timer<=0&&salmonHit(e,spec.damage)){
     e.timer=spec.recovery;
     e.attackTime=spec.windup;
-    p.ground=null;
-    p.vx=(Math.sign(dx)||e.direction)*3.6;
-    p.vy=Math.max(p.vy,1.9);
    }
    if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
     const strikeX=e.x+e.direction*spec.reach*.66;
     paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
     burst(strikeX,e.y+.15,false,SALMON_INK);
-    if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)damage(spec.damage,SALMON_INK);
+    if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
    }
    if(!e.attackTime&&lo<hi){
     if(!nearby){
      if(e.x<=patrolLeft+.02)e.direction=1;
      else if(e.x>=patrolRight-.02)e.direction=-1;
     }
-    const approach=nearby&&smallfry?(Math.sign(e.x-target.x)||-e.direction)*.54:0;
-    const goal=nearby?T.MathUtils.clamp(target.x+approach,lo,hi):e.direction===1?patrolRight:patrolLeft;
+    const approach=nearby&&smallfry?(Math.sign(e.x-p.x)||-e.direction)*.54:0;
+    const goal=nearby?T.MathUtils.clamp(p.x+approach,lo,hi):e.direction===1?patrolRight:patrolLeft;
     const delta=goal-e.x;
     if(Math.abs(delta)>.015)e.direction=Math.sign(delta);
-    const inReach=nearby&&!smallfry&&Math.abs(target.x-e.x)<=spec.reach;
+    const inReach=nearby&&!smallfry&&Math.abs(dx)<=spec.reach&&Math.abs(p.y-e.y)<.95;
     if(inReach&&e.timer<=0){
      e.attackTime=spec.windup;
      e.timer=spec.recovery;
@@ -645,6 +658,7 @@ function updateEnemies(dt:number){
    }
    continue;
   }
+  const target=enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
   if(e.patrol.left||e.patrol.right){
    const wave=Math.sin(elapsed*(e.kind==='boss'?.65:1.3)+e.origin);
    e.x=e.origin+wave*(wave<0?e.patrol.left:e.patrol.right);

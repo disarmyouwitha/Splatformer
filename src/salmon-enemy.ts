@@ -98,7 +98,8 @@ export function salmonModel(kind:SalmonKind,height:number){
     bone.rotateX(role==='left'?-stride*.32:stride*.32);
     if(kind!=='smallfry'&&role===hand){
      const side=role==='right'?1:-1;
-     swingAngles.set(swing*.66,side*swing*.88,-side*swing*.20);
+     const forward=Math.max(0,swing);
+     swingAngles.set(swing*.66-forward*.23,side*(swing*.88+forward*.32),-side*swing*.20);
      bone.quaternion.premultiply(swingRotation.setFromEuler(swingAngles));
     }
    }
