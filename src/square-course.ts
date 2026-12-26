@@ -3,7 +3,7 @@ import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,facePoint,type Block,type Face,ty
 
 const cornerWidth=4.8;
 type Point={x:number;y:number;z:number};
-type Surface={block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
+type Surface={block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
  radius:number;width:number;owner:number;trail:boolean};
 
@@ -56,7 +56,7 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
+    return {block,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
    });
    const legacyStart=squareSpawnDepth(course);
    const point=({x,y}:{x:number;y:number},fallback=deck.z):Point=>{
@@ -93,7 +93,7 @@ export class SquareCourse{
   const local=this.surfaces.filter(surface=>this.inPlane(surface));
   return this.surfaces.filter(surface=>{
    if(this.inPlane(surface))return true;
-   if(surface.glass)return false;
+   if(surface.glass||surface.fixedDepth)return false;
    const {block:b}=surface;
    // An exactly overlapping tower face belongs to the tower in your lane.
    // A hidden taller twin must not block you from stepping onto its roof.
@@ -161,7 +161,11 @@ export class SquareCourse{
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!block.paintable||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
-  const depth=this.frontPlane?this.surfaces[platform].z+this.surfaces[platform].depth/2-Math.min(.15,width*.25):z;
+  const surface=this.surfaces[platform];
+  // Use the actual impact lane when it reaches this surface. A projected
+  // hit across a depth gap lands on the camera-facing edge of that solid.
+  const depth=this.frontPlane&&Math.abs(z-surface.z)>surface.depth/2
+   ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
    this.splats.shift();
@@ -237,5 +241,6 @@ export class SquareCourse{
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;
+  if(this.splats.length)this.syncInk();
  }
 }

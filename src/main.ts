@@ -100,12 +100,14 @@ catch{projectedToggle.checked=true;}
 const projected=()=>!!square&&projectedToggle.checked;
 const flatInkToggle=el('square-flat-ink') as HTMLInputElement;
 const flatInkKey='splatformer.four-corners.front-plane-ink';
-try{flatInkToggle.checked=localStorage.getItem(flatInkKey)==='1';}catch{}
+try{flatInkToggle.checked=localStorage.getItem(flatInkKey)!=='0';}catch{flatInkToggle.checked=true;}
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 type SquareView='side'|'top'|'angle';
 let squareView:SquareView='side';
+let lastOverview:SquareView='top';
 function setSquareView(view:SquareView){
+ if(view!=='side')lastOverview=view;
  squareView=view;
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
  if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
@@ -287,9 +289,11 @@ function rebuild(turning=false){
  }
  el('square-views').hidden=!square;
  el('pad-orbit-hint').textContent=square?'Rotate view ±90°':'Orbit −45° / +45°';
- el('pad-orbit-keys').textContent=square?'Y / A':'← / →';
+ el('pad-orbit-keys').textContent=square?'← / A':'← / →';
  el('pad-x-hint').textContent=square?'Top / side view':'Swap weapon';
- el('pad-reset-hint').hidden=el('pad-up-hint').hidden=el('pad-down-hint').hidden=!!square;
+ el('pad-reset-hint').lastChild!.textContent=square?' Side / overview':' Reset camera';
+ el('pad-up-hint').hidden=el('pad-down-hint').hidden=!!square;
+ el('tuning-cameraOrbit').closest('fieldset')!.hidden=!!square;
  hazard.visible=floorHaz.visible=!square;
  chamber.root.visible=true;
  chamber.setTheme(square?'spillway':areaTheme(courseIndex));
@@ -383,6 +387,7 @@ function rotateSquare(dir:-1|1){
 }
 function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
 const physicsConsole=createPhysicsConsole(toast);
+
 const startButton=el('start') as HTMLButtonElement;
 let liveLoad:Promise<void>|undefined;
 let characterReady=false;
@@ -686,9 +691,9 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  }else if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs))drawInk(hit.b);
  if(!droplet){
-  burst(hit.x,hit.y,enemy,friendlyPalette,flatSide()?drawDepth():z);
+  burst(hit.x,hit.y,enemy,friendlyPalette,square?.faceDepth(hit.b,z)??z);
   const point=facePoint(hit.b,hit.face,hit.at);
-  const rim=flatSide()?square!.foregroundDepth:square?.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
+  const rim=square?.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
   if(!square||rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim===undefined?undefined:rim+.09);
  }
 }
@@ -793,7 +798,7 @@ function explode(x:number,y:number,hostile=false){
    if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
    const span=Math.sqrt(radius**2-distance**2)*.83;
    square.splat(block,face,at,depth,span,span*.78,owner);
-   const rim=flatSide()?square.foregroundDepth:square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
+   const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
    if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
   }
  }else for(const block of paintBlast(bs,x,y,radius,owner)){
@@ -1278,7 +1283,10 @@ function pollController(){
  }
  if(square){
   if(next.swapWeaponPressed)setSquareView(squareView==='top'?'side':'top');
-  if(next.cameraResetPressed!==next.faceRightPressed)rotateSquare(next.cameraResetPressed?-1:1);
+  if(next.cameraResetPressed)setSquareView(squareView==='side'?lastOverview:'side');
+  const leftTurn=next.cameraLeftPressed;
+  const rightTurn=next.faceRightPressed||next.cameraRightPressed;
+  if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);
  }else{
   if(next.directionalTogglePressed){
    physicsConsole.toggleCamera('directionalCamera');

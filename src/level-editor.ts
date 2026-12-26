@@ -75,6 +75,7 @@ function get3d(){
 }
 const inputs=[$<HTMLInputElement>('px'),$<HTMLInputElement>('py'),$<HTMLInputElement>('pw'),$<HTMLInputElement>('ph')];
 const coat=$<HTMLSelectElement>('coat');
+const projectionMode=$<HTMLSelectElement>('projection-mode');
 const textureInput=$<HTMLSelectElement>('wall-texture');
 const tintInput=$<HTMLInputElement>('wall-tint');
 const defaultTint=$<HTMLButtonElement>('wall-tint-reset');
@@ -127,6 +128,8 @@ function sync(){
   $('selected-title').textContent='Ledge '+(selected+1);
   inputs.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(round(b[i] as number));});
   coat.value=b[4]??'';
+  projectionMode.disabled=b[4]==='glass'||selected===0;
+  projectionMode.value=b[4]==='glass'||b[8]?.fixedDepth?'fixed':'aligned';
   textureInput.disabled=b[4]==='glass';
   textureInput.value=b[8]?.texture??'';
   tintInput.value=b[8]?.color??(b[4]==='glass'?'#6ddeef':'#ffffff');
@@ -469,6 +472,15 @@ function editWallAppearance(field:'texture'|'color',value:string){
  platform[8]=Object.keys(appearance).length?appearance:null;
  mutate(cloneCourse(next));
 }
+projectionMode.onchange=()=>{
+ if(selected===null||!course.square)return;
+ const next=cloneCourse(course),platform=next.platforms[selected];
+ const appearance={...platform[8]};
+ if(projectionMode.value==='fixed')appearance.fixedDepth=true;
+ else delete appearance.fixedDepth;
+ platform[8]=Object.keys(appearance).length?appearance:null;
+ mutate(cloneCourse(next));
+};
 textureInput.onchange=()=>editWallAppearance('texture',textureInput.value);
 tintInput.onchange=()=>editWallAppearance('color',tintInput.value);
 defaultTint.onclick=()=>editWallAppearance('color','');

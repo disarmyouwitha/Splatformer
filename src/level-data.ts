@@ -21,7 +21,8 @@ function validPlatformDepth(p:Platform,square:boolean){
 function validWallAppearance(value:Platform[8]){
  if(value==null)return true;
  if(typeof value!=='object'||Array.isArray(value))return false;
- return Object.keys(value).every(key=>key==='texture'||key==='color')&&
+ return Object.keys(value).every(key=>key==='texture'||key==='color'||key==='fixedDepth')&&
+  (value.fixedDepth===undefined||typeof value.fixedDepth==='boolean')&&
   (value.texture===undefined||typeof value.texture==='string'&&Object.hasOwn(wallTextures,value.texture))&&
   (value.color===undefined||typeof value.color==='string'&&/^#[0-9a-f]{6}$/i.test(value.color));
 }

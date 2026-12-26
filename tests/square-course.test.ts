@@ -216,3 +216,40 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  assert.equal(sample(opposite,'left',3),1);
  assert.equal(arena.splats.length,2);
 });
+
+test('fixed-depth structures stay in the room but only obstruct the lane they occupy',()=>{
+ const draft=cloneCourse(course);
+ const i=draft.platforms.push([1,7,1,7,'sealed',null,0,1,{fixedDepth:true}])-1;
+ assert.ok(validCourse(draft));
+ const arena=new SquareCourse(draft);
+ arena.setFlatInk(true);
+ const p=player(0,0);
+ for(let turn=0;turn<4;turn++){
+  const surface=arena.surfaces[i];
+  arena.z=surface.z+5;
+  assert.ok(!arena.blocks(true,p).includes(surface.block));
+  assert.ok(!arena.inkTargets(arena.z,arena.blocks(true,p)).includes(surface.block));
+  arena.z=surface.z;
+  assert.ok(arena.blocks(true,p).includes(surface.block));
+  arena.rotate(p,1);
+ }
+});
+
+test('front-plane coverage remains stable while physical marks stay on their own faces',()=>{
+ const arena=new SquareCourse(course);
+ arena.setFlatInk(true);
+ const floor=arena.surfaces[0].block;
+ arena.z=7;
+ arena.splat(floor,'top',12,arena.z,.7,.45,1);
+ assert.equal(arena.splats[0].z,7);
+ arena.z=-5;
+ arena.syncInk();
+ assert.equal(sample(floor,'top',12),1);
+ const p=player(0,0);
+ arena.rotate(p,1);
+ const rotated=arena.surfaces[0].block;
+ assert.equal(sample(rotated,'top',5),1);
+ assert.equal(sample(rotated,'top',12),0);
+ arena.rotate(p,-1);
+ assert.equal(sample(floor,'top',12),1);
+});

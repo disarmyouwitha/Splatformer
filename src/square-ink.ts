@@ -27,7 +27,7 @@ export class SquareInkRender{
   const screenX=main.x-normal.x*.035,screenY=mark.y-ny*.035;
   const edgeOn=normal.z===0;
   const laneWidth=horizontal&&delta%2?mark.radius:mark.width;
-  const nearest=edgeOn&&Math.abs(main.z-arena.z)<=laneWidth&&arena.visibleRim(b,screenX,screenY)!==undefined;
+  const nearest=edgeOn&&(arena.flatInk||Math.abs(main.z-arena.z)<=laneWidth)&&arena.visibleRim(b,screenX,screenY)!==undefined;
   const point=(u:number,v:number,lift:number)=>{
    const p=quarterTurn(mark.x+(horizontal?u:0),mark.z+v,delta);
    return [
@@ -70,7 +70,7 @@ export class SquareInkRender{
     const owners=b.ink[face].map((owner,k)=>{
      const at=Math.min(size-.001,(k+.5)*CELL);
      const {x,y,nx,ny}=facePoint(b,face,at);
-     if(!arena.flatInk&&arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
+     if(arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
      if(b.trail?.[face]?.has(k))return 0;
      return owner;
     });
@@ -81,7 +81,7 @@ export class SquareInkRender{
      while(owners[j]===owner)j++;
      const start=i*CELL,length=Math.min(size,j*CELL)-start;
      const point=facePoint(b,face,start+length/2);
-     const rim=arena.flatInk?arena.foregroundDepth:arena.surfaces[index].z+arena.surfaces[index].depth/2;
+     const rim=arena.surfaces[index].z+arena.surfaces[index].depth/2;
      const coat=inkCoating(length,face,point.x,point.y,(face==='top'?b.x:b.y)+start,material(owner),false,.24);
      coat.position.z=rim-.062;
      coat.updateMatrix();
