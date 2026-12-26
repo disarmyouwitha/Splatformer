@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {inkFinishes,liquidLighting,type InkFinish} from './ink-material';
+import {inkFinishes,labInkFinishes,liquidLighting,matchColorsMode,type InkFinish} from './ink-material';
 
 export {inkFinishes,type InkFinish};
-export const inkUniforms={inkFinish:{value:-1}};
+export const inkUniforms={inkFinish:{value:Number(matchColorsMode)}};
 const legacy:Record<string,InkFinish>={
  'Liquid glass':'Wet gloss',Pearlescent:'Opal',Neon:'Neon gel'
 };
@@ -10,7 +10,7 @@ export function savedInkFinish(stored:string|null):InkFinish{
  return inkFinishes.find(finish=>finish===stored)??(stored&&Object.hasOwn(legacy,stored)?legacy[stored]:'Match colors');
 }
 export function setInkFinish(mode:InkFinish){
- inkUniforms.inkFinish.value=inkFinishes.indexOf(mode)-1;
+ inkUniforms.inkFinish.value=mode==='Original'?-1:mode==='Match colors'?matchColorsMode:labInkFinishes.indexOf(mode);
 }
 
 // Flat ink particles use an approximation of the rounded surface normal.

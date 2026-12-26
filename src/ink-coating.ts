@@ -34,7 +34,8 @@ export function inkCoating(length:number,face:Face,x:number,y:number,seed:number
    const edge=outward>=0?outside:inside;
    const lobes=outward<0 ? .088*Math.pow(.5+.5*Math.sin(along*10+2*Math.sin(along*4.4)),4) : 0;
    const height=(edge+lobes)*rounding*ridge*outward;
-   const depth=(.17+.023*Math.sin(along*15+angle))*rounding*front;
+   const width=front>=0 ? .17 : 1.62;
+   const depth=(width+.023*Math.sin(along*15+angle))*rounding*front;
    points.push(s-length/2,height,depth);
    if(i===steps)continue;
    const a=i*sides+j,b=i*sides+(j+1)%sides;

@@ -31,7 +31,7 @@ import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {enemyMaterial,enemyStats} from './combat-art';
 import {goldenEgg,hasEnemyModel} from './enemy-model';
-import {MAWS_WINDUP,MAWS_EXPOSED,SCRAPPER_STUN,inBiteZone,shielded as shieldFaces} from './enemy-tactics';
+import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,mawsCanCatchBomb,SCRAPPER_STUN,inBiteZone,shielded as shieldFaces} from './enemy-tactics';
 import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
@@ -49,14 +49,16 @@ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer
 const modelLook=new ModelLook();
 const scene=new T.Scene();scene.background=new T.Color(0x293d50);
 const runoff=new InkRunoff(scene);
-const camera=new T.OrthographicCamera(-14,14,8,-8,.1,140);let viewW=28,viewH=16,closeView=false;
+const camera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
+const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
+let viewW=28,viewH=16,closeView=false;
 const ambient=new T.HemisphereLight(0xd7ecff,0x405074,2.3);scene.add(ambient);const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);scene.add(key);const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);scene.add(rim);
 const world=new T.Group();scene.add(world);const bg=new T.Group();scene.add(bg);
 function batch(g:T.Group){
  const sets=new Map<string,T.Mesh[]>();for(const child of [...g.children]){if(!(child instanceof T.Mesh)||Array.isArray(child.material))continue;const k=child.geometry.uuid+child.material.uuid;const a=sets.get(k)||[];a.push(child);sets.set(k,a);}
  for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
 }
-const teal=basic(0x17d8b9),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
+const teal=basic(0x17d8b9),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
 const friendlyPalette:InkPalette=FRIENDLY_INK;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
@@ -159,10 +161,19 @@ function drawInk(b:Block){
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 function makeBlock(b:Block){
- const ix=bs.indexOf(b);group.add(cube(steel,b.x+b.w/2,b.y+b.h/2,0,b.w,b.h,2.9));
- const face=new T.Mesh(new T.PlaneGeometry(b.w-.05,b.h-.04),chamberPanel(ix,b.w,b.h,!b.paintable,areaTheme(courseIndex)));face.position.set(b.x+b.w/2,b.y+b.h/2,1.48);group.add(face);
- group.add(cube(trim,b.x+b.w/2,b.y+b.h-.035,1.48,b.w,.075,.16),cube(trim,b.x+b.w/2,b.y+.035,1.48,b.w,.075,.16));
- const g=new T.Group();paintGroups.set(b,g);group.add(g);drawInk(b);}
+ const index=bs.indexOf(b),theme=areaTheme(courseIndex);
+ const sidePanel=chamberPanel(index,2.9,b.h,!b.paintable,theme);
+ const deckPanel=chamberPanel(index,b.w,2.9,!b.paintable,theme);
+ sidePanel.color.set(0xb9c5d0);deckPanel.color.set(0xc8d2db);
+ const frontPanel=chamberPanel(index,b.w,b.h,!b.paintable,theme);
+ const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,2.9),[sidePanel,sidePanel,deckPanel,sidePanel,frontPanel,sidePanel]);
+ slab.position.set(b.x+b.w/2,b.y+b.h/2,0);
+ slab.userData.terrainMaterials=[sidePanel,deckPanel,frontPanel];
+ group.add(slab,cube(trim,b.x+b.w/2,b.y+b.h-.035,1.48,b.w,.075,.16),
+  cube(trim,b.x+b.w/2,b.y+.035,1.48,b.w,.075,.16));
+ const paintGroup=new T.Group();
+ paintGroups.set(b,paintGroup);group.add(paintGroup);drawInk(b);
+}
 const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {x,y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
@@ -198,7 +209,14 @@ function clearProjectiles(){
 function rebuild(){
  chamber.setTheme(areaTheme(courseIndex));
  launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
- runoff.clear();for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
+ runoff.clear();
+ for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
+ for(const slab of group.children){
+  const materials=slab.userData.terrainMaterials as T.MeshBasicMaterial[]|undefined;
+  if(!(slab instanceof T.Mesh)||!materials)continue;
+  slab.geometry.dispose();
+  for(const material of materials){material.map?.dispose();material.dispose();}
+ }
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
  courseProps=new CourseProps(course(),bs,group,modelLook);
  spawnPad=new CourseLaunchPad(course().start.x,course().start.y,false,modelLook);
@@ -370,8 +388,8 @@ function onLaunchPad(goal=exitGoal()){
 
 function updateJumpPadCue(){
  const goal=exitGoal();
- const x=.5+(goal.x-cameraX)/viewW;
- const y=.5-(goal.y+1.65-cameraY)/viewH;
+ screenCue.set(goal.x,goal.y+1.65,0).project(camera);
+ const x=.5+screenCue.x*.5,y=.5-screenCue.y*.5;
  const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
  const show=active&&!launch&&!p.dead&&exitReady()&&(!offscreen||checkpoint>=course().puzzles.length-1);
  jumpPadCue.hidden=!show;
@@ -484,7 +502,7 @@ function updateAim(){
   else aim.set(...padAimDirection(directional,p.facing)).normalize();
   target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
  }
- const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);const dir=camera.getWorldDirection(new T.Vector3());v.addScaledVector(dir,-v.z/dir.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
+ const v=new T.Vector3(pointer.x,pointer.y,0);v.unproject(camera);v.addScaledVector(cameraForward,-v.z/cameraForward.z);target.copy(v);aim.set(v.x-p.x,v.y-p.y-.73).normalize();}
 function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,2.1);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
@@ -516,7 +534,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  if(before!==hit.b.ink[hit.face].join(''))drawInk(hit.b);
  if(!droplet){
   burst(hit.x,hit.y,enemy);
-  if(!enemy)runoff.splash(hit.b,hit.face,hit.at);
+  runoff.splash(hit.b,hit.face,hit.at,enemy?2:1);
  }
 }
 function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
@@ -593,7 +611,7 @@ function aimedBomb(){
  return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx);
 }
 function directBombHit(b:Bomb){
- return enemies.some(e=>e.hp>0&&(e.kind==='maws'?e.attackTime>0&&inBiteZone(e,b.x,b.y):
+ return enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
   Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height));
 }
 function throwBomb(){
@@ -608,7 +626,15 @@ function throwBomb(){
  bombs.push({...b,mesh,model});
 }
 function explode(x:number,y:number,hostile=false){
- paintBlast(bs,x,y,hostile?2.2:BLAST_RADIUS,hostile?2:1).forEach(drawInk);
+ const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
+ for(const block of paintBlast(bs,x,y,radius,owner)){
+  drawInk(block);
+  const top=T.MathUtils.clamp(x-block.x,0,block.w);
+  const side=T.MathUtils.clamp(y-block.y,0,block.h);
+  if(Math.hypot(x-block.x-top,y-block.y-block.h)<radius)runoff.splash(block,'top',top,owner);
+  if(Math.hypot(x-block.x,y-block.y-side)<radius)runoff.splash(block,'left',side,owner);
+  if(Math.hypot(x-block.x-block.w,y-block.y-side)<radius)runoff.splash(block,'right',side,owner);
+ }
  const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
  flash.position.set(x,y+.35,2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
  for(let i=0;i<9;i++){
@@ -641,7 +667,7 @@ function updateBombs(dt:number){
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
-  const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&e.attackTime>0&&inBiteZone(e,b.x,b.y));
+  const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
   if(expired||direct){explode(b.x,b.y);removeBomb(b);bombs.splice(i,1);}
@@ -689,7 +715,10 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
    if(!e.attackTime){
     e.exposed=MAWS_EXPOSED;e.rise=.01;
     e.timer=MAWS_EXPOSED+.7;
-    if(nearby&&inBiteZone(e,p.x,p.y))damage(100,SALMON_INK);
+    if(nearby&&inBiteZone(e,p.x,p.y)&&damage(MAWS_BITE_DAMAGE,SALMON_INK)){
+     p.ground=null;p.wall=null;
+     p.vx=0;p.vy=Math.max(p.vy,MAWS_BITE_LIFT);
+    }
    }
    return;
   }
@@ -709,7 +738,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const goal=target===undefined?(e.direction>0?right:left):T.MathUtils.clamp(target,lo,hi);
  const delta=goal-e.x;
  if(Math.abs(delta)>.02)e.direction=Math.sign(delta);
- const contact=e.kind==='scrapper'&&nearby&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+1.45;
+ const contact=e.kind==='scrapper'&&nearby&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+enemyStats.scrapper.height*.74;
  if(contact){
   if(e.timer<=0&&salmonHit(e,25))e.timer=.9;
   return;
@@ -798,7 +827,9 @@ function updateEnemies(dt:number){
     const distance=Math.abs(e.x-oldX);
     const before=deck.ink.top.join('');
     paint(deck,'top',(oldX+e.x)/2-deck.x,spec.trail+distance/2,SALMON_INK_OWNER,bs);
-    if(before!==deck.ink.top.join(''))drawInk(deck);
+    if(before!==deck.ink.top.join('')){
+     drawInk(deck);runoff.splash(deck,'top',e.x-deck.x,SALMON_INK_OWNER);
+    }
    }
    continue;
   }
@@ -1159,7 +1190,15 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- camera.position.set(cameraX,cameraY,26);camera.lookAt(cameraX,cameraY,0);chamber.update(cameraX,cameraY);camera.updateMatrixWorld();updateAim();reticle.position.set(target.x,target.y,3);reticle.visible=active&&!launch&&!p.dead&&!p.fluid;
+ const orbit=T.MathUtils.degToRad(physicsConsole.settings.cameraOrbit);
+ const tilt=T.MathUtils.degToRad(physicsConsole.settings.cameraTilt);
+ const radius=26,levelRadius=radius*Math.cos(tilt);
+ camera.position.set(cameraX+levelRadius*Math.sin(orbit),cameraY+radius*Math.sin(tilt),levelRadius*Math.cos(orbit));
+ camera.lookAt(cameraX,cameraY,0);
+ camera.updateMatrixWorld();
+ camera.getWorldDirection(cameraForward);
+ chamber.update(cameraX,cameraY);
+ updateAim();
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const weaponPose=firing()||muzzleFlash>0;
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
@@ -1192,8 +1231,10 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
-  reticle.position.set(target.x,target.y,3);
  }
+ reticle.position.copy(target).addScaledVector(cameraForward,3/cameraForward.z);
+ reticle.quaternion.copy(camera.quaternion);
+ reticle.visible=active&&!launch&&!p.dead&&!p.fluid;
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
  updateJumpPadCue();
  spawnPad?.update(true,now,friendlyPalette);

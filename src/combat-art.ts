@@ -30,7 +30,7 @@ export const enemyStats:Record<EnemyKind,{hp:number;width:number;height:number;r
  cohock:{hp:17,width:3.14*chumHeight*2/3.55,height:chumHeight*2,range:7,name:'Cohock'},
  goldie:{hp:3,width:.72,height:.8,range:7.5,name:'Goldie'},
  maws:{hp:18,width:2.6,height:2.4,range:8,name:'Maws'},
- scrapper:{hp:14,width:2.1,height:1.95,range:9,name:'Scrapper'},
+ scrapper:{hp:14,width:2.1,height:1.62,range:9,name:'Scrapper'},
  boss:{hp:42,width:4.3,height:3.2,range:19,name:'Pressure guardian'}
 };
 /**
