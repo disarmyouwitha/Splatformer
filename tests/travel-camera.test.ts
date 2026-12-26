@@ -47,7 +47,7 @@ test('camera steps keep the same turn direction across a full circle both ways',
 
 test('shoulder controls follow the view and holding back never flips it',()=>{
  const camera=new TravelCamera();
- const settings={...DEFAULT_PHYSICS,shoulderCamera:1,cameraFlipDelay:.2};
+ const settings={...DEFAULT_PHYSICS,shoulderCamera:1,directionalCamera:0,cameraFlipDelay:.2};
  for(const direction of [1,-1] as const){
   camera.direction=direction;
   assert.equal(camera.movement(0,1,settings).move,direction);
@@ -61,10 +61,11 @@ test('shoulder controls follow the view and holding back never flips it',()=>{
  }
 });
 
-test('side view keeps vertical input separate from travel',()=>{
+test('fixed side view keeps vertical input separate from travel',()=>{
  const camera=new TravelCamera();
- assert.equal(camera.movement(0,1,DEFAULT_PHYSICS).move,0);
- assert.equal(camera.movement(.4,-1,DEFAULT_PHYSICS).move,.4);
+ const settings={...DEFAULT_PHYSICS,directionalCamera:0};
+ assert.equal(camera.movement(0,1,settings).move,0);
+ assert.equal(camera.movement(.4,-1,settings).move,.4);
 });
 
 test('directional view tracks stick up and down like right and left after the delay',()=>{
