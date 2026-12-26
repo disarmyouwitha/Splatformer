@@ -1,3 +1,4 @@
+import {placeOrbitCamera} from './orbit-camera';
 import {ShoulderCamera} from './shoulder-camera';
 import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
@@ -1222,10 +1223,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }else{
   shoulderCamera.disable();
   camera=sideCamera;cameraOrbit=orbit;
-  const radius=26,levelRadius=radius*Math.cos(tilt);
-  sideCamera.position.set(cameraX+levelRadius*Math.sin(orbit),cameraY+radius*Math.sin(tilt),levelRadius*Math.cos(orbit));
-  sideCamera.lookAt(cameraX,cameraY,0);
-  sideCamera.updateMatrixWorld();
+  placeOrbitCamera(sideCamera,cameraX,cameraY,26,orbit,tilt);
  }
  camera.getWorldDirection(cameraForward);
  chamber.update(cameraX,cameraY);

@@ -1,3 +1,4 @@
+import {placeOrbitCamera} from './orbit-camera';
 import {ShoulderCamera} from './shoulder-camera';
 import {block,type Block} from './physics';
 import * as T from 'three';
@@ -60,7 +61,8 @@ export class CameraLab{
   }
   const movement=['KeyA','KeyD','ArrowLeft','ArrowRight','KeyQ','KeyE'];
   window.addEventListener('keydown',event=>{
-   if(!this.active||!movement.includes(event.code)||event.target instanceof HTMLInputElement)return;
+   if(!this.active||!movement.includes(event.code))return;
+   if(event.target instanceof HTMLInputElement&&event.code.startsWith('Arrow'))return;
    event.preventDefault();this.keys.add(event.code);
   });
   window.addEventListener('keyup',event=>this.keys.delete(event.code));
@@ -133,9 +135,7 @@ export class CameraLab{
   }
   this.shoulder.disable();
   this.follow=T.MathUtils.damp(this.follow,this.x+this.motion.direction*.7,4,dt);
-  const radius=20,level=radius*Math.cos(tilt);
-  this.camera.position.set(this.follow+level*Math.sin(orbit),1.55+radius*Math.sin(tilt),level*Math.cos(orbit));
-  this.camera.lookAt(this.follow,1.55,0);
+  placeOrbitCamera(this.camera,this.follow,1.55,20,orbit,tilt);
   this.camera.left=-2.85*aspect;this.camera.right=2.85*aspect;
   this.camera.top=2.85;this.camera.bottom=-2.85;
   this.camera.updateProjectionMatrix();

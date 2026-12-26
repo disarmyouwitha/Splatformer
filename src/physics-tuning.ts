@@ -33,7 +33,7 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
  {name:'Camera',controls:[
   {key:'shoulderCamera',label:'Over-the-shoulder view',unit:'',min:0,max:1,step:1,toggle:true},
   {key:'cameraOrbit',label:'Orbit (0° = side view)',unit:'°',min:-180,max:180,step:1},
-  {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-25,max:40,step:1},
+  {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-180,max:180,step:1},
   {key:'directionalCamera',label:'Directional camera',unit:'',min:0,max:1,step:1,toggle:true},
   {key:'cameraFlipDelay',label:'Direction change delay',unit:'s',min:0,max:1.5,step:.01},
   {key:'cameraEaseTime',label:'Orbit easing time',unit:'s',min:0,max:2,step:.01}
