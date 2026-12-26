@@ -1108,6 +1108,9 @@ function pollController(){
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
  if(next.cameraResetPressed){
   physicsConsole.setCameraView(DEFAULT_PHYSICS.cameraOrbit,DEFAULT_PHYSICS.cameraTilt);
+ }else if(next.cameraTogglePressed){
+  physicsConsole.toggleShoulder();
+  toast(physicsConsole.settings.shoulderCamera?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
  }else if(next.cameraLeftPressed!==next.cameraRightPressed){
   physicsConsole.setCameraView(travelCamera.stepOrbit(next.cameraLeftPressed?-45:45,physicsConsole.settings));
  }

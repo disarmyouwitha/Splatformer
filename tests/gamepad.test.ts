@@ -14,7 +14,7 @@ test('Switch 2 USB raw HID mapping uses the actual trigger, D-pad and stick indi
  const p=decodePad(raw([.6,.8,0,-.5,0,.8],[0,5,6,13,14]));
  assert.ok(p.move>0&&p.up&&p.jump&&p.fluid&&p.fire&&p.pause&&p.checkpoint);
  assert.ok(p.aimX<0&&p.aimY>0&&p.aiming);
- assert.equal(decodePad(raw([0,0,0,0,0,0],[10,8])).move,-1);
+ assert.equal(decodePad(raw([0,0,0,0,0,0],[10,8])).move,0);
  assert.equal(decodePad(raw([0,0,0,0,0,0],[9,11])).up,true);
  assert.equal(decodePad(raw([0,0,0,0,0,0],[8])).down,true);
 });
@@ -42,9 +42,15 @@ test('L3 and R3 have separate press edges on standard and raw Switch 2 controlle
   const resetClick=tracker.update(controller([3]));
   assert.equal(resetClick.cameraResetPressed,true);
   assert.equal(resetClick.cycleInkPressed,false);
-  assert.equal(tracker.update(controller([2])).cameraLeftPressed,true);
-  assert.equal(tracker.update(controller([2])).cameraLeftPressed,false);
-  assert.equal(tracker.update(controller([1])).cameraRightPressed,true);
+  assert.equal(tracker.update(controller([2])).cameraTogglePressed,true);
+  assert.equal(tracker.update(controller([2])).cameraTogglePressed,false);
+  const left=tracker.update(controller([raw?10:14]));
+  assert.equal(left.cameraLeftPressed,true);
+  assert.equal(left.move,0);
+  assert.equal(tracker.update(controller([raw?10:14])).cameraLeftPressed,false);
+  const right=tracker.update(controller([raw?9:15]));
+  assert.equal(right.cameraRightPressed,true);
+  assert.equal(right.move,0);
  }
 });
 

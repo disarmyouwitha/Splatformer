@@ -108,6 +108,8 @@ export class CameraLab{
    this.disableShoulder();
    this.setSlider('cameraOrbit',DEFAULT_PHYSICS.cameraOrbit);
    this.setSlider('cameraTilt',DEFAULT_PHYSICS.cameraTilt);
+  }else if(pad.cameraTogglePressed){
+   this.sliders.get('shoulderCamera')!.click();
   }else if(pad.cameraLeftPressed!==pad.cameraRightPressed){
    this.disableShoulder();
    this.setSlider('cameraOrbit',this.motion.stepOrbit(pad.cameraLeftPressed?-45:45,this.settings));

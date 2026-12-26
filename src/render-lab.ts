@@ -187,7 +187,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  if(cameraActive){
-  $('modeHint').textContent='A / D to move · Q / E to aim · Y / A to orbit · X to reset view';
+  $('modeHint').textContent='A / D to move · Q / E to aim · Y to toggle shoulder view · D-pad ← / → to orbit · X to reset';
   return;
  }
  if(inkActive){
