@@ -1,9 +1,11 @@
 import {courseBlocks,type Course} from './maps.ts';
-import {HALF,HEIGHT,SWIM_HEIGHT,type Block,type State} from './physics.ts';
+import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 type Point={x:number;y:number;z:number};
-type Surface={block:Block;z:number;depth:number};
+type Surface={block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
+export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
+ radius:number;width:number;owner:number;trail:boolean};
 
 export function quarterTurn(x:number,z:number,turn:number){
  switch((turn%4+4)%4){
@@ -29,11 +31,14 @@ export function squareSpawnDepth(course:Course){
 }
 
 export function squareDeckAt(course:Course,x:number,y:number){
- return course.platforms.findIndex(([left,top,width])=>Math.abs(top-y)<.001&&x>=left&&x<=left+width);
+ return course.platforms.findIndex(([left,top,width,,coat])=>coat!=='glass'&&Math.abs(top-y)<.001&&x>=left&&x<=left+width);
 }
 
 export class SquareCourse{
  private index=0;
+ private nextSplat=0;
+ readonly splats:SquareSplat[]=[];
+ private sampledDepth=NaN;
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
  z=0;
 
@@ -49,7 +54,7 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,z:project(x,z).z,depth:turn%2?width:depth};
+    return {block,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
    });
    const legacyStart=squareSpawnDepth(course);
    const point=({x,y}:{x:number;y:number},fallback=deck.z):Point=>{
@@ -68,7 +73,7 @@ export class SquareCourse{
  get puzzles(){return this.views[this.index].puzzles;}
 
  private inPlane(surface:Surface){
-  return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+  return !surface.glass&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
  blocks(projected=false,player?:State){
@@ -76,6 +81,7 @@ export class SquareCourse{
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
   const local=this.surfaces.filter(surface=>this.inPlane(surface));
   return this.surfaces.filter(surface=>{
+   if(surface.glass)return false;
    if(this.inPlane(surface))return true;
    const {block:b}=surface;
    // An exactly overlapping tower face belongs to the tower in your lane.
@@ -98,14 +104,67 @@ export class SquareCourse{
  faceDepth(block:Block,depth:number){
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return depth;
-  return Math.max(surface.z-surface.depth/2+.06,Math.min(surface.z+surface.depth/2-.06,depth));
+  return Math.max(surface.z-surface.depth/2,Math.min(surface.z+surface.depth/2,depth));
  }
 
  physicalNeighbors(block:Block){
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return [];
-  return this.surfaces.filter(item=>Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
+  return this.surfaces.filter(item=>!item.glass&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
+ }
+
+ shotBlocks(depth:number){
+  return this.surfaces.filter(s=>!s.glass&&Math.abs(depth-s.z)<=s.depth/2+.0001)
+   .sort((a,b)=>b.z-a.z).map(s=>s.block);
+ }
+
+ authoredInk(block:Block){
+  return this.surfaces.find(s=>s.block===block)?.initial??
+   this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
+ }
+
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
+  const platform=this.surfaces.findIndex(s=>s.block===block);
+  if(platform<0||!block.paintable||this.surfaces[platform].glass)return;
+  const {x,y}=facePoint(block,face,at);
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,z),radius,width,owner,trail};
+  if(this.splats.length>=640){
+   this.splats.shift();
+   this.sampledDepth=NaN;
+  }
+  this.splats.push(mark);
+  if(this.sampledDepth!==this.z)this.syncInk();
+  else this.sampleSplat(mark);
+ }
+
+ syncInk(){
+  if(this.sampledDepth===this.z)return;
+  this.sampledDepth=this.z;
+  for(const {block,initial} of this.surfaces){
+   for(const face of ['top','bottom','left','right'] as const)block.ink[face]=initial[face].slice();
+   block.trail=undefined;
+  }
+  for(const mark of this.splats)this.sampleSplat(mark);
+ }
+
+ private sampleSplat(mark:SquareSplat){
+  const b=this.surfaces[mark.platform].block;
+  const delta=this.view-mark.view;
+  const horizontal=mark.face==='top'||mark.face==='bottom';
+  if(!horizontal&&delta%2)return;
+  const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
+  const cells=b.ink[face];
+  for(let i=0;i<cells.length;i++){
+   const {x,y}=facePoint(b,face,faceCellCenter(b,face,i));
+   const old=quarterTurn(x,this.z,-delta);
+   const along=horizontal?old.x-mark.x:y-mark.y;
+   const across=old.z-mark.z;
+   if((along/mark.radius)**2+(across/mark.width)**2>1)continue;
+   cells[i]=mark.owner;
+   if(mark.trail)((b.trail??={})[face]??=new Set()).add(i);
+   else b.trail?.[face]?.delete(i);
+  }
  }
 
  rotate(player:State,dir:-1|1){
@@ -127,6 +186,7 @@ export class SquareCourse{
   }
   const point=quarterTurn(player.x,this.z,dir);
   this.index=(this.index+dir+4)%4;
+  this.sampledDepth=NaN;
   this.z=point.z;
   player.x=point.x;
   player.vx=0;

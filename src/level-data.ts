@@ -23,9 +23,9 @@ export function validCourse(value:unknown):value is Course{
  const c=value as Course;
  if(typeof c.name!=='string'||!c.name.trim()||c.name.length>140||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1||c.platforms.length>120||
     !Array.isArray(c.puzzles)||c.puzzles.length!==3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
- if(c.square!==undefined&&(c.square!==true||c.platforms[0]?.[5]!=null))return false;
- if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=8&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
- const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
+ if(c.square!==undefined&&(c.square!==true||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass'))return false;
+ if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=8&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||(coats.includes(p[4])||(c.square&&p[4]==='glass')))))return false;
+ const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
@@ -38,7 +38,7 @@ export function validCourse(value:unknown):value is Course{
   c.gate.height<1.2||!(c.crates??[]).some(crate=>crate.key)))return false;
  return c.puzzles.every(p=>point(p)&&onDeck(p)&&typeof p.name==='string'&&p.name.length<200&&typeof p.tip==='string'&&p.tip.length<1500&&(p.stealth===undefined||typeof p.stealth==='boolean')&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
-  (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
+  (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length&&c.platforms[p.ink.block][4]!=='glass'&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
 }
 export function oldBrowserLevels():Record<string,Course>{
  try{
@@ -98,7 +98,7 @@ export function courseProblem(c:Course){
  for(const [i,r] of props.entries()){
   const intersects=(x:number,y:number,w:number,h:number)=>
    x<r.x+r.width-.001&&x+w>r.x+.001&&y<r.y+r.height-.001&&y+h>r.y+.001;
-  if(c.platforms.some(([x,top,w,h])=>intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
+  if(c.platforms.some(([x,top,w,h,coat])=>coat!=='glass'&&intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
   if(props.slice(i+1).some(b=>intersects(b.x,b.y,b.width,b.height)))return 'Separate overlapping crates and doors.';
   if(intersects(c.start.x-.39,c.start.y,.78,1.15))return 'Move the crate or door away from the player spawn.';
  }
@@ -190,6 +190,7 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number){
  const c=cloneCourse(course),point=markerData(c,marker);
  let winner=0,distance=Infinity;
  for(const [i,b] of c.platforms.entries()){
+  if(b[4]==='glass')continue;
   const dx=x-clamp(x,b[0],b[0]+b[2]),dy=y-b[1],d=dx*dx+dy*dy;
   if(d<distance){distance=d;winner=i;}
  }

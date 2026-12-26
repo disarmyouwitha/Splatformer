@@ -5,7 +5,7 @@ import {courseMarkers} from './level-data';
 import type {Course} from './maps';
 import {squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course';
 
-const deckColors={wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386};
+const deckColors={wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386,glass:0x65d9ee};
 
 export class SquareEditor{
  private readonly renderer:T.WebGLRenderer;
@@ -74,7 +74,7 @@ export class SquareEditor{
    const model=squarePlatform(course,index);
    const material=new T.MeshStandardMaterial({
     color:selected===index?0x40b9ac:(model.coat?deckColors[model.coat]:0x426985),
-    roughness:.88
+    roughness:.88,transparent:model.coat==='glass',opacity:model.coat==='glass'?.28:1,depthWrite:model.coat!=='glass'
    });
    const solid=new T.Mesh(this.cube,material);
    solid.position.set(model.x,model.y,model.z);

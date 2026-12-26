@@ -13,6 +13,7 @@
  <aside class="inspector">
   <div class="section-head"><span>PLATFORMS</span><button id="add" title="Add platform">+ Add ledge</button></div>
   <button id="add-wall">+ Add uninkable wall</button>
+  <button id="add-glass" hidden>+ Add walk-through glass</button>
   <div class="section-head lower"><span>OBJECTS</span></div>
   <div class="object-tools">
    <button id="add-crate" draggable="true"><span aria-hidden="true">⊠</span> Crate</button>
@@ -43,7 +44,7 @@
     <label>Z position <input id="pz" type="number" min="-1000" max="1000" step=".2"></label>
     <label>Depth <input id="pd" type="number" min=".8" max="150" step=".2"></label>
    </div>
-   <label>Surface <select id="coat"><option value="">Unpainted · accepts ink</option><option value="friendly">Friendly ink</option><option value="hostile">Enemy violet</option><option value="wall">Climbable wall</option><option value="sealed">Uninkable · sealed metal</option></select></label>
+   <label>Surface <select id="coat"><option value="">Unpainted · accepts ink</option><option value="friendly">Friendly ink</option><option value="hostile">Enemy violet</option><option value="wall">Climbable wall</option><option value="glass" hidden>Walk-through glass</option><option value="sealed">Uninkable · sealed metal</option></select></label>
    <div class="row"><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div>
   </div>
   <div id="marker-properties" hidden><h2 id="marker-title">Marker</h2><p>Drag onto a platform to move this spawn, checkpoint, or enemy.</p><div class="readout" id="marker-position"></div>

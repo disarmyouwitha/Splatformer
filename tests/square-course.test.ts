@@ -96,3 +96,46 @@ test('depth edits survive the existing platform tools and JSON round trip',()=>{
  assert.equal(shape.depth,2.4);
  assert.equal(shape.height,.8);
 });
+
+test('ink splats stay at their world impact and only coat intersecting slices',()=>{
+ const arena=new SquareCourse(course);
+ const near=arena.surfaces[1],far=arena.surfaces[4];
+ arena.z=near.z+.8;
+ const p=player(-6,5);
+ arena.syncInk();
+ arena.splat(near.block,'right',5,arena.z,.66,.48,1);
+ const original=structuredClone(arena.splats[0]);
+ assert.equal(near.block.ink.right[12],1);
+ assert.equal(far.block.ink.right[12],0);
+ assert.ok(arena.shotBlocks(arena.z).includes(near.block));
+ assert.ok(!arena.shotBlocks(arena.z).includes(far.block));
+ arena.z=near.z-.8;
+ arena.syncInk();
+ assert.equal(near.block.ink.right[12],0);
+ arena.z=original.z;
+ arena.syncInk();
+ const opposite=quarterTurn(original.x,original.z,2);
+ arena.rotate(p,1);arena.syncInk();
+ arena.rotate(p,1);arena.syncInk();
+ assert.deepEqual(arena.splats[0],original);
+ assert.deepEqual(quarterTurn(original.x,original.z,arena.view),opposite);
+ assert.equal(arena.surfaces[1].block.ink.left[12],1);
+});
+
+test('walk-through glass remains visible in the layout and is excluded from shots and both collision modes',()=>{
+ const draft=cloneCourse(course);
+ const i=draft.platforms.push([-.6,2,1.2,2,'glass',null,9.6,3.4])-1;
+ assert.ok(validCourse(draft));
+ const arena=new SquareCourse(draft);
+ const p=player(-1,0);
+ for(const direction of [1,1,1,1] as const){
+  arena.z=arena.surfaces[i].z;
+  const glass=arena.surfaces[i];
+  assert.equal(glass.glass,true);
+  assert.equal(glass.block.paintable,false);
+  assert.ok(!arena.shotBlocks(arena.z).includes(glass.block));
+  assert.ok(!arena.blocks(true,p).includes(glass.block));
+  assert.ok(!arena.blocks(false,p).includes(glass.block));
+  arena.rotate(p,direction);
+ }
+});

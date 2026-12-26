@@ -9,7 +9,7 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|null, lane?:-1|1|null,z?:number|null,depth?:number|null];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|null, lane?:-1|1|null,z?:number|null,depth?:number|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
@@ -116,12 +116,13 @@ export const courses:Course[]=[
   ],enemies:[]}
 ];
 export function courseBlocks(course:Course):Block[]{
- const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'));
+ const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'));
+ const solids=blocks.filter((_,i)=>course.platforms[i][4]!=='glass');
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
-  const neighbors=lane?blocks.filter((_,i)=>!course.platforms[i][5]||course.platforms[i][5]===lane):blocks;
+  const neighbors=lane?blocks.filter((_,i)=>course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
   if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
   // Prepainted areas also respect the surrounding geometry.
   for(const face of Object.keys(b.ink) as Face[]){

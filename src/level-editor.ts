@@ -97,6 +97,9 @@ function sync(){
  viewButton.textContent=show3d?'Side view':'3D view';
  editorHelp.textContent=show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a block and drag its axes':sideHelp;
  $('depth-properties').hidden=!course.square;
+ $('add-glass').hidden=!course.square;
+ const glass=coat.querySelector<HTMLOptionElement>('option[value=glass]')!;
+ glass.hidden=!course.square;glass.disabled=!course.square||selected===0;
  const prop=marker&&isProp(marker)?marker:null;
  $('prop-properties').hidden=!prop;
  $('browser-draft').hidden=!legacy[index]||JSON.stringify(legacy[index])===lastSaved[index];
@@ -229,8 +232,8 @@ function draw(){
  }
  for(const [i,b] of course.platforms.entries()){
   const r=rect(b),c=b[4]==='hostile'?'#bc76ff':b[4]==='friendly'||b[4]==='wall'?'#ff9c23':'#a4afb0';
-  ctx.fillStyle=i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
-  ctx.strokeStyle=i===selected?'#76f5d6':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
+  ctx.fillStyle=b[4]==='glass'?'#69daf32b':i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
+  ctx.strokeStyle=i===selected?'#76f5d6':b[4]==='glass'?'#8deaff':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
   ctx.fillStyle=c;ctx.fillRect(r.x,r.y,r.w,Math.min(5,r.h));
   if(b[4]==='sealed'){
    ctx.save();
@@ -460,6 +463,7 @@ function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
 }
 $('add').onclick=()=>addPlatform(4,1,'friendly');
 $('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
+$('add-glass').onclick=()=>addPlatform(3,2.5,'glass');
 $('duplicate').onclick=()=>{if(selected===null)return;const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;b[0]=snapped(b[0]+1.5);b[1]=snapped(b[1]+2);next.platforms.push(b);selected=next.platforms.length-1;mutate(next);};
 $('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){message('Move attached markers, crates, and the door off this ledge first.');return;}selected=null;mutate(next);};
 function undoEdit(){if(!undo.length)return;redo.push(cloneCourse(course));course=undo.pop()!;selected=null;marker=null;sync();}
