@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
+import {areaTheme,terrainMaterials} from './chamber-art';
 import {courseMarkers} from './level-data';
 import type {Course} from './maps';
 import {squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course';
@@ -18,6 +19,7 @@ export class SquareEditor{
  private readonly cube=new T.BoxGeometry();
  private readonly edges=new T.EdgesGeometry(this.cube);
  private readonly line=new T.LineBasicMaterial({color:0xb8d2d1});
+ private readonly selection=new T.LineBasicMaterial({color:0x60e6d2});
  private readonly dot=new T.SphereGeometry(.26,14,10);
  private readonly spawn=new T.MeshBasicMaterial({color:0x62ead3});
  private readonly marker=new T.MeshBasicMaterial({color:0xffce77});
@@ -65,22 +67,30 @@ export class SquareEditor{
  update(course:Course,selected:number|null,grid:boolean,snap:boolean){
   this.transform.detach();
   for(const object of this.boxes.children){
-   if(object.userData.index!==undefined)(object as T.Mesh<T.BoxGeometry,T.MeshStandardMaterial>).material.dispose();
+   if(object.userData.index!==undefined){
+    const materials=object.userData.materials as (T.MeshBasicMaterial|T.MeshStandardMaterial)[];
+    for(const material of materials){material.map?.dispose();material.dispose();}
+   }
   }
   this.boxes.clear();
   this.grid.visible=grid;
   this.transform.setTranslationSnap(snap?.4:null);
-  for(const [index] of course.platforms.entries()){
+  for(const [index,platform] of course.platforms.entries()){
+   const appearance=platform[8];
    const model=squarePlatform(course,index);
    const material=new T.MeshStandardMaterial({
-    color:selected===index?0x40b9ac:(model.coat?deckColors[model.coat]:0x426985),
+    color:appearance?.color??(model.coat?deckColors[model.coat]:0x426985),
     roughness:.88,transparent:model.coat==='glass',opacity:model.coat==='glass'?.28:1,depthWrite:model.coat!=='glass'
    });
-   const solid=new T.Mesh(this.cube,material);
+   const textured=appearance?.texture&&model.coat!=='glass'
+    ?terrainMaterials(index,model.width,model.height,model.depth,model.coat==='sealed',areaTheme(8),appearance)
+    :undefined;
+   const solid=new T.Mesh(this.cube,textured?.faces??material);
+   if(textured)material.dispose();
    solid.position.set(model.x,model.y,model.z);
    solid.scale.set(model.width,model.height,model.depth);
-   solid.userData={index,width:model.width,height:model.height};
-   solid.add(new T.LineSegments(this.edges,this.line));
+   solid.userData={index,width:model.width,height:model.height,materials:textured?.unique??[material]};
+   solid.add(new T.LineSegments(this.edges,selected===index?this.selection:this.line));
    this.boxes.add(solid);
    if(selected===index)this.transform.attach(solid);
   }

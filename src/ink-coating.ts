@@ -18,9 +18,9 @@ export function activeInkMaterial(materials:ReturnType<typeof inkCoatMaterials>)
 }
 
 /** One continuous skin per painted run, with rounded banks over both rims. */
-export function inkCoating(length:number,face:Face,x:number,y:number,seed:number,material:T.Material,trail=false){
+export function inkCoating(length:number,face:Face,x:number,y:number,seed:number,material:T.Material,trail=false,width=platformDepth){
  const steps=Math.max(8,Math.ceil(length/.08));
- const half=platformDepth/2;
+ const half=width/2;
  const points:number[]=[],indices:number[]=[];
  for(let i=0;i<=steps;i++){
   const s=i/steps*length;

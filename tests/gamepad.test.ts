@@ -113,3 +113,11 @@ test('shoulder travel preserves analog input on standard and raw sticks',()=>{
  assert.equal(decodePad(pad([0,1,0,0])).forward,-1);
  assert.equal(decodePad(pad([0,0,0,0],[12])).forward,0);
 });
+
+test('the Nintendo A face button has a press edge independent of Y and X',()=>{
+ const tracker=new PadTracker();
+ tracker.update(pad());
+ const a=tracker.update(pad([0,0,0,0],[1]));
+ assert.ok(a.faceRightPressed&&!a.cameraResetPressed&&!a.swapWeaponPressed);
+ assert.equal(tracker.update(pad([0,0,0,0],[1])).faceRightPressed,false);
+});

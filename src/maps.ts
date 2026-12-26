@@ -9,7 +9,12 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|null, lane?:-1|1|null,z?:number|null,depth?:number|null];
+export const wallTextures={
+ metal:'Blue steel',concrete:'Concrete',violet:'Violet steel',dark:'Dark steel',
+ spire:'Spire panels',spillway:'Spillway panels',battery:'Battery panels',plain:'Solid color'
+} as const;
+export type WallAppearance={texture?:keyof typeof wallTextures;color?:string};
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|null, lane?:-1|1|null,z?:number|null,depth?:number|null,appearance?:WallAppearance|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};

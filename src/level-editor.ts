@@ -1,6 +1,6 @@
 import {SquareEditor} from './square-editor';
 import {squarePlatform} from './square-course';
-import {courses,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
+import {courses,wallTextures,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
 import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
 import {isSalmon} from './salmon-enemy';
@@ -75,6 +75,10 @@ function get3d(){
 }
 const inputs=[$<HTMLInputElement>('px'),$<HTMLInputElement>('py'),$<HTMLInputElement>('pw'),$<HTMLInputElement>('ph')];
 const coat=$<HTMLSelectElement>('coat');
+const textureInput=$<HTMLSelectElement>('wall-texture');
+const tintInput=$<HTMLInputElement>('wall-tint');
+const defaultTint=$<HTMLButtonElement>('wall-tint-reset');
+for(const [value,label] of Object.entries(wallTextures))textureInput.add(new Option(label,value));
 const patrolSides=['left','right'] as const;
 const patrolInputs={left:$<HTMLInputElement>('patrol-left'),right:$<HTMLInputElement>('patrol-right')};
 const patrolMargin=(c:Course,i:number)=>isSalmon(c.enemies[i].kind)?enemyStats[c.enemies[i].kind].width*.38:0;
@@ -123,6 +127,10 @@ function sync(){
   $('selected-title').textContent='Ledge '+(selected+1);
   inputs.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(round(b[i] as number));});
   coat.value=b[4]??'';
+  textureInput.disabled=b[4]==='glass';
+  textureInput.value=b[8]?.texture??'';
+  tintInput.value=b[8]?.color??(b[4]==='glass'?'#6ddeef':'#ffffff');
+  defaultTint.disabled=!b[8]?.color;
   if(course.square){
    const {z,depth}=squarePlatform(course,selected);
    if(document.activeElement!==positionZ)positionZ.value=String(round(z));
@@ -232,7 +240,7 @@ function draw(){
  }
  for(const [i,b] of course.platforms.entries()){
   const r=rect(b),c=b[4]==='hostile'?'#bc76ff':b[4]==='friendly'||b[4]==='wall'?'#ff9c23':'#a4afb0';
-  ctx.fillStyle=b[4]==='glass'?'#69daf32b':i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
+  ctx.fillStyle=b[8]?.color?(b[8].color+(b[4]==='glass'?'45':'95')):b[4]==='glass'?'#69daf32b':i===selected?'#305967':'#203e4c';ctx.fillRect(r.x,r.y,r.w,r.h);
   ctx.strokeStyle=i===selected?'#76f5d6':b[4]==='glass'?'#8deaff':'#6c8690';ctx.lineWidth=i===selected?2:1;ctx.strokeRect(r.x,r.y,r.w,r.h);
   ctx.fillStyle=c;ctx.fillRect(r.x,r.y,r.w,Math.min(5,r.h));
   if(b[4]==='sealed'){
@@ -450,6 +458,21 @@ coat.onchange=()=>{
  next.platforms[selected][4]=(coat.value||null) as Platform[4];
  mutate(cloneCourse(next));
 };
+function editWallAppearance(field:'texture'|'color',value:string){
+ if(selected===null)return;
+ const next=cloneCourse(course),platform=next.platforms[selected];
+ const appearance={...platform[8]};
+ if(field==='texture')appearance.texture=(value||undefined) as keyof typeof wallTextures|undefined;
+ else appearance.color=value||undefined;
+ if(!appearance.texture)delete appearance.texture;
+ if(!appearance.color)delete appearance.color;
+ platform[8]=Object.keys(appearance).length?appearance:null;
+ mutate(cloneCourse(next));
+}
+textureInput.onchange=()=>editWallAppearance('texture',textureInput.value);
+tintInput.onchange=()=>editWallAppearance('color',tintInput.value);
+defaultTint.onclick=()=>editWallAppearance('color','');
+
 function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
  const at=world(width/2,height/2),next=cloneCourse(course);
  if(course.square){

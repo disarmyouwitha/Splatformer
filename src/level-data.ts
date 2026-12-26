@@ -1,4 +1,4 @@
-import {courses,crateSize,gateWidth,patrolLimits,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
+import {courses,crateSize,gateWidth,patrolLimits,wallTextures,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed'];
@@ -18,13 +18,20 @@ function validPlatformDepth(p:Platform,square:boolean){
   (p[6]==null||(square&&finite(p[6])))&&
   (p[7]==null||(square&&finite(p[7])&&p[7]>=.8&&p[7]<=150));
 }
+function validWallAppearance(value:Platform[8]){
+ if(value==null)return true;
+ if(typeof value!=='object'||Array.isArray(value))return false;
+ return Object.keys(value).every(key=>key==='texture'||key==='color')&&
+  (value.texture===undefined||typeof value.texture==='string'&&Object.hasOwn(wallTextures,value.texture))&&
+  (value.color===undefined||typeof value.color==='string'&&/^#[0-9a-f]{6}$/i.test(value.color));
+}
 export function validCourse(value:unknown):value is Course{
  if(!value||typeof value!=='object')return false;
  const c=value as Course;
  if(typeof c.name!=='string'||!c.name.trim()||c.name.length>140||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1||c.platforms.length>120||
     !Array.isArray(c.puzzles)||c.puzzles.length!==3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
  if(c.square!==undefined&&(c.square!==true||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass'))return false;
- if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=8&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||(coats.includes(p[4])||(c.square&&p[4]==='glass')))))return false;
+ if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=9&&validWallAppearance(p[8])&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||(coats.includes(p[4])||(c.square&&p[4]==='glass')))))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some(b=>b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)

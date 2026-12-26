@@ -3,6 +3,7 @@ import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} fr
 import * as T from 'three';
 import {texture,basic} from './art';
 import type {Block,Face} from './physics';
+import type {WallAppearance} from './maps';
 const seed=(i:number)=>{const v=Math.sin(i*931.773+27)*43758.54;return v-Math.floor(v)};
 const canv=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')!] as const};
 const loader=new T.TextureLoader();
@@ -137,6 +138,19 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:A
  };
  draw();if(!tiles&&!sealed&&theme==='warehouse')pending.add(draw);
  return mat(t);
+}
+
+export function terrainMaterials(index:number,w:number,h:number,depth:number,sealed:boolean,theme:AreaTheme,appearance?:WallAppearance|null){
+ const preset=appearance?.texture;
+ const textureIndex=preset==='metal'?0:preset==='concrete'?1:preset==='violet'?2:preset==='dark'?3:index;
+ const family=preset==='spire'||preset==='spillway'||preset==='battery'?preset:preset?'warehouse':theme;
+ const panel=(width:number,height:number,color:T.ColorRepresentation)=>{
+  const material=preset==='plain'?flat(0xffffff):chamberPanel(textureIndex,width,height,sealed,family);
+  material.color.set(appearance?.color??color);
+  return material;
+ };
+ const side=panel(depth,h,0xb9c5d0),deck=panel(w,depth,0xc8d2db),front=panel(w,h,0xffffff);
+ return {faces:[side,side,deck,side,front,side],unique:[side,deck,front]};
 }
 
 /** Only physical paint runs are illustrated. No cosmetic decals can falsely imply climbable ink. */

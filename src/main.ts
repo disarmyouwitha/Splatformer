@@ -10,7 +10,7 @@ import {faceInk,inkCoating,inkCoatMaterials,activeInkMaterial,platformDepth} fro
 import {inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
-import {ChamberBackdrop,areaTheme,chamberPanel,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
+import {ChamberBackdrop,areaTheme,terrainMaterials,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
 import {InkStream} from './ink-stream';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type InkFlight} from './ink-flight';
@@ -55,9 +55,11 @@ const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const modelLook=new ModelLook();
 const scene=new T.Scene();
-const squareInk=new SquareInkRender();scene.add(squareInk.group);scene.background=new T.Color(0x293d50);
+const squareInk=new SquareInkRender();scene.add(squareInk.group,squareInk.rims);scene.background=new T.Color(0x293d50);
 const runoff=new InkRunoff(scene);
 const sideCamera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
+const overviewCamera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
+const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 const shoulderCamera=new ShoulderCamera(),pointerRay=new T.Vector3();
 let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
@@ -76,6 +78,16 @@ const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=>styleI
 const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map(palette=>inkCoatMaterials(palette.top))];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
 const chamber=new ChamberBackdrop();bg.add(chamber.root);
+const surveyWater=new T.Mesh(new T.PlaneGeometry(260,260),new T.ShaderMaterial({
+ vertexShader:`varying vec2 deck;void main(){deck=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 deck;void main(){
+  float bands=.5+.5*sin(deck.x*.62+deck.y*.32+sin(deck.y*.55)*.8);
+  float ripples=pow(.5+.5*sin(deck.y*2.35+deck.x*1.4+sin(deck.x*.74)),18.);
+  float light=max(0.,1.-length(deck)*.022);
+  gl_FragColor=vec4(vec3(.075,.16,.21)+light*.04+bands*.017+ripples*.023,1.);
+ }`
+}));
+surveyWater.rotation.x=-Math.PI/2;surveyWater.visible=false;scene.add(surveyWater);
 const floorHaz=cube(basic(0x142837),48,-5.3,-1,130,.4,10);scene.add(floorHaz);
 const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
@@ -86,6 +98,15 @@ const projectedKey='splatformer.four-corners.projected';
 try{projectedToggle.checked=localStorage.getItem(projectedKey)!=='0';}
 catch{projectedToggle.checked=true;}
 const projected=()=>!!square&&projectedToggle.checked;
+const followToggle=el('square-follow') as HTMLInputElement;
+try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
+type SquareView='side'|'top'|'angle';
+let squareView:SquareView='side';
+function setSquareView(view:SquareView){
+ squareView=view;
+ for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
+ if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
+}
 const squareTurnSeconds=.24;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
@@ -189,10 +210,11 @@ function drawInk(b:Block){
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
  if(glass){
   const geometry=new T.BoxGeometry(b.w,b.h,depth);
-  const material=new T.MeshBasicMaterial({color:0x6ddeef,transparent:true,opacity:.17,depthWrite:false});
+  const color=course().platforms[index][8]?.color;
+  const material=new T.MeshBasicMaterial({color:color??0x6ddeef,transparent:true,opacity:.22,depthWrite:false});
   const slab=mesh(geometry,material,b.x+b.w/2,b.y+b.h/2,z);
   const edges=new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({
-   color:0xa1efff,transparent:true,opacity:.72,depthWrite:false
+   color:color??0xa1efff,transparent:true,opacity:.8,depthWrite:false
   }));
   slab.add(edges);
   slab.userData.glassEdges=edges;
@@ -200,14 +222,10 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
   group.add(slab);
   return;
  }
- const theme=areaTheme(courseIndex);
- const sidePanel=chamberPanel(index,depth,b.h,!b.paintable,theme);
- const deckPanel=chamberPanel(index,b.w,depth,!b.paintable,theme);
- sidePanel.color.set(0xb9c5d0);deckPanel.color.set(0xc8d2db);
- const frontPanel=chamberPanel(index,b.w,b.h,!b.paintable,theme);
- const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,depth),[sidePanel,sidePanel,deckPanel,sidePanel,frontPanel,sidePanel]);
+ const panels=terrainMaterials(index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex),course().platforms[index][8]);
+ const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,depth),panels.faces);
  slab.position.set(b.x+b.w/2,b.y+b.h/2,z);
- slab.userData.terrainMaterials=[sidePanel,deckPanel,frontPanel];
+ slab.userData.terrainMaterials=panels.unique;
  group.add(slab);
  group.add(
   cube(trim,b.x+b.w/2,b.y+b.h-.035,z+depth/2+.03,b.w,.075,.16),
@@ -254,13 +272,17 @@ function rebuild(turning=false){
  if(!turning){
   square=course().square?new SquareCourse(course()):undefined;
   squareTurn=0;
-  if(square)square.z=square.start.z;
+  if(square){square.z=square.start.z;setSquareView('side');}
   resize();
  }
  el('square-views').hidden=!square;
  el('pad-orbit-hint').textContent=square?'Rotate view ±90°':'Orbit −45° / +45°';
- chamber.root.visible=hazard.visible=floorHaz.visible=!square;
- chamber.setTheme(areaTheme(courseIndex));
+ el('pad-orbit-keys').textContent=square?'Y / A':'← / →';
+ el('pad-x-hint').textContent=square?'Top / side view':'Swap weapon';
+ el('pad-reset-hint').hidden=el('pad-up-hint').hidden=el('pad-down-hint').hidden=!!square;
+ hazard.visible=floorHaz.visible=!square;
+ chamber.root.visible=true;
+ chamber.setTheme(square?'spillway':areaTheme(courseIndex));
  launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
  runoff.clear();
  for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
@@ -281,7 +303,14 @@ function rebuild(turning=false){
  if(square){
   square.syncInk();
   bs=square.blocks(projected(),p);
-  square.surfaces.forEach(({block,z,depth,glass},index)=>makeBlock(block,index,z,depth,glass));
+  roomBounds.makeEmpty();
+  square.surfaces.forEach(({block,z,depth,glass},index)=>{
+   makeBlock(block,index,z,depth,glass);
+   roomBounds.expandByPoint(new T.Vector3(block.x,block.y,z-depth/2));
+   roomBounds.expandByPoint(new T.Vector3(block.x+block.w,block.y+block.h,z+depth/2));
+  });
+  roomBounds.getCenter(roomCenter);
+  surveyWater.position.y=roomBounds.min.y-4.2;
   const perpendicular=new T.Group();
   perpendicular.rotation.y=Math.PI/2;
   group.add(perpendicular);
@@ -648,7 +677,9 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  }else if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs))drawInk(hit.b);
  if(!droplet){
   burst(hit.x,hit.y,enemy,friendlyPalette,z);
-  runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,square?.faceDepth(hit.b,z));
+  const point=facePoint(hit.b,hit.face,hit.at);
+  const rim=square?.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
+  if(!square||rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim===undefined?undefined:rim+.09);
  }
 }
 function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
@@ -752,7 +783,8 @@ function explode(x:number,y:number,hostile=false){
    if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
    const span=Math.sqrt(radius**2-distance**2)*.83;
    square.splat(block,face,at,depth,span,span*.78,owner);
-   runoff.splash(block,face,at,owner,square.faceDepth(block,depth));
+   const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
+   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
   }
  }else for(const block of paintBlast(bs,x,y,radius,owner)){
   drawInk(block);
@@ -1230,12 +1262,13 @@ function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
- if(next.swapWeaponPressed&&liveStyle){
+ if(!square&&next.swapWeaponPressed&&liveStyle){
   setWeapon(gameWeapon==='blaster'?'rifle':'blaster');
   toast(cuttleWeapons[gameWeapon].name);
  }
  if(square){
-  if(next.cameraLeftPressed!==next.cameraRightPressed)rotateSquare(next.cameraLeftPressed?-1:1);
+  if(next.swapWeaponPressed)setSquareView(squareView==='top'?'side':'top');
+  if(next.cameraResetPressed!==next.faceRightPressed)rotateSquare(next.cameraResetPressed?-1:1);
  }else{
   if(next.directionalTogglePressed){
    physicsConsole.toggleCamera('directionalCamera');
@@ -1269,6 +1302,11 @@ projectedToggle.onchange=()=>{
  try{localStorage.setItem(projectedKey,projectedToggle.checked?'1':'0');}catch{}
  projectedToggle.blur();
 };
+followToggle.onchange=()=>{
+ try{localStorage.setItem('splatformer.four-corners.follow',followToggle.checked?'1':'0');}catch{}
+ followToggle.blur();
+};
+for(const view of ['side','top','angle'] as const)el('square-'+view).onclick=()=>setSquareView(view);
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
 window.addEventListener('keydown',e=>{
@@ -1357,14 +1395,27 @@ function distanceToLanding(){
  return nearest;
 }
 let last=performance.now(),acc=0,hudTick=0,cameraOrbit=0;
+const roomSize=new T.Vector3();
+function frameSquareOverview(yaw:number,tilt:number){
+ roomBounds.getSize(roomSize);
+ const sin=Math.abs(Math.sin(yaw)),cos=Math.abs(Math.cos(yaw));
+ const width=cos*roomSize.x+sin*roomSize.z;
+ const height=Math.sin(tilt)*(sin*roomSize.x+cos*roomSize.z)+Math.cos(tilt)*roomSize.y;
+ const aspect=viewW/viewH;
+ const halfHeight=.56*Math.max(height,width/aspect);
+ overviewCamera.left=-halfHeight*aspect;overviewCamera.right=halfHeight*aspect;
+ overviewCamera.top=halfHeight;overviewCamera.bottom=-halfHeight;
+ overviewCamera.updateProjectionMatrix();
+ placeOrbitCamera(overviewCamera,roomCenter.x,roomCenter.y,46,yaw,tilt,roomCenter.z);
+}
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(squareTurn>0){acc=0;squareTurn=Math.max(0,squareTurn-dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
 
  runoff.update(active?dt:0);
  spawnShield.update(dt,active&&protectedBySpawn());
  const inFlight=!!launch&&launch.time<launchLegTime;
- const cx=launch?p.x+.55:square?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
+ const cx=launch?p.x+.55:square&&!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- else if(square)cameraX=p.x;
+ else if(square&&!followToggle.checked)cameraX=p.x;
  const settings=physicsConsole.settings;
  const orbit=travelCamera.update(dt,settings);
  const tilt=T.MathUtils.degToRad(settings.cameraTilt);
@@ -1376,14 +1427,24 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   camera=sideCamera;
   if(square){
    const turn=T.MathUtils.smoothstep(squareTurn,0,squareTurnSeconds);
-   cameraOrbit=-turn*squareTurnDir*Math.PI/2;
-   placeOrbitCamera(sideCamera,cameraX,cameraY,34,cameraOrbit,0,playDepth());
+   const spin=-turn*squareTurnDir*Math.PI/2;
+   if(squareView==='side'){
+    cameraOrbit=spin;
+    placeOrbitCamera(sideCamera,cameraX,cameraY,34,cameraOrbit,0,playDepth());
+   }else{
+    camera=overviewCamera;
+    cameraOrbit=spin+(squareView==='angle'?Math.PI/5:0);
+    const tilt=squareView==='top'?Math.PI/2:Math.PI*.31;
+    frameSquareOverview(cameraOrbit,tilt);
+   }
   }else{
    cameraOrbit=orbit;
    placeOrbitCamera(sideCamera,cameraX,cameraY,26,orbit,tilt);
   }
  }
  camera.getWorldDirection(cameraForward);
+ chamber.root.visible=!square||(squareView==='side'&&Math.abs(cameraOrbit)<.68);
+ surveyWater.visible=!!square;
  chamber.update(cameraX,cameraY);
  updateAim();
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
@@ -1438,7 +1499,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  reticle.scale.setScalar(scale);
  reticle.position.z+=playDepth();
  reticle.quaternion.copy(camera.quaternion);
- reticle.visible=active&&!launch&&!p.dead&&!p.fluid&&squareTurn===0;
+ reticle.visible=active&&!launch&&!p.dead&&!p.fluid&&squareTurn===0&&(!square||squareView==='side');
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
  updateJumpPadCue();
  spawnPad?.update(true,now,friendlyPalette);
@@ -1452,6 +1513,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
+ squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&inkUniforms.inkFinish.value>=0;
  squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=playDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){

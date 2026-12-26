@@ -82,6 +82,10 @@ test('projected silhouettes do not count as physical neighbors for painting',()=
  const near=arena.surfaces[1],far=arena.surfaces[4];
  assert.equal(near.block.x,far.block.x);
  assert.equal(arena.physicalNeighbors(near.block).includes(far.block),false);
+ assert.equal(arena.visibleRim(far.block,far.block.x+.1,2),undefined);
+ assert.equal(arena.visibleRim(near.block,near.block.x+.1,2),near.z+near.depth/2);
+ assert.equal(arena.visibleRim(far.block,far.block.x+.1,9),far.z+far.depth/2);
+
 });
 
 test('depth edits survive the existing platform tools and JSON round trip',()=>{
@@ -122,23 +126,35 @@ test('ink splats stay at their world impact and only coat intersecting slices',(
  assert.equal(arena.surfaces[1].block.ink.left[12],1);
 });
 
-test('walk-through glass remains visible in the layout and is excluded from shots and both collision modes',()=>{
+test('glass blocks the player and shots only when it crosses their depth',()=>{
  const draft=cloneCourse(course);
+ draft.platforms.splice(5);
  const i=draft.platforms.push([-.6,2,1.2,2,'glass',null,9.6,3.4])-1;
  assert.ok(validCourse(draft));
- const arena=new SquareCourse(draft);
- const p=player(-1,0);
- for(const direction of [1,1,1,1] as const){
-  arena.z=arena.surfaces[i].z;
-  const glass=arena.surfaces[i];
-  assert.equal(glass.glass,true);
-  assert.equal(glass.block.paintable,false);
-  assert.ok(!arena.shotBlocks(arena.z).includes(glass.block));
-  assert.ok(!arena.blocks(true,p).includes(glass.block));
-  assert.ok(!arena.blocks(false,p).includes(glass.block));
-  arena.rotate(p,direction);
+ for(const projected of [false,true])for(const near of [false,true]){
+  const arena=new SquareCourse(draft);
+  const surface=arena.surfaces[i];
+  arena.z=surface.z+(near?0:3);
+  const p=player(-1.4,0);
+  assert.equal(surface.block.paintable,false);
+  assert.equal(arena.shotBlocks(arena.z).includes(surface.block),near);
+  const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+  for(let frame=0;frame<75;frame++)step(p,input,arena.blocks(projected,p),1/120);
+  if(near)assert.equal(p.wall?.b,surface.block);
+  else assert.ok(p.x>.6);
  }
 });
+
+test('wall textures and tints survive geometry edits and are validated on import',()=>{
+ const draft=cloneCourse(course);
+ draft.platforms[1][8]={texture:'violet',color:'#aeddff'};
+ const edited=changePlatform(draft,1,[-12,8,4.9,8,'wall']);
+ assert.deepEqual(edited.platforms[1][8],draft.platforms[1][8]);
+ assert.ok(validCourse(JSON.parse(JSON.stringify(edited))));
+ edited.platforms[1][8]={color:'transparent'};
+ assert.equal(validCourse(edited),false);
+});
+
 
 test('the selectable lab stays out of the campaign launch sequence',()=>{
  const lab=courses.indexOf(course);

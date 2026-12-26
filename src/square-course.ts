@@ -73,7 +73,7 @@ export class SquareCourse{
  get puzzles(){return this.views[this.index].puzzles;}
 
  private inPlane(surface:Surface){
-  return !surface.glass&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+  return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
  blocks(projected=false,player?:State){
@@ -81,8 +81,8 @@ export class SquareCourse{
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
   const local=this.surfaces.filter(surface=>this.inPlane(surface));
   return this.surfaces.filter(surface=>{
-   if(surface.glass)return false;
    if(this.inPlane(surface))return true;
+   if(surface.glass)return false;
    const {block:b}=surface;
    // An exactly overlapping tower face belongs to the tower in your lane.
    // A hidden taller twin must not block you from stepping onto its roof.
@@ -110,13 +110,22 @@ export class SquareCourse{
  physicalNeighbors(block:Block){
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return [];
-  return this.surfaces.filter(item=>!item.glass&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
+  return this.surfaces.filter(item=>Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
  }
 
  shotBlocks(depth:number){
-  return this.surfaces.filter(s=>!s.glass&&Math.abs(depth-s.z)<=s.depth/2+.0001)
+  return this.surfaces.filter(s=>Math.abs(depth-s.z)<=s.depth/2+.0001)
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
+ }
+
+ visibleRim(block:Block,x:number,y:number){
+  const surface=this.surfaces.find(item=>item.block===block);
+  if(!surface||surface.glass)return undefined;
+  const front=surface.z+surface.depth/2;
+  return this.surfaces.some(other=>!other.glass&&other!==surface&&other.z+other.depth/2>front+.001&&
+   x>other.block.x&&x<other.block.x+other.block.w&&y>other.block.y&&y<other.block.y+other.block.h)
+   ?undefined:front;
  }
 
  authoredInk(block:Block){
