@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {fetchCharacterAsset} from './character-assets';
+import type {ModelLook} from './model-look';
 import type {EnemyKind} from './maps';
 
 const salmonStats={
@@ -17,7 +18,7 @@ export {salmonStats};
 
 const loader=new GLTFLoader();
 const models=new Map<SalmonKind,Promise<T.Group>>();
-export function salmonModel(kind:SalmonKind,height:number){
+export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
  const root=new T.Group();
  let model=models.get(kind);
  if(!model){
@@ -75,6 +76,7 @@ export function salmonModel(kind:SalmonKind,height:number){
   const scale=height/(bounds.max.y-bounds.min.y);
   instance.scale.multiplyScalar(scale);
   instance.position.y=-bounds.min.y*scale;
+  look?.attach(instance);
   root.add(instance);
   const bind=(name:string,role:(typeof joints)[number]['role'])=>{
    const bone=instance.getObjectByName(name);

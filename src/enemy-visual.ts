@@ -2,6 +2,7 @@ import * as T from 'three';
 import {enemyStats,enemySpriteMaterial} from './combat-art';
 import {bossArtStage,enemyVertex} from './enemy-motion';
 import {isSalmon,salmonModel,salmonStats} from './salmon-enemy';
+import type {ModelLook} from './model-look';
 import type {EnemyKind} from './maps';
 
 type AnimationState={
@@ -24,10 +25,10 @@ function readyFrame(name:string,fallback:T.Material){
  return material.map?.image?material:fallback;
 }
 
-export function createEnemyVisual(kind:EnemyKind,fallback:T.Material){
+export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:ModelLook){
  const {width,height,hp}=enemyStats[kind];
  if(isSalmon(kind)){
-  const {root,loaded,pose}=salmonModel(kind,height);
+  const {root,loaded,pose}=salmonModel(kind,height,look);
   const standIn=new T.Mesh(new T.SphereGeometry(1,12,8),fallback);
   standIn.scale.set(width*.4,height*.44,width*.3);
   standIn.position.y=height*.44;

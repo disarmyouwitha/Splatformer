@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {block,type Block} from './physics.ts';
 import {gateWidth,type Course} from './maps.ts';
+import type {ModelLook} from './model-look.ts';
 import {woodenCrate,CrateBreakup,type WoodCrate} from './wooden-crate.ts';
 
 const cube=new T.BoxGeometry(1,1,1);
@@ -30,9 +31,11 @@ export class CourseProps{
  private key?:T.Group;
  private opening?:{group:T.Group;started:number;y:number;travel:number};
  private readonly root=new T.Group();
+ private readonly look?:ModelLook;
  hasKey=false;
  gateOpen=false;
- constructor(course:Course,privateBlocks:Block[],parent:T.Group){
+ constructor(course:Course,privateBlocks:Block[],parent:T.Group,look?:ModelLook){
+  this.look=look;
   parent.add(this.root);
   for(const spawn of course.crates??[]){
    const crate=woodenCrate(spawn);
@@ -58,6 +61,7 @@ export class CourseProps{
    this.root.add(group);
    this.gate={body,group};
   }
+  this.look?.attach(this.root);
  }
  isCrate(body:Block){return this.crates.has(body);}
  private removeBody(blocks:Block[],body:Block){
@@ -68,13 +72,14 @@ export class CourseProps{
   const crate=this.crates.get(body);
   if(!crate)return false;
   crate.hp-=amount;
-  this.debris.impact(this.root,crate,impact,explosive);
+  this.debris.impact(this.root,crate,impact,explosive,this.look);
   if(crate.hp>0)return false;
   crate.group.removeFromParent();
   this.crates.delete(body);
   this.removeBody(blocks,body);
   if(crate.key&&!this.hasKey){
    this.key=keyIcon();
+   this.look?.attach(this.key);
    this.key.position.set(body.x+body.w/2,body.y+.55,1.9);
    this.root.add(this.key);
   }

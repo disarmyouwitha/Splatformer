@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {crateSize as size,type CrateSpawn} from './maps.ts';
+import type {ModelLook} from './model-look.ts';
 import {block,hitBlock,type Block} from './physics.ts';
 
 const boardGeometry=new T.BoxGeometry(1,1,1);
@@ -88,7 +89,7 @@ export class CrateBreakup{
  private launch(mesh:T.Object3D,length:number,width:number,vx:number,vy:number,spin:number){
   this.fragments.push({mesh,length,width,vx,vy,spin,life:1.35+Math.random()*.55,resting:false});
  }
- impact(parent:T.Group,crate:WoodCrate,source:Impact,explosive:boolean){
+ impact(parent:T.Group,crate:WoodCrate,source:Impact,explosive:boolean,look?:ModelLook){
   const home=crate.body.x+size/2,centerY=crate.body.y+size/2;
   const direction=Math.sign(home-source.x)||1;
   const x=clamp(source.x,home-.55,home+.55);
@@ -99,6 +100,7 @@ export class CrateBreakup{
    const chip=plank(parent,x,y,1.8+Math.random()*.5,length,width,Math.random()*Math.PI,i%4);
    chip.geometry=splinterGeometry;
    chip.scale.z=width;
+   look?.attach(chip);
    this.launch(chip,length,width,(Math.random()-.5)*7+direction*(broken?1:-1),1+Math.random()*5,(Math.random()-.5)*28);
   }
   if(!broken){
@@ -112,6 +114,7 @@ export class CrateBreakup{
     crack.position.set((dx+endX)/2,(dy+endY)/2,1.525);
     crack.rotation.z=Math.atan2(endY-dy,endX-dx);
     crack.scale.set(Math.hypot(endX-dx,endY-dy)+.018,.025,.014);
+    look?.attach(crack);
     crate.group.add(crack);
     dx=endX;dy=endY;
    }

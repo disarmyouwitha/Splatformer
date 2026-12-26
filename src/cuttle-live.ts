@@ -9,7 +9,8 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {setTankLevel} from './ink-tank.ts';
 import {SplatBombModel,loadSplatBomb} from './splat-bomb-model.ts';
-import {defaultCuttleLook,inklingOnly} from './render-looks.ts';
+import {defaultCuttleLook,modelDitherPreset} from './render-looks.ts';
+import {ModelLook,bandLight,bandColor,inklingDither,keyDirection,shadeColor} from './model-look.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
@@ -38,8 +39,6 @@ const swimAcross=new T.Vector3().crossVectors(swimForward,screenNormal).normaliz
 const swimFace=new T.Vector3().crossVectors(swimAcross,swimForward);
 const squidSwim=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(swimAcross,swimForward,swimFace));
 const modelScale=1.09;
-const keyDirection=new T.Vector3(.24,.70,.62).normalize();
-const shadeColor=new T.Color(.52,.40,.56);
 type CuttleLook=typeof defaultCuttleLook&{preset?:number;dither?:number;rim?:number;gloss?:number;bounce?:number;glow?:number};
 const orangeAccent=new T.Color('#ff7122').multiplyScalar(.5);
 const inklingWeaponColors:Record<string,T.Color>={
@@ -49,23 +48,7 @@ const inklingWeaponColors:Record<string,T.Color>={
  'Sprayer blackberry grip':new T.Color('#172644'),
  'Rifle rose cell':new T.Color('#ff922e')
 };
-const bandLight=`
- uniform vec3 cuttleKey;
- uniform vec3 cuttleShade;
- uniform vec4 cuttleEffects;
- uniform vec3 cuttleAccent;
-`;
-// Use the same ordered pattern as the retro pass, but shade only the
-// character fragments so the scenery, weapon and effects stay sharp.
-const inklingDither=`
- if(inklingDitherStrength>0.){
-  vec2 pattern=mod(floor(gl_FragCoord.xy/2.),4.);
-  float threshold=fract(dot(mod(pattern,2.),vec2(.50,.75))+dot(floor(pattern/2.),vec2(.125,.1875)))-.5;
-  vec3 rgb=sRGBTransferOETF(vec4(clamp(col,0.,1.),1.)).rgb;
-  rgb=clamp(floor(rgb*7.+.5+threshold*inklingDitherStrength)/7.,0.,1.);
-  col=sRGBTransferEOTF(vec4(rgb,1.)).rgb;
- }
-`;
+
 const softColor=`
   vec3 n=normalize(normal);
   vec3 light=normalize(cuttleKey);
@@ -80,18 +63,7 @@ const softColor=`
   col+=max(0.,-n.y)*cuttleEffects.z*vec3(.17,.05,.06);
   col+=(edge*.6+smoothstep(.03,.28,diffuseColor.r-diffuseColor.b)*.28)*cuttleEffects.w*cuttleAccent;
 `;
-const bandColor=`
-  float band = clamp((dot(normal, cuttleKey) + 0.115) / 0.20, 0.0, 1.0);
-  col = diffuseColor.rgb * mix(cuttleShade, vec3(1.0), band);
-  float cuttleRim = smoothstep(.49,.94,1.-abs(normal.z))*smoothstep(-.50,.66,dot(normal,normalize(vec3(-.72,.60,-.16))));
-  float gloss = smoothstep(.88,.973,dot(normal,normalize(vec3(-.38,.49,1.))));
-  float underside = max(0.,dot(normal,normalize(vec3(-.45,-.82,.32))));
-  float ink = smoothstep(.09,.26,diffuseColor.r-diffuseColor.g)*smoothstep(.08,.29,diffuseColor.r-diffuseColor.b);
-  col += cuttleRim*cuttleEffects.x*vec3(.78,.35,.25);
-  col += gloss*cuttleEffects.y*mix(.20,.63,ink);
-  col += underside*cuttleEffects.z*vec3(.45,.05,.15);
-  col += (ink*.75+cuttleRim*.64)*cuttleEffects.w*cuttleAccent;
-`;
+
 
 type WeaponModel={
  mesh:T.Group; muzzle:T.Object3D; grips:{wrist:T.Object3D;palm:T.Object3D}[];
@@ -111,6 +83,7 @@ export class LiveCuttle{
  private readonly gun:T.Object3D;
  private readonly bomb:T.Object3D;
  private readonly heldBomb:SplatBombModel;
+ private readonly accessoryLook=new ModelLook();
  private readonly materials=new Map<T.Material,MToonMaterial>();
  private readonly outlines=new Map<MToonMaterial,MToonMaterial>();
  private readonly outlineShells:T.Mesh[]=[];
@@ -170,7 +143,7 @@ export class LiveCuttle{
   for(const surface of surfaces)this.styleSurface(surface);
   // Keep the animated attachment point. The handheld and flying bomb use
   // the same pyramid, at different scales.
-  this.heldBomb=new SplatBombModel();
+  this.heldBomb=new SplatBombModel(undefined,this.accessoryLook);
   this.heldBomb.group.scale.setScalar(.35);
   this.heldBomb.group.rotation.y=.39;
   this.heldBomb.group.position.set(0,.015,.02);
@@ -189,6 +162,7 @@ export class LiveCuttle{
     glass.transparent=true;
     glass.opacity=.12;
     glass.depthWrite=false;
+    this.accessoryLook.attach(surface);
     return;
    }
    const convert=(source:T.Material)=>{
@@ -213,7 +187,7 @@ export class LiveCuttle{
      );
     }
     if(inkling){
-     Object.assign(material.uniforms,{inklingDitherStrength:this.dither,inkCoat:this.coat});
+     Object.assign(material.uniforms,{inkCoat:this.coat});
      material.vertexShader='varying vec3 inkPosition;\n'+material.vertexShader.replace(
       '#include <project_vertex>','inkPosition=transformed;\n  #include <project_vertex>'
      );
@@ -228,10 +202,11 @@ export class LiveCuttle{
         #if defined( OUTLINE )
     col`
      );
-     material.fragmentShader='uniform float inklingDitherStrength;\n'+material.fragmentShader.replace(
-      '  #if defined( OUTLINE )\n    col',inklingDither+'  #if defined( OUTLINE )\n    col'
-     );
     }
+    Object.assign(material.uniforms,{inklingDitherStrength:this.dither});
+    material.fragmentShader='uniform float inklingDitherStrength;\n'+material.fragmentShader.replace(
+     '  #if defined( OUTLINE )\n    col',inklingDither+'  #if defined( OUTLINE )\n    col'
+    );
     this.materials.set(source,material);
     return material;
    };
@@ -333,7 +308,8 @@ export class LiveCuttle{
   }
  }
  setLook(look:CuttleLook,wireframe=false){
-  this.dither.value=inklingOnly(look.preset)?look.dither??0:0;
+  this.dither.value=modelDitherPreset(look.preset)?look.dither??0:0;
+  this.accessoryLook.setLook(look,wireframe);
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);

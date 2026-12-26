@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type {ModelLook} from './model-look.ts';
 import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
 
 export const launchChargeTime=1.5;
@@ -23,11 +24,12 @@ export class CourseLaunchPad{
    .quadraticCurveTo(-.55,.21,0,.11).lineTo(0,-.11),8
  ),this.trailMaterial);
  private readonly ring:T.Mesh;
- constructor(x:number,y:number,private readonly exit=false){
+ constructor(x:number,y:number,private readonly exit=false,look?:ModelLook){
   this.group.position.set(x,y,1.76);
   const base=new T.Mesh(new T.CylinderGeometry(.65,.72,.16,8),new T.MeshBasicMaterial({color:'#332a47',toneMapped:false}));
   base.position.y=.09;
   this.group.add(base);
+  look?.attach(base);
   for(const radius of [.57,.38]){
    const trim=new T.Mesh(new T.TorusGeometry(radius,.025,6,32),this.light);
    trim.rotation.x=-Math.PI/2;
@@ -61,7 +63,7 @@ export class CourseLaunchPad{
  }
  dispose(){
   this.group.traverse(node=>{
-   if(node instanceof T.Mesh){node.geometry.dispose();if(node.material!==this.light)node.material.dispose();}
+   if(node instanceof T.Mesh&&node.name!=='Model look outline'){node.geometry.dispose();if(node.material!==this.light)node.material.dispose();}
   });
   this.trail.geometry.dispose();
   this.light.dispose();

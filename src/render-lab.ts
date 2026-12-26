@@ -14,7 +14,8 @@ import {atlasFrame,inklingLabFrame} from './inkling-motion';
 import * as T from 'three';
 import {fetchCharacterAsset} from './character-assets';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {defaultCuttleLook,defaultPreset,inklingOnly,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
+import {defaultCuttleLook,defaultPreset,modelDitherPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
+import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
 import {createEnemyVisual} from './enemy-visual';
 import {enemyStats} from './combat-art';
@@ -27,6 +28,7 @@ const canvas=$<HTMLCanvasElement>('preview');
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 const lookPass=new RenderLookPass();
+const modelLook=new ModelLook();
 const scene=new T.Scene();scene.background=new T.Color(0x51435f);
 const equipmentLight=new T.DirectionalLight(0xfff4e8,2.3);
 equipmentLight.position.set(2,4,5);
@@ -163,11 +165,12 @@ function updateLook(){
  for(const id of lookKeys)currentLook[id]=value(id);
  for(const id of effectKeys){
   const output=lookSliders.querySelector<HTMLOutputElement>(`output[for="${id}"]`)!;
-  const characterOnly=inklingOnly(currentLook.preset);
-  output.parentElement!.hidden=id==='dither'?!characterOnly:characterOnly&&['ao','beams'].includes(id);
+  const dithered=modelDitherPreset(currentLook.preset);
+  output.parentElement!.hidden=id==='dither'?!dithered:dithered&&['ao','beams'].includes(id);
   output.value=`${Math.round(currentLook[id]*100)}%`;
  }
  live?.setLook(currentLook,currentLook.wireframe);
+ modelLook.setLook(currentLook,currentLook.wireframe);
  live?.setWeapon(labWeapon.value as CuttleWeapon);
  live?.setInk(value('tankInk'));
  setTankLevel(tankDisplay,value('tankInk'));
@@ -181,7 +184,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  const preset=renderLooks[Number(lookSelect.value)];
- if(selectedSalmon())$('modeHint').textContent='Previewing the same poses used in gameplay.';
+ if(selectedSalmon())$('modeHint').textContent='Previewing the same poses and render looks used in gameplay.';
  else if(live)$('modeHint').textContent='note' in preset?preset.note:'Live rig · adjust the look while the character moves.';
 }
 const applyStatus=$('applyLookStatus');
@@ -212,7 +215,7 @@ function refreshModel(){
  $('sourceLabel').textContent=kind?'Salmonid rig':'Inkling rig';
  if(kind){
   if(!salmonPreviews.has(kind)){
-   const visual=createEnemyVisual(kind,new T.MeshBasicMaterial({color:SALMON_INK.top}));
+   const visual=createEnemyVisual(kind,new T.MeshBasicMaterial({color:SALMON_INK.top}),modelLook);
    salmonPreviews.set(kind,visual);
    scene.add(visual.body);
   }
@@ -240,8 +243,9 @@ import('./cuttle-live').then(async module=>{
   fetchCharacterAsset('/characters/inkling/Ink-Tank.glb').then(response=>response.arrayBuffer()).then(bytes=>new GLTFLoader().parseAsync(bytes,'')),
   model.loadInkling()
  ]);
+ modelLook.attach(tank.scene);
  tankDisplay.add(tank.scene);
- bombDisplay=new SplatBombModel(characterInk(true));
+ bombDisplay=new SplatBombModel(characterInk(true),modelLook);
  bombDisplay.group.position.set(0,.76,1.62);
  bombDisplay.group.scale.setScalar(1.24);
  bombDisplay.group.visible=false;
@@ -308,7 +312,7 @@ function frame(now:number){
    hitTime:mode==='hit'?Math.max(0,.26-cycle):0,hp:splatting?0:enemyStats[salmonKind].hp,
    deathTime:splatting?.55-cycle:0
   });
-  renderer.render(scene,camera);
+  lookPass.render(renderer,scene,camera,currentLook);
   replay.disabled=true;
   requestAnimationFrame(frame);
   return;

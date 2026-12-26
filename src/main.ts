@@ -31,6 +31,7 @@ import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
+import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
 const courses=await playableCourses();
 const el=(id:string)=>document.getElementById(id)!;
@@ -40,6 +41,7 @@ el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgrou
 const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const modelLook=new ModelLook();
 const scene=new T.Scene();scene.background=new T.Color(0x293d50);
 const camera=new T.OrthographicCamera(-14,14,8,-8,.1,140);let viewW=28,viewH=16,closeView=false;
 const ambient=new T.HemisphereLight(0xd7ecff,0x405074,2.3);scene.add(ambient);const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);scene.add(key);const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);scene.add(rim);
@@ -135,7 +137,7 @@ function makeBlock(b:Block){
 const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {x,y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
- const visual=createEnemyVisual(kind,isSalmon(kind)?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind));
+ const visual=createEnemyVisual(kind,isSalmon(kind)?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
  const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)?salmonInkMat:hostileInkMat,0,stats.height+.14,1.8);
  const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
  warning.visible=false;e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
@@ -167,14 +169,14 @@ function clearProjectiles(){
 function rebuild(){
  launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
  group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
- courseProps=new CourseProps(course(),bs,group);
- spawnPad=new CourseLaunchPad(course().start.x,course().start.y);
- spawnShield=new SpawnShield(course().start.x,course().start.y);
+ courseProps=new CourseProps(course(),bs,group,modelLook);
+ spawnPad=new CourseLaunchPad(course().start.x,course().start.y,false,modelLook);
+ spawnShield=new SpawnShield(course().start.x,course().start.y,modelLook);
  group.add(spawnPad.group,spawnShield.group);
  scene.add(spawnPad.trail);
  course().puzzles.forEach((stage,i)=>{
   if(stage===exitGoal()){
-   launchPad=new CourseLaunchPad(stage.x,stage.y,true);
+   launchPad=new CourseLaunchPad(stage.x,stage.y,true,modelLook);
    group.add(launchPad.group);
    scene.add(launchPad.trail);
   }else{
@@ -204,6 +206,7 @@ let appliedGameLook=readGameLook()??presetLook();
 let gameLook=presetLook();
 function applyGameLook(){
  actors.setLook(gameLook);
+ modelLook.setLook(gameLook,gameLook.wireframe);
  inkGlow.value=gameLook.glow;
  friendlyInkMat.color.set(FRIENDLY_INK.top).lerp(new T.Color(FRIENDLY_INK.light),.38*inkGlow.value);
 }
@@ -529,7 +532,7 @@ function throwBomb(){
  bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
- const model=new SplatBombModel(friendlyPalette);
+ const model=new SplatBombModel(friendlyPalette,modelLook);
  const mesh=model.group;
  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
  scene.add(mesh);

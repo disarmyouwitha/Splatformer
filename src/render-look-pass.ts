@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {inklingOnly,type SavedLook} from './render-looks';
+import {modelDitherPreset,type SavedLook} from './render-looks';
 
 const fragmentShader=`
  uniform sampler2D colors;
@@ -59,7 +59,7 @@ export class RenderLookPass{
   this.screen.add(quad);
  }
  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,look:SavedLook){
-  if(inklingOnly(look.preset)||!look.ao&&!look.beams){renderer.render(scene,camera);return;}
+  if(modelDitherPreset(look.preset)||!look.ao&&!look.beams){renderer.render(scene,camera);return;}
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size);
   if(!w||!h)return;
   if(w!==this.target.width||h!==this.target.height)this.target.setSize(w,h);

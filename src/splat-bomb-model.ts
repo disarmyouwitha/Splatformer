@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
+import type {ModelLook} from './model-look.ts';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape.ts';
 
 let template:T.Group|undefined;
@@ -14,13 +15,14 @@ export class SplatBombModel{
  private readonly ink:T.MeshStandardMaterial;
  private readonly light=new T.Color();
  private palette:InkPalette;
- constructor(palette:InkPalette=CUTTLE_INK){
+ constructor(palette:InkPalette=CUTTLE_INK,look?:ModelLook){
   if(!template)throw new Error('Splat bomb asset has not loaded.');
   this.group=template.clone();
   const reservoir=this.group.getObjectByName('Wsb_Bomb_Throw__M_VinylOut');
   if(!(reservoir instanceof T.Mesh))throw new Error('Missing bomb reservoir.');
-  this.ink=reservoir.material.clone();
-  reservoir.material=this.ink;
+  reservoir.material=reservoir.material.clone();
+  look?.attach(this.group);
+  this.ink=reservoir.material;
   this.palette=palette;
   this.setPalette(palette);
  }
