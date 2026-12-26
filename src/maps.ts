@@ -1,10 +1,10 @@
 import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
-export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'|'cohock';
+export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'|'cohock'|'goldie'|'maws'|'scrapper';
 export type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number;patrol?:PatrolLimits};
 export type PatrolLimits={left:number;right:number};
 export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
- const salmon=enemy.kind==='smallfry'||enemy.kind==='chum'||enemy.kind==='cohock';
+ const salmon=enemy.kind==='smallfry'||enemy.kind==='chum'||enemy.kind==='cohock'||enemy.kind==='goldie'||enemy.kind==='maws'||enemy.kind==='scrapper';
  const range=enemy.range??(salmon?2.5:0);
  return enemy.patrol??{left:range,right:range};
 }
@@ -13,7 +13,7 @@ export type Platform=[x:number,top:number,width:number,height:number,coat?:'frie
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
-export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];crates?:CrateSpawn[];gate?:GateSpawn};
+export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn};
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],
@@ -23,21 +23,22 @@ export const courses:Course[]=[
  {x:35,y:7,name:'01 / PAINT THE TOWER',tip:'Cross the runway, paint the tower face and swim up.'},
  {x:1.2171428571428577,y:15,name:'02 / ASCENDING SWITCHBACK',tip:'Reverse course across the rising ledges. Each landing gets narrower.'},
  {x:20,y:19,name:'03 / REFINERY GUARDIAN',tip:'Climb the last two small ledges, then defeat the guardian.',guard:3}],
- enemies:[{kind:'rival',x:26,y:7.6,range:2},{kind:'sentry',x:14.8,y:9.6},{kind:'lobber',x:8,y:13},{kind:'boss',x:26,y:19,range:4},{kind:'smallfry',x:14.8,y:0,range:1.2},{kind:'chum',x:27,y:0,range:3}]},
+ eggs:[{x:23,y:0}],
+ enemies:[{kind:'rival',x:26,y:7.6,range:2},{kind:'sentry',x:14.8,y:9.6},{kind:'lobber',x:8,y:13},{kind:'boss',x:26,y:19,range:4},{kind:'smallfry',x:14.8,y:0,range:1.2},{kind:'chum',x:27,y:0,range:3},{kind:'goldie',x:23,y:7.6}]},
  {name:'02 · Ink Canal',start:{x:0,y:0},
  platforms:[[-5,0,18,2,'friendly'],[22,0,13,2,'hostile'],[39,2,10,4,'friendly'],[49,10,5,12,'wall'],[54,10,12,2,'friendly'],[72,10,15,2,'hostile']],
  puzzles:[
  {x:27,y:0,name:'01 / MOMENTUM CHANNEL',tip:'Build swim speed and leap the nine-meter canal.'},
  {x:51,y:10,name:'02 / SURGE LOCK',tip:'Paint the wall, charge your jump as you swim, release to surge.'},
  {x:79,y:10,name:'03 / RECLAIM THE DECK',tip:'Cross the gap right, then bomb the yellow target (hold R / E, then release).',ink:{block:5,at:7}}],
- enemies:[{kind:'drone',x:44,y:2},{kind:'lobber',x:62,y:10},{kind:'rival',x:84,y:10,range:2},{kind:'cohock',x:56.5,y:10,range:1.5}]},
+ enemies:[{kind:'drone',x:44,y:2},{kind:'lobber',x:62,y:10},{kind:'rival',x:84,y:10,range:2},{kind:'cohock',x:56.5,y:10,range:1.5},{kind:'maws',x:29,y:0}]},
  {name:'03 · Undercover Foundry',start:{x:1,y:0},
  platforms:[[-4,0,15,2,'friendly'],[15,0,20,2,'hostile'],[35,6,5,8,'wall'],[26,7,5,1,'friendly'],[17,9,4,1,'friendly'],[24,11,4,1,'friendly'],[34,12,15,2,'friendly'],[54,12,17,2,'friendly']],
  puzzles:[
  {x:30,y:0,name:'01 / STEALTH CORRIDOR',tip:'Paint a path through hostile ink, then dive to cross the marked checkpoint.',stealth:true},
  {x:19,y:9,name:'02 / WALL REBOUND',tip:'Swim up the wall, flick away and jump onto the upper catwalks.'},
  {x:63,y:12,name:'03 / ARTILLERY NEST',tip:'Cross the upper gaps and disable the bombardier.',guard:2}],
- enemies:[{kind:'sentry',x:32,y:0},{kind:'rival',x:43,y:12,range:3},{kind:'lobber',x:65,y:12}]},
+ enemies:[{kind:'sentry',x:32,y:0},{kind:'rival',x:43,y:12,range:3},{kind:'lobber',x:65,y:12},{kind:'scrapper',x:22,y:0}]},
  {name:'04 · Pressure Core',start:{x:1,y:0},
  platforms:[[-4,0,16,2,'friendly'],[17,2,5,1,'friendly'],[27,4,4,1,'friendly'],[36,6,4,1,'friendly'],[45,6,11,2,'friendly'],[56,13,5,9,'wall'],[61,13,18,2,'hostile'],[86,13,22,2,'friendly']],
  puzzles:[

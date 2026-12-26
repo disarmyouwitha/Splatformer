@@ -2,7 +2,7 @@ import * as T from 'three';
 import {inklingDither,monochromeFinish,monochromeMode} from './model-look.ts';
 import {modelDitherPreset,type SavedLook} from './render-looks.ts';
 
-export const inkFinishes=['Match look','Team colors','Liquid glass','Pearlescent','Neon','Dithered','Black & White','Manga'] as const;
+export const inkFinishes=['Match look','Team colors','Liquid glass','Metallic flecks','Pearlescent','Neon','Dithered','Black & White','Manga'] as const;
 export type InkFinish=typeof inkFinishes[number];
 export const inkUniforms={
  inklingDitherStrength:{value:0},modelMonochrome:{value:0},inkFinish:{value:0},inkTime:{value:0}
@@ -12,7 +12,7 @@ export function setInkFinish(mode:InkFinish,look:SavedLook){
  const match=mode==='Match look';
  inkUniforms.inklingDitherStrength.value=match&&modelDitherPreset(look.preset)?look.dither:mode==='Dithered'?.9:0;
  inkUniforms.modelMonochrome.value=match?monochromeMode(look.preset):mode==='Manga'?2:mode==='Black & White'?1:0;
- inkUniforms.inkFinish.value=mode==='Liquid glass'?1:mode==='Pearlescent'?2:mode==='Neon'?3:
+ inkUniforms.inkFinish.value=mode==='Metallic flecks'?4:mode==='Liquid glass'?1:mode==='Pearlescent'?2:mode==='Neon'?3:
   match&&look.gloss>.3?1:match&&look.glow>.3?3:0;
 }
 
@@ -33,6 +33,15 @@ export const inkShader=`
    }else if(inkFinish<2.5){
     vec3 pearl=.5+.5*cos(vec3(0.,2.1,4.2)+coord.x*2.3+coord.y*5.+inkTime*.8);
     col=mix(col,pearl,.32)+shine*.55;
+   }else if(inkFinish>3.5){
+    vec2 grid=coord*28.;
+    vec2 id=floor(grid);
+    float seed=fract(52.982*fract(dot(id,vec2(.06711,.00584))));
+    float flicker=pow(.5+.5*cos(seed*82.+inkTime*2.4),5.);
+    float size=max(.18,min(.37,length(fwidth(grid))*.6));
+    float flake=1.-smoothstep(size*.45,size,length(fract(grid)-.5));
+    vec3 metal=mix(vec3(1.,.68,.25),vec3(.64,.93,1.),step(.87,seed));
+    col=col*(.94+.08*ripple)+shine*.22+metal*flake*step(.73,seed)*(.48+flicker*1.7);
    }else{
     vec3 neon=violet>.5?vec3(.52,.035,1.):green>.5?vec3(.20,1.,.025):vec3(1.,.15,.015);
     col=mix(col,neon,.74)*1.34+shine*.6;

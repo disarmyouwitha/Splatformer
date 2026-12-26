@@ -61,6 +61,7 @@ function sync(){
  $('prop-properties').hidden=!prop;
  $('browser-draft').hidden=!legacy[index]||JSON.stringify(legacy[index])===lastSaved[index];
  $<HTMLButtonElement>('add-gate').disabled=!!course.gate;
+ $<HTMLButtonElement>('add-egg').disabled=(course.eggs?.length??0)>=60;
  $<HTMLButtonElement>('add-crate').disabled=(course.crates?.length??0)>=60;
  enemyButton.disabled=course.enemies.length>=60;
  $<HTMLButtonElement>('save').disabled=!published||publishing;
@@ -83,13 +84,13 @@ function sync(){
   const entry=courseMarkers(course).find(m=>m.marker.kind===marker!.kind&&m.marker.index===marker!.index)!;
   if(prop){
    const crate=prop.kind==='crate';
-   $('prop-title').textContent=crate?'Crate '+(prop.index+1):'Locked door';
+   $('prop-title').textContent=prop.kind==='egg'?'Golden egg '+(prop.index+1):crate?'Crate '+(prop.index+1):'Locked door';
    $('prop-position').textContent='X '+round(entry.x)+' · Y '+round(entry.y);
    $('has-key-row').hidden=!crate;
-   $('gate-height-row').hidden=$('key-source-row').hidden=crate;
-   $('remove-prop').textContent=crate?'Delete crate':'Delete door';
+   $('gate-height-row').hidden=$('key-source-row').hidden=prop.kind!=='gate';
+   $('remove-prop').textContent=prop.kind==='egg'?'Delete egg':crate?'Delete crate':'Delete door';
    if(crate)keyBox.checked=!!course.crates![prop.index].key;
-   else{
+   else if(prop.kind==='gate'){
     if(document.activeElement!==gateHeight)gateHeight.value=String(round(course.gate!.height));
     keySource.replaceChildren(new Option('Choose a crate…',''));
     for(const [i,box] of (course.crates??[]).entries()){
@@ -134,6 +135,11 @@ function drawProp(prop:Prop,active:boolean){
  const key=box&&course.crates![prop.index].key;
  ctx.save();
  ctx.translate(x,y);
+ if(prop.kind==='egg'){
+  ctx.fillStyle='#ffc641';ctx.strokeStyle=active?'#fff':'#9e592f';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(w/2,h/2,w/2,h/2,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.restore();return;
+ }
  ctx.fillStyle=box?'#9e592f':'#19242f';
  ctx.fillRect(0,0,w,h);
  ctx.strokeStyle=box?'#f0b571':'#df974f';ctx.lineWidth=clamp(w*.10,1.3,5);
@@ -279,6 +285,7 @@ canvas.addEventListener('pointermove',e=>{
 function endDrag(e:PointerEvent){if(drag?.pointer!==e.pointerId)return;const before=drag.before,changed=drag.changed;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);drag=null;if(changed)history(before);sync();}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
 function addProp(kind:Prop['kind'],at?:{x:number;y:number}){
+ if(kind==='egg'&&(course.eggs?.length??0)>=60)return;
  if(kind==='gate'&&course.gate)return;
  if(kind==='crate'&&(course.crates?.length??0)>=60)return;
  const ledge=selected===null?null:course.platforms[selected];
@@ -288,12 +295,14 @@ function addProp(kind:Prop['kind'],at?:{x:number;y:number}){
  if(kind==='crate'){
   next.crates??=[];
   prop.index=next.crates.push({x:target.x,y:target.y})-1;
+ }else if(kind==='egg'){
+  next.eggs??=[];prop.index=next.eggs.push({x:target.x,y:target.y})-1;
  }else next.gate={x:target.x,y:target.y,height:3.2};
  let placed=moveMarker(next,prop,snapped(target.x),target.y);
  // For a button click, prefer a free spot near the selected ledge's center.
  if(!at){
   const deck=propBounds(placed,prop).y;
-  const span=kind==='gate'?gateWidth:crateSize;
+  const span=kind==='egg' ? .72:kind==='gate'?gateWidth:crateSize;
   for(let i=0;i<130;i++){
    const shift=Math.ceil(i/2)*(i%2?1:-1)*.8;
    const attempt=moveMarker(next,prop,snapped(target.x+shift),deck);
@@ -305,9 +314,9 @@ function addProp(kind:Prop['kind'],at?:{x:number;y:number}){
   }
  }
  marker=prop;selected=null;mutate(placed);
- message(kind==='gate'?'Drag the door into place and choose its key crate.':'Drag the crate along a ledge or onto another platform.');
+ message(kind==='egg'?'Drag the golden egg onto a ledge.':kind==='gate'?'Drag the door into place and choose its key crate.':'Drag the crate along a ledge or onto another platform.');
 }
-for(const [id,kind] of [['add-crate','crate'],['add-gate','gate']] as const){
+for(const [id,kind] of [['add-egg','egg'],['add-crate','crate'],['add-gate','gate']] as const){
  $(id).onclick=()=>addProp(kind);
  $(id).ondragstart=e=>e.dataTransfer?.setData(propDragType,kind);
 }
@@ -332,7 +341,7 @@ canvas.ondrop=e=>{
  const enemy=e.dataTransfer?.getData(enemyDragType);
  const bounds=canvas.getBoundingClientRect();
  const at=world(e.clientX-bounds.left,e.clientY-bounds.top);
- if(kind==='crate'||kind==='gate')addProp(kind,at);
+ if(kind==='egg'||kind==='crate'||kind==='gate')addProp(kind,at);
  else if(enemy&&Object.hasOwn(enemyStats,enemy))placeEnemy(enemy as EnemyKind,at);
 };
 $('remove-enemy').onclick=()=>{

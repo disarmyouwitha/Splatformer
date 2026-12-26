@@ -5,7 +5,9 @@ import {isSalmon,salmonModel,salmonStats} from './salmon-enemy';
 import type {ModelLook} from './model-look';
 import type {EnemyKind} from './maps';
 
-type AnimationState={
+import {enemyModel,hasEnemyModel} from './enemy-model';
+export type AnimationState={
+ rise?:number;stunned?:boolean;
  time:number;cameraYaw?:number;moving:boolean;aim:number;direction:number;attackTime:number;attackSlot:number;hitTime:number;hp:number;deathTime:number;
 };
 const loader=new T.TextureLoader();
@@ -27,6 +29,7 @@ function readyFrame(name:string,fallback:T.Material){
 
 export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:ModelLook){
  const {width,height,hp}=enemyStats[kind];
+ if(hasEnemyModel(kind))return enemyModel(kind,height,look);
  if(isSalmon(kind)){
   const {root,loaded,pose}=salmonModel(kind,height,look);
   const standIn=new T.Mesh(new T.SphereGeometry(1,12,8),fallback);
@@ -40,7 +43,7 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:Model
   root.position.z=1.62;
   let hand:'right'|'left'='right';
   return {body:root,update(state:AnimationState){
-   const stride=state.time*(kind==='smallfry'?21:kind==='chum'?13:8);
+   const stride=state.time*(kind==='smallfry'||kind==='goldie'?21:kind==='chum'?13:8);
    const phase=state.attackTime>0?1-state.attackTime/salmonStats[kind].windup:0;
    const recoil=Math.sin(Math.PI*phase);
    const death=state.hp<=0?1-state.deathTime/.55:0;
@@ -53,7 +56,7 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:Model
    const impact=1-.14/salmonStats[kind].windup;
    const load=impact*.57;
    const follow=impact+(1-impact)*.35;
-   const attack=kind==='smallfry'?0:
+   const attack=kind==='smallfry'||kind==='goldie'?0:
     -.58*T.MathUtils.smoothstep(phase,0,load)
     +1.65*T.MathUtils.smoothstep(phase,load,impact)
     +.17*T.MathUtils.smoothstep(phase,impact,follow)
@@ -62,7 +65,7 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:Model
    root.rotation.z=state.direction*(strideSwing+recoil*.26+death*.55);
    root.scale.setScalar(1-.4*death);
    root.scale.y*=1-.13*recoil+.018*Math.sin(state.time*6)+(state.hitTime>0?.03*Math.cos(state.hitTime*45):0);
-   root.position.y=(state.moving?Math.abs(Math.sin(stride))*.08:0)+(kind==='smallfry'?recoil*.10:0)-death*.21;
+   root.position.y=(state.moving?Math.abs(Math.sin(stride))*.08:0)+(kind==='smallfry'||kind==='goldie'?recoil*.10:0)-death*.21;
   }};
  }
  const geometry=new T.PlaneGeometry(width,height,24,20);
@@ -70,24 +73,21 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:Model
  body.position.set(0,height/2,1.55);
  const base=new Float32Array(geometry.attributes.position.array);
  const deformation=geometry.attributes.position;
- if(kind==='rival')for(let i=0;i<6;i++)loadFrame('rival-'+i);
+
  if(kind==='boss')for(let i=1;i<=3;i++)loadFrame('boss-'+i);
  return {
   body,
   update(state:AnimationState){
    const {time,moving,aim,direction,attackTime,attackSlot,hitTime,deathTime}=state;
    const recoil=Math.min(1,attackTime/.20);
-   if(kind==='rival'){
-    const frame=attackTime>.14?4:attackTime>.045?5:moving?Math.floor(time*9)%3:3;
-    body.material=readyFrame('rival-'+frame,fallback);
-   }else if(kind==='boss'){
+   if(kind==='boss'){
     const stage=bossArtStage(state.hp,hp);
     body.material=stage?readyFrame('boss-'+stage,fallback):fallback;
    }
    const dying=state.hp<=0,death=dying?1-Math.max(0,deathTime)/.55:0;
    const pulse=hitTime>0?Math.sin(hitTime*45)*.025:0;
    body.scale.set((direction<0?1:-1)*(1+.035*recoil+pulse)*(1-.35*death), (1-.045*recoil-pulse)*(1-.35*death),1);
-   body.position.y=height/2+(kind==='rival'&&moving?Math.abs(Math.sin(time*9))*.07:kind==='boss'?Math.sin(time*5.2)*.04:0);
+   body.position.y=height/2+(kind==='boss'?Math.sin(time*5.2)*.04:0);
    body.position.x=0;
    body.rotation.z=kind==='lobber'?Math.sin(time*4)*.045+recoil*.08:kind==='drone'?Math.sin(time*3)*.04:0;
    body.rotation.z+=death*.42*(direction<0?1:-1);

@@ -1,3 +1,4 @@
+import {InkRunoff} from './ink-runoff';
 import {inkFinishes,inkUniforms,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
@@ -28,6 +29,8 @@ import {playableCourses} from './world';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {enemyMaterial,enemyStats} from './combat-art';
+import {goldenEgg,hasEnemyModel} from './enemy-model';
+import {MAWS_WINDUP,MAWS_EXPOSED,SCRAPPER_STUN,inBiteZone,shielded as shieldFaces} from './enemy-tactics';
 import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
@@ -44,6 +47,7 @@ const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const modelLook=new ModelLook();
 const scene=new T.Scene();scene.background=new T.Color(0x293d50);
+const runoff=new InkRunoff(scene);
 const camera=new T.OrthographicCamera(-14,14,8,-8,.1,140);let viewW=28,viewH=16,closeView=false;
 const ambient=new T.HemisphereLight(0xd7ecff,0x405074,2.3);scene.add(ambient);const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);scene.add(key);const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);scene.add(rim);
 const world=new T.Group();scene.add(world);const bg=new T.Group();scene.add(bg);
@@ -63,7 +67,7 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar();
 let group=new T.Group();scene.add(group);scene.add(actors.group);
-type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean};
+type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;rise:number;exposed:number;stun:number;shieldHits:number};
 type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
@@ -138,11 +142,11 @@ function makeBlock(b:Block){
 const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {x,y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
- const visual=createEnemyVisual(kind,isSalmon(kind)?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
- const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)?salmonInkMat:hostileInkMat,0,stats.height+.14,1.8);
+ const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
+ const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,stats.height+.14,1.8);
  const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
- warning.visible=false;e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
- return {kind,x,y,origin:x,patrol:patrolLimits(spawn),hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false};
+ warning.visible=false;bar.visible=kind!=='maws';e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
+ return {kind,x,y,origin:x,patrol:patrolLimits(spawn),hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0};
 }
 function beacon(x:number,y:number){group.add(cube(trim,x,y+.08,0,1.4,.16,1.4),cube(teal,x,y+1,0,.13,2,.13));const ring=mesh(new T.TorusGeometry(.5,.055,10,32),teal,x,y+1.65,0);group.add(ring);}
 function bombMarker(index:number,x:number,y:number){
@@ -170,7 +174,7 @@ function clearProjectiles(){
 function rebuild(){
  chamber.setTheme(areaTheme(courseIndex));
  launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
- group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
+ runoff.clear();group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
  courseProps=new CourseProps(course(),bs,group,modelLook);
  spawnPad=new CourseLaunchPad(course().start.x,course().start.y,false,modelLook);
  spawnShield=new SpawnShield(course().start.x,course().start.y,modelLook);
@@ -187,6 +191,11 @@ function rebuild(){
   }
   if(stage.ink){const b=bs[stage.ink.block];bombMarker(i,b.x+stage.ink.at,b.y+b.h);}
  });
+ for(const {x,y} of course().eggs??[]){
+  const egg=goldenEgg(modelLook);
+  egg.position.set(x,y,1.65);
+  group.add(egg);
+ }
  enemies=course().enemies.map(makeEnemy);batch(group);clearProjectiles();
  for(const s of particles)scene.remove(s.mesh);particles=[];
  mapSelect.value=String(courseIndex);
@@ -404,7 +413,7 @@ function respawn(atSpawner=false){
  const cp=atSpawner||checkpoint===0?course().start:course().puzzles[checkpoint-1];
  deathEffect.stop();
  p=player(cp.x,cp.y+.02);lastHostileOwner=0;leftSpawn=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
- for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;}
+ for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
 function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
@@ -465,7 +474,10 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  const before=hit.b.ink[hit.face].join('');
  paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs);
  if(before!==hit.b.ink[hit.face].join(''))drawInk(hit.b);
- if(!droplet)burst(hit.x,hit.y,enemy);
+ if(!droplet){
+  burst(hit.x,hit.y,enemy);
+  if(!enemy)runoff.splash(hit.b,hit.face,hit.at);
+ }
 }
 function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
@@ -520,7 +532,7 @@ function destroyBossGun(e:Enemy,slot:number){
 function hurtEnemy(e:Enemy,amount:number){
  // The opening encounter starts when the player leaves the bubble, even if
  // a longer-range weapon can reach the far end of the runway.
- if(e.hp<=0||(e.kind==='smallfry'&&!leftSpawn))return;
+ if(e.hp<=0||((e.kind==='smallfry'||e.kind==='goldie')&&!leftSpawn))return;
  const maxHp=enemyStats[e.kind].hp,oldHp=e.hp;
  e.hp=Math.max(0,e.hp-amount);e.bar.scale.x=e.hp/maxHp;e.hitTime=.16;
  if(e.kind==='boss'){
@@ -541,7 +553,8 @@ function aimedBomb(){
  return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx);
 }
 function directBombHit(b:Bomb){
- return enemies.some(e=>e.hp>0&&Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height);
+ return enemies.some(e=>e.hp>0&&(e.kind==='maws'?e.attackTime>0&&inBiteZone(e,b.x,b.y):
+  Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height));
 }
 function throwBomb(){
  const previewed=bombPreview.takeLaunch();
@@ -571,6 +584,8 @@ function explode(x:number,y:number,hostile=false){
  });
  for(const e of enemies)if(e.hp>0){
   const stats=enemyStats[e.kind],distance=Math.hypot(Math.max(0,Math.abs(x-e.x)-stats.width*.32),Math.max(0,Math.abs(y-e.y-stats.height*.5)-stats.height*.36));
+  if(e.kind==='maws')continue;
+  if(e.kind==='scrapper'&&shieldFaces(e,x))continue;
   const amount=blastDamage(distance,stats.hp,e.kind==='boss');if(amount)hurtEnemy(e,amount);
  }
 }
@@ -586,7 +601,9 @@ function updateBombs(dt:number){
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
-  const direct=directBombHit(b);
+  const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&e.attackTime>0&&inBiteZone(e,b.x,b.y));
+  if(trap)hurtEnemy(trap,trap.hp);
+  const direct=!!trap||directBombHit(b);
   if(expired||direct){explode(b.x,b.y);removeBomb(b);bombs.splice(i,1);}
  }
 }
@@ -611,6 +628,60 @@ function salmonPlayerDeck(){
  return deck;
 }
 
+function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
+ const deck=bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
+ if(!deck)return;
+ const nearby=playerDeck===deck;
+ const margin=e.kind==='scrapper' ? .82 : .15;
+ const left=Math.max(deck.x+margin,e.origin-e.patrol.left);
+ const right=Math.min(deck.x+deck.w-margin,e.origin+e.patrol.right);
+ const dx=p.x-e.x;
+ e.moving=false;
+ if(e.kind==='maws'){
+  e.bar.visible=e.exposed>0;
+  if(e.exposed>0){
+   e.exposed=Math.max(0,e.exposed-dt);
+   e.rise=Math.min(1,(MAWS_EXPOSED-e.exposed)*8,e.exposed*5);
+   return;
+  }
+  if(e.attackTime>0){
+   e.attackTime=Math.max(0,e.attackTime-dt);
+   if(!e.attackTime){
+    e.exposed=MAWS_EXPOSED;e.rise=.01;
+    e.timer=MAWS_EXPOSED+.7;
+    if(nearby&&inBiteZone(e,p.x,p.y))damage(100,SALMON_INK);
+   }
+   return;
+  }
+  if(nearby&&Math.abs(dx)<.45&&e.timer<=0){
+   e.attackTime=MAWS_WINDUP;
+   return;
+  }
+ }else{
+  e.stun=Math.max(0,e.stun-dt);
+  if(e.stun>0)return;
+ }
+ const decoy=e.kind==='scrapper'?bombs.find(b=>Math.abs(b.y-e.y)<2&&Math.abs(b.x-e.x)<9):undefined;
+ const target=decoy?.x??(nearby&&(e.kind==='maws'||!submerged(p))?p.x:undefined);
+ const lo=deck.x+margin,hi=deck.x+deck.w-margin;
+ if(lo>=hi)return;
+ if(target===undefined&&((e.direction>0&&e.x>=right-.02)||(e.direction<0&&e.x<=left+.02)))e.direction*=-1;
+ const goal=target===undefined?(e.direction>0?right:left):T.MathUtils.clamp(target,lo,hi);
+ const delta=goal-e.x;
+ if(Math.abs(delta)>.02)e.direction=Math.sign(delta);
+ const contact=e.kind==='scrapper'&&nearby&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+1.45;
+ if(contact){
+  if(e.timer<=0&&salmonHit(e,25))e.timer=.9;
+  return;
+ }
+ const speed=target===undefined ? .85 : e.kind==='maws'?3.8:2.45;
+ const next=e.x+T.MathUtils.clamp(delta,-speed*dt,speed*dt);
+ if(!hitBlock(bs,e.x,e.y+.25,next+e.direction*margin,e.y+.25)){
+  e.moving=Math.abs(next-e.x)>.001;
+  e.x=next;e.mesh.position.x=next;
+ }else if(target===undefined)e.direction*=-1;
+}
+
 function updateEnemies(dt:number){
  const playerDeck=p.dead||protectedBySpawn()?null:salmonPlayerDeck();
  for(const e of enemies){
@@ -626,6 +697,11 @@ function updateEnemies(dt:number){
     continue;
    }
   }
+  if(e.kind==='maws'||e.kind==='scrapper'){
+   e.hitTime=Math.max(0,e.hitTime-dt);e.timer-=dt;
+   updateAmbusher(e,dt,playerDeck);
+   continue;
+  }
   const wasAttacking=e.attackTime;
   e.timer-=dt;e.attackTime=Math.max(0,e.attackTime-dt);e.hitTime=Math.max(0,e.hitTime-dt);
   const oldX=e.x;
@@ -636,7 +712,7 @@ function updateEnemies(dt:number){
    const lo=deck?deck.x+margin:e.origin,hi=deck?deck.x+deck.w-margin:e.origin;
    const patrolLeft=Math.min(e.origin,Math.max(lo,e.origin-e.patrol.left));
    const patrolRight=Math.max(e.origin,Math.min(hi,e.origin+e.patrol.right));
-   const smallfry=e.kind==='smallfry';
+   const smallfry=e.kind==='smallfry'||e.kind==='goldie';
    const nearby=!!deck&&playerDeck===deck;
    const dx=p.x-e.x;
    const touching=nearby&&Math.abs(dx)<spec.reach&&p.y>=e.y-.1&&p.y<e.y+stats.height;
@@ -727,7 +803,7 @@ function updateEnemies(dt:number){
 function animateEnemies(dt:number){
  for(const e of enemies){
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
-  e.visual.update({time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
+  e.visual.update({rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
 const pressed=(...names:string[])=>names.some(n=>keys.has(n));
@@ -806,7 +882,19 @@ function sim(dt:number){
   else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage);
   kill=true;
  }
- if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp>0&&Math.abs(nx-e.x)<enemyStats[e.kind].width*.45&&ny>=e.y&&ny<e.y+enemyStats[e.kind].height){hurtEnemy(e,s.damage);burst(nx,ny);kill=true;break;}}}}
+ if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
+ if(e.kind==='maws'&&e.rise<.35)continue;
+ if(e.kind==='scrapper'&&shieldFaces(e,s.x)){
+  enemyFlash(nx,ny,.45);
+  if(!e.stun&&(e.shieldHits+=s.damage)>=5){
+   e.stun=SCRAPPER_STUN;e.shieldHits=0;
+   toast('SCRAPPER STUNNED — HIT THE BACK');
+  }
+ }else{
+  hurtEnemy(e,e.kind==='maws'?s.damage*.35:s.damage);
+  burst(nx,ny);
+ }
+ kill=true;break;}}}
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,2.1);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
  for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
@@ -1025,6 +1113,7 @@ function distanceToLanding(){
 let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
  inkUniforms.inkTime.value=elapsed;
+ runoff.update(active?dt:0);
  spawnShield.update(dt,active&&protectedBySpawn());
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);

@@ -5,8 +5,10 @@ import {fetchCharacterAsset} from './character-assets';
 import type {ModelLook} from './model-look';
 import type {EnemyKind} from './maps';
 
+const smallfry={speed:4.9,pace:1.65,reach:.64,recovery:.85,damage:12,windup:.23,trail:.28};
 const salmonStats={
- smallfry:{speed:4.9,pace:1.65,reach:.64,recovery:.85,damage:12,windup:.23,trail:.28},
+ goldie:smallfry,
+ smallfry,
  chum:{speed:2.8,pace:1.15,reach:1.08,recovery:1.25,damage:20,windup:.40,trail:.36},
  cohock:{speed:1.35,pace:.7,reach:1.5,recovery:1.85,damage:32,windup:.55,trail:.58}
 };
@@ -17,9 +19,8 @@ export function isSalmon(kind:EnemyKind):kind is SalmonKind{
 export {salmonStats};
 
 const loader=new GLTFLoader();
-const models=new Map<SalmonKind,Promise<T.Group>>();
-export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
- const root=new T.Group();
+const models=new Map<string,Promise<T.Group>>();
+export function loadEnemyModel(kind:string){
  let model=models.get(kind);
  if(!model){
   model=fetchCharacterAsset('/characters/enemies/'+kind+'.glb').then(async response=>{
@@ -29,16 +30,19 @@ export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
   models.set(kind,model);
   model.catch(()=>models.delete(kind));
  }
+ return model.then(source=>clone(source));
+}
+export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
+ const root=new T.Group();
  const joints:{bone:T.Object3D;rest:T.Quaternion;role:'right'|'left'|'tail'|'leg'}[]=[];
  let pans:{right:T.Mesh;left:T.Mesh}|undefined;
  const swingRotation=new T.Quaternion();
  const swingAngles=new T.Euler();
- const loaded=model.then(source=>{
-  const instance=clone(source);
+ const loaded=loadEnemyModel(kind).then(instance=>{
   if(kind==='smallfry')instance.getObjectByName('Enm_CoopWeaponS00__M_CoopWeaponS00')?.removeFromParent();
   // Refresh the skin bind transforms before measuring the cloned mesh.
   instance.updateMatrixWorld(true);
-  if(kind!=='smallfry'){
+  if(kind==='chum'||kind==='cohock'){
    const original=instance.getObjectByName('Enm_CoopWeapon01__M_CoopWeapon01');
    const leftHand=instance.getObjectByName('HandL_2');
    if(original instanceof T.SkinnedMesh&&original.parent&&leftHand){
@@ -77,6 +81,7 @@ export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
   instance.scale.multiplyScalar(scale);
   instance.position.y=-bounds.min.y*scale;
   look?.attach(instance);
+  if(kind==='goldie')polishGold(instance);
   root.add(instance);
   const bind=(name:string,role:(typeof joints)[number]['role'])=>{
    const bone=instance.getObjectByName(name);
@@ -98,7 +103,7 @@ export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
    else if(role==='leg')bone.rotateX(stride*.32);
    else{
     bone.rotateX(role==='left'?-stride*.32:stride*.32);
-    if(kind!=='smallfry'&&role===hand){
+    if(pans&&role===hand){
      const side=role==='right'?1:-1;
      const forward=Math.max(0,swing);
      swingAngles.set(swing*.66-forward*.23,side*(swing*.88+forward*.32),-side*swing*.20);
@@ -107,4 +112,29 @@ export function salmonModel(kind:SalmonKind,height:number,look?:ModelLook){
    }
   }
  }};
+}
+
+// Reflect a bright studio strip and a dark horizon on the gold body.
+function polishGold(root:T.Object3D){
+ root.traverse(node=>{
+  if(!(node instanceof T.Mesh)||!(node.material instanceof T.MeshStandardMaterial))return;
+  const mat=node.material.clone();
+  mat.color.set(0xffc338);
+  mat.metalness=.95;
+  mat.roughness=.15;
+  const compile=node.material.onBeforeCompile;
+  mat.onBeforeCompile=(shader,renderer)=>{
+   compile.call(mat,shader,renderer);
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 reflected=reflect(-normalize(vViewPosition),normal);
+    float strip=1.-smoothstep(.02,.19,abs(reflected.y-.34));
+    float horizon=smoothstep(-.45,-.3,reflected.y);
+    float glint=pow(max(0.,dot(reflected,normalize(vec3(-.4,.6,.7)))),18.);
+    outgoingLight=outgoingLight*vec3(1.,.8,.3)*(.44+horizon*.66)
+     +vec3(1.,.64,.07)*(.16+horizon*.22)+vec3(1.,.94,.66)*(strip+glint);
+    #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey=()=> 'goldie-reflections';
+  node.material=mat;
+ });
 }

@@ -20,6 +20,7 @@ import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
 import {createEnemyVisual} from './enemy-visual';
 import {enemyStats} from './combat-art';
+import {hasEnemyModel} from './enemy-model';
 import {isSalmon,salmonStats} from './salmon-enemy';
 import type {EnemyKind} from './maps';
 import './render-lab.css';
@@ -53,7 +54,7 @@ const salmonMotion=$<HTMLSelectElement>('salmonMotion');
 const salmonPreviews=new Map<EnemyKind,ReturnType<typeof createEnemyVisual>>();
 const selectedSalmon=()=>{
  const kind=modelView.value as EnemyKind;
- return isSalmon(kind)?kind:undefined;
+ return isSalmon(kind)||hasEnemyModel(kind)?kind:undefined;
 };
 const value=(id:string)=>$<HTMLInputElement>(id).valueAsNumber;
 const checked=(id:string)=>$<HTMLInputElement>(id).checked;
@@ -219,7 +220,7 @@ function refreshModel(){
  $('inklingMotion').hidden=!!kind;
  $('salmonMotionControl').hidden=!kind;
  $('styleTitle').textContent=kind?enemyStats[kind].name:'Inkling Girl';
- $('sourceLabel').textContent=kind?'Salmonid rig':'Inkling rig';
+ $('sourceLabel').textContent=kind?'Enemy rig':'Inkling rig';
  if(kind){
   if(!salmonPreviews.has(kind)){
    const visual=createEnemyVisual(kind,new T.MeshBasicMaterial({color:SALMON_INK.top}),modelLook);
@@ -227,7 +228,7 @@ function refreshModel(){
    scene.add(visual.body);
   }
   salmonMotion.replaceChildren(new Option('Idle','idle'),new Option('Patrol','patrol'),new Option('Chase','chase'),
-   new Option(kind==='smallfry'?'Bump':'Pan swing','attack'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
+   new Option(kind==='smallfry'||kind==='goldie'||kind==='scrapper'?'Bump':kind==='maws'?'Bite':hasEnemyModel(kind)?'Fire':'Pan swing','attack'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
   salmonMotion.value='patrol';
   time=0;
  }
@@ -336,11 +337,12 @@ function frame(now:number){
  if(salmonKind){
   const visual=salmonPreviews.get(salmonKind)!;
   const mode=salmonMotion.value,cycle=t%1.4;
-  const spec=salmonStats[salmonKind];
+  const spec=isSalmon(salmonKind)?salmonStats[salmonKind]:{windup:.24};
   const splatting=mode==='splat'&&cycle<.55;
   // Match game timing and leave a short reset between one-shot poses.
   visual.update({
-   time:mode==='patrol'?t*.65:t,cameraYaw:angle('orbit'),moving:mode==='patrol'||mode==='chase',aim:0,direction:1,
+   rise:salmonKind==='maws'&&mode==='attack'?Math.sin(Math.PI*cycle/1.4):0,
+   time:mode==='patrol'?t*.65:t,cameraYaw:angle('orbit'),moving:mode==='patrol'||mode==='chase',aim:salmonKind==='sentry'?.28*Math.sin(t*2):0,direction:1,
    attackTime:mode==='attack'?Math.max(0,spec.windup-cycle):0,attackSlot:0,
    hitTime:mode==='hit'?Math.max(0,.26-cycle):0,hp:splatting?0:enemyStats[salmonKind].hp,
    deathTime:splatting?.55-cycle:0

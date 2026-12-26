@@ -10,7 +10,7 @@ export function bossArtStage(hp:number,maxHp:number){
 
 export function enemyMuzzle(kind:EnemyKind,width:number,height:number,direction:number,slot=0){
  const x=kind==='boss'&&slot===2?.06:.46;
- const y=kind==='rival'?.66:kind==='sentry'?.70:kind==='lobber'?.73:kind==='boss'?(slot===0?.74:slot===1?.59:.60):.53;
+ const y=kind==='rival'?.66:kind==='sentry'?.39:kind==='lobber'?.73:kind==='boss'?(slot===0?.74:slot===1?.59:.60):.53;
  return {x:width*x*direction,y:height*y};
 }
 

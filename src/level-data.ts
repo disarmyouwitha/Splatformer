@@ -2,7 +2,7 @@ import {courses,crateSize,gateWidth,patrolLimits,type Course,type EnemyKind,type
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed'];
-const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock'];
+const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'];
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1000;
 const point=(value:unknown):value is {x:number;y:number}=>{
  if(!value||typeof value!=='object')return false;
@@ -24,6 +24,7 @@ export function validCourse(value:unknown):value is Course{
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
   &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0))))return false;
+ if(c.eggs!==undefined&&(!Array.isArray(c.eggs)||c.eggs.length>60||!c.eggs.every(e=>point(e)&&onDeck(e))))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
   !c.crates.every(crate=>point(crate)&&onDeck(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
  if((c.crates??[]).filter(crate=>crate.key).length>1)return false;
@@ -40,11 +41,12 @@ export function oldBrowserLevels():Record<string,Course>{
   return Object.fromEntries(Object.entries(raw).filter(([key,value])=>/^\d+$/.test(key)&&Number(key)<courses.length&&validCourse(value))) as Record<string,Course>;
  }catch{return {};}
 }
-export type Prop={kind:'crate'|'gate';index:number};
+export type Prop={kind:'crate'|'gate'|'egg';index:number};
 export type Marker={kind:'start'|'puzzle'|'enemy';index:number}|Prop;
-export function isProp(marker:Marker):marker is Prop{return marker.kind==='crate'||marker.kind==='gate';}
+export function isProp(marker:Marker):marker is Prop{return marker.kind==='crate'||marker.kind==='gate'||marker.kind==='egg';}
 export function propBounds(course:Course,prop:Prop){
  const pos=markerData(course,prop);
+ if(prop.kind==='egg')return {x:pos.x-.36,y:pos.y,width:.72,height:.72};
  const width=prop.kind==='gate'?gateWidth:crateSize;
  const height=prop.kind==='gate'?course.gate!.height:crateSize;
  return {x:pos.x-width/2,y:pos.y,width,height};
@@ -60,6 +62,7 @@ export function chooseKey(course:Course,which:number|null){
 export function removeProp(course:Course,prop:Prop){
  const next=cloneCourse(course);
  if(prop.kind==='gate')delete next.gate;
+ else if(prop.kind==='egg')next.eggs?.splice(prop.index,1);
  else next.crates?.splice(prop.index,1);
  return next;
 }
@@ -100,6 +103,7 @@ export function courseMarkers(course:Course):{marker:Marker;x:number;y:number;la
  return [
   {marker:{kind:'start',index:0},...course.start,label:'SPAWN'},
   ...course.puzzles.map((p,index)=>({marker:{kind:'puzzle' as const,index},x:p.x,y:p.y,label:index===course.puzzles.length-1?'LAUNCH PAD':'CHECKPOINT '+(index+1)})),
+  ...(course.eggs??[]).map((egg,index)=>({marker:{kind:'egg' as const,index},x:egg.x,y:egg.y,label:'GOLDEN EGG '+(index+1)})),
   ...(course.crates??[]).map((crate,index)=>({marker:{kind:'crate' as const,index},x:crate.x,y:crate.y,label:(crate.key?'KEY CRATE ':'CRATE ')+(index+1)})),
   ...(course.gate?[{marker:{kind:'gate' as const,index:0},x:course.gate.x,y:course.gate.y,label:'LOCKED DOOR'}]:[]),
   ...course.enemies.map((e,index)=>({marker:{kind:'enemy' as const,index},x:e.x,y:e.y,label:e.kind.toUpperCase()}))
@@ -111,13 +115,14 @@ function markerData(c:Course,m:Marker){
   case 'start':return c.start;
   case 'puzzle':return c.puzzles[m.index];
   case 'enemy':return c.enemies[m.index];
+  case 'egg':return c.eggs![m.index];
   case 'crate':return c.crates![m.index];
   case 'gate':return c.gate!;
  }
 }
 export function markerOnPlatform(point:{x:number;y:number},b:Platform){return Math.abs(point.y-b[1])<.001&&point.x>=b[0]&&point.x<=b[0]+b[2];}
 function safeX(b:Platform,x:number,marker?:Marker){
- const half=marker?.kind==='crate'?crateSize/2:marker?.kind==='gate'?gateWidth/2:.18;
+ const half=marker?.kind==='egg' ? .36:marker?.kind==='crate'?crateSize/2:marker?.kind==='gate'?gateWidth/2:.18;
  const margin=Math.min(half,b[2]/2);
  return clamp(x,b[0]+margin,b[0]+b[2]-margin);
 }
