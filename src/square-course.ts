@@ -49,7 +49,6 @@ export class SquareCourse{
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
- private frontPlane=false;
  inkRevision=0;
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
  z=0;
@@ -86,15 +85,8 @@ export class SquareCourse{
  }
 
  get view(){return this.index;}
- get flatInk(){return this.frontPlane;}
  get foregroundDepth(){return Math.max(...this.surfaces.map(surface=>surface.z+surface.depth/2))+.13;}
 
- setFlatInk(enabled:boolean){
-  if(this.frontPlane===enabled)return;
-  this.frontPlane=enabled;
-  this.sampledDepth=NaN;
-  this.syncInk();
- }
  get surfaces(){return this.views[this.index].surfaces;}
  get perpendicularSurfaces(){return this.views[(this.index+1)%4].surfaces;}
  get start(){return this.views[this.index].start;}
@@ -107,6 +99,7 @@ export class SquareCourse{
  blocks(projected=false,player?:State){
   if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
+  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&this.inPlane(s));
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.fixedDepth&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
@@ -121,6 +114,10 @@ export class SquareCourse{
     return this.inPlane(other)||a.y+a.h>b.y+b.h+.01;
    }))return false;
    if(!player)return true;
+   // An overhead platform projected from another lane must not catch
+   // the runner's head while the current floor continues underneath it.
+   if(ground&&b.y>player.y+.015&&b.y<player.y+height&&
+    b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
    return !(player.x>b.x+.05&&player.x<b.x+b.w-.05&&
@@ -138,7 +135,7 @@ export class SquareCourse{
  }
 
  followSupport(player:State){
-  const support=player.ground??(!this.frontPlane?player.wall?.b:undefined);
+  const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
   if(!surface)return;
   const lanes=trackPositions(surface.z,surface.depth).sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z));
@@ -181,10 +178,10 @@ export class SquareCourse{
    goal.x>=support.x&&goal.x<=support.x+support.w&&Math.abs(goal.y-support.y-support.h)<.15;
  }
 
- inkTargets(depth:number,currentBlocks:Block[]){
+ inkTargets(currentBlocks:Block[]){
   // The solver picks the last contact on coincident faces; raycasts pick
   // the first tie. Reverse the list so both pick the same platform.
-  return this.frontPlane?currentBlocks.slice().reverse():this.shotBlocks(depth);
+  return currentBlocks.slice().reverse();
  }
 
  shotBlocks(depth:number){
@@ -213,7 +210,7 @@ export class SquareCourse{
   const surface=this.surfaces[platform];
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
-  const depth=this.frontPlane&&Math.abs(z-surface.z)>surface.depth/2
+  const depth=Math.abs(z-surface.z)>surface.depth/2
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
@@ -252,7 +249,7 @@ export class SquareCourse{
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
   const center=quarterTurn(mark.x,mark.z,delta);
   const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
-  const projected=this.frontPlane&&!this.surfaces[mark.platform].fixedDepth;
+  const projected=!this.surfaces[mark.platform].fixedDepth;
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=projected?this.surfaces.flatMap((s,i)=>{

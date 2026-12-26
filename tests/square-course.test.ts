@@ -102,8 +102,10 @@ test('depth edits survive the existing platform tools and JSON round trip',()=>{
  assert.equal(shape.height,.8);
 });
 
-test('ink splats stay at their world impact and only coat intersecting slices',()=>{
- const arena=new SquareCourse(course);
+test('ink splats on fixed-depth towers stay at impact and only coat intersecting slices',()=>{
+ const draft=cloneCourse(course);
+ draft.platforms[1][8]={fixedDepth:true};
+ const arena=new SquareCourse(draft);
  const near=arena.surfaces[1],far=arena.surfaces[4];
  arena.z=near.z+.8;
  const p=player(-6,5);
@@ -172,7 +174,6 @@ test('front-plane ink supports a depth-changing ledge and centers the runner on 
  p.ground=original.block;
  arena.z=original.z;
  arena.rotate(p,1);
- arena.setFlatInk(true);
  const depth=arena.z;
  const target=arena.surfaces[6];
  arena.splat(target.block,'top',target.block.w/2,depth,1.4,.45,1);
@@ -185,10 +186,6 @@ test('front-plane ink supports a depth-changing ledge and centers the runner on 
  assert.equal(p.fluid,true);
  assert.equal(arena.z,target.z);
  assert.equal(sample(p.ground,'top',p.x-p.ground.x),1);
- arena.setFlatInk(false);
- assert.equal(sample(p.ground,'top',p.x-p.ground.x),0);
- arena.followSupport(p);
- assert.equal(arena.z,target.z);
 });
 
 test('front-plane shots stop at projected movement blockers and each side takes its own paint',()=>{
@@ -197,10 +194,9 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  const arena=new SquareCourse(draft);
  const p=player(-3,0);
  arena.z=5;
- arena.setFlatInk(true);
  const far=arena.surfaces[added].block;
  assert.ok(!arena.shotBlocks(arena.z).includes(far));
- const hit=hitBlock(arena.inkTargets(arena.z,arena.blocks(true,p)),-3,3,3,3)!;
+ const hit=hitBlock(arena.inkTargets(arena.blocks(true,p)),-3,3,3,3)!;
  assert.equal(hit.b,far);
  assert.equal(hit.face,'left');
  arena.splat(hit.b,hit.face,hit.at,arena.z,.65,.5,1);
@@ -210,7 +206,7 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  arena.rotate(p,1);arena.syncInk();
  const opposite=arena.surfaces[added].block;
  assert.equal(sample(opposite,'right',3),1);
- const backHit=hitBlock(arena.inkTargets(arena.z,arena.blocks(true,p)),-3,3,3,3)!;
+ const backHit=hitBlock(arena.inkTargets(arena.blocks(true,p)),-3,3,3,3)!;
  assert.equal(backHit.b,opposite);
  assert.equal(backHit.face,'left');
  arena.splat(backHit.b,backHit.face,backHit.at,arena.z,.65,.5,1);
@@ -223,13 +219,12 @@ test('fixed-depth structures stay in the room but only obstruct the lane they oc
  const i=draft.platforms.push([1,7,1,7,'sealed',null,0,1,{fixedDepth:true}])-1;
  assert.ok(validCourse(draft));
  const arena=new SquareCourse(draft);
- arena.setFlatInk(true);
  const p=player(0,0);
  for(let turn=0;turn<4;turn++){
   const surface=arena.surfaces[i];
   arena.z=surface.z+5;
   assert.ok(!arena.blocks(true,p).includes(surface.block));
-  assert.ok(!arena.inkTargets(arena.z,arena.blocks(true,p)).includes(surface.block));
+  assert.ok(!arena.inkTargets(arena.blocks(true,p)).includes(surface.block));
   arena.z=surface.z;
   assert.ok(arena.blocks(true,p).includes(surface.block));
   arena.rotate(p,1);
@@ -238,7 +233,6 @@ test('fixed-depth structures stay in the room but only obstruct the lane they oc
 
 test('front-plane coverage remains stable while physical marks stay on their own faces',()=>{
  const arena=new SquareCourse(course);
- arena.setFlatInk(true);
  const floor=arena.surfaces[0].block;
  arena.z=7;
  arena.splat(floor,'top',12,arena.z,.7,.45,1);
@@ -259,7 +253,6 @@ test('a projected wall contact survives switching between aligned towers, but fi
  const draft=cloneCourse(course);
  draft.platforms[1][4]=draft.platforms[4][4]=null;
  const room=new SquareCourse(draft);
- room.setFlatInk(true);
  const near=room.surfaces[1],far=room.surfaces[4];
  room.z=near.z;
  room.splat(near.block,'right',5,near.z,.7,.5,1);
@@ -273,7 +266,6 @@ test('a projected wall contact survives switching between aligned towers, but fi
  assert.ok(p.vy>0);
  draft.platforms[1][8]={fixedDepth:true};
  const fixed=new SquareCourse(draft);
- fixed.setFlatInk(true);
  const wall=fixed.surfaces[1];
  fixed.z=wall.z;
  fixed.splat(wall.block,'right',5,wall.z,.7,.5,1);
@@ -362,7 +354,6 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
  const draft=cloneCourse(courses.at(-1)!);
  draft.platforms.push([-5,0,10,1,null,null,0,10],[1,0,5,1,'friendly',null,7,4]);
  const room=new SquareCourse(draft);
- room.setFlatInk(true);
  room.z=4;
  const p=player(0,0);
  const local=room.surfaces[2].block,projected=room.surfaces[3].block;
@@ -375,7 +366,7 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
   assert.equal(room.z,4);
  }
  assert.ok(p.x>=4.7);
- const shot=hitBlock(room.inkTargets(room.z,room.blocks(true,p)),3,1,3,-1);
+ const shot=hitBlock(room.inkTargets(room.blocks(true,p)),3,1,3,-1);
  assert.equal(shot?.b,local);
  for(let i=0;i<40&&p.ground===local;i++){
   step(p,input,room.blocks(true,p),1/120);
@@ -390,7 +381,6 @@ test('fixed-depth paint stays visible on its own surface when the swimmer change
  draft.platforms[0][8]={fixedDepth:true};
  const room=new SquareCourse(draft);
  const floor=room.surfaces[0].block;
- room.setFlatInk(true);
  room.z=4;
  room.splat(floor,'top',12,4,.7,.5,1);
  room.z=8;
@@ -401,4 +391,32 @@ test('fixed-depth paint stays visible on its own surface when the swimmer change
  room.rotate(p,1);
  const rim=room.rimInk()[0];
  assert.equal(sample(rim,'top',8),1);
+});
+
+test('a projected overhead ledge does not block a runner following the floor past a fixed-depth tower',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.start.y=12;
+ draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}],
+  [-2,20,4,8,null,null,0,4,{fixedDepth:true}],[6,14.1,4,1,null,null,0,4]);
+ const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(const dir of [-1,1] as const){
+  const room=new SquareCourse(draft);
+  const p=player(-4,12);
+  room.rotate(p,dir);
+  room.z=4;
+  p.x=-4;
+  p.ground=room.surfaces[2].block;
+  for(let i=0;i<150;i++){
+   step(p,input,room.blocks(true,p),1/120);
+   room.followSupport(p);
+   assert.equal(p.wall,null);
+  }
+  assert.ok(p.x>2);
+  assert.equal(room.z,4);
+  const ledge=room.surfaces[4].block;
+  p.ground=null;
+  p.x=0;p.y=ledge.y+ledge.h+.01;p.vy=-3;
+  step(p,{...input,move:0},room.blocks(true,p),1/120);
+  assert.equal(p.ground,ledge);
+ }
 });
