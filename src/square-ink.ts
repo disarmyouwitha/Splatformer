@@ -27,7 +27,7 @@ export class SquareInkRender{
   const screenX=main.x-normal.x*.035,screenY=mark.y-ny*.035;
   const edgeOn=normal.z===0;
   const laneWidth=horizontal&&delta%2?mark.radius:mark.width;
-  const nearest=edgeOn&&((!arena.surfaces[mark.platform].fixedDepth)||Math.abs(main.z-arena.z)<=laneWidth)&&arena.visibleRim(b,screenX,screenY)!==undefined;
+  const nearest=edgeOn&&((arena.flatInk&&!arena.surfaces[mark.platform].fixedDepth)||Math.abs(main.z-arena.z)<=laneWidth)&&arena.visibleRim(b,screenX,screenY)!==undefined;
   const point=(u:number,v:number,lift:number)=>{
    const p=quarterTurn(mark.x+(horizontal?u:0),mark.z+v,delta);
    return [

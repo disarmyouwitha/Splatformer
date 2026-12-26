@@ -95,6 +95,14 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let square:SquareCourse|undefined;
+const passUnderToggle=el('square-pass-under') as HTMLInputElement;
+const frontInkToggle=el('square-flat-ink') as HTMLInputElement;
+const passUnderKey='splatformer.four-corners.pass-under-ledge';
+const frontInkKey='splatformer.four-corners.front-plane-ink';
+try{
+ passUnderToggle.checked=localStorage.getItem(passUnderKey)!=='0';
+ frontInkToggle.checked=localStorage.getItem(frontInkKey)!=='0';
+}catch{}
 const backgroundSlider=el('square-transparency') as HTMLInputElement;
 const backgroundKey='splatformer.four-corners.background-transparency';
 try{backgroundSlider.value=localStorage.getItem(backgroundKey)??'0';}catch{}
@@ -117,7 +125,7 @@ const squareTurnSeconds=.24,centerSeconds=.14;
 let centerFrom:{x:number;z:number}|undefined;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
-const flatSide=()=>!!square&&squareView==='side'&&squareTurn===0;
+const flatSide=()=>!!square?.flatInk&&squareView==='side'&&squareTurn===0;
 const drawDepth=()=>flatSide()?square!.foregroundDepth+.26:playDepth();
 function playerDepth(){
  if(!flatSide())return playDepth();
@@ -128,7 +136,9 @@ function playerDepth(){
 }
 function goalInPlane(goal:{x:number;y:number;z?:number}){
  if(!square)return true;
- return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
+ return square.flatInk
+  ?!!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0})
+  :Math.abs(playDepth()-goalDepth(goal))<1.75;
 }
 let group=new T.Group();scene.add(group);scene.add(actors.group);
 type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
@@ -306,7 +316,12 @@ function rebuild(turning=false){
  if(!turning){
   square=course().square?new SquareCourse(course()):undefined;
   squareTurn=0;
-  if(square){square.z=square.start.z;setSquareView('side');}
+  if(square){
+   square.z=square.start.z;
+   square.passUnderProjected=passUnderToggle.checked;
+   square.setFlatInk(frontInkToggle.checked);
+   setSquareView('side');
+  }
   resize();
  }
  el('square-views').hidden=!square;
@@ -703,7 +718,7 @@ function playerShotDirection(origin:{x:number;y:number}){
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
-const shotBlocks=()=>square?.inkTargets(bs)??bs;
+const shotBlocks=(z=playDepth())=>square?.inkTargets(bs,z)??bs;
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
  if(courseProps.isCrate(hit.b)){
   if(!enemy&&!droplet){
@@ -818,7 +833,7 @@ function throwBomb(){
 function explode(x:number,y:number,hostile=false){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
  if(square){
-  const depth=playDepth(),solids=shotBlocks();
+  const depth=playDepth(),solids=shotBlocks(depth);
   for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
    const horizontal=face==='top'||face==='bottom';
    const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
@@ -1164,7 +1179,7 @@ function sim(dt:number){
  const nx=next.x,ny=next.y;
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
- let kill=s.life<=0;const hit=hitBlock(shotBlocks(),s.x,s.y,nx,ny);
+ let kill=s.life<=0;const hit=hitBlock(shotBlocks(s.z),s.x,s.y,nx,ny);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){
   spawnShield.flash(shield.x,shield.y);
@@ -1350,6 +1365,18 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
+for(const [control,key] of [[passUnderToggle,passUnderKey],[frontInkToggle,frontInkKey]] as const){
+ control.onchange=()=>{
+  try{localStorage.setItem(key,control.checked?'1':'0');}catch{}
+  if(square){
+   square.passUnderProjected=passUnderToggle.checked;
+   square.setFlatInk(frontInkToggle.checked);
+   bs=square.blocks(true,p);
+   if(control===frontInkToggle){clearProjectiles();runoff.clear();}
+  }
+  control.blur();
+ };
+}
 followToggle.onchange=()=>{
  try{localStorage.setItem('splatformer.four-corners.follow',followToggle.checked?'1':'0');}catch{}
  followToggle.blur();
@@ -1601,7 +1628,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  updateSquareVisibility();
- squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45;
+ squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0);
  squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),fadedBlocks);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){

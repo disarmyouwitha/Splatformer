@@ -1,4 +1,4 @@
-import {courses,crateSize,gateWidth,patrolLimits,wallTextures,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
+import {courses,crateSize,gateWidth,patrolLimits,wallTextures,platformFaces,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
 
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed','invisible'];
@@ -21,7 +21,9 @@ function validPlatformDepth(p:Platform,square:boolean){
 function validWallAppearance(value:Platform[8]){
  if(value==null)return true;
  if(typeof value!=='object'||Array.isArray(value))return false;
- return Object.keys(value).every(key=>key==='texture'||key==='color'||key==='fixedDepth')&&
+ return Object.keys(value).every(key=>key==='texture'||key==='color'||key==='fixedDepth'||key==='uninkableFaces')&&
+  (value.uninkableFaces===undefined||Array.isArray(value.uninkableFaces)&&value.uninkableFaces.length<=platformFaces.length&&
+   new Set(value.uninkableFaces).size===value.uninkableFaces.length&&value.uninkableFaces.every(face=>platformFaces.includes(face)))&&
   (value.fixedDepth===undefined||typeof value.fixedDepth==='boolean')&&
   (value.texture===undefined||typeof value.texture==='string'&&Object.hasOwn(wallTextures,value.texture))&&
   (value.color===undefined||typeof value.color==='string'&&/^#[0-9a-f]{6}$/i.test(value.color));

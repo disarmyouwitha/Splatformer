@@ -1,6 +1,6 @@
 import {SquareEditor} from './square-editor';
 import {squarePlatform,squareDeckAt,squareSpawnDepth,snapSquareTrack,squareGridSize} from './square-course';
-import {courses,wallTextures,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
+import {courses,wallTextures,platformFaces,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
 import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
 import {isSalmon} from './salmon-enemy';
@@ -127,6 +127,30 @@ function get3d(){
 }
 const inputs=[$<HTMLInputElement>('px'),$<HTMLInputElement>('py'),$<HTMLInputElement>('pw'),$<HTMLInputElement>('ph')];
 const coat=$<HTMLSelectElement>('coat');
+const inkableFaces=$('inkable-faces');
+const faceInputs=platformFaces.map(face=>{
+ const label=document.createElement('label');
+ const input=document.createElement('input');
+ input.type='checkbox';
+ input.id='inkable-'+face;
+ const axis={left:'−X',right:'+X',top:'+Y',bottom:'−Y',front:'+Z',back:'−Z'}[face];
+ label.title=axis+' in the editor';
+ label.append(input,face[0].toUpperCase()+face.slice(1));
+ $('inkable-face-options').append(label);
+ input.onchange=()=>{
+  if(selected===null)return;
+  const next=cloneCourse(course),platform=next.platforms[selected];
+  const appearance={...platform[8]};
+  const sealed=new Set(appearance.uninkableFaces);
+  if(input.checked)sealed.delete(face);
+  else sealed.add(face);
+  if(sealed.size)appearance.uninkableFaces=platformFaces.filter(face=>sealed.has(face));
+  else delete appearance.uninkableFaces;
+  platform[8]=Object.keys(appearance).length?appearance:null;
+  mutate(next);
+ };
+ return {face,input,label};
+});
 const projectionMode=$<HTMLSelectElement>('projection-mode');
 const textureInput=$<HTMLSelectElement>('wall-texture');
 const tintInput=$<HTMLInputElement>('wall-tint');
@@ -203,6 +227,12 @@ function sync(){
   $('selected-title').textContent='Ledge '+(selected+1);
   inputs.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(round(b[i] as number));});
   coat.value=b[4]??'';
+  const sealed=b[4]==='glass'||b[4]==='invisible'||b[4]==='sealed';
+  inkableFaces.hidden=sealed;
+  for(const {face,input,label} of faceInputs){
+   label.hidden=!course.square&&(face==='front'||face==='back');
+   input.checked=!b[8]?.uninkableFaces?.includes(face);
+  }
   projectionMode.disabled=b[4]==='glass'||selected===0;
   projectionMode.value=b[4]==='glass'||b[8]?.fixedDepth?'fixed':'aligned';
   textureInput.disabled=b[4]==='glass'||b[4]==='invisible';

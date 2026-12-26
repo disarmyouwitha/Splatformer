@@ -1,7 +1,7 @@
 import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
-export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;trail?:Partial<Record<Face,Set<number>>>};
+export type Block={x:number,y:number,w:number,h:number,paintable:boolean,uninkableFaces?:readonly Face[],ink:Record<Face,number[]>;trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
@@ -53,8 +53,11 @@ export function faceVisibleFrom(b:Block,face:Face,at:number,x:number,y:number,bl
  if((x-p.x)*p.nx+(y-p.y)*p.ny<-.00001||!faceExposed(b,face,at,blocks))return false;
  return !blocks.some(solid=>crossesSolid(solid,x,y,p.x,p.y));
 }
+export function canPaintFace(b:Block,face:Face){
+ return b.paintable&&!b.uninkableFaces?.includes(face);
+}
 export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:readonly Block[]=[]){
- if(!b.paintable)return false;
+ if(!canPaintFace(b,face))return false;
  let changed=false;
  const a=b.ink[face];
  for(let i=0;i<a.length;i++){
@@ -184,7 +187,7 @@ export function advanceWallCoat(p:State,blocks:Block[]){
  const {b,face}=p.wall;
  const contact=p.y+SWIM_HEIGHT*.5-b.y;
  const index=Math.floor((contact+.16)/CELL);
- if(!b.paintable||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
+ if(!canPaintFace(b,face)||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
   ||!faceExposed(b,face,faceCellCenter(b,face,index),blocks))return null;
  const away=face==='left'?-1:1;
  b.ink[face][index]=1;

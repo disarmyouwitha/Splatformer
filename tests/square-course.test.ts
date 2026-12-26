@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,nextCampaignCourse} from '../src/maps.ts';
-import {player,step,hitBlock,sample,type Input} from '../src/physics.ts';
+import {player,step,hitBlock,sample,canPaintFace,paint,type Input} from '../src/physics.ts';
 import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,changePlatform,cloneCourse} from '../src/level-data.ts';
 
@@ -413,10 +413,49 @@ test('a projected overhead ledge does not block a runner following the floor pas
   }
   assert.ok(p.x>2);
   assert.equal(room.z,4);
+  room.passUnderProjected=false;
+  p.x=-4;p.vx=0;
+  for(let i=0;i<150&&!p.wall;i++)step(p,input,room.blocks(true,p),1/120);
+  assert.equal(p.wall?.b,room.surfaces[4].block);
   const ledge=room.surfaces[4].block;
   p.ground=null;
   p.x=0;p.y=ledge.y+ledge.h+.01;p.vy=-3;
   step(p,{...input,move:0},room.blocks(true,p),1/120);
   assert.equal(p.ground,ledge);
  }
+});
+
+test('sealed faces follow the same physical wall through all four turns',()=>{
+ const draft=cloneCourse(course);
+ draft.platforms[1][8]={uninkableFaces:['left','front','top']};
+ assert.ok(validCourse(JSON.parse(JSON.stringify(draft))));
+ const room=new SquareCourse(draft);
+ const p=player(0,4);
+ for(const [left,right] of [[false,true],[false,true],[true,false],[true,false]]){
+  const surface=room.surfaces[1];
+  room.z=surface.z;
+  assert.equal(canPaintFace(surface.block,'left'),left);
+  assert.equal(canPaintFace(surface.block,'right'),right);
+  assert.equal(sample(surface.block,'top',2),0);
+  assert.equal(paint(surface.block,'top',2),false);
+  const count=room.splats.length;
+  room.splat(surface.block,'left',5,room.z,.65,.55,1);
+  room.splat(surface.block,'right',5,room.z,.65,.55,1);
+  assert.equal(room.splats.length,count+1);
+  room.rotate(p,1);
+ }
+});
+
+test('front-plane ink defaults on and can return to physical lane sampling',()=>{
+ const room=new SquareCourse(course);
+ const floor=room.surfaces[0].block;
+ room.z=4;
+ room.splat(floor,'top',12,4,.7,.5,1);
+ room.z=8;
+ room.syncInk();
+ assert.equal(sample(floor,'top',12),1);
+ room.setFlatInk(false);
+ assert.equal(sample(floor,'top',12),0);
+ room.setFlatInk(true);
+ assert.equal(sample(floor,'top',12),1);
 });

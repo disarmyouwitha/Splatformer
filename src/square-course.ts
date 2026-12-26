@@ -1,7 +1,9 @@
-import {courseBlocks,type Course} from './maps.ts';
-import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
+import {courseBlocks,type Course,type PlatformFace} from './maps.ts';
+import {HALF,HEIGHT,SWIM_HEIGHT,canPaintFace,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
+// Which physical face becomes the left side after each quarter turn.
+const wallFaces:readonly PlatformFace[]=['left','front','right','back'];
 export const squareGridSize=4;
 export const snapSquareTrack=(n:number)=>Math.round(n/squareGridSize)*squareGridSize;
 
@@ -49,6 +51,8 @@ export class SquareCourse{
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
+ private frontPlane=true;
+ passUnderProjected=true;
  inkRevision=0;
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
  z=0;
@@ -68,7 +72,13 @@ export class SquareCourse{
    const platforms:Course['platforms']=solids.map((solid,i)=>{
     const center=project(solid.x,solid.z);
     const span=turn%2?solid.depth:solid.width;
-    return [center.x-span/2,course.platforms[i][1],span,solid.height,solid.coat,course.platforms[i][5]];
+    const authored=course.platforms[i];
+    const sealed=authored[8]?.uninkableFaces;
+    const appearance=sealed?{uninkableFaces:(['top','bottom','left','right'] as const).filter(face=>{
+     const source=face==='left'?wallFaces[turn]:face==='right'?wallFaces[(turn+2)%4]:face;
+     return sealed.includes(source);
+    })}:undefined;
+    return [center.x-span/2,authored[1],span,solid.height,solid.coat,authored[5],undefined,undefined,appearance];
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
@@ -87,6 +97,13 @@ export class SquareCourse{
  get view(){return this.index;}
  get foregroundDepth(){return Math.max(...this.surfaces.map(surface=>surface.z+surface.depth/2))+.13;}
 
+ get flatInk(){return this.frontPlane;}
+ setFlatInk(enabled:boolean){
+  if(this.frontPlane===enabled)return;
+  this.frontPlane=enabled;
+  this.sampledDepth=NaN;
+  this.syncInk();
+ }
  get surfaces(){return this.views[this.index].surfaces;}
  get perpendicularSurfaces(){return this.views[(this.index+1)%4].surfaces;}
  get start(){return this.views[this.index].start;}
@@ -116,7 +133,7 @@ export class SquareCourse{
    if(!player)return true;
    // An overhead platform projected from another lane must not catch
    // the runner's head while the current floor continues underneath it.
-   if(ground&&b.y>player.y+.015&&b.y<player.y+height&&
+   if(this.passUnderProjected&&ground&&b.y>player.y+.015&&b.y<player.y+height&&
     b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
@@ -135,7 +152,7 @@ export class SquareCourse{
  }
 
  followSupport(player:State){
-  const support=player.ground;
+  const support=player.ground??(!this.frontPlane?player.wall?.b:undefined);
   const surface=this.surfaces.find(s=>s.block===support);
   if(!surface)return;
   const lanes=trackPositions(surface.z,surface.depth).sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z));
@@ -178,10 +195,10 @@ export class SquareCourse{
    goal.x>=support.x&&goal.x<=support.x+support.w&&Math.abs(goal.y-support.y-support.h)<.15;
  }
 
- inkTargets(currentBlocks:Block[]){
+ inkTargets(currentBlocks:Block[],depth=this.z){
   // The solver picks the last contact on coincident faces; raycasts pick
   // the first tie. Reverse the list so both pick the same platform.
-  return currentBlocks.slice().reverse();
+  return this.frontPlane?currentBlocks.slice().reverse():this.shotBlocks(depth);
  }
 
  shotBlocks(depth:number){
@@ -205,12 +222,12 @@ export class SquareCourse{
 
  splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
   const platform=this.surfaces.findIndex(s=>s.block===block);
-  if(platform<0||!block.paintable||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
+  if(platform<0||!canPaintFace(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
   const surface=this.surfaces[platform];
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
-  const depth=Math.abs(z-surface.z)>surface.depth/2
+  const depth=this.frontPlane&&Math.abs(z-surface.z)>surface.depth/2
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
@@ -249,11 +266,11 @@ export class SquareCourse{
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
   const center=quarterTurn(mark.x,mark.z,delta);
   const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
-  const projected=!this.surfaces[mark.platform].fixedDepth;
+  const projected=this.frontPlane&&!this.surfaces[mark.platform].fixedDepth;
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=projected?this.surfaces.flatMap((s,i)=>{
-   if(s.ghost||s.fixedDepth||!s.block.paintable)return [];
+   if(s.ghost||s.fixedDepth||!canPaintFace(s.block,face))return [];
    const edge=facePoint(s.block,face,0);
    const overlaps=horizontal
     ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w
@@ -261,6 +278,7 @@ export class SquareCourse{
    return overlaps?[rims?.[i]??s.block]:[];
   }):[b];
   for(const target of targets){
+   if(!canPaintFace(target,face))continue;
    const cells=target.ink[face];
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
