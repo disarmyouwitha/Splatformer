@@ -1,4 +1,4 @@
-import {HEIGHT, SWIM_HEIGHT, sample, friendlyWallContact, hostileInkContact, type State} from './physics.ts';
+import {HEIGHT, SWIM_HEIGHT, groundInkOwner, friendlyWallContact, hostileInkContact, type State} from './physics.ts';
 
 export const DETECTION_RANGE = 11;
 export const FORGET_AFTER = 2.5;
@@ -16,7 +16,7 @@ export function enemyAttention(): EnemyAttention {
 
 export function submerged(p: State): boolean {
   if (!p.fluid) return false;
-  if (p.ground && sample(p.ground, 'top', p.x - p.ground.x) === 1) return true;
+  if (groundInkOwner(p) === 1) return true;
   return friendlyWallContact(p) && p.surgeFlight <= 0;
 }
 

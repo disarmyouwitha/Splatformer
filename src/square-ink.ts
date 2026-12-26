@@ -14,6 +14,7 @@ export class SquareInkRender{
  private revision=-1;
  private active=new Set<Block>();
  private laneOnly=false;
+ private faded=new Set<Block>();
  readonly rims=new T.Group();
  private readonly layers=new Map<number,T.Mesh<T.BufferGeometry,T.Material>>();
 
@@ -64,7 +65,7 @@ export class SquareInkRender{
  private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material,active:Set<Block>){
   const batches=new Map<number,T.BufferGeometry[]>();
   for(const [index,{block:b,glass,fixedDepth,ghost}] of arena.surfaces.entries()){
-   if(glass||ghost||(!active.has(b)&&(this.laneOnly||!arena.flatInk||fixedDepth)))continue;
+   if(glass||ghost||this.faded.has(b)||(!active.has(b)&&(this.laneOnly||!arena.flatInk||fixedDepth)))continue;
    for(const face of ['top','left','right'] as const){
     const size=face==='top'?b.w:b.h;
     const twins=active.has(b)?[]:Array.from(active).filter(other=>{
@@ -113,20 +114,22 @@ export class SquareInkRender{
   }
  }
 
- update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,blocks?:readonly Block[],laneOnly=false){
+ update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,blocks?:readonly Block[],laneOnly=false,faded:ReadonlySet<Block>=new Set()){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
   const changed=(blocks?.length??0)!==this.active.size||blocks?.some(b=>!this.active.has(b));
-  if(this.course!==arena||this.view!==view||this.revision!==revision||changed||this.laneOnly!==laneOnly){
+  const fadeChanged=faded.size!==this.faded.size||Array.from(faded).some(b=>!this.faded.has(b));
+  if(fadeChanged||this.course!==arena||this.view!==view||this.revision!==revision||changed||this.laneOnly!==laneOnly){
    for(const mesh of this.layers.values())mesh.geometry.dispose();
    this.layers.clear();
    this.group.clear();
    for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
    this.rims.clear();
-   this.course=arena;this.view=view;this.revision=revision;this.active=new Set(blocks);this.laneOnly=laneOnly;
+   this.course=arena;this.view=view;this.revision=revision;this.active=new Set(blocks);this.laneOnly=laneOnly;this.faded=new Set(faded);
    if(arena&&blocks)this.rebuildRims(arena,material,this.active);
    const buffers=new Map<number,number[]>();
    if(arena)for(const mark of arena.splats){
-    if(laneOnly&&!this.active.has(arena.surfaces[mark.platform].block))continue;
+    const block=arena.surfaces[mark.platform].block;
+    if(this.faded.has(block)||(laneOnly&&!this.active.has(block)))continue;
     const positions=buffers.get(mark.owner)??[];
     this.stamp(positions,arena,mark);
     buffers.set(mark.owner,positions);

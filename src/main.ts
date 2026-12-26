@@ -18,7 +18,7 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {player,step,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
@@ -103,6 +103,15 @@ const projected=()=>!!square&&projectedToggle.checked;
 const flatInkToggle=el('square-flat-ink') as HTMLInputElement;
 const flatInkKey='splatformer.four-corners.front-plane-ink';
 try{flatInkToggle.checked=localStorage.getItem(flatInkKey)!=='0';}catch{flatInkToggle.checked=true;}
+const backgroundSlider=el('square-transparency') as HTMLInputElement;
+const backgroundKey='splatformer.four-corners.background-transparency';
+try{backgroundSlider.value=localStorage.getItem(backgroundKey)??'0';}catch{}
+function updateTransparency(){
+ el('square-transparency-value').textContent=backgroundSlider.value+'%';
+ try{localStorage.setItem(backgroundKey,backgroundSlider.value);}catch{}
+}
+backgroundSlider.oninput=updateTransparency;
+updateTransparency();
 const middleToggle=el('square-middle-ink') as HTMLInputElement;
 const middleKey='splatformer.four-corners.middle-ink';
 try{middleToggle.checked=localStorage.getItem(middleKey)!=='0';}catch{}
@@ -128,8 +137,8 @@ function playerDepth(){
  if(!flatSide())return playDepth();
  const support=p.ground??p.wall?.b;
  const surface=square!.surfaces.find(s=>s.block===support);
- // Place the sprite just in front of its support, behind nearer structures.
- return surface?surface.z+surface.depth/2+.34:playDepth();
+ // Only a projected jump across a depth gap needs a visual depth change.
+ return surface?square!.faceDepth(surface.block,playDepth()):playDepth();
 }
 function goalInPlane(goal:{x:number;y:number;z?:number}){
  if(!square)return true;
@@ -233,7 +242,7 @@ function drawInk(b:Block){
  if(square||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
-const squarePanels=new Map<Block,{slab:T.Mesh;materials:T.MeshBasicMaterial[];colors:T.Color[];trim:T.Group}>();
+const squarePanels=new Map<Block,{slab:T.Mesh;materials:T.MeshBasicMaterial[];trim:T.Group}>();
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
@@ -268,7 +277,7 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
   const edges=new T.Group();
   edges.add(...edging);
   group.add(edges);
-  squarePanels.set(b,{slab,materials:panels.unique,colors:panels.unique.map(m=>m.color.clone()),trim:edges});
+  squarePanels.set(b,{slab,materials:panels.unique,trim:edges});
  }else group.add(...edging);
  const paintGroup=new T.Group();
  paintGroup.position.z=z;paintGroup.userData.depth=depth;
@@ -1101,6 +1110,7 @@ function sim(dt:number){
  const {move,trackMove}=square?{move:horizontal,trackMove:0}:travelCamera.movement(horizontal,wallControl?0:forward,physicsConsole.settings);
  const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
  if(square){square.syncInk();bs=square.blocks(projected(),p);}
+ p.spawnInk=protectedBySpawn();
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
  if(projected()&&square){square.followSupport(p);square.syncInk();}
@@ -1121,6 +1131,7 @@ function sim(dt:number){
   burst(p.x,p.y+.32);
  }
  const shielded=protectedBySpawn();
+ p.spawnInk=shielded;
  if(!shielded)leftSpawn=true;
  const hostileOwner=shielded?0:hostileInkOwner(p);
  const surfaceInk=hostileOwner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;
@@ -1457,22 +1468,24 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0,cameraOrbit=0;
 const roomSize=new T.Vector3();
-const distantTint=new T.Color(0x538097);
+const fadedBlocks=new Set<Block>();
 function updateSquareVisibility(){
+ fadedBlocks.clear();
  if(!square)return;
- const depthView=!projected()&&squareView==='side'&&squareTurn===0;
+ const depthView=squareView==='side'&&squareTurn===0;
+ const transparency=backgroundSlider.valueAsNumber/100;
  const middle=middleToggle.checked;
  squareInk.group.visible=middle;
  for(const [i,surface] of square.surfaces.entries()){
   const {block,z,depth}=surface;
   const entry=squarePanels.get(block);
   if(!entry)continue;
-  const gap=Math.abs(z-square.z)-depth/2;
-  const distant=depthView&&gap>HALF;
-  const fade=distant?T.MathUtils.clamp(.56+gap*.012,.56,.76):0;
+  const distant=depthView&&transparency>0&&z+depth/2<square.z-HALF;
+  if(distant)fadedBlocks.add(block);
+  const fade=distant?transparency:0;
+  entry.slab.visible=fade<1;
   entry.slab.renderOrder=distant?-1:0;
-  for(const [j,material] of entry.materials.entries()){
-   material.color.copy(entry.colors[j]).lerp(distantTint,fade);
+  for(const material of entry.materials){
    if(material.transparent!==distant){
     material.transparent=distant;
     material.needsUpdate=true;
@@ -1560,7 +1573,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   }
  }
  actors.setCharacterAngle(camera===sideCamera?settings.characterAngle:90,settings.squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -1575,7 +1588,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
  actors.group.position.z=playerDepth();
- silhouette.update(projected()&&squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
+ silhouette.update(squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
@@ -1607,7 +1620,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  updateSquareVisibility();
  squareInk.rims.visible=!!square&&(!middleToggle.checked||(squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0)));
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0);
+ squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0,fadedBlocks);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);

@@ -47,6 +47,13 @@ export class SquareCourse{
  constructor(course:Course){
   const deck=squarePlatform(course,0);
   const solids=course.platforms.map((_,index)=>squarePlatform(course,index));
+  // Keep the spawn coordinates, but let a real deck replace the starter pad.
+  const spawnIndex=squareDeckAt(course,course.start.x,course.start.y);
+  const spawn=solids[spawnIndex];
+  const redundantSpawn=spawn?.coat==='invisible'&&solids.some((s,i)=>
+   !(i===0&&course.ghostFloor)&&s.coat!=='invisible'&&s.coat!=='glass'&&
+   Math.abs(course.platforms[i][1]-course.start.y)<.015&&
+   Math.abs(s.x-course.start.x)<s.width/2&&Math.abs(s.z-spawn.z)<s.depth/2);
   this.views=Array.from({length:4},(_,turn)=>{
    const project=(x:number,z:number)=>quarterTurn(x-deck.x,z-deck.z,turn);
    const platforms:Course['platforms']=solids.map((solid,i)=>{
@@ -56,7 +63,7 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,invisible:solids[i].coat==='invisible',ghost:i===0&&course.ghostFloor,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
+    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||(i===spawnIndex&&redundantSpawn),z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
    });
    const legacyStart=squareSpawnDepth(course);
    const point=({x,y}:{x:number;y:number},fallback=deck.z):Point=>{

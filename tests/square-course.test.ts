@@ -317,3 +317,22 @@ test('Four Corners 2 starts with an invisible spawn ledge and no goals or visibl
   assert.equal(blocks[0].y+blocks[0].h,room.start.y);
  }
 });
+
+test('an overlapping starter pad keeps the spawn depth but leaves the real deck open to ink in all views',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.start.y=10.504;
+ draft.platforms[1]=[-1.5,10.504,3,.6,'invisible',null,3.6,3];
+ draft.platforms.push([-5,10.5,10,15,null,null,0,10,{fixedDepth:true}]);
+ const room=new SquareCourse(draft);
+ const p=player(room.start.x,room.start.y);
+ room.z=room.start.z;
+ assert.equal(room.z,3.6);
+ for(let i=0;i<4;i++){
+  const deck=room.surfaces[2].block;
+  assert.deepEqual(room.blocks(true,p),[deck]);
+  assert.deepEqual(room.shotBlocks(room.z),[deck]);
+  const hit=hitBlock(room.shotBlocks(room.z),p.x,11,p.x,10);
+  assert.equal(hit?.b,deck);
+  room.rotate(p,1);
+ }
+});

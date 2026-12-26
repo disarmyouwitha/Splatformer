@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {block,paint,player} from '../src/physics.ts';
+import {block,paint,player,step} from '../src/physics.ts';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,HOSTILE_INK_DAMAGE_PER_SECOND,FORGET_AFTER} from '../src/enemy.ts';
 
 test('friendly ink conceals a fluid player and lets enemy shots pass',()=>{
@@ -101,4 +101,18 @@ test('surface ink stops at 70 HP and leaves lower health alone',()=>{
   assert.equal(p.health,health);
  }
  assert.equal(p.dead,false);
+});
+
+test('spawn ink gives swim speed and concealment without permanently painting the floor',()=>{
+ const floor=block(0,-1,8,1,false);
+ const p=player(2,0);
+ p.ground=floor;
+ p.spawnInk=true;
+ const input={move:1,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(let i=0;i<20;i++)step(p,input,[floor],1/120);
+ assert.ok(submerged(p));
+ assert.ok(p.vx>2.2);
+ assert.ok(floor.ink.top.every(cell=>cell===0));
+ p.spawnInk=false;
+ assert.equal(submerged(p),false);
 });
