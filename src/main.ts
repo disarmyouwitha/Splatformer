@@ -112,13 +112,6 @@ function updateTransparency(){
 }
 backgroundSlider.oninput=updateTransparency;
 updateTransparency();
-const middleToggle=el('square-middle-ink') as HTMLInputElement;
-const middleKey='splatformer.four-corners.middle-ink';
-try{middleToggle.checked=localStorage.getItem(middleKey)!=='0';}catch{}
-middleToggle.onchange=()=>{
- try{localStorage.setItem(middleKey,middleToggle.checked?'1':'0');}catch{}
- middleToggle.blur();
-};
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 type SquareView='side'|'top'|'angle';
@@ -1481,8 +1474,6 @@ function updateSquareVisibility(){
  if(!square)return;
  const depthView=squareView==='side'&&squareTurn===0;
  const transparency=backgroundSlider.valueAsNumber/100;
- const middle=middleToggle.checked;
- squareInk.group.visible=middle;
  for(const [i,surface] of square.surfaces.entries()){
   const {block,z,depth}=surface;
   const entry=squarePanels.get(block);
@@ -1502,9 +1493,9 @@ function updateSquareVisibility(){
   }
   entry.trim.visible=!distant;
   const coating=paintGroups.get(block);
-  if(coating)coating.visible=middle&&!distant;
+  if(coating)coating.visible=!distant;
   const perpendicular=paintGroups.get(square.perpendicularSurfaces[i].block);
-  if(perpendicular)perpendicular.visible=middle&&!distant;
+  if(perpendicular)perpendicular.visible=!distant;
  }
 }
 function frameSquareOverview(yaw:number,tilt:number){
@@ -1630,8 +1621,8 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  updateSquareVisibility();
- squareInk.rims.visible=!!square&&(!middleToggle.checked||(squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0)));
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0,fadedBlocks,squareView==='angle'&&!middleToggle.checked);
+ squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0);
+ squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0,fadedBlocks);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);

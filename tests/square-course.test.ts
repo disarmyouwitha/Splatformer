@@ -24,14 +24,13 @@ test('the square deck has four paintable towers and all views keep the same worl
  }
 });
 
-test('all four corner walls accept a squid climb in their own lane and the tallest wins in projection',()=>{
+test('all four corner walls accept a squid climb in their own lane with or without projection',()=>{
  for(const projected of [false,true]){
   const arena=new SquareCourse(course);
   for(const surface of arena.surfaces.slice(1,5)){
    const {z}=surface;
    arena.z=z;
-   const block=projected?arena.blocks(true).find(b=>b.x===surface.block.x&&b.w===surface.block.w)!:surface.block;
-   if(projected)assert.ok(block.h>=surface.block.h);
+   const {block}=surface;
    const fromLeft=block.x>0;
    const face=fromLeft?'left':'right';
    block.ink[face].fill(1);
@@ -359,15 +358,29 @@ test('grounded turns center the new track and keep the player outside a central 
  assert.ok(p.x===0);
 });
 
-test('edge-only overview reads both painted faces without changing the active plane',()=>{
- const arena=new SquareCourse(course);
- const wall=arena.surfaces[1].block;
- arena.z=arena.surfaces[1].z;
- arena.splat(wall,'right',5,arena.z,.64,.54,1);
- arena.rotate(player(0,0),-1);
- const actual=arena.surfaces[1].block;
- const before=structuredClone(actual.ink);
- const side=arena.overviewInk(1)[1].block;
- assert.equal(sample(side,'right',5),1);
- assert.deepEqual(actual.ink,before);
+test('screen-aligned overlap keeps the current lane until the local floor ends',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-5,0,10,1,null,null,0,10],[1,0,5,1,'friendly',null,7,4]);
+ const room=new SquareCourse(draft);
+ room.setFlatInk(true);
+ room.z=4;
+ const p=player(0,0);
+ const local=room.surfaces[2].block,projected=room.surfaces[3].block;
+ p.ground=local;
+ const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(let i=0;i<160&&p.x<4.7;i++){
+  step(p,input,room.blocks(true,p),1/120);
+  room.followSupport(p);
+  assert.equal(p.ground,local);
+  assert.equal(room.z,4);
+ }
+ assert.ok(p.x>=4.7);
+ const shot=hitBlock(room.inkTargets(room.z,room.blocks(true,p)),3,1,3,-1);
+ assert.equal(shot?.b,local);
+ for(let i=0;i<40&&p.ground===local;i++){
+  step(p,input,room.blocks(true,p),1/120);
+  room.followSupport(p);
+ }
+ assert.equal(p.ground,projected);
+ assert.equal(room.z,7);
 });

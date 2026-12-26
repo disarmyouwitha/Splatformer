@@ -110,24 +110,24 @@ export class SquareCourse{
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.fixedDepth&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
-   if(surface.glass||surface.fixedDepth)return this.inPlane(surface);
+   if(this.inPlane(surface))return true;
+   if(surface.glass||surface.fixedDepth)return false;
    const {block:b}=surface;
-   // A projected tower has one climbable outline. Keep a lower roof
-   // under a runner already standing inside the taller projection.
+   // A coincident projected tower cannot replace the tower in this lane.
    if(!surface.invisible&&aligned.some(other=>{
+    if(other===surface)return false;
     const a=other.block;
     if(Math.abs(a.x-b.x)>.01||Math.abs(a.w-b.w)>.01||a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
-    if(player&&player.x>b.x+.05&&player.x<b.x+b.w-.05&&player.y<a.y+a.h-.015&&player.y+height>a.y+.015)return false;
-    return a.y+a.h>b.y+b.h+.01||
-     (Math.abs(a.y+a.h-b.y-b.h)<=.01&&this.inPlane(other)&&!this.inPlane(surface));
+    return this.inPlane(other)||a.y+a.h>b.y+b.h+.01;
    }))return false;
-   if(this.inPlane(surface))return true;
    if(!player)return true;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
    return !(player.x>b.x+.05&&player.x<b.x+b.w-.05&&
     player.y<b.y+b.h-.015&&player.y+height>b.y+.015);
-  }).sort((a,b)=>Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z).map(({block})=>block);
+  // The solver uses the last contact for coplanar surfaces.
+  }).sort((a,b)=>Number(this.inPlane(a))-Number(this.inPlane(b))||
+   Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z).map(({block})=>block);
  }
 
  private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
@@ -236,26 +236,18 @@ export class SquareCourse{
   for(const mark of this.splats)this.sampleSplat(mark);
  }
 
- // Edge-only overview needs the ink on the adjacent face too. Sample it
- // into temporary blocks so the current movement plane stays untouched.
- overviewInk(side:0|1){
-  const surfaces=(side?this.perpendicularSurfaces:this.surfaces).map(s=>({...s,block:{...s.block,ink:structuredClone(s.initial),trail:undefined}}));
-  for(const mark of this.splats)this.sampleSplat(mark,surfaces,this.view+side,true);
-  return surfaces;
- }
-
- private sampleSplat(mark:SquareSplat,surfaces=this.surfaces,view=this.view,overview=false){
-  const b=surfaces[mark.platform].block;
-  const delta=view-mark.view;
+ private sampleSplat(mark:SquareSplat){
+  const b=this.surfaces[mark.platform].block;
+  const delta=this.view-mark.view;
   const horizontal=mark.face==='top'||mark.face==='bottom';
   if(!horizontal&&delta%2)return;
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
   const center=quarterTurn(mark.x,mark.z,delta);
   const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
-  const projected=overview||this.frontPlane&&!surfaces[mark.platform].fixedDepth;
+  const projected=this.frontPlane&&!this.surfaces[mark.platform].fixedDepth;
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
-  const targets=projected&&!overview?surfaces.filter(s=>{
+  const targets=projected?this.surfaces.filter(s=>{
    if(s.ghost||s.fixedDepth||!s.block.paintable)return false;
    const edge=facePoint(s.block,face,0);
    if(horizontal)return Math.abs(edge.y-mark.y)<.001&&
