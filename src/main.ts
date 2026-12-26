@@ -968,8 +968,8 @@ const wake=new T.Group();scene.add(wake);
 const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
 for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
 
-function updateWake(now:number){
- const sub=!p.dead&&!p.charge&&submerged(p);wake.visible=sub;
+function updateWake(now:number,peeking:boolean){
+ const sub=!peeking&&!p.dead&&!p.charge&&submerged(p);wake.visible=sub;
  if(!sub)return;
  actors.fluid.visible=false;
  const w=p.wall&&!p.ground?p.wall:null;const d=p.facing;
@@ -1036,9 +1036,10 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
  const onWall=p.wall&&(p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||p.ledgeHang||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)));
  let overhang=0,ledgeEdge:number|undefined;
- if(p.fluid&&p.ground&&!submerged(p)&&!onWall){
+ if(p.fluid&&p.ground&&!onWall&&p.rollTime<=0){
   const b=p.ground,edge=p.facing===1?b.x+b.w:b.x;
-  if(faceExposed(b,p.facing===1?'right':'left',b.h-.03,bs)){
+  const side=p.facing===1?'right':'left';
+  if(faceExposed(b,side,b.h-.03,bs)&&(!submerged(p)||sample(b,side,b.h-.03)!==1)){
    overhang=T.MathUtils.smoothstep((p.x-edge)*p.facing,-.24,.34);
    if(overhang>0)ledgeEdge=edge;
   }
@@ -1055,7 +1056,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  if(p.fluid&&p.wall&&!p.ground&&(p.charge||!submerged(p))&&p.rollTime<=0){
   const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0);
- }else if(liveStyle&&p.fluid&&p.ground&&!submerged(p)&&p.rollTime<=0){
+ }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
@@ -1070,7 +1071,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  launchPad?.showTrail(p.x,p.y,heading,inFlight&&!launch?.arriving?Math.min(1,launch!.time*9):0);
  spawnPad?.showTrail(p.x,p.y,heading,inFlight&&launch?.arriving?1:0);
  if(active&&!launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
- updateWake(now);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
+ updateWake(now,overhang>0);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet),cameraX,cameraY,viewW,viewH,muzzle);if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);

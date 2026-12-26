@@ -187,7 +187,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  if(inkActive){
-  $('modeHint').textContent='Drag across the tray to pour ink. Orbit and tilt to inspect the surface.';
+  $('modeHint').textContent=($<HTMLSelectElement>('inkAction').value==='shot'?'Hold and drag to fire.':'Drag to pour ink.')+' Choose 3D view to orbit and tilt.';
   return;
  }
  const preset=renderLooks[Number(lookSelect.value)];
@@ -248,6 +248,7 @@ function switchLab(ink:boolean){
  if(ink){
   $('styleTitle').textContent='3D ink';
   $('sourceLabel').textContent='Fluid experiment';
+  $('inkAction').oninput=setLookHint;
   setLookHint();
  }else refreshModel();
 }

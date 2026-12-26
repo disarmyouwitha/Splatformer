@@ -13,9 +13,13 @@
  <aside>
   <div class="views lab-tabs"><button type="button" id="characterTab" aria-pressed="true">Characters</button><button type="button" id="inkTab" aria-pressed="false">3D ink</button></div>
   <div id="inkControls" class="controls" hidden>
-   <label>Action <select id="inkAction"><option value="burst">Burst</option><option value="jet">Jet</option><option value="pour">Pour</option></select></label>
+   <label>Surface <select id="inkSurface"><option value="wall">Wall</option><option value="ledge">Ledge</option><option value="tray">Open tray</option></select></label>
+   <label>Finish <select id="inkFinish"><option>Wet gloss</option><option>MToon</option><option>Liquid metal</option><option>Metallic flecks</option><option>Opal</option><option>Neon gel</option></select></label>
+   <label>Action <select id="inkAction"><option value="shot">Splattershot</option><option value="burst">Burst</option><option value="jet">Jet</option><option value="pour">Pour</option></select></label>
    <label>Ink color <input id="inkColor" type="color" value="#ff791a"></label>
    <div class="views"><button type="button" id="inkLaunch">Replay</button><button type="button" id="inkClear">Clear</button><button type="button" id="inkReset">Reset ink</button></div>
+   <div class="views"><button id="inkSide" type="button">Game view</button><button id="inkOrbit" type="button">3D view</button><button id="inkClose" type="button">Close-up</button></div>
+   <label>Stickiness <output id="stickinessValue"></output><input type="range" id="stickiness" min="0" max="10" step=".1" value="6"></label>
    <label>Gravity <output id="gravityValue"></output><input type="range" id="gravity" min="-5" max="25" step="0.1" value="9.8"></label>
    <label>Viscosity <output id="viscosityValue"></output><input type="range" id="viscosity" min="0" max="12" step="0.1" value="3"></label>
    <label>Cohesion <output id="cohesionValue"></output><input type="range" id="cohesion" min="0" max="18" step="0.1" value="5"></label>
