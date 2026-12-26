@@ -98,6 +98,9 @@ const projectedKey='splatformer.four-corners.projected';
 try{projectedToggle.checked=localStorage.getItem(projectedKey)!=='0';}
 catch{projectedToggle.checked=true;}
 const projected=()=>!!square&&projectedToggle.checked;
+const flatInkToggle=el('square-flat-ink') as HTMLInputElement;
+const flatInkKey='splatformer.four-corners.front-plane-ink';
+try{flatInkToggle.checked=localStorage.getItem(flatInkKey)==='1';}catch{}
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 type SquareView='side'|'top'|'angle';
@@ -110,6 +113,13 @@ function setSquareView(view:SquareView){
 const squareTurnSeconds=.24;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
+const flatSide=()=>!!square?.flatInk&&squareView==='side'&&squareTurn===0;
+const drawDepth=()=>flatSide()?square!.foregroundDepth+.26:playDepth();
+function goalInPlane(goal:{x:number;y:number;z?:number}){
+ if(!square)return true;
+ return square.flatInk?!!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0})
+  :Math.abs(playDepth()-goalDepth(goal))<1.75;
+}
 let group=new T.Group();scene.add(group);scene.add(actors.group);
 type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
 type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
@@ -272,7 +282,7 @@ function rebuild(turning=false){
  if(!turning){
   square=course().square?new SquareCourse(course()):undefined;
   squareTurn=0;
-  if(square){square.z=square.start.z;setSquareView('side');}
+  if(square){square.z=square.start.z;square.setFlatInk(flatInkToggle.checked);setSquareView('side');}
   resize();
  }
  el('square-views').hidden=!square;
@@ -506,7 +516,7 @@ function jumpPadControl(){
  return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
 }
 function onLaunchPad(goal=exitGoal()){
- return !!p.ground&&(!square||Math.abs(playDepth()-goalDepth(goal))<1.75)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
+ return !!p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
 }
 
 function updateJumpPadCue(){
@@ -662,7 +672,7 @@ function playerShotDirection(origin:{x:number;y:number}){
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
-const shotBlocks=(z=playDepth())=>square?.shotBlocks(z)??bs;
+const shotBlocks=(z=playDepth())=>square?.inkTargets(z,bs)??bs;
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
  if(courseProps.isCrate(hit.b)){
   if(!enemy&&!droplet){
@@ -676,9 +686,9 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  }else if(paint(hit.b,hit.face,hit.at,enemy?.65:droplet?INK_DRIP_RADIUS:1.05,enemy?2:1,bs))drawInk(hit.b);
  if(!droplet){
-  burst(hit.x,hit.y,enemy,friendlyPalette,z);
+  burst(hit.x,hit.y,enemy,friendlyPalette,flatSide()?drawDepth():z);
   const point=facePoint(hit.b,hit.face,hit.at);
-  const rim=square?.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
+  const rim=flatSide()?square!.foregroundDepth:square?.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
   if(!square||rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim===undefined?undefined:rim+.09);
  }
 }
@@ -767,14 +777,14 @@ function throwBomb(){
  const model=new SplatBombModel(friendlyPalette,modelLook);
  const mesh=model.group;
  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
- mesh.position.z=playDepth();
+ mesh.position.z=drawDepth();
  scene.add(mesh);
  bombs.push({...b,mesh,model});
 }
 function explode(x:number,y:number,hostile=false){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
  if(square){
-  const depth=playDepth(),solids=square.shotBlocks(depth);
+  const depth=playDepth(),solids=shotBlocks(depth);
   for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
    const horizontal=face==='top'||face==='bottom';
    const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
@@ -783,7 +793,7 @@ function explode(x:number,y:number,hostile=false){
    if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
    const span=Math.sqrt(radius**2-distance**2)*.83;
    square.splat(block,face,at,depth,span,span*.78,owner);
-   const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
+   const rim=flatSide()?square.foregroundDepth:square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
    if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
   }
  }else for(const block of paintBlast(bs,x,y,radius,owner)){
@@ -826,7 +836,7 @@ function updateBombs(dt:number){
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
-  b.mesh.position.z=playDepth();
+  b.mesh.position.z=drawDepth();
   const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
@@ -1167,7 +1177,7 @@ function sim(dt:number){
  // The lockbox course places a checkpoint directly on the key crate. Custom
  // doors elsewhere don't change the order of existing checkpoints.
  const needsKey=course().gate&&goal&&!courseProps.hasKey&&course().crates?.some(c=>c.key&&Math.abs(c.x-goal.x)<.01&&Math.abs(c.y-goal.y)<.01);
- if(goal&&goal!==exit&&!needsKey&&p.ground&&(!square||Math.abs(playDepth()-goalDepth(goal))<1.75)&&(square||Math.abs(p.x-goal.x)<1.55)&&Math.abs(p.y-goal.y)<.15&&
+ if(goal&&goal!==exit&&!needsKey&&p.ground&&goalInPlane(goal)&&(square||Math.abs(p.x-goal.x)<1.55)&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||enemies[goal.guard]?.hp===0)&&
     (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(checkpoint))){
   checkpoint++;
@@ -1302,6 +1312,16 @@ projectedToggle.onchange=()=>{
  try{localStorage.setItem(projectedKey,projectedToggle.checked?'1':'0');}catch{}
  projectedToggle.blur();
 };
+flatInkToggle.onchange=()=>{
+ if(square){
+  square.setFlatInk(flatInkToggle.checked);
+  bs=square.blocks(projected(),p);
+  clearProjectiles();
+  runoff.clear();
+ }
+ try{localStorage.setItem(flatInkKey,flatInkToggle.checked?'1':'0');}catch{}
+ flatInkToggle.blur();
+};
 followToggle.onchange=()=>{
  try{localStorage.setItem('splatformer.four-corners.follow',followToggle.checked?'1':'0');}catch{}
  followToggle.blur();
@@ -1345,7 +1365,7 @@ function updateWake(now:number,peeking:boolean){
  if(!sub)return;
  actors.fluid.visible=false;
  const w=p.wall&&!p.ground?p.wall:null;const d=p.facing;
- wake.position.set(p.x,p.y+.07,playDepth());wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
+ wake.position.set(p.x,p.y+.07,drawDepth());wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
  if(w){wake.position.x=w.face==='left'?w.b.x-.12:w.b.x+w.b.w+.12;wake.position.y=p.y+.35;}
  wake.scale.x=w?1:d;
  for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
@@ -1358,7 +1378,7 @@ scene.add(rollShield.mesh);
 function kineticFX(dt:number,now:number){
  const velocity=Math.hypot(p.vx,p.vy);surgeFlash=Math.max(0,surgeFlash-dt*2.5);
  speedFX.visible=active&&(velocity>7||p.charge>.15||surgeFlash>0);
- speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),playDepth());
+ speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),drawDepth());
  speedFX.rotation.z=Math.atan2(p.vy,p.vx||p.facing);
  for(let i=0;i<streaks.length;i++){
   const m=streaks[i],t=(now*.0017+i*.161)%1;
@@ -1377,7 +1397,7 @@ function kineticFX(dt:number,now:number){
  }
  const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
  rollShield.mesh.visible=!p.dead&&protection>0;
- rollShield.mesh.position.set(p.x,p.y+.34,playDepth());
+ rollShield.mesh.position.set(p.x,p.y+.34,drawDepth());
  rollShield.mesh.scale.setScalar(.49*(1+(1-protection)*.35));
  rollShield.level.value=.35+.65*protection;
  rollShield.flicker.value=surgeFlash*.32;
@@ -1483,7 +1503,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
- actors.group.position.z=playDepth();
+ actors.group.position.z=drawDepth();
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
@@ -1497,7 +1517,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const scale=camera instanceof T.PerspectiveCamera?
   reticle.position.distanceTo(camera.position)*.105:1;
  reticle.scale.setScalar(scale);
- reticle.position.z+=playDepth();
+ reticle.position.z+=drawDepth();
  reticle.quaternion.copy(camera.quaternion);
  reticle.visible=active&&!launch&&!p.dead&&!p.fluid&&squareTurn===0&&(!square||squareView==='side');
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
@@ -1508,14 +1528,14 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  spawnPad?.showTrail(p.x,p.y,heading,inFlight&&launch?.arriving?1:0);
  if(launchPad)launchPad.trail.position.z=0;
  if(spawnPad)spawnPad.trail.position.z=0;
- bombPreview.group.position.z=playDepth()-3.3;
+ bombPreview.group.position.z=drawDepth()-3.3;
  if(active&&!launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
  updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
- squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&inkUniforms.inkFinish.value>=0;
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=playDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&(!!square?.flatInk||inkUniforms.inkFinish.value>=0);
+ squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),projected());
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
   toast('RESPAWNED AT SPAWNER');

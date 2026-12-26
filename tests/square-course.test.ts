@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,nextCampaignCourse} from '../src/maps.ts';
-import {player,step,type Input} from '../src/physics.ts';
+import {player,step,hitBlock,sample,type Input} from '../src/physics.ts';
 import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,changePlatform,cloneCourse} from '../src/level-data.ts';
 
@@ -162,4 +162,57 @@ test('the selectable lab stays out of the campaign launch sequence',()=>{
  assert.equal(nextCampaignCourse(courses,lab-2),lab-1);
  assert.equal(nextCampaignCourse(courses,lab-1),-1);
  assert.equal(nextCampaignCourse(courses,lab),-1);
+});
+
+test('front-plane ink supports a depth-changing ledge without moving the runner depth',()=>{
+ const arena=new SquareCourse(course);
+ const original=arena.surfaces[5];
+ const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
+ p.ground=original.block;
+ arena.z=original.z;
+ arena.rotate(p,1);
+ arena.setFlatInk(true);
+ const depth=arena.z;
+ const target=arena.surfaces[6];
+ arena.splat(target.block,'top',target.block.w/2,depth,1.4,.45,1);
+ const input:Input={move:1,up:false,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
+ for(let i=0;i<180&&(!p.ground||p.ground!==target.block||sample(p.ground,'top',p.x-p.ground.x)!==1);i++){
+  step(p,input,arena.blocks(true,p),1/120);
+  arena.followSupport(p);
+ }
+ assert.equal(p.ground,target.block);
+ assert.equal(p.fluid,true);
+ assert.equal(arena.z,depth);
+ assert.equal(sample(p.ground,'top',p.x-p.ground.x),1);
+ arena.setFlatInk(false);
+ assert.equal(sample(p.ground,'top',p.x-p.ground.x),0);
+ arena.followSupport(p);
+ assert.equal(arena.z,target.z);
+});
+
+test('front-plane shots stop at projected movement blockers and each side takes its own paint',()=>{
+ const draft=cloneCourse(course);
+ const added=draft.platforms.push([-1,5,2,5,null,null,-5,2])-1;
+ const arena=new SquareCourse(draft);
+ const p=player(-3,0);
+ arena.z=5;
+ arena.setFlatInk(true);
+ const far=arena.surfaces[added].block;
+ assert.ok(!arena.shotBlocks(arena.z).includes(far));
+ const hit=hitBlock(arena.inkTargets(arena.z,arena.blocks(true,p)),-3,3,3,3)!;
+ assert.equal(hit.b,far);
+ assert.equal(hit.face,'left');
+ arena.splat(hit.b,hit.face,hit.at,arena.z,.65,.5,1);
+ assert.equal(sample(far,'left',3),1);
+ assert.equal(sample(far,'right',3),0);
+ arena.rotate(p,1);arena.syncInk();
+ arena.rotate(p,1);arena.syncInk();
+ const opposite=arena.surfaces[added].block;
+ assert.equal(sample(opposite,'right',3),1);
+ const backHit=hitBlock(arena.inkTargets(arena.z,arena.blocks(true,p)),-3,3,3,3)!;
+ assert.equal(backHit.b,opposite);
+ assert.equal(backHit.face,'left');
+ arena.splat(backHit.b,backHit.face,backHit.at,arena.z,.65,.5,1);
+ assert.equal(sample(opposite,'left',3),1);
+ assert.equal(arena.splats.length,2);
 });

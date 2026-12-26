@@ -39,6 +39,8 @@ export class SquareCourse{
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
+ private frontPlane=false;
+ inkRevision=0;
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
  z=0;
 
@@ -67,6 +69,15 @@ export class SquareCourse{
  }
 
  get view(){return this.index;}
+ get flatInk(){return this.frontPlane;}
+ get foregroundDepth(){return Math.max(...this.surfaces.map(surface=>surface.z+surface.depth/2))+.13;}
+
+ setFlatInk(enabled:boolean){
+  if(this.frontPlane===enabled)return;
+  this.frontPlane=enabled;
+  this.sampledDepth=NaN;
+  this.syncInk();
+ }
  get surfaces(){return this.views[this.index].surfaces;}
  get perpendicularSurfaces(){return this.views[(this.index+1)%4].surfaces;}
  get start(){return this.views[this.index].start;}
@@ -96,6 +107,7 @@ export class SquareCourse{
  }
 
  followSupport(player:State){
+  if(this.frontPlane)return;
   const support=player.ground??player.wall?.b;
   const surface=this.surfaces.find(({block})=>block===support);
   if(surface&&!this.inPlane(surface))this.z=surface.z;
@@ -112,6 +124,18 @@ export class SquareCourse{
   if(!surface)return [];
   return this.surfaces.filter(item=>Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
+ }
+
+ goalOnSupport(support:Block,goal:Point){
+  const surface=this.surfaces.find(item=>item.block===support);
+  return !!surface&&Math.abs(surface.z-goal.z)<=surface.depth/2+.001&&
+   goal.x>=support.x&&goal.x<=support.x+support.w&&Math.abs(goal.y-support.y-support.h)<.15;
+ }
+
+ inkTargets(depth:number,currentBlocks:Block[]){
+  // The solver picks the last contact on coincident faces; raycasts pick
+  // the first tie. Reverse the list so both pick the same platform.
+  return this.frontPlane?currentBlocks.slice().reverse():this.shotBlocks(depth);
  }
 
  shotBlocks(depth:number){
@@ -137,19 +161,21 @@ export class SquareCourse{
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!block.paintable||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,z),radius,width,owner,trail};
+  const depth=this.frontPlane?this.surfaces[platform].z+this.surfaces[platform].depth/2-Math.min(.15,width*.25):z;
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
    this.splats.shift();
    this.sampledDepth=NaN;
   }
   this.splats.push(mark);
   if(this.sampledDepth!==this.z)this.syncInk();
-  else this.sampleSplat(mark);
+  else{this.sampleSplat(mark);this.inkRevision++;}
  }
 
  syncInk(){
   if(this.sampledDepth===this.z)return;
   this.sampledDepth=this.z;
+  this.inkRevision++;
   for(const {block,initial} of this.surfaces){
    for(const face of ['top','bottom','left','right'] as const)block.ink[face]=initial[face].slice();
    block.trail=undefined;
@@ -164,12 +190,18 @@ export class SquareCourse{
   if(!horizontal&&delta%2)return;
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
   const cells=b.ink[face];
+  const center=quarterTurn(mark.x,mark.z,delta);
+  const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
   for(let i=0;i<cells.length;i++){
    const {x,y}=facePoint(b,face,faceCellCenter(b,face,i));
-   const old=quarterTurn(x,this.z,-delta);
-   const along=horizontal?old.x-mark.x:y-mark.y;
-   const across=old.z-mark.z;
-   if((along/mark.radius)**2+(across/mark.width)**2>1)continue;
+   if(this.frontPlane){
+    if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
+   }else{
+    const old=quarterTurn(x,this.z,-delta);
+    const along=horizontal?old.x-mark.x:y-mark.y;
+    const across=old.z-mark.z;
+    if((along/mark.radius)**2+(across/mark.width)**2>1)continue;
+   }
    cells[i]=mark.owner;
    if(mark.trail)((b.trail??={})[face]??=new Set()).add(i);
    else b.trail?.[face]?.delete(i);

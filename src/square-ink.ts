@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {inkCoating} from './ink-coating';
-import {CELL,facePoint,type Face} from './physics';
+import {CELL,facePoint} from './physics';
 import {quarterTurn, type SquareCourse,type SquareSplat} from './square-course';
 
 const grain=(n:number)=>.5+.5*Math.sin(n*127.1+31.7);
@@ -11,8 +11,8 @@ export class SquareInkRender{
  readonly group=new T.Group();
  private course:SquareCourse|undefined;
  private view=-1;
- private last=-1;
- private length=0;
+ private revision=-1;
+ private projected=false;
  readonly rims=new T.Group();
  private readonly layers=new Map<number,T.Mesh<T.BufferGeometry,T.Material>>();
 
@@ -26,7 +26,8 @@ export class SquareInkRender{
   // Raise the silhouette only for the solid on the camera side of the stack.
   const screenX=main.x-normal.x*.035,screenY=mark.y-ny*.035;
   const edgeOn=normal.z===0;
-  const nearest=edgeOn&&arena.visibleRim(b,screenX,screenY)!==undefined;
+  const laneWidth=horizontal&&delta%2?mark.radius:mark.width;
+  const nearest=edgeOn&&Math.abs(main.z-arena.z)<=laneWidth&&arena.visibleRim(b,screenX,screenY)!==undefined;
   const point=(u:number,v:number,lift:number)=>{
    const p=quarterTurn(mark.x+(horizontal?u:0),mark.z+v,delta);
    return [
@@ -59,37 +60,19 @@ export class SquareInkRender{
   }
  }
 
- private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material){
+ private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material,projected:boolean){
   const batches=new Map<number,T.BufferGeometry[]>();
-  const patchCells=new Map<number,Map<Face,number[]>>();
-  for(const mark of arena.splats){
-   if(mark.trail)continue;
-   const delta=arena.view-mark.view;
-   const horizontal=mark.face==='top'||mark.face==='bottom';
-   if(!horizontal&&delta%2)continue;
-   const p=quarterTurn(mark.x,mark.z,delta);
-   const b=arena.surfaces[mark.platform].block;
-   const flipped=!horizontal&&Math.abs(delta)===2;
-   const face=flipped?(mark.face==='left'?'right':'left'):mark.face;
-   let faces=patchCells.get(mark.platform);
-   if(!faces){faces=new Map();patchCells.set(mark.platform,faces);}
-   let cells=faces.get(face);
-   if(!cells){cells=[];faces.set(face,cells);}
-   const at=horizontal?p.x-b.x:mark.y-b.y;
-   const radius=horizontal&&delta%2?mark.width:mark.radius;
-   for(let k=Math.max(0,Math.floor((at-radius)/CELL));k<b.ink[face].length&&(k+.5)*CELL<=at+radius;k++){
-    if((k+.5)*CELL>=at-radius)cells[k]=mark.owner;
-   }
-  }
-  for(const [index,{block:b,glass,initial}] of arena.surfaces.entries()){
-   if(glass)continue;
+  const active=new Set(arena.blocks(projected));
+  for(const [index,{block:b,glass}] of arena.surfaces.entries()){
+   if(glass||!active.has(b))continue;
    for(const face of ['top','left','right'] as const){
     const size=face==='top'?b.w:b.h;
-    const owners=initial[face].map((owner,k)=>{
+    const owners=b.ink[face].map((owner,k)=>{
      const at=Math.min(size-.001,(k+.5)*CELL);
      const {x,y,nx,ny}=facePoint(b,face,at);
-     if(arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
-     return patchCells.get(index)?.get(face)?.[k]??owner;
+     if(!arena.flatInk&&arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
+     if(b.trail?.[face]?.has(k))return 0;
+     return owner;
     });
     for(let i=0;i<owners.length;){
      const owner=owners[i];
@@ -98,7 +81,7 @@ export class SquareInkRender{
      while(owners[j]===owner)j++;
      const start=i*CELL,length=Math.min(size,j*CELL)-start;
      const point=facePoint(b,face,start+length/2);
-     const rim=arena.surfaces[index].z+arena.surfaces[index].depth/2;
+     const rim=arena.flatInk?arena.foregroundDepth:arena.surfaces[index].z+arena.surfaces[index].depth/2;
      const coat=inkCoating(length,face,point.x,point.y,(face==='top'?b.x:b.y)+start,material(owner),false,.24);
      coat.position.z=rim-.062;
      coat.updateMatrix();
@@ -121,16 +104,16 @@ export class SquareInkRender{
   }
  }
 
- update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material){
-  const last=arena?.splats.at(-1)?.id??-1,length=arena?.splats.length??0,view=arena?.view??-1;
-  if(this.course!==arena||this.view!==view||this.last!==last||this.length!==length){
+ update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,projected=false){
+  const revision=arena?.inkRevision??-1,view=arena?.view??-1;
+  if(this.course!==arena||this.view!==view||this.revision!==revision||this.projected!==projected){
    for(const mesh of this.layers.values())mesh.geometry.dispose();
    this.layers.clear();
    this.group.clear();
    for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
    this.rims.clear();
-   this.course=arena;this.view=view;this.last=last;this.length=length;
-   if(arena)this.rebuildRims(arena,material);
+   this.course=arena;this.view=view;this.revision=revision;this.projected=projected;
+   if(arena)this.rebuildRims(arena,material,projected);
    const buffers=new Map<number,number[]>();
    if(arena)for(const mark of arena.splats){
     const positions=buffers.get(mark.owner)??[];
