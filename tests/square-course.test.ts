@@ -384,3 +384,21 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
  assert.equal(p.ground,projected);
  assert.equal(room.z,7);
 });
+
+test('fixed-depth paint stays visible on its own surface when the swimmer changes lanes',()=>{
+ const draft=cloneCourse(course);
+ draft.platforms[0][8]={fixedDepth:true};
+ const room=new SquareCourse(draft);
+ const floor=room.surfaces[0].block;
+ room.setFlatInk(true);
+ room.z=4;
+ room.splat(floor,'top',12,4,.7,.5,1);
+ room.z=8;
+ room.syncInk();
+ assert.equal(sample(floor,'top',12),0);
+ assert.equal(sample(room.rimInk()[0],'top',12),1);
+ const p=player(0,0);
+ room.rotate(p,1);
+ const rim=room.rimInk()[0];
+ assert.equal(sample(rim,'top',8),1);
+});

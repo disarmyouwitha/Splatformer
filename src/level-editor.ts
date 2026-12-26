@@ -106,8 +106,14 @@ function get3d(){
    const current=squarePlatform(course,i),b=course.platforms[i];
    if(Math.abs(x-b[0])+Math.abs(y-b[1])+Math.abs(z-current.z)<1e-7)return;
    const origin=squarePlatform(course,0);
-   const left=snap&&i!==0?origin.x+snapSquareTrack(x+b[2]/2-origin.x)-b[2]/2:x;
-   const depth=snap&&i!==0?origin.z+snapSquareTrack(z-origin.z):z;
+   // When a block spans an even number of cells, its center is on a grid line.
+   const snapCenter=(n:number,span:number)=>{
+    const cells=span/squareGridSize;
+    const offset=Number.isInteger(cells)&&cells%2===0?squareGridSize/2:0;
+    return snapSquareTrack(n-offset)+offset;
+   };
+   const left=snap&&i!==0?origin.x+snapCenter(x+b[2]/2-origin.x,b[2])-b[2]/2:x;
+   const depth=snap&&i!==0?origin.z+snapCenter(z-origin.z,current.depth):z;
    const next=changePlatform(course,i,[round(left),round(y),b[2],b[3],b[4]]);
    next.platforms[i][6]=round(depth);
    mutate(next);
@@ -560,14 +566,15 @@ function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
  const at=world(width/2,height/2),next=cloneCourse(course);
  if(course.square){
   const deck=squarePlatform(course,0);
-  const z=selected!==null?squarePlatform(course,selected).z:deck.z;
-  next.platforms.push([round(deck.x-w/2),snapped(deck.y+deck.height/2+h),w,h,surface,null,z,w]);
+  const base=selected!==null?squarePlatform(course,selected):deck;
+  const top=selected!==null?base.y+base.height/2:course.start.y;
+  next.platforms.push([round(base.x-w/2),round(top+h),w,h,surface,null,base.z,w]);
  }else next.platforms.push([snapped(at.x-w/2),snapped(at.y+topOffset),w,h,surface]);
  selected=next.platforms.length-1;
  marker=null;
  mutate(next);
 }
-$('add').onclick=()=>addPlatform(squareGridSize,1,'friendly');
+$('add').onclick=()=>addPlatform(squareGridSize,course.square?squareGridSize:1,'friendly');
 $('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
 $('add-invisible').onclick=()=>addPlatform(squareGridSize,.6,'invisible');
 $('add-glass').onclick=()=>addPlatform(3,2.5,'glass');

@@ -236,8 +236,16 @@ export class SquareCourse{
   for(const mark of this.splats)this.sampleSplat(mark);
  }
 
- private sampleSplat(mark:SquareSplat){
-  const b=this.surfaces[mark.platform].block;
+ // Side-view paint is a property of the surface, independent of the
+ // depth slice used for swimming and wall contact.
+ rimInk(){
+  const blocks:Block[]=this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined}));
+  for(const mark of this.splats)this.sampleSplat(mark,blocks);
+  return blocks;
+ }
+
+ private sampleSplat(mark:SquareSplat,rims?:Block[]){
+  const b=rims?.[mark.platform]??this.surfaces[mark.platform].block;
   const delta=this.view-mark.view;
   const horizontal=mark.face==='top'||mark.face==='bottom';
   if(!horizontal&&delta%2)return;
@@ -247,18 +255,19 @@ export class SquareCourse{
   const projected=this.frontPlane&&!this.surfaces[mark.platform].fixedDepth;
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
-  const targets=projected?this.surfaces.filter(s=>{
-   if(s.ghost||s.fixedDepth||!s.block.paintable)return false;
+  const targets=projected?this.surfaces.flatMap((s,i)=>{
+   if(s.ghost||s.fixedDepth||!s.block.paintable)return [];
    const edge=facePoint(s.block,face,0);
-   if(horizontal)return Math.abs(edge.y-mark.y)<.001&&
-    center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w;
-   return Math.abs(edge.x-center.x)<.001&&mark.y+projectedRadius>=s.block.y&&mark.y-projectedRadius<=s.block.y+s.block.h;
-  }).map(s=>s.block):[b];
+   const overlaps=horizontal
+    ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w
+    :Math.abs(edge.x-center.x)<.001&&mark.y+projectedRadius>=s.block.y&&mark.y-projectedRadius<=s.block.y+s.block.h;
+   return overlaps?[rims?.[i]??s.block]:[];
+  }):[b];
   for(const target of targets){
    const cells=target.ink[face];
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
-    if(projected){
+    if(projected||rims){
      if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
     }else{
      const old=quarterTurn(x,this.z,-delta);

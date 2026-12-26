@@ -12,8 +12,6 @@ export class SquareInkRender{
  private course:SquareCourse|undefined;
  private view=-1;
  private revision=-1;
- private active=new Set<Block>();
- private laneOnly=false;
  private faded=new Set<Block>();
  readonly rims=new T.Group();
  private readonly layers=new Map<number,T.Mesh<T.BufferGeometry,T.Material>>();
@@ -62,27 +60,17 @@ export class SquareInkRender{
   }
  }
 
- private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material,active:Set<Block>){
+ private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material){
   const batches=new Map<number,T.BufferGeometry[]>();
-  for(const {block:b,glass,fixedDepth,ghost,z,depth} of arena.surfaces){
-   if(glass||ghost||this.faded.has(b)||(!active.has(b)&&(this.laneOnly||!arena.flatInk||fixedDepth)))continue;
+  const ink=arena.rimInk();
+  for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
+   if(glass||ghost||this.faded.has(b))continue;
    for(const face of ['top','left','right'] as const){
     const size=face==='top'?b.w:b.h;
-    const twins=active.has(b)?[]:Array.from(active).filter(other=>{
-     const edge=facePoint(other,face,0),here=facePoint(b,face,0);
-     return Math.abs(face==='top'?edge.y-here.y:edge.x-here.x)<.001;
-    });
-    const owners=b.ink[face].map((owner,k)=>{
-     if(!owner||b.trail?.[face]?.has(k))return 0;
-     // A projected twin can supply the visible edge even when the
-     // collision solver picked the matching block farther back.
+    const owners=ink[index].ink[face].map((owner,k)=>{
+     if(!owner||ink[index].trail?.[face]?.has(k))return 0;
      const {x,y,nx,ny}=facePoint(b,face,faceCellCenter(b,face,k));
-     if(!this.laneOnly&&arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined)return 0;
-     if(!active.has(b)&&!twins.some(other=>{
-      const at=face==='top'?x-other.x:y-other.y;
-      return at>=0&&at<(face==='top'?other.w:other.h)&&other.ink[face][Math.floor(at/CELL)]===owner;
-     }))return 0;
-     return owner;
+     return arena.visibleRim(b,x-nx*.035,y-ny*.035)===undefined?0:owner;
     });
     for(let i=0;i<owners.length;){
      const owner=owners[i];
@@ -114,22 +102,21 @@ export class SquareInkRender{
   }
  }
 
- update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,blocks?:readonly Block[],laneOnly=false,faded:ReadonlySet<Block>=new Set()){
+ update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,faded:ReadonlySet<Block>=new Set()){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
-  const changed=(blocks?.length??0)!==this.active.size||blocks?.some(b=>!this.active.has(b));
   const fadeChanged=faded.size!==this.faded.size||Array.from(faded).some(b=>!this.faded.has(b));
-  if(fadeChanged||this.course!==arena||this.view!==view||this.revision!==revision||changed||this.laneOnly!==laneOnly){
+  if(fadeChanged||this.course!==arena||this.view!==view||this.revision!==revision){
    for(const mesh of this.layers.values())mesh.geometry.dispose();
    this.layers.clear();
    this.group.clear();
    for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
    this.rims.clear();
-   this.course=arena;this.view=view;this.revision=revision;this.active=new Set(blocks);this.laneOnly=laneOnly;this.faded=new Set(faded);
-   if(arena&&blocks)this.rebuildRims(arena,material,this.active);
+   this.course=arena;this.view=view;this.revision=revision;this.faded=new Set(faded);
+   if(arena)this.rebuildRims(arena,material);
    const buffers=new Map<number,number[]>();
    if(arena)for(const mark of arena.splats){
     const block=arena.surfaces[mark.platform].block;
-    if(this.faded.has(block)||(laneOnly&&!this.active.has(block)))continue;
+    if(this.faded.has(block))continue;
     const positions=buffers.get(mark.owner)??[];
     this.stamp(positions,arena,mark);
     buffers.set(mark.owner,positions);

@@ -95,11 +95,6 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let square:SquareCourse|undefined;
-const projectedToggle=el('square-projected') as HTMLInputElement;
-const projectedKey='splatformer.four-corners.projected';
-try{projectedToggle.checked=localStorage.getItem(projectedKey)!=='0';}
-catch{projectedToggle.checked=true;}
-const projected=()=>!!square&&projectedToggle.checked;
 const flatInkToggle=el('square-flat-ink') as HTMLInputElement;
 const flatInkKey='splatformer.four-corners.front-plane-ink';
 try{flatInkToggle.checked=localStorage.getItem(flatInkKey)!=='0';}catch{flatInkToggle.checked=true;}
@@ -125,7 +120,7 @@ const squareTurnSeconds=.24,centerSeconds=.14;
 let centerFrom:{x:number;z:number}|undefined;
 let squareTurn=0,squareTurnDir=0;
 const playDepth=()=>square?.z??0;
-const flatSide=()=>projected()&&!!square?.flatInk&&squareView==='side'&&squareTurn===0;
+const flatSide=()=>!!square?.flatInk&&squareView==='side'&&squareTurn===0;
 const drawDepth=()=>flatSide()?square!.foregroundDepth+.26:playDepth();
 function playerDepth(){
  if(!flatSide())return playDepth();
@@ -347,7 +342,7 @@ function rebuild(turning=false){
  group.clear();squarePanels.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();
  if(square){
   square.syncInk();
-  bs=square.blocks(projected(),p);
+  bs=square.blocks(true,p);
   roomBounds.makeEmpty();
   square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
    if(!ghost)makeBlock(block,index,z,depth,glass);
@@ -1106,7 +1101,7 @@ function sim(dt:number){
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
  const {move,trackMove}=square?{move:horizontal,trackMove:0}:travelCamera.movement(horizontal,wallControl?0:forward,physicsConsole.settings);
  const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
- if(square){square.syncInk();bs=square.blocks(projected(),p);}
+ if(square){square.syncInk();bs=square.blocks(true,p);}
  p.spawnInk=protectedBySpawn();
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
@@ -1359,15 +1354,10 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-projectedToggle.onchange=()=>{
- if(square)bs=square.blocks(projected(),p);
- try{localStorage.setItem(projectedKey,projectedToggle.checked?'1':'0');}catch{}
- projectedToggle.blur();
-};
 flatInkToggle.onchange=()=>{
  if(square){
   square.setFlatInk(flatInkToggle.checked);
-  bs=square.blocks(projected(),p);
+  bs=square.blocks(true,p);
   clearProjectiles();
   runoff.clear();
  }
@@ -1622,7 +1612,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  updateSquareVisibility();
  squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45&&(square.flatInk||inkUniforms.inkFinish.value>=0);
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),square?bs:undefined,!!square&&!projected()&&squareView==='side'&&squareTurn===0,fadedBlocks);
+ squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),fadedBlocks);
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
