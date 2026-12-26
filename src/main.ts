@@ -76,7 +76,7 @@ let launchCharge=0;
 const exitGoal=()=>course().puzzles.at(-1)!;
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
-for(const [i,level] of courses.entries())mapSelect.options[i].textContent=level.name.replace(/^\d+ · /,'');
+mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,''),String(i))));
 const inkGlow={value:0};
 const inkStream=new InkStream(inkGlow);scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];

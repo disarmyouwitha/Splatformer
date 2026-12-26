@@ -55,8 +55,51 @@ export const courses:Course[]=[
    {x:12.4,y:0,name:'01 / LOW CLEARANCE',tip:'Hold ZL or Left Shift and swim through the low tunnel.'},
    {x:54,y:0,name:'02 / LOCKBOX',tip:'Break the gold-marked crate at the far end and pick up the key.'},
    {x:-6,y:0,name:'03 / RETURN TO THE LOCK',tip:'Take the upper catwalks back to the tunnel. Bring the key to the door by spawn.'}],
-  enemies:[{kind:'drone',x:27,y:3.7},{kind:'rival',x:39,y:0,range:2}]}
-
+  enemies:[{kind:'drone',x:27,y:3.7},{kind:'rival',x:39,y:0,range:2}]},
+ {name:'06 · Rebound Spire',start:{x:2.3,y:0},
+  platforms:[
+   [-3,0,10.6,2,'friendly'],
+   // The inner faces sit at x=0 and x=4.6. Alternate the climbable bands
+   // so reaching the roof takes a chain of rebounds between the two faces.
+   [-3,4,3,4,'wall'],[-3,5.5,3,1.5,'sealed'],
+   [4.6,8,3,5.3,'wall'],[4.6,9.5,3,1.5,'sealed'],
+   [-3,12,3,5.3,'wall'],[-10,12,7,1,'friendly'],[-10,15.25,5.5,1,'sealed'],
+   [4.6,16,3,5.3,'wall'],[4.6,17.5,3,1.5,'sealed'],
+   [-3,20,3,5.3,'wall'],[-3,21.5,3,1.5,'sealed'],
+   [4.6,24,3,5.3,'wall'],[7.6,24,6.5,1,'friendly'],[9,27.2,5.1,1,'sealed'],
+   [-3,28,3,5.3,'wall'],[-3,29.5,3,1.5,'sealed'],
+   [4.6,32,3,5.3,'wall'],[7.6,32,10,1.4,'friendly']
+  ],
+  puzzles:[
+   {x:-1.2,y:12,name:'01 / LOWER SERVICE ROOM',tip:'Swim up the left wall. Hold squid form, press away and jump to catch the opposite wall. Repaint any purple ink in your path.'},
+   {x:5.9,y:24,name:'02 / UPPER SERVICE ROOM',tip:'Save on the landing, then swim-jump across the shaft to the next wall. Keep rebounding to the roof.'},
+   {x:15.4,y:32,name:'03 / ROOFTOP BATTERY',tip:'Crest the last wall, take out the rooftop sentry and super jump out.',guard:4}],
+  enemies:[{kind:'sentry',x:-.4,y:5.5},{kind:'sentry',x:4.95,y:9.5},{kind:'lobber',x:-.4,y:21.5},
+   {kind:'sentry',x:-.4,y:29.5},{kind:'sentry',x:13.2,y:32}]},
+ {name:'07 · Spillway Relay',start:{x:0,y:0},
+  platforms:[
+   [-5,0,22,2,'friendly'],[24,1,13,1.3,'friendly'],[28,2.95,5.3,1.05,'sealed'],
+   [44,0,5,1.4,'hostile'],[49,0,9,1.4,'friendly'],[65,1,13,1.8,'friendly'],
+   [84.5,1,15.5,1.4,'friendly'],[106,2,14,2,'friendly'],[120,2,14,2,'hostile']
+  ],
+  puzzles:[
+   {x:35,y:1,name:'01 / SPLIT CHANNEL',tip:'Accelerate in your ink and jump the gap at speed. Stay in squid form through the low sluice.'},
+   {x:73,y:1,name:'02 / BANKED TURN',tip:'Repaint the purple landing before jumping again. Reverse and jump in your ink to roll past incoming fire.'},
+   {x:132,y:2,name:'03 / OUTFLOW',tip:'Clear the last gaps, then bomb the marked deck to open the launch pad.',ink:{block:8,at:7}}],
+  enemies:[{kind:'drone',x:35.8,y:1},{kind:'chum',x:46.5,y:0,range:1.1},
+   {kind:'sentry',x:75.4,y:1},{kind:'rival',x:93,y:1,range:2.1},{kind:'lobber',x:130,y:2}]},
+ {name:'08 · Breakwater Battery',start:{x:1,y:0},
+  platforms:[
+   [-4,0,17,2,'friendly'],[13,0,14,2,'hostile'],[27,7,4,9,'wall'],
+   [31,7,16,1.6,'friendly'],[52,7.65,18,1.6,'friendly'],[70,7.65,10,1.6,'hostile'],
+   [34,10.2,5,1,'sealed']
+  ],
+  puzzles:[
+   {x:20,y:0,name:'01 / BREACH VALVE',tip:'Bomb the yellow marker, clear the lower battery, and repaint the purple approach.',ink:{block:1,at:7}},
+   {x:35,y:7,name:'02 / SURGE TOWER',tip:'Paint the tower, hold jump while swimming up its face, then release to surge onto the catwalk.'},
+   {x:77.5,y:7.65,name:'03 / BREAKWATER GUARDIAN',tip:'Cross the catwalk gap and destroy the guardian to unlock the super jump.',guard:3}],
+  enemies:[{kind:'chum',x:23,y:0,range:1.9},{kind:'lobber',x:43,y:7},
+   {kind:'rival',x:59,y:7.65,range:2.3},{kind:'boss',x:74,y:7.65,range:2.5}]}
 ];
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'));

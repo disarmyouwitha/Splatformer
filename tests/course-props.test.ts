@@ -7,7 +7,7 @@ import {player,step,hitBlock} from '../src/physics.ts';
 import {validCourse} from '../src/level-data.ts';
 
 test('Lockbox Depot tunnel stops a runner and admits a swimmer',()=>{
- const course=courses.at(-1)!;
+ const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
  assert.ok(validCourse(course));
  const blocks=courseBlocks(course);
  const run=(fluid:boolean)=>{
@@ -20,7 +20,7 @@ test('Lockbox Depot tunnel stops a runner and admits a swimmer',()=>{
 });
 
 test('crates take damage, expose their key and open the door only on return',()=>{
- const course=courses.at(-1)!;
+ const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
  const blocks=courseBlocks(course);
  const props=new CourseProps(course,blocks,new Group());
  const crate=course.crates!.find(c=>c.key)!;
@@ -39,7 +39,7 @@ test('crates take damage, expose their key and open the door only on return',()=
 });
 
 test('crates shed the original planks, clear their collider, and retire debris after a blast',()=>{
- const course=courses.at(-1)!;
+ const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
  const blocks=courseBlocks(course),scene=new Group();
  const props=new CourseProps(course,blocks,scene);
  const spawn=course.crates![0];

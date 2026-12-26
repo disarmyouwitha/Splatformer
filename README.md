@@ -5,7 +5,7 @@ An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts
 - FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab. The illustrated prototypes are retained in the repository for possible future work.
 - Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and can lower health to 70 HP. At or below 70 HP, surface ink deals no further damage.
 - Spiral Test Chamber ships with the edited layout saved in the level editor.
-- A visual level editor for all five courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, shared server saves, JSON import/export, and playtesting.
+- A visual level editor for all eight courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, shared server saves, JSON import/export, and playtesting.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
 - Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh reverse jump is available immediately after landing on friendly ink at swim speed; airborne jump presses are never queued, and roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.

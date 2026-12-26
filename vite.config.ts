@@ -31,8 +31,8 @@ export default defineConfig(({command})=>({
    // Production uses the web server's native PUT support.
    const dir=resolve(import.meta.dirname,'.world-data');
    server.middlewares.use(async(req,res,next)=>{
-    const match=req.url?.match(/^\/world\/([0-4])\.json$/);
-    if(!match)return next();
+    const match=req.url?.match(/^\/world\/(0|[1-9]\d*)\.json$/);
+    if(!match||Number(match[1])>=courses.length)return next();
     const file=resolve(dir,match[1]+'.json');
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Content-Type','application/json');

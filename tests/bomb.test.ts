@@ -62,7 +62,7 @@ test('R shoulder is independent of ZR and generates one bomb press per hold',()=
  }
 });
 test('all courses have three grounded checkpoints and valid enemy objectives',()=>{
- assert.equal(courses.length,5);
+ assert.equal(courses.length,8);
  for(const course of courses){
   const blocks=courseBlocks(course);
   assert.equal(course.puzzles.length,3);
