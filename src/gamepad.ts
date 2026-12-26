@@ -62,8 +62,8 @@ export class PadTracker{
  private readonly allowDpad:boolean;
  constructor(allowDpad=true){this.allowDpad=allowDpad;}
  private previous={...EMPTY_PAD};private index:number|null=null;private rebound=new StickReboundFilter();
- update(pad:PadLike|null,now=performance.now()){
-  const current=decodePad(pad,this.allowDpad);const changed=this.index!==(pad?.index??null);
+ update(pad:PadLike|null,now=performance.now(),allowDpad=this.allowDpad){
+  const current=decodePad(pad,allowDpad);const changed=this.index!==(pad?.index??null);
   const was=changed?EMPTY_PAD:this.previous;
   // Disconnects must never act like the player intentionally released a charged surge.
   const edges={bombPressed:current.bomb&&!was.bomb,jumpPressed:current.jump&&!was.jump,jumpReleased:!!pad&&!changed&&!current.jump&&was.jump,pausePressed:current.pause&&!was.pause,checkpointPressed:current.checkpoint&&!was.checkpoint,cameraTogglePressed:!changed&&current.cameraToggle&&!was.cameraToggle,swapWeaponPressed:!changed&&current.swapWeapon&&!was.swapWeapon,directionalTogglePressed:!changed&&current.directionalToggle&&!was.directionalToggle,cameraResetPressed:!changed&&current.cameraReset&&!was.cameraReset,faceRightPressed:!changed&&current.faceRight&&!was.faceRight,cycleLookPressed:!changed&&current.cycleLook&&!was.cycleLook,cycleInkPressed:!changed&&current.cycleInk&&!was.cycleInk,cameraLeftPressed:!changed&&current.cameraLeft&&!was.cameraLeft,cameraRightPressed:!changed&&current.cameraRight&&!was.cameraRight};

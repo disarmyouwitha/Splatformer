@@ -36,7 +36,6 @@ export function squareDeckAt(course:Course,x:number,y:number){
 
 export class SquareCourse{
  private index=0;
- private readonly visualOnly:boolean;
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
@@ -45,13 +44,7 @@ export class SquareCourse{
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
  z=0;
 
- constructor(course:Course,local?:{blocks:Block[];depth:number}){
-  this.visualOnly=!!local;
-  if(local){
-   const surfaces=local.blocks.map(block=>({block,z:0,depth:local.depth,glass:false,fixedDepth:false,initial:structuredClone(block.ink)}));
-   this.views=[{surfaces,start:{...course.start,z:0},puzzles:[]}];
-   return;
-  }
+ constructor(course:Course){
   const deck=squarePlatform(course,0);
   const solids=course.platforms.map((_,index)=>squarePlatform(course,index));
   this.views=Array.from({length:4},(_,turn)=>{
@@ -180,7 +173,6 @@ export class SquareCourse{
    this.sampledDepth=NaN;
   }
   this.splats.push(mark);
-  if(this.visualOnly){this.inkRevision++;return;}
   if(this.sampledDepth!==this.z)this.syncInk();
   else{this.sampleSplat(mark);this.inkRevision++;}
  }
