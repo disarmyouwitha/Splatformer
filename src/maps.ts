@@ -9,11 +9,11 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|null, lane?:-1|1];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
-export type Course={name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn};
+export type Course={square?:true;name:string;start:{x:number;y:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn};
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],
@@ -100,18 +100,31 @@ export const courses:Course[]=[
    {x:35,y:7,name:'02 / SURGE TOWER',tip:'Paint the tower, hold jump while swimming up its face, then release to surge onto the catwalk.'},
    {x:77.5,y:7.65,name:'03 / BREAKWATER GUARDIAN',tip:'Cross the catwalk gap and destroy the guardian to unlock the super jump.',guard:3}],
   enemies:[{kind:'chum',x:23,y:0,range:1.9},{kind:'lobber',x:43,y:7},
-   {kind:'rival',x:59,y:7.65,range:2.3},{kind:'boss',x:74,y:7.65,range:2.5}]}
+   {kind:'rival',x:59,y:7.65,range:2.3},{kind:'boss',x:74,y:7.65,range:2.5}]},
+ {name:'09 · Four Corners',square:true,start:{x:0,y:0},
+  platforms:[
+   [-12,0,24,1.4],
+   [-12,8,4.8,8,'wall',1],[7.2,11,4.8,11,'wall',1],
+   [7.2,13,4.8,13,'wall',-1],[-12,9.5,4.8,9.5,'wall',-1]
+  ],
+  puzzles:[
+   {x:-9.6,y:8,name:'01 / NEAR-LEFT TOWER',tip:'Head left. Paint up the wall facing the center, then swim to the top.'},
+   {x:-9.6,y:9.5,name:'02 / FAR-LEFT TOWER',tip:'From the tower top, turn the room a quarter turn and cross toward the far corner. Paint and climb the next wall.'},
+   {x:9.6,y:13,name:'03 / FAR-RIGHT TOWER',tip:'Turn again and cross to the tallest tower to reach the launch pad. The near-right tower is open for practice.'}
+  ],enemies:[]}
 ];
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>block(x,top-height,width,height,coat!=='sealed'));
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
-  if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,blocks);paint(b,'right',1,2.5,1,blocks);}
+  const lane=platform[5];
+  const neighbors=lane?blocks.filter((_,i)=>!course.platforms[i][5]||course.platforms[i][5]===lane):blocks;
+  if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
   // Prepainted areas also respect the surrounding geometry.
   for(const face of Object.keys(b.ink) as Face[]){
    const cells=b.ink[face];
-   for(let i=0;i<cells.length;i++)if(cells[i]&&!faceExposed(b,face,faceCellCenter(b,face,i),blocks))cells[i]=0;
+   for(let i=0;i<cells.length;i++)if(cells[i]&&!faceExposed(b,face,faceCellCenter(b,face,i),neighbors))cells[i]=0;
   }
  });
  return blocks;
