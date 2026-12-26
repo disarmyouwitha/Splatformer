@@ -1,5 +1,6 @@
+import {setInkMatchLook} from './ink-match-look';
 import {InkRunoff} from './ink-runoff';
-import {inkCoating,inkCoatMaterials,activeInkMaterial} from './ink-coating';
+import {inkCoating,inkCoatMaterials,activeInkMaterial,platformDepth} from './ink-coating';
 import {inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
@@ -154,19 +155,19 @@ function drawInk(b:Block){
   const coat=inkCoating(len,f,x,y,(horizontal?x:y)-len/2,activeInkMaterial(coatings[a[i]]!));
   coat.userData.inkCoat=a[i];
   g.add(coat);
- }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,2.9));}
- else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,2.9));}
+ }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,platformDepth));}
+ else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,platformDepth));}
  i=j;}}batch(g);
  if(rounded||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 function makeBlock(b:Block){
  const index=bs.indexOf(b),theme=areaTheme(courseIndex);
- const sidePanel=chamberPanel(index,2.9,b.h,!b.paintable,theme);
- const deckPanel=chamberPanel(index,b.w,2.9,!b.paintable,theme);
+ const sidePanel=chamberPanel(index,platformDepth,b.h,!b.paintable,theme);
+ const deckPanel=chamberPanel(index,b.w,platformDepth,!b.paintable,theme);
  sidePanel.color.set(0xb9c5d0);deckPanel.color.set(0xc8d2db);
  const frontPanel=chamberPanel(index,b.w,b.h,!b.paintable,theme);
- const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,2.9),[sidePanel,sidePanel,deckPanel,sidePanel,frontPanel,sidePanel]);
+ const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,platformDepth),[sidePanel,sidePanel,deckPanel,sidePanel,frontPanel,sidePanel]);
  slab.position.set(b.x+b.w/2,b.y+b.h/2,0);
  slab.userData.terrainMaterials=[sidePanel,deckPanel,frontPanel];
  group.add(slab,cube(trim,b.x+b.w/2,b.y+b.h-.035,1.48,b.w,.075,.16),
@@ -288,6 +289,7 @@ function cycleInkFinish(){
  toast(mode);
 }
 function applyGameLook(){
+ setInkMatchLook(gameLook);
  actors.setLook(gameLook);
  modelLook.setLook(gameLook,gameLook.wireframe);
  inkGlow.value=gameLook.glow;
@@ -730,8 +732,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
   e.stun=Math.max(0,e.stun-dt);
   if(e.stun>0)return;
  }
- const decoy=e.kind==='scrapper'?bombs.find(b=>Math.abs(b.y-e.y)<2&&Math.abs(b.x-e.x)<9):undefined;
- const target=decoy?.x??(nearby&&(e.kind==='maws'||!submerged(p))?p.x:undefined);
+ const target=nearby?p.x:undefined;
  const lo=deck.x+margin,hi=deck.x+deck.w-margin;
  if(lo>=hi)return;
  if(target===undefined&&((e.direction>0&&e.x>=right-.02)||(e.direction<0&&e.x<=left+.02)))e.direction*=-1;
@@ -1134,7 +1135,7 @@ function updateWake(now:number,peeking:boolean){
  actors.fluid.visible=false;
  const w=p.wall&&!p.ground?p.wall:null;const d=p.facing;
  wake.position.set(p.x,p.y+.07,1.65);wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
- if(w){wake.position.x=w.face==='left'?w.b.x-.06:w.b.x+w.b.w+.06;wake.position.y=p.y+.35;}
+ if(w){wake.position.x=w.face==='left'?w.b.x-.12:w.b.x+w.b.w+.12;wake.position.y=p.y+.35;wake.position.z=0;}
  wake.scale.x=w?1:d;
  for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
 }

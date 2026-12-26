@@ -1,8 +1,9 @@
 import * as T from 'three';
+import {inkMatchUniforms} from './ink-match-look';
 import {inkFinishes,labInkFinishes,liquidLighting,matchColorsMode,type InkFinish} from './ink-material';
 
 export {inkFinishes,type InkFinish};
-export const inkUniforms={inkFinish:{value:Number(matchColorsMode)}};
+export const inkUniforms={...inkMatchUniforms,inkFinish:{value:Number(matchColorsMode)}};
 const legacy:Record<string,InkFinish>={
  'Liquid glass':'Wet gloss',Pearlescent:'Opal',Neon:'Neon gel'
 };
@@ -22,7 +23,7 @@ export const inkShader=`
   vec2 ripple=sin(coord*15.+cos(coord.yx*13.));
   vec3 n=normalize(vec3(ripple*.20,1.));
   vec3 lit=shadeLiquid(col,n,vec3(0.,0.,1.),vec3(coord*.5,0.),inkFinish);
-  return mix(col,lit,.72);
+  return inkFinish==${matchColorsMode}?lit:mix(col,lit,.72);
  }
 `;
 

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
+import {inkMatchLighting,inkMatchUniforms} from './ink-match-look';
 
 export const labInkFinishes=['Wet gloss','MToon','Liquid metal','Metallic flecks','Opal','Neon gel'] as const;
 export const inkFinishes=['Match colors','Original',...labInkFinishes] as const;
@@ -7,6 +8,7 @@ export type InkFinish=typeof inkFinishes[number];
 export const matchColorsMode=labInkFinishes.length;
 
 export const liquidLighting=`
+   ${inkMatchLighting}
    float hash(vec3 p){
     p=fract(p*.1031);
     p+=dot(p,p.yzx+33.33);
@@ -41,9 +43,7 @@ vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
      col=ink*(.55+diffuse*1.1)+rim*vec3(.4,1.,.96)+vec3(1.)*smoothstep(.97,.995,glint+stripe);
     }
 
-    if(mode==${matchColorsMode}){
-     col=ink*(.78+.25*diffuse)+vec3(1.,.92,.79)*(stripe*.24+glint*.22)+ink*rim*.16;
-    }
+    if(mode==${matchColorsMode})return shadeMatchingInk(vec4(ink,1.),n,v);
     // The flat projectile preview uses the same two-tone lighting for MToon.
     if(mode==1){
      col=ink*mix(.36,1.,smoothstep(.50,.60,diffuse))+vec3(.95,.85,.73)*rim*.3;
@@ -54,7 +54,7 @@ vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
 
 export function inkSurfaceMaterial(color:string){
  return new T.ShaderMaterial({
-  uniforms:{finish:{value:0},ink:{value:new T.Color(color)},flakeOrigin:{value:new T.Vector3()},flakeScale:{value:1}},
+  uniforms:{...inkMatchUniforms,finish:{value:0},ink:{value:new T.Color(color)},flakeOrigin:{value:new T.Vector3()},flakeScale:{value:1}},
   vertexShader:`
    varying vec3 P;
    varying vec3 N;

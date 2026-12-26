@@ -78,23 +78,20 @@ export function avatar(){
    if(!sprite)return;
    // The sprite pivot is on the floor. Rotating that pivot to a wall can
    // leave the artwork suspended away from the physics contact face.
-   fluid.updateWorldMatrix(true,true);
+   fluid.updateWorldMatrix(true,false);
+   sprite.updateMatrixWorld(true);
+   fluidBounds.setFromObject(sprite,true);
+   // Center the posed squid across the wall's depth, independent of its tilt.
+   fluid.position.z-=(fluidBounds.min.z+fluidBounds.max.z)*.5;
+   const outside=face==='left'?-1:1;
    if(halfSubmerged){
-    // Use the posed surface, since a flat squid is much thinner edge-on.
-    sprite.updateMatrixWorld(true);
-    fluidBounds.setFromObject(sprite,true);
-    const outside=face==='left'?-1:1;
     const width=fluidBounds.max.x-fluidBounds.min.x;
     const center=(fluidBounds.min.x+fluidBounds.max.x)*.5;
-    const contactCenter=wallX+outside*width*.16;
-    fluid.position.x+=contactCenter-center;
-    // Keep the visible side forward of the wall's painted front face.
-    fluid.position.z+=1.86-fluidBounds.max.z;
-    return contactCenter+outside*width*.18;
+    fluid.position.x+=wallX+outside*width*.22-center;
+   }else{
+    const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
+    fluid.position.x+=wallX-edge+outside*.055;
    }
-   fluidBounds.setFromObject(sprite);
-   const edge=face==='left'?fluidBounds.max.x:fluidBounds.min.x;
-   fluid.position.x+=wallX-edge+(face==='left'?-.015:.015);
   },
   muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
    const frame=preparing&&['idle','walk','squid'].includes(lastGuestFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastGuestFrame;
