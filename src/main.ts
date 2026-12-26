@@ -1,5 +1,6 @@
 import {InkRunoff} from './ink-runoff';
-import {inkFinishes,inkUniforms,setInkFinish,styleInk,type InkFinish} from './ink-finish';
+import {inkCoating,inkCoatMaterials,activeInkMaterial} from './ink-coating';
+import {inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
 import {ChamberBackdrop,areaTheme,chamberPanel,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
@@ -60,6 +61,7 @@ const friendlyPalette:InkPalette=FRIENDLY_INK;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
 const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=>styleInk(m.clone()))];
+const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map(palette=>inkCoatMaterials(palette.top))];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
 const chamber=new ChamberBackdrop();bg.add(chamber.root);
 const floorHaz=basic(0x142837);scene.add(cube(floorHaz,48,-5.3,-1,130,.4,10));
@@ -126,12 +128,34 @@ function sign(label:string,x:number,y:number){
  g.fillStyle='#35d8ba';g.fillRect(22,28,12,104);g.fillStyle='#f4e6c5';g.font='900 44px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(label,320,80,540);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,-1.45);group.add(sign);
 }
-function drawInk(b:Block){const g=paintGroups.get(b)!;for(const obj of g.children){if(obj instanceof T.Mesh&&obj.userData.inkFront){const m=obj.material as T.MeshBasicMaterial;m.map?.dispose();m.dispose();obj.geometry.dispose();}}g.clear();
+function clearPaint(group:T.Group){
+ for(const obj of group.children){
+  if(!(obj instanceof T.Mesh))continue;
+  if(obj instanceof T.InstancedMesh)obj.dispose();
+  if(obj.userData.inkFront){
+   const material=obj.material as T.MeshBasicMaterial;
+   material.map?.dispose();material.dispose();obj.geometry.dispose();
+  }else if(obj.userData.inkCoat)obj.geometry.dispose();
+ }
+ group.clear();
+}
+function drawInk(b:Block){
+ const g=paintGroups.get(b)!;
+ clearPaint(g);
  const faces:Face[]=['top','bottom','left','right'];
+ const rounded=inkUniforms.inkFinish.value>=0;
  for(const f of faces){const a=b.ink[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}let j=i+1;while(j<a.length&&a[j]===a[i])j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
- if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,2.9));}
+ if(rounded){
+  const horizontal=f==='top'||f==='bottom';
+  const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
+  const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;
+  const coat=inkCoating(len,f,x,y,(horizontal?x:y)-len/2,activeInkMaterial(coatings[a[i]]!));
+  coat.userData.inkCoat=a[i];
+  g.add(coat);
+ }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,2.9));}
  else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,2.9));}
  i=j;}}batch(g);
+ if(rounded||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 function makeBlock(b:Block){
@@ -174,7 +198,8 @@ function clearProjectiles(){
 function rebuild(){
  chamber.setTheme(areaTheme(courseIndex));
  launchPad?.dispose();spawnPad?.dispose();spawnShield?.dispose();
- runoff.clear();group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
+ runoff.clear();for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
+ group.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();bs=courseBlocks(course());bs.forEach(makeBlock);
  courseProps=new CourseProps(course(),bs,group,modelLook);
  spawnPad=new CourseLaunchPad(course().start.x,course().start.y,false,modelLook);
  spawnShield=new SpawnShield(course().start.x,course().start.y,modelLook);
@@ -220,16 +245,31 @@ const inkSelect=el('inkFinish') as HTMLSelectElement;
 const inkKey='splatformer.ink-finish';
 for(const finish of inkFinishes)inkSelect.add(new Option(finish,finish));
 try{
- const stored=localStorage.getItem(inkKey);
- if(inkFinishes.some(f=>f===stored))inkSelect.value=stored!;
+ inkSelect.value=savedInkFinish(localStorage.getItem(inkKey));
 }catch{}
-inkSelect.onchange=()=>{
- setInkFinish(inkSelect.value as InkFinish,gameLook);
+setInkFinish(inkSelect.value as InkFinish);
+function selectInkFinish(mode:InkFinish){
+ const previous=inkUniforms.inkFinish.value;
+ setInkFinish(mode);
+ inkSelect.value=mode;
+ const next=inkUniforms.inkFinish.value;
+ if((previous<0)!==(next<0)){
+  for(const block of paintGroups.keys())drawInk(block);
+ }else if((previous===1)!==(next===1)){
+  for(const group of paintGroups.values())for(const coat of group.children){
+   if(coat instanceof T.Mesh&&coat.userData.inkCoat)coat.material=activeInkMaterial(coatings[coat.userData.inkCoat]!);
+  }
+ }
  try{localStorage.setItem(inkKey,inkSelect.value);}catch{}
  inkSelect.blur();
-};
+}
+inkSelect.onchange=()=>selectInkFinish(inkSelect.value as InkFinish);
+function cycleInkFinish(){
+ const mode=inkFinishes[(inkSelect.selectedIndex+1)%inkFinishes.length];
+ selectInkFinish(mode);
+ toast(mode);
+}
 function applyGameLook(){
- setInkFinish(inkSelect.value as InkFinish,gameLook);
  actors.setLook(gameLook);
  modelLook.setLook(gameLook,gameLook.wireframe);
  inkGlow.value=gameLook.glow;
@@ -1017,6 +1057,7 @@ function pollController(){
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
  if(next.swapWeaponPressed)cycleWeapon();
  if(next.cycleLookPressed)cycleRenderLook();
+ if(next.cycleInkPressed)cycleInkFinish();
  if(next.connected)bombInput.set('pad',next.bomb);
  if(next.checkpointPressed&&!p.dead){respawn();toast('CHECKPOINT RELOADED');}
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
@@ -1112,7 +1153,7 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
- inkUniforms.inkTime.value=elapsed;
+
  runoff.update(active?dt:0);
  spawnShield.update(dt,active&&protectedBySpawn());
  const inFlight=!!launch&&launch.time<launchLegTime;

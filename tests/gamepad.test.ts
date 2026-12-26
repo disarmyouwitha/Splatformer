@@ -27,18 +27,21 @@ test('L3 and R3 have separate press edges on standard and raw Switch 2 controlle
   };
   const r3=raw?7:11,l3=raw?15:10;
   const tracker=new PadTracker();
-  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,false);
-  assert.equal(tracker.update(controller([])).swapWeaponPressed,false);
+  assert.equal(tracker.update(controller([r3])).cycleInkPressed,false);
+  assert.equal(tracker.update(controller([])).cycleInkPressed,false);
   const leftClick=tracker.update(controller([l3]));
-  assert.equal(leftClick.swapWeapon,false);
+  assert.equal(leftClick.cycleInk,false);
   assert.equal(leftClick.cycleLookPressed,true);
   assert.equal(tracker.update(controller([l3])).cycleLookPressed,false);
   assert.equal(tracker.update(controller([])).cycleLookPressed,false);
   assert.equal(tracker.update(controller([l3])).cycleLookPressed,true);
-  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,true);
-  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,false);
-  assert.equal(tracker.update(controller([])).swapWeaponPressed,false);
-  assert.equal(tracker.update(controller([r3])).swapWeaponPressed,true);
+  assert.equal(tracker.update(controller([r3])).cycleInkPressed,true);
+  assert.equal(tracker.update(controller([r3])).cycleInkPressed,false);
+  assert.equal(tracker.update(controller([])).cycleInkPressed,false);
+  assert.equal(tracker.update(controller([r3])).cycleInkPressed,true);
+  const weaponClick=tracker.update(controller([2]));
+  assert.equal(weaponClick.swapWeaponPressed,true);
+  assert.equal(weaponClick.cycleInkPressed,false);
  }
 });
 
