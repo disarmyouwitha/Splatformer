@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
-import {defaultCuttleLook,modelDitherPreset} from './render-looks.ts';
+import {defaultCuttleLook,modelDitherPreset,renderLooks} from './render-looks.ts';
 
 export const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 export const shadeColor=new T.Color(.52,.40,.56);
@@ -32,6 +32,24 @@ export const bandColor=`
   col += (ink*.75+cuttleRim*.64)*cuttleEffects.w*cuttleAccent;
 `;
 
+export function monochromeMode(preset?:number){
+ const look=renderLooks[preset??-1];
+ return look&&'monochrome' in look?look.monochrome:0;
+}
+export const monochromeFinish=`
+ if(modelMonochrome>0.){
+  float gray=dot(clamp(col,0.,1.),vec3(.2126,.7152,.0722));
+  if(modelMonochrome>1.5){
+   float shade=smoothstep(.12,.69,gray);
+   float stroke=1.-smoothstep(.18,.34,fract((gl_FragCoord.x+gl_FragCoord.y)*.155));
+   float hatch=stroke*(1.-smoothstep(.34,.68,shade));
+   float ink=smoothstep(.045,.24,shade)*mix(.83,1.,shade);
+   gray=mix(.006,max(.12,ink-hatch*.52),smoothstep(.025,.19,shade));
+  }
+  col=vec3(gray);
+ }
+`;
+
 type ModelLookSettings=typeof defaultCuttleLook&{
  preset?:number;dither?:number;rim?:number;gloss?:number;bounce?:number;
 };
@@ -43,6 +61,8 @@ export class ModelLook{
  private readonly shade={value:shadeColor.clone()};
  private readonly effects={value:new T.Vector4()};
  readonly dither={value:0};
+ readonly monochrome={value:0};
+ private readonly outlineTint={value:new T.Color('#442638')};
  private readonly width={value:defaultCuttleLook.outline*.67};
  private readonly surfaces=new WeakSet<T.Mesh>();
  private readonly materials=new WeakMap<T.Material,T.Material>();
@@ -55,6 +75,8 @@ export class ModelLook{
   this.key.value.copy(keyDirection).applyAxisAngle(new T.Vector3(0,1,0),T.MathUtils.degToRad(look.keyAngle));
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,0);
+  this.monochrome.value=monochromeMode(look.preset);
+  this.outlineTint.value.set(this.monochrome.value?'#141414':'#442638');
   this.dither.value=modelDitherPreset(look.preset)?look.dither??0:0;
   this.width.value=wireframe?0:look.outline*.67;
   this.wireframe=wireframe;
@@ -74,14 +96,15 @@ export class ModelLook{
   material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,{
     cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:{value:new T.Color(0)},
-    inklingDitherStrength:this.dither
+    inklingDitherStrength:this.dither,modelMonochrome:this.monochrome
    });
-   shader.fragmentShader=bandLight+'uniform float inklingDitherStrength;\n'+shader.fragmentShader.replace(
+   shader.fragmentShader=bandLight+'uniform float inklingDitherStrength;\nuniform float modelMonochrome;\n'+shader.fragmentShader.replace(
     '#include <opaque_fragment>',
     `vec3 col;
      ${bandColor}
      col+=totalEmissiveRadiance;
      ${inklingDither}
+     ${monochromeFinish}
      outgoingLight=col;
      #include <opaque_fragment>`
    );
@@ -97,7 +120,7 @@ export class ModelLook{
    outlineColorFactor:new T.Color('#442638'),outlineLightingMixFactor:0,toneMapped:false
   });
   material.uniforms.outlineWidthFactor=this.width;
-  Object.assign(material.uniforms,{modelOutlineWidth:this.width});
+  Object.assign(material.uniforms,{modelOutlineWidth:this.width,outlineColorFactor:this.outlineTint});
   material.fragmentShader='uniform float modelOutlineWidth;\n'+material.fragmentShader.replace(
    'void main() {','void main() { if(modelOutlineWidth<=0.) discard;'
   );

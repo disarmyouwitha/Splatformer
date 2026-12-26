@@ -50,7 +50,7 @@ export class CourseLaunchPad{
  update(ready:boolean,now:number,palette:InkPalette,charge=0){
   this.light.color.set(ready?(this.exit?'#d6fa57':palette.top):'#697389');
   this.trailMaterial.color.set(palette.top);
-  this.ring.visible=ready;
+  this.ring.visible=this.exit&&ready;
   this.ring.position.y=.51+Math.sin(now*.006)*.095;
   this.ring.scale.setScalar(this.exit?1.55+.24*Math.sin(now*.008)+charge: .9+.13*Math.sin(now*.008)+charge*.9);
  }

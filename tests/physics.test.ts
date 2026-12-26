@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {block,level,paint,sample,player,step,hitBlock,friendlyWallContact,isSquidRolling} from '../src/physics.ts';
+import {block,level,paint,sample,player,step,hitBlock,friendlyWallContact,isSquidRolling,advanceWallCoat,HALF} from '../src/physics.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 const neutral={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const run=(p:ReturnType<typeof player>,bs:ReturnType<typeof level>,seconds:number,input=neutral)=>{for(let i=0;i<seconds*120;i++)step(p,input,bs,1/120)};
@@ -506,4 +506,55 @@ test('green Salmonid ink slows movement and reduces jump height like violet ink'
  };
  assert.deepEqual(jumpFrom(3),jumpFrom(2));
  assert.ok(jumpFrom(3).speed<jumpFrom(1).speed);
+});
+
+test('holding up extends friendly wall ink one dry cell at a time with a recoil between coats',()=>{
+ const wall=block(4,0,3,6);
+ wall.ink.left.fill(1,0,5);
+ wall.ink.left[10]=2;
+ const p=player(4-HALF,1);
+ p.fluid=true;p.wall={b:wall,face:'left'};
+ let coats=0;
+ for(let i=0;i<150;i++){
+  step(p,{...neutral,fluid:true,up:true},[wall],1/120);
+  if(advanceWallCoat(p,[wall])){
+   coats++;
+   assert.equal(p.wall,null);
+   assert.ok(p.vx<0);
+  }
+ }
+ assert.equal(coats,5);
+ assert.deepEqual(wall.ink.left.slice(5,11),[1,1,1,1,1,2]);
+ assert.ok(p.y>3&&p.ink<100);
+});
+
+test('a slow falling squid catches a nearby inked lip while a fast fall or dry wall does not',()=>{
+ for(const [owner,fall,catchable] of [[1,-.9,true],[1,-6,false],[0,-.9,false]] as const){
+  const wall=block(4,0,3,4);
+  wall.ink.left.fill(owner);
+  const p=player(4-HALF-.15,3.61);
+  p.fluid=true;p.vy=fall;
+  step(p,{...neutral,fluid:true},[wall],1/120);
+  assert.equal(p.wall?.b===wall,catchable);
+  if(catchable)assert.ok(p.vy>=-.52);
+ }
+});
+
+test('a squid can jump just after leaving a ledge and roll just after cresting an inked wall',()=>{
+ const floor=block(0,-2,4,2);
+ const jumper=player(4.35,0);
+ jumper.fluid=true;jumper.ground=floor;jumper.vx=2.2;
+ run(jumper,[floor],5/120,{...neutral,fluid:true,move:1});
+ assert.equal(jumper.ground,null);
+ step(jumper,{...neutral,fluid:true,move:1,jump:true,jumpPressed:true},[floor],1/120);
+ assert.ok(jumper.vy>7);
+
+ const wall=block(4,0,3,4);
+ wall.ink.left.fill(1);
+ const roller=player(4-HALF,3.92);
+ roller.fluid=true;roller.wall={b:wall,face:'left'};
+ run(roller,[wall],2/120,{...neutral,fluid:true,move:1,up:true});
+ assert.equal(roller.wall,null);
+ step(roller,{...neutral,fluid:true,move:-1,jump:true,jumpPressed:true},[wall],1/120);
+ assert.ok(isSquidRolling(roller)&&roller.vx<0);
 });

@@ -7,7 +7,9 @@ export const renderLooks=[
  {name:'Global Illumination (GI)',bounce:.82,note:'Live colored bounce-light approximation.'},
  {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85},
  {name:'MToon · Inkling Girl',keyAngle:-18,shade:.85,outline:.006,rim:.28,gloss:.18,bounce:.12},
- {name:'Dithered · 3D Models',dither:.9,modelDither:true,note:'Ordered dither on foreground 3D models.'}
+ {name:'Dithered · 3D Models',dither:.9,modelDither:true,note:'Ordered dither on foreground 3D models.'},
+ {name:'Black & White',monochrome:1,note:'Grayscale ink and shading on 3D models.'},
+ {name:'Manga',monochrome:2,shade:1,outline:.012,note:'Black contour lines and screen-tone hatching on 3D models.'}
 ] as const;
 
 export function modelDitherPreset(preset?:number){

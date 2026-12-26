@@ -10,13 +10,25 @@ const mat=(map:T.Texture)=>new T.MeshBasicMaterial({map,toneMapped:false});
 const flat=(color:number)=>new T.MeshBasicMaterial({color,toneMapped:false});
 function plane(w:number,h:number,m:T.Material,x=0,y=0,z=0){const o=new T.Mesh(new T.PlaneGeometry(w,h),m);o.position.set(x,y,z);return o;}
 function loadTex(url:string){const tex=loader.load(url);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;return tex;}
+const areaStyles={
+ spire:{backdrop:'rebound-spire.webp',steel:'#504760',shade:'#252943',lip:'#a7a0c8',trim:'#42435e',warning:'#e0bd78'},
+ spillway:{backdrop:'spillway-relay.webp',steel:'#3e7277',shade:'#1d474e',lip:'#b6d2ba',trim:'#315e67',warning:'#e8cd78'},
+ battery:{backdrop:'breakwater-battery.webp',steel:'#76766b',shade:'#3e3d3c',lip:'#b6a18a',trim:'#6f4537',warning:'#d09770'}
+};
+type AreaTheme=keyof typeof areaStyles|'warehouse';
+export function areaTheme(index:number):AreaTheme{
+ return index===5?'spire':index===6?'spillway':index===7?'battery':'warehouse';
+}
 /** Continuous side-view illustrated backdrop, with mirrored repeat to avoid hard artwork seams. */
 export class ChamberBackdrop{
  root=new T.Group();private far=new T.Group();private close=new T.Group();private width=40;private height=26.67;
+ private readonly background=mat(loadTex(path+'warehouse.webp'));
+ private readonly backgrounds=new Map<AreaTheme,T.Texture>([['warehouse',this.background.map!]]);
+ private readonly gantry:T.MeshBasicMaterial;
+ private theme:AreaTheme='warehouse';
  constructor(){
   this.root.add(this.far,this.close);
-  const bg=loadTex(path+'warehouse.webp');const bgMat=mat(bg);
-  for(let i=-3;i<=5;i++){const p=plane(this.width,this.height,bgMat,i*this.width,2,-18);p.scale.x=i%2===0?1:-1;this.far.add(p);}
+  for(let i=-3;i<=5;i++){const p=plane(this.width,this.height,this.background,i*this.width,2,-18);p.scale.x=i%2===0?1:-1;this.far.add(p);}
   // Separate, darker foreground gantries provide a second parallax layer.
   const [c,g]=canv(512,1024);
   g.fillStyle='#162e3b';g.fillRect(32,0,60,1024);g.fillStyle='#305166';g.fillRect(42,0,12,1024);
@@ -25,10 +37,23 @@ export class ChamberBackdrop{
   g.strokeStyle='#182c3a';g.lineWidth=18;for(let y=105;y<1024;y+=240){g.beginPath();g.moveTo(34,y);g.lineTo(100,y+56);g.stroke();}
   for(let y=0;y<1024;y+=76){g.fillStyle='#93a5a3';g.fillRect(70,y+10,5,5);}
   g.fillStyle='#e2be6f';g.fillRect(8,102,32,9);g.fillRect(8,132,32,9);
-  const m=new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,opacity:.69,toneMapped:false});
-  for(let i=-3;i<14;i++)this.close.add(plane(9,19,m,i*11,5,-8));
+  this.gantry=new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,opacity:.69,toneMapped:false});
+  for(let i=-3;i<14;i++)this.close.add(plane(9,19,this.gantry,i*11,5,-8));
  }
- update(cx:number,cy:number){this.far.position.set(cx*.56,cy*.81,0);this.close.position.set(cx*.24,cy*.42,0);}
+ setTheme(theme:AreaTheme){
+  this.theme=theme;
+  let art=this.backgrounds.get(theme);
+  if(!art&&theme!=='warehouse'){
+   art=loadTex(path+areaStyles[theme].backdrop);
+   this.backgrounds.set(theme,art);
+  }
+  if(art)this.background.map=art;
+  this.gantry.opacity=theme==='warehouse'?.69:theme==='spire'?.37:.18;
+ }
+ update(cx:number,cy:number){
+  this.far.position.set(cx*.56,cy*(this.theme==='spire'?.74:.81),0);
+  this.close.position.set(cx*.24,cy*.42,0);
+ }
 }
 let tiles:HTMLImageElement|null=null;
 const pending=new Set<()=>void>();
@@ -38,17 +63,47 @@ function hashNoise(g:CanvasRenderingContext2D,W:number,H:number,index:number){
  for(let i=0;i<Math.min(600,W*H/1300);i++){g.globalAlpha=.05+seed(i+100)*.08;g.fillStyle=i%2?'#f3ebc7':'#071d27';g.fillRect(seed(i+index*37)*W,seed(i+19)*H,seed(i+90)*18+1,seed(i+55)*5+1);}
  g.globalAlpha=1;
 }
-export function chamberPanel(index:number,w:number,h:number,sealed=false){
+function themedPanel(g:CanvasRenderingContext2D,W:number,H:number,sx:number,sy:number,theme:Exclude<AreaTheme,'warehouse'>){
+ const style=areaStyles[theme];
+ g.fillStyle=style.shade;g.fillRect(0,0,W,H);
+ const bay=Math.max(54,sx*(theme==='spire'?1.22:theme==='spillway'?2.75:2.4));
+ const band=Math.max(60,sy*(theme==='spire'?2.2:theme==='spillway'?1.05:1.45));
+ for(let y=0;y<H;y+=band)for(let x=0;x<W;x+=bay){
+  const grad=g.createLinearGradient(x,y,x+bay,y+band);
+  grad.addColorStop(0,style.lip);grad.addColorStop(.11,style.steel);grad.addColorStop(.86,style.steel);grad.addColorStop(1,style.shade);
+  g.fillStyle=grad;g.fillRect(x+2,y+2,bay-5,band-5);
+  g.strokeStyle=style.trim;g.lineWidth=3;g.strokeRect(x+8,y+8,bay-18,band-18);
+  if(theme==='spire'){
+   g.strokeStyle=style.shade;g.lineWidth=Math.max(5,bay*.09);g.beginPath();
+   g.moveTo(x+bay*.16,y+band*.81);g.lineTo(x+bay*.48,y+band*.65);g.lineTo(x+bay*.48,y+band*.35);g.lineTo(x+bay*.78,y+band*.18);g.stroke();
+  }else if(theme==='spillway'){
+   for(let i=1;i<=3;i++){
+    g.fillStyle=style.shade;g.fillRect(x+bay*.19,y+band*(.25+i*.12),bay*.6,Math.max(3,band*.043));
+   }
+  }else{
+   g.fillStyle=style.trim;g.fillRect(x+bay*.63,y+2,Math.max(9,bay*.09),band-4);
+   g.strokeStyle=style.shade;g.lineWidth=Math.max(4,bay*.025);g.beginPath();
+   g.arc(x+bay*.34,y+band*.53,Math.min(bay,band)*.22,0,Math.PI*2);g.stroke();
+  }
+  for(const bx of [.1,.88])for(const by of [.13,.85]){
+   g.fillStyle=style.shade;g.fillRect(x+bay*bx-3,y+band*by-3,7,7);
+   g.fillStyle=style.lip;g.fillRect(x+bay*bx-2,y+band*by-2,4,3);
+  }
+ }
+}
+
+export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:AreaTheme='warehouse'){
  const W=Math.max(64,Math.min(2048,Math.round(w*100))),H=Math.max(64,Math.min(2048,Math.round(h*100)));
  const [c,g]=canv(W,H),t=texture(c);t.anisotropy=4;
  const draw=()=>{
   const sx=W/w,sy=H/h;
+  const style=theme==='warehouse'?null:areaStyles[theme];
   if(sealed){
    // Match the editor's diagonal bands so a dry panel reads differently from bare concrete.
    const sheen=g.createLinearGradient(0,0,W,0);
-   sheen.addColorStop(0,'#142834');sheen.addColorStop(.5,'#364956');sheen.addColorStop(1,'#192c3a');
+   sheen.addColorStop(0,style?.shade??'#142834');sheen.addColorStop(.5,style?.trim??'#364956');sheen.addColorStop(1,style?.shade??'#192c3a');
    g.fillStyle=sheen;g.fillRect(0,0,W,H);
-   g.strokeStyle='#d2aa5e';g.lineWidth=Math.max(5,sx*.07);
+   g.strokeStyle=style?.warning??'#d2aa5e';g.lineWidth=Math.max(5,sx*.07);
    const period=Math.max(18,sx*.48);
    g.beginPath();
    for(let x=-H;x<W;x+=period){g.moveTo(x,H);g.lineTo(x+H,0);}
@@ -62,7 +117,8 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false){
    return;
   }
   g.fillStyle=palette[index%4];g.fillRect(0,0,W,H);
-  if(tiles){
+  if(theme!=='warehouse')themedPanel(g,W,H,sx,sy,theme);
+  else if(tiles){
    const iw=tiles.width/2,ih=tiles.height/2,ix=(index%2)*iw,iy=(Math.floor(index/2)%2)*ih;
    const tileW=3.7*sx,tileH=3.15*sy;
    for(let y=0;y<H;y+=tileH)for(let x=0;x<W;x+=tileW){g.drawImage(tiles,ix+3,iy+3,iw-6,ih-6,x,y,tileW,tileH);}
@@ -71,14 +127,14 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false){
   hashNoise(g,W,H,index);
   // Recessed structural edge, luminous top lip, deliberate industrial panel joins.
   const edge=Math.max(3,.045*sy);g.fillStyle='#102836';g.fillRect(0,0,W,edge*3);g.fillRect(0,H-edge*2,W,edge*2);
-  g.fillStyle='#dbc69c';g.fillRect(0,edge*3,W,edge);g.fillStyle='#465b5c';g.fillRect(0,edge*4,W,edge);
+  g.fillStyle=style?.lip??'#dbc69c';g.fillRect(0,edge*3,W,edge);g.fillStyle='#465b5c';g.fillRect(0,edge*4,W,edge);
   g.strokeStyle='#0b2631';g.lineWidth=Math.max(2,edge);g.strokeRect(edge/2,edge/2,W-edge,H-edge);
   for(let x=0;x<W;x+=Math.max(40,sx*2.5)){g.fillStyle='#152c36';g.fillRect(x,edge*5,3,H-edge*7);g.fillStyle='#acb0a2';g.fillRect(x+4,edge*7,4,4);g.fillRect(x+4,H-edge*4,4,4);}
   const strip=Math.min(H*.13,sy*.18);g.fillStyle='#1b2936';g.fillRect(0,H-strip,W,strip);
-  g.save();g.beginPath();g.rect(0,H-strip,W,strip);g.clip();g.strokeStyle='#e4b95b';g.lineWidth=Math.max(4,strip*.56);for(let x=-20;x<W;x+=Math.max(16,strip*2.3)){g.beginPath();g.moveTo(x,H);g.lineTo(x+strip,H-strip);g.stroke();}g.restore();
+  g.save();g.beginPath();g.rect(0,H-strip,W,strip);g.clip();g.strokeStyle=style?.warning??'#e4b95b';g.lineWidth=Math.max(4,strip*.56);for(let x=-20;x<W;x+=Math.max(16,strip*2.3)){g.beginPath();g.moveTo(x,H);g.lineTo(x+strip,H-strip);g.stroke();}g.restore();
   t.needsUpdate=true;
  };
- draw();if(!tiles&&!sealed)pending.add(draw);
+ draw();if(!tiles&&!sealed&&theme==='warehouse')pending.add(draw);
  return mat(t);
 }
 

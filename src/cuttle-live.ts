@@ -10,7 +10,7 @@ import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {setTankLevel} from './ink-tank.ts';
 import {SplatBombModel,loadSplatBomb} from './splat-bomb-model.ts';
 import {defaultCuttleLook,modelDitherPreset} from './render-looks.ts';
-import {ModelLook,bandLight,bandColor,inklingDither,keyDirection,shadeColor} from './model-look.ts';
+import {ModelLook,bandLight,bandColor,inklingDither,keyDirection,shadeColor,monochromeMode,monochromeFinish} from './model-look.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
@@ -90,6 +90,7 @@ export class LiveCuttle{
  private readonly key={value:keyDirection.clone()};
  private readonly shade={value:shadeColor.clone()};
  private readonly dither={value:0};
+ private readonly monochrome={value:0};
  private readonly effects={value:new T.Vector4()};
  private readonly accent={value:orangeAccent.clone()};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
@@ -203,9 +204,9 @@ export class LiveCuttle{
     col`
      );
     }
-    Object.assign(material.uniforms,{inklingDitherStrength:this.dither});
-    material.fragmentShader='uniform float inklingDitherStrength;\n'+material.fragmentShader.replace(
-     '  #if defined( OUTLINE )\n    col',inklingDither+'  #if defined( OUTLINE )\n    col'
+    Object.assign(material.uniforms,{inklingDitherStrength:this.dither,modelMonochrome:this.monochrome});
+    material.fragmentShader='uniform float inklingDitherStrength;\nuniform float modelMonochrome;\n'+material.fragmentShader.replace(
+     '  #if defined( OUTLINE )\n    col',inklingDither+monochromeFinish+'  #if defined( OUTLINE )\n    col'
     );
     this.materials.set(source,material);
     return material;
@@ -310,11 +311,13 @@ export class LiveCuttle{
  setLook(look:CuttleLook,wireframe=false){
   this.dither.value=modelDitherPreset(look.preset)?look.dither??0:0;
   this.accessoryLook.setLook(look,wireframe);
+  this.monochrome.value=monochromeMode(look.preset);
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
   this.effects.value.set(look.rim??0,look.gloss??0,look.bounce??0,look.glow??0);
   for(const material of this.materials.values())material.wireframe=wireframe;
   for(const [surface,material] of this.outlines){
+   material.outlineColorFactor.set(this.monochrome.value?'#141414':'#442638');
    material.outlineWidthFactor=look.outline*(surface.name.includes('__M_')?.18:1);
   }
   const showOutline=!wireframe&&look.outline>0;
