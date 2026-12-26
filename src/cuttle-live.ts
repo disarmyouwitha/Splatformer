@@ -15,7 +15,7 @@ import type {InklingFrame} from './inkling-motion.ts';
 
 export type CuttleFrame=InklingFrame|{row:'bomb';index:number};
 import {loadWorkshopClip} from './inkling-workshop.ts';
-import {NativeInklingMotion,loadNativePoses} from './inkling-native.ts';
+import {NativeInklingMotion,loadNativePoses,poseRanges as ranges} from './inkling-native.ts';
 import {InklingRig} from './inkling-rig.ts';
 import {squidJumpPose} from './squid-jump.ts';
 import type {RigMotionInput} from './inkling-rig.ts';
@@ -23,7 +23,6 @@ import type {RigMotionInput} from './inkling-rig.ts';
 type PoseRow=CuttleFrame['row'];
 const isAirbornePose=(row:PoseRow|undefined)=>row==='jump'||row==='fall'||row==='land';
 
-const ranges={idle:[0,10],walk:[10,8],shoot:[18,5],walkshoot:[23,8],jump:[31,6],fall:[37,2],land:[39,3],squid:[42,2],bomb:[44,6]} as const;
 
 // The push-off is quick. The stretched poses last longer before the legs tuck.
 const jumpBeats=[0,.105,.32,.53,.76,1];

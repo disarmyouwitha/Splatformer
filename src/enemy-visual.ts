@@ -7,7 +7,7 @@ import type {EnemyKind} from './maps';
 
 import {enemyModel,hasEnemyModel} from './enemy-model';
 export type AnimationState={
- rise?:number;stunned?:boolean;
+ speed?:number;rise?:number;stunned?:boolean;
  time:number;cameraYaw?:number;moving:boolean;aim:number;direction:number;attackTime:number;attackSlot:number;hitTime:number;hp:number;deathTime:number;
 };
 const loader=new T.TextureLoader();

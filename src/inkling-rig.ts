@@ -11,7 +11,7 @@ const axis=new T.Vector3();
 // The runner mirrors its entire hierarchy with scale.x = -1. A reflected
 // world matrix cannot be represented by a quaternion. Read just the local
 // joint rotations, stopping before the mirrored presentation transform.
-function rigRotation(node:T.Object3D,root:T.Object3D,out:T.Quaternion){
+export function rigRotation(node:T.Object3D,root:T.Object3D,out:T.Quaternion){
  out.identity();
  for(let part:T.Object3D|null=node;part&&part!==root;part=part.parent){
   out.premultiply(part.quaternion);

@@ -1,6 +1,5 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {fetchCharacterAsset} from './character-assets';
+import {bindRivalMotion} from './rival-motion';
 import {loadEnemyModel} from './salmon-enemy';
 import type {ModelLook} from './model-look';
 import type {AnimationState} from './enemy-visual';
@@ -34,17 +33,12 @@ export function goldenEgg(look:ModelLook){
  }).catch(console.warn);
  return root;
 }
-let blaster:Promise<T.Group>|undefined;
-function weapon(){
- return blaster??=fetchCharacterAsset('/characters/inkling/Tentatek.glb').then(async r=>
-  (await new GLTFLoader().parseAsync(await r.arrayBuffer(),'')).scene);
-}
-
 export function enemyModel(kind:ModelEnemy,height:number,look?:ModelLook){
  const body=new T.Group(),pivot=new T.Group(),lure=new T.Group();
  body.position.z=1.65;
  body.add(pivot);
 
+ let rival:Awaited<ReturnType<typeof bindRivalMotion>>|undefined;
  const joints=new Map<string,{bone:T.Object3D;rest:T.Quaternion;axis:T.Vector3}>();
  const ring=new T.Mesh(new T.RingGeometry(.85,1,64),new T.MeshBasicMaterial({
   color:0xff3039,transparent:true,opacity:.85,side:T.DoubleSide,depthWrite:false,toneMapped:false
@@ -65,46 +59,17 @@ export function enemyModel(kind:ModelEnemy,height:number,look?:ModelLook){
  }
  void loadEnemyModel(kind).then(async model=>{
   fit(model,height);
-  pivot.add(model);
-  pivot.updateMatrixWorld(true);
-  model.traverse(bone=>{
-   if(!(bone instanceof T.Bone)||!bone.parent)return;
-   const axis=new T.Vector3(1,0,0).applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
-   joints.set(bone.name,{bone,rest:bone.quaternion.clone(),axis});
-  });
   if(kind==='rival'){
-   // Aim each arm segment in the character's space before binding the gun.
-   function point(name:string,next:string,goal:T.Vector3){
-    const bone=model.getObjectByName(name),end=model.getObjectByName(next);
-    if(!bone?.parent||!end)return;
-    const base=bone.getWorldPosition(new T.Vector3());
-    const current=end.getWorldPosition(new T.Vector3()).sub(base).normalize();
-    const target=pivot.localToWorld(goal).sub(base).normalize();
-    const local=bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
-    bone.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(current.applyQuaternion(local),target.applyQuaternion(local)));
-   }
-   for(const side of ['L','R']){
-    const sign=side==='L'?1:-1;
-    point('arm1_'+side,'arm2_'+side,new T.Vector3(sign*.24,.88,.25));
-    point('arm2_'+side,'hand_'+side,new T.Vector3(sign*.07,1.01,side==='L'?.54:.34));
-   }
-   const gun=(await weapon()).clone();
-   const hand=model.getObjectByName('hand_R');
-
-   gun.scale.setScalar(1.05);
-   gun.position.set(-.022,1.05,.36);
-   gun.traverse(node=>{
-    if(node instanceof T.Mesh&&node.material instanceof T.MeshStandardMaterial){
-     node.material=node.material.clone();
-     if(node.name.includes('Bottle'))node.material.color.set(0xb632ff);
-    }
+   rival=await bindRivalMotion(model);
+   pivot.add(rival.anchor);
+  }else{
+   pivot.add(model);
+   pivot.updateMatrixWorld(true);
+   model.traverse(bone=>{
+    if(!(bone instanceof T.Bone)||!bone.parent)return;
+    const axis=new T.Vector3(1,0,0).applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
+    joints.set(bone.name,{bone,rest:bone.quaternion.clone(),axis});
    });
-   pivot.add(gun);
-   if(hand){
-    gun.position.copy(pivot.worldToLocal(hand.getWorldPosition(new T.Vector3())));
-    gun.position.add(new T.Vector3(.04,.02,.055));
-    hand.attach(gun);
-   }
   }
   look?.attach(pivot);
  }).catch(console.warn);
@@ -121,13 +86,8 @@ export function enemyModel(kind:ModelEnemy,height:number,look?:ModelLook){
   pivot.rotation.z=direction*(hitTime*.5+(hp<=0?.55-deathTime:0));
   pivot.position.y=Math.abs(gait)*.04;
   if(kind==='rival'){
-   for(const side of ['L','R']){
-    const step=gait*(side==='L'?1:-1);
-    turn('leg1_'+side,step*.52);
-    turn('leg2_'+side,Math.max(0,-step)*.65);
-   }
-   turn('chest',-.12+kick*.12-aim*.58);
-   turn('head',-aim*.4);
+   pivot.position.y=0;
+   rival?.pose(state);
   }else if(kind==='sentry'){
    turn('gun',-aim);
    turn('barrel1',kick*.04);

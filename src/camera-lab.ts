@@ -104,6 +104,7 @@ export class CameraLab{
   let connected:Gamepad|null=null;
   try{if(document.hasFocus())connected=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
   const pad=this.pad.update(connected);
+  if(pad.directionalTogglePressed)this.sliders.get('directionalCamera')!.click();
   if(pad.cameraResetPressed){
    this.disableShoulder();
    this.setSlider('cameraOrbit',DEFAULT_PHYSICS.cameraOrbit);

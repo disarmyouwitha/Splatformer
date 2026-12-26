@@ -78,7 +78,7 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let group=new T.Group();scene.add(group);scene.add(actors.group);
-type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;rise:number;exposed:number;stun:number;shieldHits:number};
+type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
 type Shot=InkFlight&{life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
@@ -857,7 +857,8 @@ function updateEnemies(dt:number){
    e.x=e.origin+wave*(wave<0?e.patrol.left:e.patrol.right);
    e.mesh.position.x=e.x;
   }
-  e.moving=Math.abs(e.x-oldX)>.12*dt;
+  e.speed=dt>0?(e.x-oldX)/dt:0;
+  e.moving=Math.abs(e.speed)>.12;
   e.mesh.position.y=e.y+(e.kind==='drone'||e.kind==='lobber'?Math.sin(elapsed*3+e.x)*.12:0);
   e.warning.visible=false;
   if(!target){if(e.moving)e.direction=e.x<oldX?-1:1;continue;}
@@ -892,7 +893,7 @@ function updateEnemies(dt:number){
 function animateEnemies(dt:number){
  for(const e of enemies){
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
-  e.visual.update({cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
+  e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
 const pressed=(...names:string[])=>names.some(n=>keys.has(n));
@@ -1106,10 +1107,18 @@ function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
+ if(next.swapWeaponPressed&&liveStyle){
+  setWeapon(gameWeapon==='blaster'?'rifle':'blaster');
+  toast(cuttleWeapons[gameWeapon].name);
+ }
+ if(next.directionalTogglePressed){
+  physicsConsole.toggleCamera('directionalCamera');
+  toast(physicsConsole.settings.directionalCamera?'DIRECTIONAL CAMERA ON':'DIRECTIONAL CAMERA OFF');
+ }
  if(next.cameraResetPressed){
   physicsConsole.setCameraView(DEFAULT_PHYSICS.cameraOrbit,DEFAULT_PHYSICS.cameraTilt);
  }else if(next.cameraTogglePressed){
-  physicsConsole.toggleShoulder();
+  physicsConsole.toggleCamera('shoulderCamera');
   toast(physicsConsole.settings.shoulderCamera?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
  }else if(next.cameraLeftPressed!==next.cameraRightPressed){
   physicsConsole.setCameraView(travelCamera.stepOrbit(next.cameraLeftPressed?-45:45,physicsConsole.settings));

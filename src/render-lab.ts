@@ -125,6 +125,9 @@ const play=new RenderLabPlay(canvas,playAvailable,active=>{
  playButton.textContent=active?'Return to animation preview':'Play controls';
  time=0;
 },()=>{
+ labWeapon.value=labWeapon.value==='blaster'?'rifle':'blaster';
+ updateLook();
+},()=>{
  lookSelect.value=String(nextRenderPreset(currentLook.preset));
  lookSelect.dispatchEvent(new Event('change'));
 });
@@ -187,7 +190,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  if(cameraActive){
-  $('modeHint').textContent='A / D to move · Q / E to aim · Y to toggle shoulder view · D-pad ← / → to orbit · X to reset';
+  $('modeHint').textContent='A / D to move · Q / E to aim · D-pad ↑ shoulder · ↓ directional · ← / → orbit · Y reset';
   return;
  }
  if(inkActive){
@@ -232,6 +235,10 @@ function refreshModel(){
   }
   salmonMotion.replaceChildren(new Option('Idle','idle'),new Option('Patrol','patrol'),new Option('Chase','chase'),
    new Option(kind==='smallfry'||kind==='goldie'||kind==='scrapper'?'Bump':kind==='maws'?'Bite':hasEnemyModel(kind)?'Fire':'Pan swing','attack'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
+  if(kind==='rival'){
+   salmonMotion.replaceChildren(new Option('Idle','idle'),new Option('Walk','patrol'),new Option('Run','chase'),
+    new Option('Shoot','attack'),new Option('Run and shoot','runshoot'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
+  }
   salmonMotion.value='patrol';
   time=0;
  }
@@ -356,8 +363,9 @@ function frame(now:number){
   // Match game timing and leave a short reset between one-shot poses.
   visual.update({
    rise:salmonKind==='maws'&&mode==='attack'?Math.sin(Math.PI*cycle/1.4):0,
-   time:mode==='patrol'?t*.65:t,cameraYaw:angle('orbit'),moving:mode==='patrol'||mode==='chase',aim:salmonKind==='sentry'?.28*Math.sin(t*2):0,direction:1,
-   attackTime:mode==='attack'?Math.max(0,spec.windup-cycle):0,attackSlot:0,
+   speed:mode==='patrol'?1.65:mode==='chase'||mode==='runshoot'?5:0,
+   time:mode==='patrol'&&salmonKind!=='rival'?t*.65:t,cameraYaw:angle('orbit'),moving:mode==='patrol'||mode==='chase'||mode==='runshoot',aim:salmonKind==='sentry'?.28*Math.sin(t*2):0,direction:1,
+   attackTime:salmonKind==='rival'&&(mode==='attack'||mode==='runshoot')?.24-t%.24:mode==='attack'?Math.max(0,spec.windup-cycle):0,attackSlot:0,
    hitTime:mode==='hit'?Math.max(0,.26-cycle):0,hp:splatting?0:enemyStats[salmonKind].hp,
    deathTime:splatting?.55-cycle:0
   });

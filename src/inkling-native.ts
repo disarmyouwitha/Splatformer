@@ -3,6 +3,8 @@ import {fetchCharacterAsset} from './character-assets.ts';
 import type {RigMotionInput} from './inkling-rig.ts';
 import type {CuttleFrame} from './cuttle-live.ts';
 
+export const poseRanges={idle:[0,10],walk:[10,8],shoot:[18,5],walkshoot:[23,8],jump:[31,6],fall:[37,2],land:[39,3],squid:[42,2],bomb:[44,6]} as const;
+
 type Pose=number[];
 type Cycle=Pose[][];
 type NativeData={names:string[];frames:Pose[];idle:Cycle;fire:Cycle;legacy:Cycle[]};
