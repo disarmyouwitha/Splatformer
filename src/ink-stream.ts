@@ -1,3 +1,4 @@
+import {inkShader,inkUniforms} from './ink-finish';
 import * as T from 'three';
 import type {InkFlight} from './ink-flight';
 import {FRIENDLY_INK,type InkPalette} from './ink-palette';
@@ -15,7 +16,7 @@ const vertexShader=`
   gl_Position=projectionMatrix*viewMatrix*pos;
  }
 `;
-const fragmentShader=`
+const fragmentShader=inkShader+`
  uniform vec4 shots[${MAX_SHOTS}];
  uniform int count;
  uniform vec4 muzzle;
@@ -75,7 +76,8 @@ const fragmentShader=`
   vec3 color=mix(inkEdge,inkBody,inner);
   color=mix(color,inkLight,shine*.6);
   color=mix(color,inkLight,.36*inkGlow);
-  gl_FragColor=vec4(color,alpha);
+  color=finishInk(sRGBTransferEOTF(vec4(color,1.)).rgb,world);
+  gl_FragColor=sRGBTransferOETF(vec4(color,alpha));
  }
 `;
 
@@ -88,7 +90,7 @@ export class InkStream{
  constructor(glow={value:0}){
   this.mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
    vertexShader,fragmentShader,
-   uniforms:{inkGlow:glow,shots:{value:this.shots},count:{value:0},muzzle:{value:new T.Vector4()},muzzleAmount:{value:0},
+   uniforms:{...inkUniforms,inkGlow:glow,shots:{value:this.shots},count:{value:0},muzzle:{value:new T.Vector4()},muzzleAmount:{value:0},
     inkEdge:{value:this.edge},inkBody:{value:this.body},inkLight:{value:this.light}},
    transparent:true,depthWrite:false,toneMapped:false
   }));

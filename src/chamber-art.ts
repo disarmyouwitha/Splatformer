@@ -1,3 +1,4 @@
+import {styleInk} from './ink-finish';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
 import * as T from 'three';
 import {texture,basic} from './art';
@@ -167,7 +168,7 @@ export function paintedFace(b:Block,cell:number,friendly:InkPalette,glow={value:
    diffuseColor.rgb+=vec3(.23,.085,.015)*friendlyMask*inkGlow;`
   );
  };
- return material;
+ return styleInk(material);
 }
 type InkEffectKind='drop'|'hit'|'speed';
 function effectTexture(p:InkPalette,kind:InkEffectKind){
@@ -186,7 +187,7 @@ export function inkEffectMap(palette:InkPalette,kind:InkEffectKind){
 export function inkEffect(enemy:boolean,kind:InkEffectKind,w:number,h:number=w,friendly:InkPalette=FRIENDLY_INK){
  const map=inkEffectMap(enemy?HOSTILE_INK:friendly,kind);
  const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
- return plane(w,h,material);
+ return plane(w,h,styleInk(material));
 }
 export function droneArt(){const [c,g]=canv(160,128);
  g.lineWidth=6;g.strokeStyle='#182938';g.fillStyle='#574467';g.beginPath();g.ellipse(83,62,49,43,0,0,Math.PI*2);g.fill();g.stroke();

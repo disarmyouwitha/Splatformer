@@ -135,7 +135,7 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
  .top .style-control select{max-width:120px}
  .top button,.top .renderlab{padding-inline:8px}
 }
-@media (min-width:901px) and (max-width:1230px){
+@media (min-width:901px) and (max-width:1350px){
  .top{flex-wrap:wrap}
  .mission{top:118px}
 }

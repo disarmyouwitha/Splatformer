@@ -1,3 +1,4 @@
+import {inkFinishes,inkUniforms,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
 import {ChamberBackdrop,areaTheme,chamberPanel,paintedFace,inkEffect,inkEffectMap,droneArt} from './chamber-art';
@@ -54,7 +55,7 @@ const teal=basic(0x17d8b9),steel=basic(0x182e3c),trim=basic(0x2e253e),side=basic
 const friendlyPalette:InkPalette=FRIENDLY_INK;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
-const inkMats=[null,friendlyInkMat,hostileInkMat,salmonInkMat];
+const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=>styleInk(m.clone()))];
 const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
 const chamber=new ChamberBackdrop();bg.add(chamber.root);
 const floorHaz=basic(0x142837);scene.add(cube(floorHaz,48,-5.3,-1,130,.4,10));
@@ -205,11 +206,25 @@ let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
 let gameLook=presetLook();
+const inkSelect=el('inkFinish') as HTMLSelectElement;
+
+const inkKey='splatformer.ink-finish';
+for(const finish of inkFinishes)inkSelect.add(new Option(finish,finish));
+try{
+ const stored=localStorage.getItem(inkKey);
+ if(inkFinishes.some(f=>f===stored))inkSelect.value=stored!;
+}catch{}
+inkSelect.onchange=()=>{
+ setInkFinish(inkSelect.value as InkFinish,gameLook);
+ try{localStorage.setItem(inkKey,inkSelect.value);}catch{}
+ inkSelect.blur();
+};
 function applyGameLook(){
+ setInkFinish(inkSelect.value as InkFinish,gameLook);
  actors.setLook(gameLook);
  modelLook.setLook(gameLook,gameLook.wireframe);
  inkGlow.value=gameLook.glow;
- friendlyInkMat.color.set(FRIENDLY_INK.top).lerp(new T.Color(FRIENDLY_INK.light),.38*inkGlow.value);
+ inkMats[1]!.color.set(FRIENDLY_INK.top).lerp(new T.Color(FRIENDLY_INK.light),.38*inkGlow.value);
 }
 const lookSelect=el('gameLook') as HTMLSelectElement;
 for(const [index,look] of renderLooks.entries())lookSelect.add(new Option(look.name,String(index)));
@@ -963,7 +978,7 @@ function updateWake(now:number){
  wake.scale.x=w?1:d;
  for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
 }
-let surgeFlash=0,ledgePitch=0;
+let surgeFlash=0;
 const speedFX=new T.Group();scene.add(speedFX);
 const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.13);speedFX.add(m);return m;});
 const rollShield=protectionBubble(modelLook);
@@ -1009,6 +1024,7 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
+ inkUniforms.inkTime.value=elapsed;
  spawnShield.update(dt,active&&protectedBySpawn());
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
@@ -1019,16 +1035,16 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
  const onWall=p.wall&&(p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||p.ledgeHang||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)));
- let ledgeTilt=0;
+ let overhang=0,ledgeEdge:number|undefined;
  if(p.fluid&&p.ground&&!submerged(p)&&!onWall){
   const b=p.ground,edge=p.facing===1?b.x+b.w:b.x;
   if(faceExposed(b,p.facing===1?'right':'left',b.h-.03,bs)){
-   ledgeTilt=-p.facing*.61*T.MathUtils.smoothstep((p.x-edge)*p.facing,-.16,.32);
+   overhang=T.MathUtils.smoothstep((p.x-edge)*p.facing,-.24,.34);
+   if(overhang>0)ledgeEdge=edge;
   }
  }
- ledgePitch=T.MathUtils.lerp(ledgePitch,ledgeTilt,1-Math.exp(-dt*(p.ground?20:8)));
  actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):ledgePitch;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,.35);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:!!p.ground&&isHostileInk(sample(p.ground,'top',p.x-p.ground.x)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=p.facing;actors.fluid.rotation.z=onWall?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
@@ -1040,7 +1056,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  if(p.fluid&&p.wall&&!p.ground&&(p.charge||!submerged(p))&&p.rollTime<=0){
   const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0);
  }else if(liveStyle&&p.fluid&&p.ground&&!submerged(p)&&p.rollTime<=0){
-  actors.alignFluidToGround(p.y);
+  actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);

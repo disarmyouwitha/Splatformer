@@ -115,6 +115,10 @@ export class LiveCuttle{
  readonly morphGroup=this.morph.group;
  private native?:NativeInklingMotion;
  private swimPhase=0;
+ private ledgeBend=0;
+ private ledgeVelocity=0;
+ private readonly mantleJoints:{bone:T.Bone;rest:T.Quaternion}[]=[];
+ private readonly tailPoint=new T.Vector3();
  private swimPitch=0;
  private tailBend=0;
  private readonly bendAxis=new T.Vector3();
@@ -278,6 +282,10 @@ export class LiveCuttle{
    this.native=new NativeInklingMotion(this.model,native);
    this.fluidGroup.add(rig.squid);
    if(run)rig.bindHold(run);
+   for(const name of ['Sqd_head0','Sqd_head1']){
+    const bone=rig.squid.getObjectByName(name);
+    if(bone instanceof T.Bone)this.mantleJoints.push({bone,rest:bone.quaternion.clone()});
+   }
    this.inkling=rig;
    this.applyInkPalette();
   }).catch(error=>{this.inklingLoad=undefined;throw error;});
@@ -461,6 +469,21 @@ export class LiveCuttle{
   this.group.visible=true;
   return true;
  }
+ // Seat the tentacles on the deck, even when the mantle is below the lip.
+ seatTail(edge:number,ground:number,facing:number){
+  const body=this.inkling?.squid.getObjectByName('Squid__M_Body');
+  if(!(body instanceof T.SkinnedMesh))return;
+  this.fluidGroup.updateWorldMatrix(true,false);
+  this.fluidGroup.updateMatrixWorld(true);
+  const vertices=body.geometry.getAttribute('position');
+  let bottom=Infinity;
+  for(let i=0;i<vertices.count;i++){
+   if(vertices.getZ(i)>-.08)continue;
+   const point=body.getVertexPosition(i,this.tailPoint).applyMatrix4(body.matrixWorld);
+   if((point.x-edge)*facing<=0)bottom=Math.min(bottom,point.y);
+  }
+  if(Number.isFinite(bottom))this.fluidGroup.parent!.position.y+=ground-bottom-.018;
+ }
  showSquid(input:RigMotionInput,progress:number|null,heading:number,launch=false){
   this.coat.value=0;
   this.fluidGroup.scale.setScalar(this.presentationScale);
@@ -505,11 +528,34 @@ export class LiveCuttle{
    const peekTilt=Math.max(this.squidTilt,-Math.PI/4);
    squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,peekTilt));
   }
-  const amplitude=launch?.28:progress===null?(input.grounded?.10:.055):.058;
+  const overhang=progress===null&&!launch?input.overhang??0:0;
+  const dt=Math.min(input.dt,.05);
+  const target=overhang*1.38;
+  // A damped hinge at the neck lets the mantle drop independently of the feet.
+  for(let t=dt;t>0;t-=1/120){
+   const h=Math.min(t,1/120);
+   this.ledgeVelocity+=((target-this.ledgeBend)*240-this.ledgeVelocity*24)*h;
+   this.ledgeBend+=this.ledgeVelocity*h;
+  }
+  const drape=progress===null&&!launch&&!input.charge?Math.max(0,this.ledgeBend):0;
+  if(overhang>0){
+   squid.quaternion.copy(squidSwim).multiply(this.spin.setFromAxisAngle(squidAxis,this.squidTilt));
+   squid.quaternion.premultiply(this.spin.setFromAxisAngle(screenNormal,-Math.asin(swimForward.y)));
+  }
+  for(const {bone,rest} of this.mantleJoints){
+   bone.quaternion.copy(rest);
+   if(drape>0){
+    this.parentRotation.identity();
+    for(let parent=bone.parent;parent&&parent!==this.fluidGroup;parent=parent.parent)this.parentRotation.premultiply(parent.quaternion);
+    this.bendAxis.copy(screenNormal).applyQuaternion(this.parentRotation.invert());
+    bone.quaternion.premultiply(this.spin.setFromAxisAngle(this.bendAxis,-drape*(bone.name==='Sqd_head0'?.78:.22)));
+   }
+  }
+  const amplitude=overhang>0?0:launch?.28:progress===null?(input.grounded?.10:.055):.058;
   for(const part of inkling.tentacles){
    part.bone.quaternion.copy(part.rest).multiply(this.spin.setFromAxisAngle(squidWave,
     Math.sin(this.swimPhase-part.depth*.85+part.side*.75)*amplitude));
-   if(progress===null&&Math.abs(this.tailBend)>.001){
+   if(!overhang&&progress===null&&Math.abs(this.tailBend)>.001){
     // Bend in the screen plane even where the tentacle joints have different rest axes.
     this.parentRotation.identity();
     for(let parent=part.bone.parent;parent&&parent!==this.fluidGroup;parent=parent.parent){
