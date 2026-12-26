@@ -11,7 +11,14 @@
 <section class="workbench">
  <div class="viewport"><canvas id="preview" tabindex="0" aria-label="Character animation preview" aria-describedby="playHelp"></canvas><div class="viewportLabel"><b id="styleTitle">Inkling Girl</b><span id="sourceLabel">Inkling rig</span></div><div class="hint" id="modeHint">Loading the live rig…</div></div>
  <aside>
-  <div class="views lab-tabs"><button type="button" id="characterTab" aria-pressed="true">Characters</button><button type="button" id="inkTab" aria-pressed="false">3D ink</button></div>
+  <div class="views lab-tabs"><button type="button" id="characterTab" aria-pressed="true">Characters</button><button type="button" id="inkTab" aria-pressed="false">3D ink</button><button type="button" id="cameraTab" aria-pressed="false">Camera</button></div>
+  <section id="cameraControls" class="controls" hidden aria-label="Camera playground">
+   <div id="cameraSliders" class="camera-sliders"></div>
+   <output id="cameraReadout"></output>
+   <div class="views"><button id="cameraMoveLeft" type="button">Move left</button><button id="cameraMoveRight" type="button">Move right</button></div>
+   <div class="views"><button id="cameraAimLeft" type="button">Aim left</button><button id="cameraAimRight" type="button">Aim right</button></div>
+   <div class="views"><button id="cameraReset" type="button">Reset position</button></div>
+  </section>
   <div id="inkControls" class="controls" hidden>
    <label>Surface <select id="inkSurface"><option value="wall">Wall</option><option value="ledge">Ledge</option><option value="tray">Open tray</option></select></label>
    <label>Finish <select id="inkFinish"></select></label>

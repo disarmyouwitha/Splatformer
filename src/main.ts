@@ -1,3 +1,4 @@
+import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
 import {InkRunoff} from './ink-runoff';
 import {inkCoating,inkCoatMaterials,activeInkMaterial,platformDepth} from './ink-coating';
@@ -99,7 +100,8 @@ let leftSpawn=false;
 const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
-function clearInput(){touchControls.clear();bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
+const travelCamera=new TravelCamera();
+function clearInput(){travelCamera.clearReversal();touchControls.clear();bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
 const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
 let centerAimDirection:-1|1|null=null,waitForStickNeutral=false,pointerAiming=false;
 let pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3(),cameraX=8,cameraY=3;
@@ -893,7 +895,9 @@ function sim(dt:number){
  const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
  const mobile=inputMode==='touch';
  const input={move:keyboard.move||pad.move||(mobile?touchControls.move:0),up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:(pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire))&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
+ const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
+ travelCamera.track(dt,input.move,(p.x-beforeMoveX)/dt,physicsConsole.settings);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
   void surgeReadyCue.play().catch(()=>{});
@@ -1092,6 +1096,9 @@ function pollController(){
  if(!characterReady)return;
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
  if(next.swapWeaponPressed)cycleWeapon();
+ if(next.cameraLeftPressed!==next.cameraRightPressed){
+  physicsConsole.setCameraOrbit(travelCamera.setAngle(next.cameraLeftPressed?-45:45,physicsConsole.settings));
+ }
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.cycleInkPressed)cycleInkFinish();
  if(next.connected)bombInput.set('pad',next.bomb);
@@ -1187,7 +1194,7 @@ function distanceToLanding(){
  }
  return nearest;
 }
-let last=performance.now(),acc=0,hudTick=0,travelDirection=1,cameraOrbit=0;
+let last=performance.now(),acc=0,hudTick=0,cameraOrbit=0;
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
 
  runoff.update(active?dt:0);
@@ -1195,12 +1202,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const inFlight=!!launch&&launch.time<launchLegTime;
  const cx=launch?p.x+.55:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- if(!launch&&Math.abs(p.vx)>.35)travelDirection=Math.sign(p.vx);
- const preferredOrbit=T.MathUtils.degToRad(physicsConsole.settings.cameraOrbit);
- if(physicsConsole.settings.directionalCamera){
-  cameraOrbit=T.MathUtils.damp(cameraOrbit,preferredOrbit*travelDirection,6,dt);
- }else cameraOrbit=preferredOrbit;
- const orbit=cameraOrbit;
+ const orbit=cameraOrbit=travelCamera.update(dt,physicsConsole.settings);
  const tilt=T.MathUtils.degToRad(physicsConsole.settings.cameraTilt);
  const radius=26,levelRadius=radius*Math.cos(tilt);
  camera.position.set(cameraX+levelRadius*Math.sin(orbit),cameraY+radius*Math.sin(tilt),levelRadius*Math.cos(orbit));

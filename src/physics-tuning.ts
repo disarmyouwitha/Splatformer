@@ -3,6 +3,8 @@ export const DEFAULT_PHYSICS={
  cameraOrbit:0,
  cameraTilt:0,
  directionalCamera:0,
+ cameraFlipDelay:.18,
+ cameraEaseTime:.48,
  characterAngle:66,
  squidTilt:69,
  jumpHeight:1.4,
@@ -30,7 +32,9 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
  {name:'Camera',controls:[
   {key:'cameraOrbit',label:'Orbit (0° = side view)',unit:'°',min:-45,max:45,step:1},
   {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-25,max:40,step:1},
-  {key:'directionalCamera',label:'Directional camera',unit:'',min:0,max:1,step:1,toggle:true}
+  {key:'directionalCamera',label:'Directional camera',unit:'',min:0,max:1,step:1,toggle:true},
+  {key:'cameraFlipDelay',label:'Direction change delay',unit:'s',min:0,max:1.5,step:.01},
+  {key:'cameraEaseTime',label:'Orbit easing time',unit:'s',min:0,max:2,step:.01}
  ]},
  {name:'Character view',controls:[
   {key:'characterAngle',label:'Inkling angle (90° = side view)',unit:'°',min:30,max:90,step:1},

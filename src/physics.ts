@@ -277,7 +277,11 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
    }else{
     if(input.jumpReleased)p.rollInput.wallJumpTime=0;
     if(p.vy>9)p.vy-=9*dt;
-    else p.vy=input.down?-WALL_DESCENT_SPEED:tuning.wallSwimSpeed;
+    else{
+     const at=Math.floor((p.y+height*.5-wall.b.y)/CELL);
+     const trail=wall.b.trail?.[wall.face]?.has(at);
+     p.vy=input.down?-WALL_DESCENT_SPEED:tuning.wallSwimSpeed*(trail ? .44 : 1);
+    }
     p.charge=0;
    }
    p.vx=-away*2;

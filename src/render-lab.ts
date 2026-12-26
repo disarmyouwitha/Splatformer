@@ -1,3 +1,4 @@
+import {CameraLab} from './camera-lab';
 import {InkLab} from './ink-lab';
 import {diveDuration,emergeDuration} from './inkling-transform';
 import {HOSTILE_SPEED_MULTIPLIER} from './physics';
@@ -28,7 +29,8 @@ import './render-lab.css';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=$<HTMLCanvasElement>('preview');
 let inkLab:InkLab|undefined;
-let inkActive=false;
+let inkActive=false,cameraActive=false;
+let cameraLab:CameraLab|undefined;
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 const lookPass=new RenderLookPass();
@@ -116,7 +118,7 @@ scrub.oninput=()=>{
  time=scrub.valueAsNumber;
 };
 const playButton=$<HTMLButtonElement>('playPreview');
-const playAvailable=()=>!inkActive&&!!live&&modelView.value==='character';
+const playAvailable=()=>!inkActive&&!cameraActive&&!!live&&modelView.value==='character';
 const play=new RenderLabPlay(canvas,playAvailable,active=>{
  refreshWorkshop();
  playButton.setAttribute('aria-pressed',String(active));
@@ -187,6 +189,10 @@ function showLook(look:SavedLook){
  updateLook();
 }
 function setLookHint(){
+ if(cameraActive){
+  $('modeHint').textContent='A / D to move · Q / E to aim · Y / A on controller for −45° / +45°';
+  return;
+ }
  if(inkActive){
   $('modeHint').textContent=($<HTMLSelectElement>('inkAction').value==='shot'?'Hold and drag to fire.':'Drag to pour ink.')+' Choose 3D view to orbit and tilt.';
   return;
@@ -236,25 +242,34 @@ function refreshModel(){
  refreshPlay();
  refreshWorkshop();
 }
-function switchLab(ink:boolean){
- inkActive=ink;
- if(ink&&play.active)play.toggle(false);
- if(ink)inkLab??=new InkLab(canvas);
- inkLab?.setActive(ink);
- $('characterTab').setAttribute('aria-pressed',String(!ink));
- $('inkTab').setAttribute('aria-pressed',String(ink));
- $('inkControls').hidden=!ink;
- for(const id of ['characterControls','characterOptions','resetView','guestCredit'])$(id).hidden=ink;
- modelView.parentElement!.hidden=ink;
- if(ink){
-  $('styleTitle').textContent='3D ink';
-  $('sourceLabel').textContent='Fluid experiment';
-  $('inkAction').oninput=setLookHint;
+function switchLab(tab:'character'|'ink'|'camera'){
+ if(tab!=='character'&&play.active)play.toggle(false);
+ if(cameraActive&&tab!=='camera')cameraLab?.leave(scene);
+ inkActive=tab==='ink';
+ cameraActive=tab==='camera';
+ if(inkActive)inkLab??=new InkLab(canvas);
+ inkLab?.setActive(inkActive);
+ if(cameraActive){
+  cameraLab??=new CameraLab(previewActor,canvas);
+  cameraLab.enter();
+ }
+ for(const name of ['character','ink','camera'] as const)$(name+'Tab').setAttribute('aria-pressed',String(name===tab));
+ $('inkControls').hidden=!inkActive;
+ $('cameraControls').hidden=!cameraActive;
+ for(const id of ['characterControls','characterOptions','resetView','guestCredit'])$(id).hidden=tab!=='character';
+ modelView.parentElement!.hidden=tab!=='character';
+ canvas.setAttribute('aria-label',cameraActive?'Camera playground':inkActive?'3D ink preview':'Character animation preview');
+ if(tab==='character')refreshModel();
+ else{
+  $('styleTitle').textContent=inkActive?'3D ink':'Camera playground';
+  $('sourceLabel').textContent=inkActive?'Fluid experiment':'Movement and orbit';
+  if(inkActive)$('inkAction').oninput=setLookHint;
   setLookHint();
- }else refreshModel();
+ }
 }
-$('inkTab').onclick=()=>switchLab(true);
-$('characterTab').onclick=()=>switchLab(false);
+$('inkTab').onclick=()=>switchLab('ink');
+$('cameraTab').onclick=()=>switchLab('camera');
+$('characterTab').onclick=()=>switchLab('character');
 modelView.onchange=refreshModel;
 salmonMotion.onchange=()=>{time=0;};
 $<HTMLInputElement>('outline').defaultValue=String(defaultCuttleLook.outline);
@@ -294,13 +309,15 @@ motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
  const isLive=!!live;
  const salmonKind=selectedSalmon();
- const dt=!isLive&&!salmonKind&&!inkActive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
+ const dt=!isLive&&!salmonKind&&!inkActive&&!cameraActive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
  last=now;time+=dt;
  play.poll();
- if(inkActive&&inkLab){
+ if((inkActive&&inkLab)||(cameraActive&&cameraLab)){
   const width=canvas.clientWidth,height=canvas.clientHeight,ratio=renderer.getPixelRatio();
   if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))renderer.setSize(width,height,false);
-  inkLab.render(renderer,dt,width/Math.max(1,height),angle('orbit'),angle('tilt'));
+  const aspect=width/Math.max(1,height);
+  if(cameraActive)cameraLab?.render(renderer,dt,aspect);
+  else inkLab?.render(renderer,dt,aspect,angle('orbit'),angle('tilt'));
   requestAnimationFrame(frame);
   return;
  }

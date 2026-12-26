@@ -68,5 +68,5 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('SETTINGS COPIED');}
   catch{notify('COULD NOT COPY SETTINGS');}
  });
- return {settings,toggle,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
+ return {settings,toggle,setCameraOrbit:(orbit:number)=>{settings.cameraOrbit=orbit;sync('cameraOrbit');save();},close:()=>setOpen(false),isOpen:()=>!panel.hidden};
 }
