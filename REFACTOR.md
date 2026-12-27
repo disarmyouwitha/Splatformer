@@ -2,7 +2,7 @@
 
 Starting point: tag `checkpoint1` (211 tests pass). The game should look, play and load exactly the same after every step.
 
-## What the code looks like now
+## What the code looked like at the start
 
 - 84 source files, about 11,400 lines. Most are small and do one job.
 - `src/main.ts` is the exception: 1,781 lines and 96 functions that share 74 changing top-level variables. `frame` touches 40 of them, `sim` 27 and `rebuild` 18. No test runs it.
@@ -14,7 +14,7 @@ Each step is its own commit, so any one of them can be undone.
 
 1. **Safety net. Done.** `npm run play-check` plays the real game 34 times and compares it with a recording. `npm run level-check` does the same for every level's physics and ink.
 2. **One copy of each level. Done.** The saved versions won. They are in `levels/`, used by the game, the tests, the local editor and the script that sets up a server.
-3. **Split `main.ts`**, one piece at a time, least tangled first:
+3. **Split `main.ts`. Done.** `main.ts` went from 1,781 lines to about 250, and 32 values are shared instead of 74. They are together in `src/game/state.ts`. The pieces are in `src/game/`, moved one at a time, least tangled first:
    1. controller setup, help text and HUD
    2. ink style, look and character loading
    3. particles, wake and other effects

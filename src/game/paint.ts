@@ -9,7 +9,7 @@ import {CELL,type Block,type Face} from '../physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,playerInk,type InkPalette} from '../ink-palette';
 import {scene,batch} from './stage';
 import {square} from './room';
-import {cameraOrbit,squareView,overShoulder} from '../main';
+import {cameraOrbit,squareView,overShoulder} from './view';
 
 export const squareInk=new SquareInkRender();
 scene.add(squareInk.group,squareInk.rims);

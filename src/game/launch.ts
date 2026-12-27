@@ -11,7 +11,7 @@ import {inputMode,clearInput} from './controls';
 import {burst} from './effects';
 import {clearProjectiles} from './weapons';
 import {exitGoal,goals,courseProps,bombObjectives,goalInPlane,goalDepth,rebuild,square,launchPad} from './room';
-import {camera} from '../main';
+import {camera} from './view';
 
 const screenCue=new T.Vector3();
 

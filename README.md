@@ -42,7 +42,8 @@ Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only aut
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.
 - `src/maps.ts`: the levels. `src/square-course.ts`: a level as a turnable room, with its platforms, ink and four views.
 - `src/corner-editor.ts`, `src/corner-blocks.ts`: the block editor.
-- `src/main.ts`: Three.js rendering, checkpoints, enemies and projectiles, inputs, HUD.
+- `src/main.ts`: the main loop: one step of the game, and one drawn frame.
+- `src/game/`: what the main loop runs. `state.ts` holds the values that several parts change. `room.ts` builds the level, `view.ts` turns it and points the camera, `controls.ts` reads the inputs, and `weapons.ts`, `enemies.ts`, `launch.ts`, `effects.ts`, `look.ts` and `hud.ts` do what they are named after.
 - `src/actors.ts`: Shared character motion and original FriendAlias sprite atlas.
 - `tests/`: deterministic tests of the physics, rooms, levels, ink, enemies and input. Run them with `npm test`.
 

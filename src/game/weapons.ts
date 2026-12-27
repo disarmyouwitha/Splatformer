@@ -24,7 +24,7 @@ import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
 import {square,spawnShield,courseProps,exitGoal,goals,unlockBombMarker} from './room';
 import {exitReady} from './launch';
-import {playDepth,drawDepth,squareView} from '../main';
+import {playDepth,drawDepth,squareView} from './view';
 
 export let bs:Block[]=[];
 let squareShotCandidates:Block[]=[];

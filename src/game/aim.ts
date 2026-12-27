@@ -7,7 +7,7 @@ import {padAimDirection} from '../gamepad';
 import {p,game} from './state';
 import {actors,scene} from './stage';
 import {directionalInput,bombInput} from './controls';
-import {camera,playDepth,cameraForward} from '../main';
+import {camera,playDepth,cameraForward} from './view';
 
 const pointerRay=new T.Vector3();
 export const pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3();

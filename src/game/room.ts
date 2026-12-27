@@ -19,7 +19,7 @@ import {group,trim,teal,hazard,floorHaz,chamber,surveyWater,modelLook,scene,batc
 import {paintGroups,drawInk,runoff,clearPaint} from './paint';
 import {bs,updateSquareContacts,clearProjectiles} from './weapons';
 import {makeEnemy} from './enemies';
-import {levelPivot,setSquareView,resize} from '../main';
+import {levelPivot,setSquareView,resize} from './view';
 
 export const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 export let square:SquareCourse;
