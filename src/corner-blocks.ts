@@ -1,5 +1,5 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
-import type {Course,Platform} from './maps.ts';
+import type {Course,Platform,Puzzle} from './maps.ts';
 
 /** A cell is 2 m wide and deep, 1 m tall. Cell (i,j,k) is centred on x=2i, z=2k with its top at y=j+1. */
 export const CELL_WIDE=2;
@@ -17,7 +17,11 @@ export const BLOCKS={
 export type Block=keyof typeof BLOCKS;
 export type Spot=[i:number,j:number,k:number];
 /** Spawn and checkpoints name the block they stand on. */
-export interface Drawing{cells:Record<string,Block>;spawn:Spot;checkpoints:Spot[]}
+export interface Drawing{cells:Record<string,Block>;spawn:Spot;checkpoints:Spot[];keep?:Kept}
+/** What a course holds besides blocks. The editor shows or ignores it, and saves it back. */
+export interface Kept{name:string;floor?:Platform;
+ /** Platforms that are off the block grid. They are kept exactly, and only removed whole. */
+ fixed?:Platform[];start:Course['start'];puzzles:Puzzle[];enemies:Course['enemies']}
 
 export const spotKey=(s:Spot)=>s.join();
 export const spotOf=(key:string)=>key.split(',').map(Number) as Spot;
@@ -47,42 +51,76 @@ export function boxes(cells:Drawing['cells']){
 
 const NAMES=['CHECKPOINT ONE','CHECKPOINT TWO','LAUNCH PAD'];
 export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
- const platforms=boxes(drawing.cells).map(({type,i,j,k,w,h,d}):Platform=>{
+ const kept=drawing.keep;
+ const built=boxes(drawing.cells).map(({type,i,j,k,w,h,d}):Platform=>{
   const {coat,thin}=BLOCKS[type];
   return [CELL_WIDE*i-1,j+(thin?1:h),CELL_WIDE*w,thin||h,coat,null,CELL_WIDE*k+d-1,CELL_WIDE*d];
  });
+ const platforms=[...(kept?.floor?[kept.floor]:[]),...built,...(kept?.fixed??[])];
  const [si,sj,sk]=drawing.spawn;
- return {name,square:true,start:{x:CELL_WIDE*si,y:sj+1,z:CELL_WIDE*sk},platforms,
-  puzzles:drawing.checkpoints.map(([i,j],n)=>({x:CELL_WIDE*i,y:j+1,name:`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]}`,tip:'Paint a way up, and turn the room to find it.'})),
-  enemies:[]};
+ // A marker keeps its exact place while it is still on the block it was read from.
+ const exact=(x:number,y:number,old?:{x:number;y:number})=>old&&old.y===y&&Math.abs(old.x-x)<=1?old.x:x;
+ const enemies=keptEnemies(drawing);
+ return {name:kept?.name??name,square:true,...(kept?.floor?{ghostFloor:true as const}:{}),
+  start:{x:exact(CELL_WIDE*si,height(sj),kept?.start),y:height(sj),z:CELL_WIDE*sk},platforms,
+  puzzles:drawing.checkpoints.map(([i,j],n)=>{
+   const old=kept?.puzzles[n],guard=old?.guard===undefined?-1:enemies.indexOf(kept!.enemies[old.guard]);
+   return {x:exact(CELL_WIDE*i,height(j),old),y:height(j),
+    name:old?.name??`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]}`,
+    tip:old?.tip??'Paint a way up, and turn the room to find it.',...(guard<0?{}:{guard})};
+  }),
+  enemies};
 }
+
+/** The course's monsters that still have a block to stand on. */
+export function keptEnemies(drawing:Drawing){
+ return (drawing.keep?.enemies??[]).filter(({x,y})=>pieceUnder(drawing,x,y)||Object.keys(drawing.cells).some(key=>{
+  const [i,j]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1;
+ }));
+}
+
+// The top of a marker's block, without the rounding error of adding one back.
+const height=(j:number)=>Math.round((j+1)*1e6)/1e6;
+const pieceUnder=(drawing:Drawing,x:number,y:number)=>!!drawing.keep?.fixed?.some(([left,top,width])=>
+ Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6);
+/** Whether a spawn or checkpoint still has something to stand on. */
+export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||pieceUnder(drawing,CELL_WIDE*spot[0],height(spot[1]));
 
 /** Returns nothing when a course was not built from blocks, rather than distorting it. */
 export function fromCourse(course:Course):Drawing|undefined{
  const cells:Drawing['cells']={};
  const whole=(n:number)=>Math.abs(n-Math.round(n))<1e-6;
- for(const [left,top,width,height,coat,,z,depth] of course.platforms){
+ const floor=course.ghostFloor?course.platforms[0]:undefined,fixed:Platform[]=[];
+ for(const platform of course.platforms.slice(floor?1:0)){
+  const [left,top,width,height,coat,,z,depth]=platform;
   if(z==null||depth==null)return;
   const type=(Object.keys(BLOCKS) as Block[]).find(t=>BLOCKS[t].coat===(coat??null)&&
    (BLOCKS[t].thin?Math.abs(BLOCKS[t].thin-height)<1e-6:whole(height)));
   const i=(left+1)/CELL_WIDE,w=width/CELL_WIDE,d=depth/CELL_WIDE,k=(z-depth/2+1)/CELL_WIDE;
-  if(!type||![i,w,d,k,top].every(whole))return;
+  if(!type||![i,w,d,k,top].every(whole)){
+   // Only an open-floor room may mix exact platforms with blocks.
+   if(!floor)return;
+   fixed.push(platform);continue;
+  }
   const h=BLOCKS[type].thin?1:Math.round(height);
   for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let n=0;n<d;n++)cells[spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n])]=type;
  }
  const under=(p:{x:number;y:number},near:number):Spot|undefined=>{
-  const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1&&!cells[spotKey([i,j+1,0])]);
+  const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1).filter(([i,j,k])=>!cells[spotKey([i,j+1,k])]);
+  const exactPiece=fixed.some(([left,top,width])=>top===p.y&&p.x>=left&&p.x<=left+width);
+  if(exactPiece)return [p.x/CELL_WIDE,p.y-1,near/CELL_WIDE];
   return found.sort((a,b)=>Math.abs(CELL_WIDE*a[0]-p.x)-Math.abs(CELL_WIDE*b[0]-p.x)||Math.abs(CELL_WIDE*a[2]-near)-Math.abs(CELL_WIDE*b[2]-near))[0];
  };
  const spawn=under(course.start,course.start.z??0);
  if(!spawn)return;
  const checkpoints:Spot[]=[];
  for(const puzzle of course.puzzles){
-  const deck=course.platforms.find(([left,top,width],n)=>n>0&&top===puzzle.y&&puzzle.x>=left&&puzzle.x<=left+width)??course.platforms[0];
+  const deck=course.platforms.find(([left,top,width],n)=>n>(floor?0:-1)&&top===puzzle.y&&puzzle.x>=left&&puzzle.x<=left+width)??course.platforms[0];
   const spot=under(puzzle,deck[6]??0);
   if(spot)checkpoints.push(spot);
  }
- return {cells,spawn,checkpoints};
+ const {name,start,puzzles,enemies}=course;
+ return {cells,spawn,checkpoints,keep:{name,floor,fixed,start,puzzles,enemies}};
 }
 
 /** Four Corners rebuilt in blocks. Tower centres are 12 m out (i or k of -6 or 6). */

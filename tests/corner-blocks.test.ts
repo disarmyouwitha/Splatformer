@@ -56,3 +56,27 @@ test('a saved block course loads back as the same drawing',()=>{
 test('a hand-made course is left alone rather than squashed into blocks',()=>{
  assert.equal(fromCourse(courses.find(c=>c.name.endsWith('Four Corners'))!),undefined);
 });
+
+test('a course with monsters and an open floor survives the editor',()=>{
+ const course:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:-13,y:0,z:0},
+  platforms:[[-12,0,24,1.4],[-19,0,20,2,null,null,0,6],[5,0,12,2,'hostile',null,0,6]],
+  puzzles:[{x:11,y:0,name:'01 / FAR SIDE',tip:'Cross.',guard:1}],
+  enemies:[{kind:'smallfry',x:-1.4,y:0},{kind:'chum',x:12,y:0,range:3}]};
+ const drawing=fromCourse(course)!;
+ const saved=toCourse(drawing);
+ assert.equal(courseProblem(saved),null);
+ assert.equal(saved.ghostFloor,true);
+ assert.deepEqual(saved.platforms[0],course.platforms[0]);
+ assert.deepEqual(saved.enemies,course.enemies);
+ assert.deepEqual(saved.puzzles,course.puzzles);
+ assert.deepEqual(saved.start,course.start);
+});
+
+test('platforms off the block grid are kept exactly, with their markers',()=>{
+ const course:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:-14,y:0,z:0},
+  platforms:[[-12,0,24,1.4],[-19,0,20,2,null,null,0,6],[-22.2,16.8,4,1,null,null,0,6],[-9,13,4.5,4.2,'hostile',null,0,6]],
+  puzzles:[{x:-20.5,y:16.8,name:'01',tip:'t'}],enemies:[{kind:'lobber',x:-7,y:13}]};
+ const saved=toCourse(fromCourse(course)!);
+ assert.equal(courseProblem(saved),null);
+ for(const key of ['platforms','puzzles','enemies','start'] as const)assert.deepEqual(saved[key],course[key]);
+});

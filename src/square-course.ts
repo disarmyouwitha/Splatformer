@@ -26,7 +26,7 @@ function joinSpans(spans:Span[]){
 type Point={x:number;y:number;z:number};
 type Surface={layer?:'background'|'foreground';legacyFixed:boolean;fixedFaces:Face[];inheritedFaces:Face[];invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
- radius:number;width:number;owner:number;trail:boolean};
+ radius:number;width:number;owner:number;trail:boolean;full?:boolean};
 
 export function quarterTurn(x:number,z:number,turn:number){
  switch((turn%4+4)%4){
@@ -104,6 +104,8 @@ export class SquareCourse{
  private level:number|undefined;
  private singleView=false;
  private nextSplat=0;
+ /** Ink on a top or underside covers the platform's whole depth, as in the main game. */
+ fullWidthPaint=false;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
  inkRevision=0;
@@ -355,7 +357,7 @@ export class SquareCourse{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
- splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,wide=this.fullWidthPaint){
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!canPaintFace(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
@@ -365,7 +367,9 @@ export class SquareCourse{
   // hit across a depth gap lands on the camera-facing edge of that solid.
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
+  const full=wide&&(face==='top'||face==='bottom');
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:full?surface.z:this.faceDepth(block,depth),
+   radius,width:full?surface.depth/2:width,owner,trail,full};
   if(this.splats.length>=640){
    this.splats.shift();
    this.sampledDepth=NaN;

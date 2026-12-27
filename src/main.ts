@@ -2,6 +2,7 @@ import {placeOrbitCamera} from './orbit-camera';
 import {SupportSilhouette} from './support-silhouette';
 import {SquareInkRender} from './square-ink';
 import {SquareCourse,quarterTurn} from './square-course';
+import {patrolInView,roomSpot,turnSpot,type RoomSpot} from './square-actors';
 import {ShoulderCamera} from './shoulder-camera';
 import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
@@ -18,7 +19,7 @@ import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type 
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State} from './physics';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State,faceCellCenter} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
@@ -98,7 +99,10 @@ let square:SquareCourse|undefined;
 let squareShotCandidates:Block[]=[];
 const squareShotTargets=new Map<number,Block[]>();
 const followToggle=el('square-follow') as HTMLInputElement;
-try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
+const fullPaintToggle=el('square-full-paint') as HTMLInputElement;
+const fullPaintKey='splatformer.four-corners.full-paint';
+try{fullPaintToggle.checked=localStorage.getItem(fullPaintKey)!=='0';}catch{}
+try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')!=='0';}catch{}
 const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
 const pivotKey='splatformer.four-corners.turn-pivot';
 const levelZoom=el('square-level-zoom') as HTMLInputElement;
@@ -130,6 +134,7 @@ type SquareView='side'|'top'|'angle';
 let squareView:SquareView='side';
 function setSquareView(view:SquareView){
  squareView=view;
+ resize();
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
  if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
 }
@@ -151,7 +156,7 @@ function goalInPlane(goal:{x:number;y:number;z?:number}){
  return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
 }
 let group=new T.Group();scene.add(group);scene.add(actors.group);
-type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
+type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
 type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
 let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
@@ -248,6 +253,9 @@ function drawInk(b:Block){
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
+// Four Corners 2 is the Spiral Test Chamber stood in a room, so it wears the chamber's scenery.
+const lookAlike=()=>square&&course().name.endsWith('Four Corners 2')?courses.findIndex(c=>c.name.endsWith('Spiral Test Chamber')):-1;
+const courseTheme=()=>square&&lookAlike()<0?'spillway' as const:areaTheme(square?lookAlike():courseIndex);
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
@@ -264,7 +272,8 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
   group.add(slab);
   return;
  }
- const panels=terrainMaterials(index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex),course().platforms[index][8]);
+ // The room's hidden floor comes first, so borrowed textures count from the platform after it.
+ const panels=terrainMaterials(lookAlike()<0?index:index-1,b.w,b.h,depth,!b.paintable,square&&lookAlike()>=0?courseTheme():areaTheme(courseIndex),course().platforms[index][8]);
  // Only opaque terrain can reveal a hidden character or ledge.
  if(square)for(const material of panels.unique){
   material.stencilWrite=true;
@@ -291,13 +300,14 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
 }
 const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
- const {x,y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
+ const {y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
+ const spot=square?roomSpot(course(),spawn):{deck:-1,x:spawn.x,z:0},{x}=spot,range=patrolLimits(spawn);
  const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
  visual.body.position.z=0;
  const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,stats.height+.14,0);
  const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
  warning.visible=false;bar.visible=kind!=='maws';e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
- return {kind,x,y,origin:x,patrol:patrolLimits(spawn),hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0};
+ return {z:spot.z,deck:spot.deck,home:{x:spot.x,z:spot.z},range,kind,x,y,origin:x,patrol:{...range},hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0};
 }
 function beacon(x:number,y:number,z=0){group.add(cube(trim,x,y+.08,z,1.4,.16,1.4),cube(teal,x,y+1,z,.13,2,.13));const ring=mesh(new T.TorusGeometry(.5,.055,10,32),teal,x,y+1.65,z);ring.userData.checkpointRing=true;group.add(ring);}
 function bombMarker(index:number,x:number,y:number){
@@ -310,11 +320,14 @@ function bombMarker(index:number,x:number,y:number){
  marker.add(locked,unlocked);group.add(marker);
  bombMarkers.set(index,{material,ring,locked,unlocked});
 }
+function showBombSecured(index:number){
+ const mark=bombMarkers.get(index);
+ if(mark){mark.material.color.setHex(0x76f5d6);mark.locked.visible=false;mark.unlocked.visible=true;}
+}
 function unlockBombMarker(index:number){
  if(bombObjectives.has(index))return;
  bombObjectives.add(index);
- const mark=bombMarkers.get(index);
- if(mark){mark.material.color.setHex(0x76f5d6);mark.locked.visible=false;mark.unlocked.visible=true;}
+ showBombSecured(index);
  if(index===course().puzzles.length-1)toast('TARGET SECURED — REACH THE LAUNCH PAD');
  else if(index===checkpoint)toast('TARGET SECURED — REACH THE BEACON');
 }
@@ -329,6 +342,7 @@ function rebuild(turning=false){
   if(square){
    square.z=square.start.z;
    square.setSingleView(levelPivot());
+   square.fullWidthPaint=fullPaintToggle.checked;
    setSquareView('side');
   }
   resize();
@@ -340,9 +354,9 @@ function rebuild(turning=false){
  el('pad-x-hint').textContent=square?'Side / top / ¾':'Swap weapon';
  el('pad-reset-hint').hidden=!!square;
  el('tuning-cameraOrbit').closest('fieldset')!.hidden=!!square;
- hazard.visible=floorHaz.visible=!square;
+ hazard.visible=floorHaz.visible=!square||lookAlike()>=0;
  chamber.root.visible=true;
- chamber.setTheme(square?'spillway':areaTheme(courseIndex));
+ chamber.setTheme(courseTheme());
  launchPad?.dispose();launchPad=undefined;spawnPad?.dispose();spawnShield?.dispose();
  runoff.clear();
  for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
@@ -359,7 +373,9 @@ function rebuild(turning=false){
   if(edges){edges.geometry.dispose();edges.material.dispose();}
   for(const material of materials){material.map?.dispose();material.dispose();}
  }
- group.clear();squarePanels.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();
+ group.clear();squarePanels.clear();paintGroups.clear();bombMarkers.clear();
+ // A turn or respawn redraws the same room: monsters, crates and targets keep their state.
+ if(!turning)bombObjectives.clear();
  if(square){
   square.syncInk();
   updateSquareContacts();
@@ -388,7 +404,7 @@ function rebuild(turning=false){
   bs=courseBlocks(course());
   bs.forEach((block,index)=>makeBlock(block,index));
  }
- courseProps=new CourseProps(course(),bs,group,modelLook);
+ if(turning)courseProps.reattach(bs,group);else courseProps=new CourseProps(course(),bs,group,modelLook);
  const start=square?.start??course().start;
  spawnPad=new CourseLaunchPad(start.x,start.y,false,modelLook);
  spawnShield=new SpawnShield(start.x,start.y,modelLook);
@@ -408,6 +424,7 @@ function rebuild(turning=false){
   if(stage.ink){
    const b=square?square.surfaces[stage.ink.block].block:bs[stage.ink.block];
    bombMarker(i,b.x+stage.ink.at,b.y+b.h);
+   if(bombObjectives.has(i))showBombSecured(i);
   }
  });
  for(const {x,y} of course().eggs??[]){
@@ -415,16 +432,52 @@ function rebuild(turning=false){
   egg.position.set(x,y,0);
   group.add(egg);
  }
- enemies=course().enemies.map(makeEnemy);batch(group);clearProjectiles();
+ if(turning)for(const e of enemies)group.add(e.mesh);else enemies=course().enemies.map(makeEnemy);
+ batch(group);clearProjectiles();
  for(const s of particles)scene.remove(s.mesh);particles=[];
  mapSelect.value=String(courseIndex);
  (el('editor-link') as HTMLAnchorElement).href='/level-editor.html?map='+courseIndex;
  if(square)el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
 }
+/** The monster keeps its place in the room while the view goes round it. */
+function turnEnemy(e:Enemy,dir:-1|1){
+ ({x:e.x,z:e.z}=turnSpot(e,dir));
+ e.home=turnSpot(e.home,dir);e.origin=e.home.x;
+ e.patrol=patrolInView(e.range,square!.view);
+ e.attackTime=0;e.warning.visible=false;e.mesh.position.x=e.x;
+}
+/** The ledge a monster stands on. */
+function enemyDeck(e:Enemy){
+ if(square)return square.surfaces[e.deck]?.block;
+ return bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
+}
+/** Four Corners ink from a blast, on every face it can see. */
+function squareBlast(x:number,y:number,radius:number,owner:number,z:number,wide?:boolean){
+ const solids=shotBlocks(z);
+ for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
+  const horizontal=face==='top'||face==='bottom';
+  const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
+  const point=facePoint(block,face,at);
+  const distance=Math.hypot(x-point.x,y-point.y);
+  if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
+  const span=Math.sqrt(radius**2-distance**2)*.83;
+  square!.splat(block,face,at,z,span,span*.78,owner,false,wide);
+  const rim=square!.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
+  if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
+ }
+}
+/** Salmonids leave ink right across the path behind them. */
+function squareTrail(e:Enemy,deck:Block,at:number,radius:number){
+ const bare=deck.ink.top.some((owner,i)=>owner!==SALMON_INK_OWNER&&Math.abs(faceCellCenter(deck,'top',i)-at)<=radius);
+ if(!bare)return;
+ square!.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER,false,true);
+ runoff.splash(deck,'top',at,SALMON_INK_OWNER);
+}
 function rotateSquare(dir:-1|1){
  if(!square||!active||launch||p.dead||squareTurn>0)return;
  const before={x:p.x,z:square.z};
  square.rotate(p,dir);
+ for(const e of enemies)turnEnemy(e,dir);
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
  squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
@@ -670,7 +723,7 @@ function nextCourse(){
  reset();
 }
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):square?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):square&&squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();rebuild();respawn();
 function updateAim(){
  const directional=directionalInput();
@@ -751,7 +804,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   return;
  }
  if(square){
-  const radius=droplet?.23:enemy?.48:.62;
+  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
   square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  }else{
   const radius=enemy?.65:droplet?INK_DRIP_RADIUS:1.05;
@@ -855,20 +908,8 @@ function throwBomb(){
 }
 function explode(x:number,y:number,hostile=false,z=playDepth()){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
- if(square){
-  const solids=shotBlocks(z);
-  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
-   const horizontal=face==='top'||face==='bottom';
-   const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
-   const point=facePoint(block,face,at);
-   const distance=Math.hypot(x-point.x,y-point.y);
-   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
-   const span=Math.sqrt(radius**2-distance**2)*.83;
-   square.splat(block,face,at,z,span,span*.78,owner);
-   const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
-   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
-  }
- }else for(const block of paintBlast(bs,x,y,radius,owner)){
+ if(square)squareBlast(x,y,radius,owner,z);
+ else for(const block of paintBlast(bs,x,y,radius,owner)){
   drawInk(block);
   const top=T.MathUtils.clamp(x-block.x,0,block.w);
   const side=T.MathUtils.clamp(y-block.y,0,block.h);
@@ -937,7 +978,7 @@ function salmonPlayerDeck(){
 }
 
 function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
- const deck=bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
+ const deck=enemyDeck(e);
  if(!deck)return;
  const nearby=playerDeck===deck;
  const margin=e.kind==='scrapper' ? .82 : .15;
@@ -1017,7 +1058,7 @@ function updateEnemies(dt:number){
   const oldX=e.x;
   if(isSalmon(e.kind)){
    const spec=salmonStats[e.kind];
-   const deck=bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
+   const deck=enemyDeck(e);
    const margin=stats.width*.38;
    const lo=deck?deck.x+margin:e.origin,hi=deck?deck.x+deck.w-margin:e.origin;
    const patrolLeft=Math.min(e.origin,Math.max(lo,e.origin-e.patrol.left));
@@ -1032,7 +1073,8 @@ function updateEnemies(dt:number){
    }
    if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
     const strikeX=e.x+e.direction*spec.reach*.66;
-    paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
+    if(square)squareBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z,true);
+    else paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
     burst(strikeX,e.y+.15,false,SALMON_INK);
     if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
    }
@@ -1066,6 +1108,7 @@ function updateEnemies(dt:number){
    e.moving=Math.abs(e.x-oldX)>.12*dt;
    if(e.moving&&deck){
     const distance=Math.abs(e.x-oldX);
+    if(square){squareTrail(e,deck,(oldX+e.x)/2-deck.x,spec.trail+distance/2);continue;}
     const before=deck.ink.top.join('');
     paint(deck,'top',(oldX+e.x)/2-deck.x,spec.trail+distance/2,SALMON_INK_OWNER,bs);
     if(before!==deck.ink.top.join('')){
@@ -1115,6 +1158,8 @@ function updateEnemies(dt:number){
 }
 function animateEnemies(dt:number){
  for(const e of enemies){
+  // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
+  e.mesh.position.z=square?(flatSide()?square.foregroundDepth:e.z):0;
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
   e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
@@ -1256,7 +1301,7 @@ function sim(dt:number){
  // The lockbox course places a checkpoint directly on the key crate. Custom
  // doors elsewhere don't change the order of existing checkpoints.
  const needsKey=course().gate&&goal&&!courseProps.hasKey&&course().crates?.some(c=>c.key&&Math.abs(c.x-goal.x)<.01&&Math.abs(c.y-goal.y)<.01);
- if(goal&&goal!==exit&&!needsKey&&p.ground&&goalInPlane(goal)&&(square||Math.abs(p.x-goal.x)<1.55)&&Math.abs(p.y-goal.y)<.15&&
+ if(goal&&goal!==exit&&!needsKey&&p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||enemies[goal.guard]?.hp===0)&&
     (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(checkpoint))){
   checkpoint++;
@@ -1389,6 +1434,11 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
+fullPaintToggle.onchange=()=>{
+ if(square)square.fullWidthPaint=fullPaintToggle.checked;
+ try{localStorage.setItem(fullPaintKey,fullPaintToggle.checked?'1':'0');}catch{}
+ fullPaintToggle.blur();
+};
 followToggle.onchange=()=>{
  try{localStorage.setItem('splatformer.four-corners.follow',followToggle.checked?'1':'0');}catch{}
  followToggle.blur();
@@ -1581,8 +1631,12 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  camera.getWorldDirection(cameraForward);
  chamber.root.visible=!square||(squareView==='side'&&Math.abs(cameraOrbit)<.68);
- surveyWater.visible=!!square;
- chamber.update(roomSide?roomFraming.x:cameraX,roomSide?roomFraming.y:cameraY);
+ surveyWater.visible=!!square&&lookAlike()<0;
+ hazard.visible=floorHaz.visible=!square||(lookAlike()>=0&&chamber.root.visible);
+ // A borrowed backdrop lines up with its original: rooms count x from their centre.
+ const backdropShift=lookAlike()<0?0:courses[lookAlike()].start.x-course().start.x;
+ chamber.update((roomSide?roomFraming.x:cameraX)+backdropShift,roomSide?roomFraming.y:cameraY);
+ chamber.root.position.x=-backdropShift;
  updateAim();
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const weaponPose=firing()||muzzleFlash>0;

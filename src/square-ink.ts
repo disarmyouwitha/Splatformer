@@ -49,6 +49,20 @@ export class SquareInkRender{
    }
   };
   const seed=mark.id*4.7;
+  if(mark.full){
+   // A band from one side of the path to the other, ragged only at its ends.
+   const steps=Math.max(1,Math.ceil(mark.width*4));
+   const rows=Array.from({length:steps+1},(_,i)=>{
+    const v=mark.width*(i*2/steps-1),end=(n:number)=>mark.radius*(.82+.18*grain(seed+n+i));
+    return [point(-end(0),v,.01),point(end(17),v,.01)];
+   });
+   for(let i=0;i<steps;i++){
+    const [a,b]=rows[i],[d,c]=rows[i+1];
+    if(mark.face==='top')points.push(...a,...c,...b,...a,...d,...c);
+    else points.push(...a,...b,...c,...a,...c,...d);
+   }
+   return;
+  }
   fan(0,0,mark.radius,mark.width,21,seed);
   if(mark.trail||mark.radius<.25)return;
   for(let i=0;i<4;i++){

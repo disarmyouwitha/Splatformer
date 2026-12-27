@@ -64,6 +64,12 @@ export class CourseProps{
   this.look?.attach(this.root);
  }
  isCrate(body:Block){return this.crates.has(body);}
+ /** Puts the same crates, key and gate back after the room is redrawn. */
+ reattach(blocks:Block[],parent:T.Group){
+  parent.add(this.root);
+  for(const body of this.crates.keys())blocks.push(body);
+  if(this.gate&&!this.gateOpen)blocks.push(this.gate.body);
+ }
  private removeBody(blocks:Block[],body:Block){
   const index=blocks.indexOf(body);
   if(index>=0)blocks.splice(index,1);

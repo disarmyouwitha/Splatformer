@@ -7,10 +7,14 @@ import {previewCourse,publishCourse} from './world.ts';
 import {quarterTurn} from './square-course.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,spotKey,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
+import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptEnemies,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
-const MAP=courses.findIndex(course=>course.name.endsWith('Four Corners'));
-const DRAFT='splatformer.corner-editor.draft.v1';
+// Every turnable course can be opened; ?level= picks one.
+const LEVELS=courses.flatMap((course,index)=>course.square?[index]:[]);
+const asked=Number(new URLSearchParams(location.search).get('level')??LEVELS[0]);
+const MAP=LEVELS.includes(asked)?asked:LEVELS[0];
+const NAME=courses[MAP].name,TITLE=NAME.split('· ')[1]??NAME;
+const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===LEVELS[0]?'':'.'+MAP+'.exact');
 const SIDES=['South','East','North','West'];
 type Tool=Block|'spawn'|'checkpoint'|'erase';
 const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','erase'];
@@ -61,20 +65,32 @@ function build(){
   if(type==='wall')for(const [di,dk] of[[1,0],[-1,0],[0,1],[0,-1]])
    if(!drawing.cells[spotKey([i+di,j,k+dk])])strip(CELL_WIDE*i+di*1.02,j+.5,CELL_WIDE*k+dk*1.02,di?.08:CELL_WIDE*.9,.98,dk?.08:CELL_WIDE*.9);
  }
+ for(const [index,[left,top,width,height,coat,,z,depth]] of (drawing.keep?.fixed??[]).entries()){
+  const type=(Object.keys(BLOCKS) as Block[]).find(t=>BLOCKS[t].coat===(coat??null)&&!BLOCKS[t].thin)??'stone';
+  const mesh=new T.Mesh(cube,looks[type]);mesh.position.set(left+width/2,top-height/2,z??0);mesh.scale.set(width,height,depth??6);
+  mesh.userData.piece=index;mesh.add(new T.LineSegments(edgeGeometry,edgeLook));
+  blocks.add(mesh);picks.push(mesh);mesh.updateMatrixWorld();
+ }
  const flag=(spot:Spot,color:string,height:number)=>{
   const m=new T.Mesh(new T.ConeGeometry(.55,height,5),new T.MeshBasicMaterial({color}));
   m.position.set(CELL_WIDE*spot[0],spot[1]+1+height/2,CELL_WIDE*spot[2]);marks.add(m);
  };
- if(drawing.cells[spotKey(drawing.spawn)])flag(drawing.spawn,'#62ead3',1.3);
+ if(supported(drawing,drawing.spawn))flag(drawing.spawn,'#62ead3',1.3);
  drawing.checkpoints.forEach((spot,n)=>flag(spot,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77',1.7));
+ // Monsters are shown where they stand; the old level editor moves them.
+ for(const {x,y} of keptEnemies(drawing)){
+  const m=new T.Mesh(new T.OctahedronGeometry(.8),new T.MeshBasicMaterial({color:'#b26cff'}));
+  m.position.set(x,y+.9,0);marks.add(m);
+ }
  grid.visible=!flat;
 }
 
 // ---- previews: the flattened picture each quarter turn gives the player ----
 function previews(){
  const cells=Object.entries(drawing.cells).map(([key,type])=>({spot:spotOf(key),type}));
- const reach=Math.max(8,...cells.flatMap(c=>[Math.abs(c.spot[0]),Math.abs(c.spot[2])]))*CELL_WIDE+2;
- const low=Math.min(-1,...cells.map(c=>c.spot[1])),high=Math.max(10,...cells.map(c=>c.spot[1]+3));
+ const pieces=drawing.keep?.fixed??[];
+ const reach=Math.max(8*CELL_WIDE,...cells.flatMap(c=>[Math.abs(c.spot[0]),Math.abs(c.spot[2])].map(n=>n*CELL_WIDE)),...pieces.flatMap(([left,,width])=>[Math.abs(left),Math.abs(left+width)]))+2;
+ const low=Math.min(-1,...cells.map(c=>c.spot[1]),...pieces.map(([,top,,h])=>top-h)),high=Math.max(10,...cells.map(c=>c.spot[1]+3),...pieces.map(p=>p[1]+2));
  for(let v=0;v<4;v++){
   const out=$<HTMLCanvasElement>('preview'+v),g=out.getContext('2d')!;
   const scale=Math.min(out.width/(reach*2),out.height/(high-low));
@@ -91,7 +107,13 @@ function previews(){
    g.globalAlpha=1;
   }
   const dot=(spot:Spot,color:string)=>{g.fillStyle=color;g.beginPath();g.arc(sx(flatten(spot).x),sy(spot[1]+1.8),4,0,7);g.fill();};
-  if(drawing.cells[spotKey(drawing.spawn)])dot(drawing.spawn,'#62ead3');
+ for(const [left,top,width,height,coat] of drawing.keep?.fixed??[]){
+   // Exact platforms, seen from the front or behind, or end on from the sides.
+   const span=v%2?6:width,centre=quarterTurn(left+width/2,0,v).x;
+   g.fillStyle=coat==='hostile'?HOSTILE_INK.top:'#8d99a8';
+   g.fillRect(sx(centre-span/2),sy(top),sx(centre+span/2)-sx(centre-span/2),sy(top-height)-sy(top));
+  }
+  if(supported(drawing,drawing.spawn))dot(drawing.spawn,'#62ead3');
   drawing.checkpoints.forEach((s,n)=>dot(s,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77'));
   out.classList.toggle('on',flat&&v===view);
  }
@@ -99,15 +121,19 @@ function previews(){
 
 // ---- course ----
 function problem(course:Course){
- if(!drawing.cells[spotKey(drawing.spawn)])return 'Place the spawn on a block.';
- if(drawing.checkpoints.some(spot=>!drawing.cells[spotKey(spot)]))return 'A checkpoint has lost its block.';
+ if(!supported(drawing,drawing.spawn))return 'Place the spawn on a block.';
+ if(drawing.checkpoints.some(spot=>!supported(drawing,spot)))return 'A checkpoint has lost its block.';
  if(course.platforms.length>LIMIT.platforms)return `Too many separate shapes (${course.platforms.length} of ${LIMIT.platforms}). Join blocks of the same kind.`;
  return courseProblem(course);
+}
+function lostMonsters(){
+ const lost=(drawing.keep?.enemies.length??0)-keptEnemies(drawing).length;
+ return lost?` · ${lost} monster${lost>1?'s have':' has'} no block and will be removed on save`:'';
 }
 function refresh(){
  build();previews();
  const course=toCourse(drawing),wrong=problem(course);
- $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`;
+ $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMonsters();
  $('report').classList.toggle('bad',!!wrong);
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
@@ -129,10 +155,14 @@ function sliceSpot(u:number,j:number):Spot{
 function apply(spot:Spot,erase:boolean){
  const [i,j,k]=spot,key=spotKey(spot);
  if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high)return;
- if(erase){delete drawing.cells[key];return;}
- if(tool==='spawn'){if(drawing.cells[key])drawing.spawn=spot;return;}
+ if(erase){
+  const piece=drawing.cells[key]?-1:pieceAt(spot);
+  if(piece<0)delete drawing.cells[key];else drawing.keep!.fixed!.splice(piece,1);
+  return;
+ }
+ if(tool==='spawn'){if(supported(drawing,spot))drawing.spawn=spot;return;}
  if(tool==='checkpoint'){
-  if(!drawing.cells[key])return;
+  if(!supported(drawing,spot))return;
   const at=drawing.checkpoints.findIndex(s=>spotKey(s)===key);
   if(at>=0)drawing.checkpoints.splice(at,1);
   else{drawing.checkpoints.push(spot);if(drawing.checkpoints.length>3)drawing.checkpoints.shift();}
@@ -142,6 +172,13 @@ function apply(spot:Spot,erase:boolean){
  drawing.cells[key]=tool;
  // The first block placed takes the spawn, so an empty drawing is playable at once.
  if(!drawing.cells[spotKey(drawing.spawn)])drawing.spawn=spot;
+}
+
+/** The exact platform filling a spot, or -1. */
+function pieceAt([i,j,k]:Spot){
+ const x=CELL_WIDE*i,y=j+.5,z=CELL_WIDE*k;
+ return drawing.keep?.fixed?.findIndex(([left,top,width,height,,,mid,depth])=>
+  x>=left&&x<=left+width&&y<=top&&y>=top-height&&Math.abs(z-(mid??0))<=(depth??6)/2)??-1;
 }
 
 const ray=new T.Raycaster();
@@ -157,6 +194,13 @@ function pick(x:number,y:number,onto:boolean):Found|undefined{
   return {spot:sliceSpot(u,Math.floor(o.y)),plane:new T.Plane()};
  }
  const hit=ray.intersectObjects(picks,false)[0];
+ if(hit&&hit.object.userData.piece!==undefined){
+  // An exact platform: markers sit on its top, and new blocks go against the face clicked.
+  const n=hit.face!.normal,p=hit.point,top=drawing.keep!.fixed![hit.object.userData.piece][1];
+  const spot:Spot=onto?[Math.round(p.x/CELL_WIDE),top-1,Math.round(p.z/CELL_WIDE)]
+   :[Math.round((p.x+n.x)/CELL_WIDE),Math.floor(p.y+n.y*.5),Math.round((p.z+n.z)/CELL_WIDE)];
+  return {spot,plane:new T.Plane(new T.Vector3(0,1,0),-p.y)};
+ }
  if(hit){
   const [i,j,k]=hit.object.userData.spot as Spot,n=hit.face!.normal;
   const spot:Spot=onto?[i,j,k]:[i+n.x,j+n.y,k+n.z];
@@ -233,7 +277,7 @@ canvas.addEventListener('pointerup',e=>{
   keep();refresh();
  }else if(d.button===2&&!d.moved){
   const found=pick(e.clientX,e.clientY,true);
-  if(found&&drawing.cells[spotKey(found.spot)]){remember();apply(found.spot,true);keep();refresh();}
+  if(found&&(drawing.cells[spotKey(found.spot)]||pieceAt(found.spot)>=0)){remember();apply(found.spot,true);keep();refresh();}
  }
 });
 canvas.addEventListener('wheel',e=>{
@@ -323,14 +367,14 @@ $('redo').onclick=()=>step(redo,undo);
 $<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElement).value);cut=v>=16?99:v;build();};
 $('clear').onclick=()=>{
  if(!confirm('Remove every block? Undo brings them back until you reload.'))return;
- remember();drawing={cells:{},spawn:[0,-1,0],checkpoints:[]};keep();refresh();
+ remember();drawing={cells:{},spawn:[0,-1,0],checkpoints:[],keep:drawing.keep&&{...drawing.keep,fixed:[]}};keep();refresh();
 };
 $('fresh').onclick=()=>{
  if(!confirm('Replace the drawing with the starter towers? Undo brings it back until you reload.'))return;
- remember();drawing=starterDrawing();keep();refresh();
+ remember();drawing={...starterDrawing(),keep:drawing.keep&&{...drawing.keep,fixed:[]}};keep();refresh();
 };
 $('export').onclick=()=>{
- const url=URL.createObjectURL(new Blob([JSON.stringify(toCourse(drawing),null,2)],{type:'application/json'}));
+ const url=URL.createObjectURL(new Blob([JSON.stringify(toCourse(drawing,NAME),null,2)],{type:'application/json'}));
  Object.assign(document.createElement('a'),{href:url,download:'four-corners.json'}).click();URL.revokeObjectURL(url);
 };
 $<HTMLInputElement>('import').onchange=async e=>{
@@ -347,7 +391,7 @@ $<HTMLInputElement>('import').onchange=async e=>{
 const stopPlaying=()=>{$('playtest').hidden=true;$<HTMLIFrameElement>('game').src='about:blank';};
 $('play').onclick=()=>{
  const game=$<HTMLIFrameElement>('game');
- $('playtest').hidden=false;game.src=previewCourse(MAP,toCourse(drawing));
+ $('playtest').hidden=false;game.src=previewCourse(MAP,toCourse(drawing,NAME));
  game.onload=()=>game.contentWindow?.focus();
 };
 $('stop').onclick=stopPlaying;
@@ -355,17 +399,23 @@ $('stop').onclick=stopPlaying;
 async function fetchPublished(){
  const response=await fetch(`/world/${MAP}.json`,{cache:'no-store'});
  const course=await response.json();
- if(!response.ok||!validCourse(course))throw new Error('Could not read the saved Four Corners.');
+ if(!response.ok||!validCourse(course))throw new Error('Could not read the saved '+TITLE+'.');
  return cloneCourse(course);
 }
 $('save').onclick=async()=>{
- const course=toCourse(drawing);
+ const course=toCourse(drawing,NAME);
  try{
   await publishCourse(MAP,course,published);
   published=JSON.stringify(cloneCourse(course));
-  $('status').textContent='Saved. Four Corners in the game now uses this layout.';
+  $('status').textContent='Saved. '+TITLE+' in the game now uses this layout.';
  }catch(error){$('status').textContent=(error as Error).message;}
 };
+
+const picker=$<HTMLSelectElement>('level');
+for(const index of LEVELS)picker.add(new Option(courses[index].name,String(index)));
+picker.value=String(MAP);
+picker.onchange=()=>{location.search='?level='+picker.value;};
+$<HTMLAnchorElement>('open').href='/?map='+MAP;
 
 async function load(){
  let saved:Course|undefined;
@@ -376,7 +426,7 @@ async function load(){
  const built=saved&&fromCourse(saved);
  drawing=draft??built??starterDrawing();
  if(draft)$('status').textContent='Restored your unsaved drawing.';
- else if(saved&&!built)$('status').textContent='The old Four Corners is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
+ else if(saved&&!built)$('status').textContent='The old '+TITLE+' is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
  refresh();
 }
 

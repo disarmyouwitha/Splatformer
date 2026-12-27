@@ -121,9 +121,15 @@ export const courses:Course[]=[
    {x:-9.6,y:9.5,name:'02 / FAR-LEFT TOWER',tip:'From the tower top, turn the room a quarter turn and cross toward the far corner. Paint and climb the next wall.'},
    {x:9.6,y:13,name:'03 / FAR-RIGHT TOWER',tip:'Turn again and cross to the tallest tower to reach the launch pad. The near-right tower is open for practice.'}
   ],enemies:[]},
- {name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:0,y:0},
-  platforms:[[-12,0,24,1.4],[-1.5,0,3,.6,'invisible',null,0,3]],
-  puzzles:[],enemies:[]}
+ // The Spiral Test Chamber stood in a turnable room.
+ {name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:-14,y:0,z:0},
+  platforms:[[-12,0,24,1.4],[-19,0,20,2,null,null,0,6],[6,0,12,2,null,null,0,6],[18,7,5,9,null,null,0,6],[7,7.6,8,1,null,null,0,6],[-2.2,9.6,6,1,null,null,0,6],[-9,13,4.5,4.2,'hostile',null,0,6],[-16.2,15,4.7,1.8,null,null,0,6],[-22.2,16.8,4,1,null,null,0,6],[-15.4,19,4.4,1,null,null,0,6],[-6,19,23,3.4,'hostile',null,0,6]],
+  puzzles:[
+   {x:20,y:7,name:'01 / PAINT THE TOWER',tip:'Cross the runway, paint the tower face and swim up.'},
+   {x:-13.782857,y:15,name:'02 / ASCENDING SWITCHBACK',tip:'Reverse course across the rising ledges. Each landing gets narrower.'},
+   {x:5,y:19,name:'03 / REFINERY GUARDIAN',tip:'Climb the last two small ledges, then defeat the guardian.',guard:1}
+  ],
+  enemies:[{kind:'lobber',x:-7,y:13},{kind:'boss',x:11,y:19,range:4},{kind:'smallfry',x:-1.4,y:0},{kind:'chum',x:12.2,y:0}]}
 ];
 export function nextCampaignCourse(levels:readonly Course[],index:number){
  return levels[index]?.square?-1:levels.findIndex((course,i)=>i>index&&!course.square);

@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courses,nextCampaignCourse} from '../src/maps.ts';
+import {type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,canPaintFace,paint,type Input} from '../src/physics.ts';
 import {insetLedge,quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,changePlatform,cloneCourse,moveMarker} from '../src/level-data.ts';
 
 const course=courses.find(course=>course.square)!;
+// An open-floor room with only its spawn ledge, for tests to build on.
+const blankRoom:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:0,y:0},
+ platforms:[[-12,0,24,1.4],[-1.5,0,3,.6,'invisible',null,0,3]],puzzles:[],enemies:[]};
 
 test('the square deck has four paintable towers and all views keep the same world position',()=>{
  assert.equal(validCourse(course),true);
@@ -295,8 +298,8 @@ test('a ghost floor frames a free-play layout without taking shots or supporting
  }
 });
 
-test('Four Corners 2 starts with an invisible spawn ledge and no goals or visible terrain',()=>{
- const blank=courses.find(level=>level.name.endsWith('Four Corners 2'))!;
+test('a blank room starts with an invisible spawn ledge and no goals or visible terrain',()=>{
+ const blank=blankRoom;
  assert.equal(courseProblem(blank),null);
  const room=new SquareCourse(blank);
  assert.equal(room.puzzles.length,0);
@@ -310,7 +313,7 @@ test('Four Corners 2 starts with an invisible spawn ledge and no goals or visibl
 });
 
 test('an overlapping starter pad keeps the spawn depth but leaves the real deck open to ink in all views',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.start.y=10.504;
  draft.platforms[1]=[-1.5,10.504,3,.6,'invisible',null,3.6,3];
  draft.platforms.push([-5,10.5,10,15,null,null,0,10,{fixedDepth:true}]);
@@ -329,7 +332,7 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
 });
 
 test('grounded turns keep the exact spot and keep the player outside a central tower',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-5,0,10,1,null,null,0,10]);
  const room=new SquareCourse(draft);
  const p=player(3,0);
@@ -350,7 +353,7 @@ test('grounded turns keep the exact spot and keep the player outside a central t
 });
 
 test('level center keeps the purple deck underfoot across a projected white ledge',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12],[2,12,4,1,null,null,8,4]);
  const room=new SquareCourse(draft);
  room.setSingleView(true);
@@ -390,7 +393,7 @@ test('level center keeps the purple deck underfoot across a projected white ledg
 });
 
 test('screen-aligned overlap keeps the current lane until the local floor ends',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-5,0,10,1,null,null,0,10],[1,0,5,1,'friendly',null,7,4]);
  const room=new SquareCourse(draft);
  room.z=4;
@@ -433,7 +436,7 @@ test('fixed-depth paint stays visible on its own surface when the swimmer change
 });
 
 test('a projected overhead ledge does not block a runner following the floor past a fixed-depth tower',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.start.y=12;
  draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}],
   [-2,20,4,8,null,null,0,4,{fixedDepth:true}],[6,14.1,4,1,null,null,0,4]);
@@ -482,7 +485,7 @@ test('sealed faces follow the same physical wall through all four turns',()=>{
 });
 
 test('moving an invisible spawn pad slightly into a deck starts the runner on top of that deck',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.start={x:4,y:11.6};
  draft.platforms[1]=[2,11.6,4,4,'invisible',null,4,4];
  draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}]);
@@ -508,7 +511,7 @@ test('moving an invisible spawn pad slightly into a deck starts the runner on to
 });
 
 test('placing the spawn records the chosen surface top and the clicked depth in a saved level',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}]);
  const placed=moveMarker(draft,{kind:'start',index:0},4,11.9,2,4);
  assert.deepEqual(placed.start,{x:4,y:12,z:4});
@@ -521,7 +524,7 @@ test('placing the spawn records the chosen surface top and the clicked depth in 
 });
 
 test('a projected ledge behind a fixed tower accepts shots and holds a squid surge charge',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}],
   [-2,20,4,8,null,null,0,4,{fixedDepth:true}],[6,14.1,4,1,null,null,0,4]);
  const room=new SquareCourse(draft);
@@ -562,7 +565,7 @@ test('level-center turns keep the same spot in all four views',()=>{
 });
 
 test('inset ledges stay solid and paintable inside scenery through all four turns',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-2,8,4,8,null,null,0,4,{layer:'background'}]);
  const ledge=insetLedge(draft,2,'right',{x:2,y:3,z:0});
  assert.deepEqual(ledge,[0,3,2,1,null,null,0,2]);
@@ -591,7 +594,7 @@ test('inset ledges stay solid and paintable inside scenery through all four turn
 });
 
 test('level center uses the same solid and paintable faces across lanes and rotates physical overrides',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([-2,8,4,8,null,null,0,4,{fixedDepth:true,faceProjection:{front:'aligned',right:'aligned'},uninkableFaces:['right']}]);
  assert.equal(validCourse(draft),true);
  const room=new SquareCourse(draft);
@@ -616,7 +619,7 @@ test('level center uses the same solid and paintable faces across lanes and rota
 });
 
 test('fixed targets use the projectile depth even when the runner changes lanes',()=>{
- const draft=cloneCourse(courses.at(-1)!);
+ const draft=cloneCourse(blankRoom);
  draft.platforms.push([0,6,2,6,null,null,0,4,{fixedDepth:true}],[3,6,2,6,null,null,5,2]);
  const room=new SquareCourse(draft);
  const p=player(-2,1);
@@ -636,4 +639,26 @@ test('fixed targets use the projectile depth even when the runner changes lanes'
  room.syncInk();
  assert.equal(sample(fixed,'left',2),0);
  assert.equal(sample(room.rimInk()[2],'left',2),1);
+});
+
+test('painting the whole path inks a platform from edge to edge in depth',()=>{
+ const draft={name:'t',square:true as const,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,2,null,null,0,12]] as Course['platforms']};
+ for(const full of [false,true]){
+  const room=new SquareCourse(draft);
+  room.fullWidthPaint=full;
+  room.splat(room.surfaces[0].block,'top',10,3,.62,.53,1);
+  // A quarter turn later, the old depth axis runs across the screen.
+  room.rotate(player(0,0),1);
+  const inked=room.surfaces[0].block.ink.top.filter(Boolean).length;
+  const cells=room.surfaces[0].block.ink.top.length;
+  if(full)assert.equal(inked,cells);
+  else assert.ok(inked>0&&inked<cells/4,`${inked} of ${cells}`);
+ }
+});
+
+test('the built-in Four Corners 2 is a course the game accepts',()=>{
+ const spiral=courses.find(level=>level.name.endsWith('Four Corners 2'))!;
+ assert.equal(validCourse(spiral),true);
+ assert.equal(courseProblem(spiral),null);
 });
