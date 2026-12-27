@@ -11,7 +11,8 @@ import {course} from './campaign';
 import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bombInput,touchControls} from './controls';
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
 import {liveStyle} from './look';
-import {toggle,goals,exitReady,exitGoal,jumpPadControl,protectedBySpawn} from '../main';
+import {protectedBySpawn} from './weapons';
+import {toggle,goals,exitReady,exitGoal,jumpPadControl} from '../main';
 
 el('ink').style.backgroundColor=FRIENDLY_INK.top;
 el('bosshealth').style.backgroundColor=HOSTILE_INK.top;

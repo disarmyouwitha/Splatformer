@@ -14,7 +14,8 @@ import {game} from './state';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
 import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,inkStream,paintGroups,drawInk} from './paint';
 import {wakeMats} from './effects';
-import {retMat,resize} from '../main';
+import {retMat} from './aim';
+import {resize} from '../main';
 
 export const startButton=el('start') as HTMLButtonElement;
 let liveLoad:Promise<void>|undefined;

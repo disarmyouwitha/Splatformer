@@ -10,49 +10,43 @@ import {TravelCamera} from './travel-camera';
 import {activeInkMaterial} from './ink-coating';
 import {inkUniforms} from './ink-finish';
 import {SpawnShield} from './spawn-shield';
-import {areaTheme,terrainMaterials,inkEffect,droneArt} from './chamber-art';
-import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
-import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from './ink-flight';
+import {areaTheme,terrainMaterials,droneArt} from './chamber-art';
+import {enemyAttention,enemyTarget,submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
 import * as T from 'three';
 import {mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,faceCellCenter} from './physics';
-import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
-import {BombPreview} from './bomb-preview';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,hitBlock,isSquidRolling,CELL,HALF,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,faceCellCenter} from './physics';
+import {HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER} from './ink-palette';
 import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
-import {SplatBombModel} from './splat-bomb-model';
-import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
-import {padAimDirection} from './gamepad';
+import {cuttleWeapons} from './cuttle-weapons';
 import {combatPose,keyboardMovement} from './input';
-import {basic} from './art';
 import {BONUS,backdropShift,nextCampaignCourse,patrolLimits} from './maps';
-import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
-import {advanceBomb,blastDamage,launchBomb,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
+import {BOMB_MARK_HALF_WIDTH,BOMB_COST} from './bomb';
 import {enemyMaterial,enemyStats} from './combat-art';
 import {goldenEgg,hasEnemyModel} from './enemy-model';
-import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,mawsCanCatchBomb,SCRAPPER_STUN,inBiteZone,shielded as shieldFaces} from './enemy-tactics';
+import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,inBiteZone} from './enemy-tactics';
 import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
 import {el,physicsConsole,toast} from './game/page';
-import {type SquareView,p,type Shot,type Enemy,setPlayer,keys,game} from './game/state';
+import {type SquareView,p,type Enemy,setPlayer,keys,game} from './game/state';
 import {courses,course,scenic,courseTheme} from './game/campaign';
-import {sideCamera,overviewCamera,scene,group,trim,modelLook,rand,teal,hazard,floorHaz,chamber,surveyWater,batch,deathEffect,damageVeil,canvas,renderer,actors,silhouette} from './game/stage';
-import {inputMode,clearInput,directionalInput,bombInput,jumpInput,shiftJumpInput,pressed,pad,touchControls,firing,pollController} from './game/controls';
+import {sideCamera,overviewCamera,group,trim,modelLook,rand,teal,hazard,floorHaz,chamber,surveyWater,scene,batch,deathEffect,damageVeil,canvas,renderer,actors,silhouette} from './game/stage';
+import {inputMode,clearInput,bombInput,jumpInput,shiftJumpInput,pressed,pad,touchControls,directionalInput,firing,pollController} from './game/controls';
 import {hud} from './game/hud';
-import {paintGroups,drawInk,salmonInkMat,hostileInkMat,runoff,clearPaint,friendlyPalette,shapeFacingInk,squareInk,inkMats,coatings,inkStream} from './game/paint';
+import {paintGroups,drawInk,salmonInkMat,hostileInkMat,runoff,clearPaint,shapeFacingInk,friendlyPalette,squareInk,inkMats,coatings,inkStream} from './game/paint';
 import {liveStyle,characterReady,gameWeapon,startButton,loadCharacter,gameLookPass,gameLook,tintPlayerInk} from './game/look';
 import {burst,enemyFlash,updateParticles,distanceToLanding,updateWake,kineticFX} from './game/effects';
+import {updateAim,aim,playerShotDirection,playerMuzzle,target,reticle,pointer} from './game/aim';
+import {updateSquareContacts,bs,clearProjectiles,squareBlast,damage,protectedBySpawn,spawnShot,fire,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,shots} from './game/weapons';
 
 const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
-const shoulderCamera=new ShoulderCamera(),pointerRay=new T.Vector3();
-let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
-const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
+const shoulderCamera=new ShoulderCamera();
+export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
+export const cameraForward=new T.Vector3(0,0,-1);
+const screenCue=new T.Vector3();
 let viewW=28,viewH=16;
-export let bs:Block[]=[];
 export let square:SquareCourse;
-let squareShotCandidates:Block[]=[];
-const squareShotTargets=new Map<number,Block[]>();
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')!=='0';}catch{}
 const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
@@ -147,15 +141,10 @@ function playerDepth(){
 function goalInPlane(goal:{x:number;y:number;z?:number}){
  return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
 }
-let shots:Shot[]=[];
-let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
-export const bombPreview=new BombPreview();
-bombPreview.group.position.z=-3.3;
-scene.add(bombPreview.group);
 const bombObjectives=new Set<number>();
-let courseProps:CourseProps;
+export let courseProps:CourseProps;
 let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
-let spawnShield:SpawnShield;
+export let spawnShield:SpawnShield;
 export const goals=()=>square.puzzles;
 export const exitGoal=()=>goals().at(-1)!;
 const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
@@ -163,8 +152,6 @@ const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locke
 const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
 export const travelCamera=new TravelCamera();
-export const pointer=new T.Vector2(.65,0);
-const aim=new T.Vector2(1,0),target=new T.Vector3();
 
 function textSprite(text:string,color='#fff7df',size=1.25){const c=document.createElement('canvas');c.width=768;c.height=128;const ctx=c.getContext('2d')!;ctx.font='italic 1000 53px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#38263f';ctx.lineWidth=9;ctx.strokeText(text,384,64);ctx.fillText(text,384,64);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(size*6,size,1);return spr;}
 function sign(label:string,x:number,y:number,z=0){
@@ -246,16 +233,12 @@ function showBombSecured(index:number){
  const mark=bombMarkers.get(index);
  if(mark){mark.material.color.setHex(0x76f5d6);mark.locked.visible=false;mark.unlocked.visible=true;}
 }
-function unlockBombMarker(index:number){
+export function unlockBombMarker(index:number){
  if(bombObjectives.has(index))return;
  bombObjectives.add(index);
  showBombSecured(index);
  if(index===course().puzzles.length-1)toast('TARGET SECURED — REACH THE LAUNCH PAD');
  else if(index===game.checkpoint)toast('TARGET SECURED — REACH THE BEACON');
-}
-function clearProjectiles(){
- for(const s of shots)if(s.mesh)scene.remove(s.mesh);shots=[];
- for(const b of bombs)removeBomb(b);bombs=[];
 }
 function rebuild(turning=false){
  if(!turning){
@@ -396,21 +379,6 @@ function fallEnemy(e:Enemy,dt:number){
 /** The ledge a monster stands on. */
 function enemyDeck(e:Enemy):Block|undefined{
  return square.surfaces[e.deck]?.block;
-}
-/** Ink from a blast, on every face it can see. */
-function squareBlast(x:number,y:number,radius:number,owner:number,z:number){
- const solids=shotBlocks(z);
- for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
-  const horizontal=face==='top'||face==='bottom';
-  const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
-  const point=facePoint(block,face,at);
-  const distance=Math.hypot(x-point.x,y-point.y);
-  if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
-  const span=Math.sqrt(radius**2-distance**2)*.83;
-  square.splat(block,face,at,z,span,span*.78,owner);
-  const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
-  if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
- }
 }
 /** Salmonids leave a strip of ink behind them. */
 function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
@@ -559,221 +527,6 @@ export function nextCourse(){
 mapSelect.addEventListener('change',()=>{game.courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
 export function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=game.closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);
-function updateAim(){
- const directional=directionalInput();
- const rollAim=isSquidRolling(p)?p.rollDirection:null;
- if(rollAim===null&&directional){
-  if(!directional.aiming){game.waitForStickNeutral=false;game.centerAimDirection=null;}
-  else if(!game.waitForStickNeutral)game.centerAimDirection=null;
- }
- if(rollAim!==null||game.centerAimDirection!==null||(!directional&&!game.pointerAiming)){
-  const direction=rollAim??game.centerAimDirection??p.facing;
-  if(direction!==null){
-   aim.set(direction,0);
-   target.set(p.x+direction*3.2,p.y+.73,0);return;
-  }
- }
- if(directional){
-  if(bombInput.held&&directional.aiming){
-   game.bombAimDirection??=new T.Vector2();
-   game.bombAimDirection.set(directional.aimX,directional.aimY).normalize();
-  }
-  if(bombInput.held&&game.bombAimDirection)aim.copy(game.bombAimDirection);
-  else aim.set(...padAimDirection(directional,p.facing)).normalize();
-  target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
- }
- const v=pointerRay.set(pointer.x,pointer.y,0).unproject(camera);
- if(camera instanceof T.PerspectiveCamera){
-  v.sub(camera.position).normalize();
-  const towardPlane=(playDepth()-camera.position.z)*v.z;
-  const distance=towardPlane>0?Math.min(24,(playDepth()-camera.position.z)/v.z):24;
-  target.copy(camera.position).addScaledVector(v,distance);
- }else{
-  const depth=cameraForward.z;
-  // Limit the pick distance when the ray grazes the play plane.
-  target.copy(v).addScaledVector(cameraForward,(playDepth()-v.z)*depth/Math.max(depth*depth,.04));
- }
- target.z=0;
- aim.set(target.x-p.x,target.y-p.y-.73).normalize();
-}
-function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1,z=playDepth()){
- const m=enemy?inkEffect(true,'drop',.43,.25):null;
- if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
- shots.push({x,y,z,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
-}
-export function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-square.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
-function playerMuzzle(facing:number,preparing=false){
- const offset=actors.muzzle(facing,preparing,Math.abs(p.vx)>.3);
- // Bring the outlet under the grip for vertical fire so the 2D shot can hit
- // enemies beneath the Inkling's center, including at low jump heights.
- const down=T.MathUtils.smoothstep(-aim.y,.87,.994);
- return {x:p.x+offset.x*(1-down),y:p.y+Math.max(offset.y,.31*down)};
-}
-function playerShotDirection(origin:{x:number;y:number}){
- if(directionalInput()||isSquidRolling(p)||game.centerAimDirection!==null||!game.pointerAiming)return aim;
- const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
- return direction.lengthSq()>.0001?direction.normalize():aim;
-}
-function updateSquareContacts(withProps=true){
- const props=withProps?courseProps.bodies(square.z):[];
- bs=[...square.blocks(true,p),...props];
- squareShotCandidates=p.ground?[...square.blocks(true,p,false),...props]:bs;
- squareShotTargets.clear();
-}
-function shotBlocks(z=playDepth()){
- let blocks=squareShotTargets.get(z);
- if(!blocks){
-  blocks=square.inkTargets(squareShotCandidates,z);
-  squareShotTargets.set(z,blocks);
- }
- return blocks;
-}
-function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
- if(courseProps.isCrate(hit.b)){
-  if(!enemy&&!droplet){
-   courseProps.damage(bs,hit.b,damage,hit);
-   burst(hit.x,hit.y);
-  }
-  return;
- }
- const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
- square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
- if(!droplet){
-  burst(hit.x,hit.y,enemy,friendlyPalette,square.faceDepth(hit.b,z));
-  const point=facePoint(hit.b,hit.face,hit.at);
-  const rim=square.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
-  if(rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
- }
-}
-function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
- const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
- const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
- const blocked=hitBlock(shotBlocks(),p.x,p.y+.73,origin.x,origin.y);
- if(blocked)paintImpact(blocked,false,false,weapon.damage);
- else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage);
-}
-function fire(x:number,y:number,dx:number,dy:number,enemy=false){
- const speed=enemy?11:INK_SPEED;
- spawnShot(x,y,dx*speed,dy*speed,enemy);
-}
-function shedInk(s:Shot,nx:number,ny:number){
- // Simulate falling paint coverage without showing individual tiny sprinkles.
- const length=Math.hypot(nx-s.x,ny-s.y);
- const end=s.distance+length;
- while(s.nextDrip<=end&&length>0){
-  const t=(s.nextDrip-s.distance)/length;
-  spawnShot(s.x+(nx-s.x)*t,s.y+(ny-s.y)*t,s.vx*.035,Math.min(0,s.vy*.15),false,true,.7,false,1,s.z);
-  s.nextDrip+=INK_DRIP_SPACING;
- }
- s.distance=end;
-}
-function damage(amount=25,palette:InkPalette=HOSTILE_INK){
- if(protectedBySpawn()){spawnShield.flash(p.x,p.y+.55);return false;}
- if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return false;}
- if(game.invuln>0)return false;
- p.health=Math.max(0,p.health-amount);
- damageVeil.hit(palette);
- game.invuln=.85;
- burst(p.x,p.y+.5,false,palette);
- if(p.health<=0)p.dead=true;
- return true;
-}
-function destroyBossGun(e:Enemy,slot:number){
- const stats=enemyStats.boss,offset=enemyMuzzle('boss',stats.width,stats.height,e.direction,slot);
- const x=e.x+offset.x*.82,y=e.mesh.position.y+offset.y;
- enemyFlash(x,y,2.2);burst(x,y,true);
- for(let i=0;i<14;i++){
-  const size=.12+rand(i+slot*20)*.21,material=basic(i%3===0?0x302833:i%3===1?0xffb545:0xe56b2e);
-  const chunk=mesh(new T.PlaneGeometry(size,size*.58),material,x,y,2.5);
-  chunk.rotation.z=rand(i+2)*6.28;scene.add(chunk);
-  game.particles.push({mesh:chunk,vx:(rand(i+8)-.5)*9+e.direction*2,vy:2+rand(i+13)*5,life:.4+rand(i+22)*.45});
- }
- toast(slot===0?'UPPER CANNON DESTROYED':'LOWER CANNON DESTROYED');
-}
-function hurtEnemy(e:Enemy,amount:number){
- // The opening encounter starts when the player leaves the bubble, even if
- // a longer-range weapon can reach the far end of the runway.
- if(e.hp<=0||((e.kind==='smallfry'||e.kind==='goldie')&&!game.leftSpawn))return;
- const maxHp=enemyStats[e.kind].hp,oldHp=e.hp;
- e.hp=Math.max(0,e.hp-amount);e.bar.scale.x=e.hp/maxHp;e.hitTime=.16;
- if(e.kind==='boss'){
-  const before=bossCannons(oldHp,maxHp),after=bossCannons(e.hp,maxHp);
-  for(let guns=before;guns>after;guns--)destroyBossGun(e,2-guns);
-  if(before!==after)e.timer=Math.max(e.timer,.65);
- }
- if(e.hp===0){
-  e.warning.visible=false;e.deathTime=.55;e.bar.visible=false;
-  burst(e.x,e.y+enemyStats[e.kind].height*.5);
-  if(e.kind==='boss'){enemyFlash(e.x,e.y+1.5,4);burst(e.x-1,e.y+1.5);burst(e.x+1,e.y+1.5);}
-  const clearedExit=e===game.enemies[exitGoal()?.guard??-1]&&exitReady();
-  toast(clearedExit?'GUARDIAN DOWN — LAUNCH PAD READY':enemyStats[e.kind].name.toUpperCase()+' DISABLED');
- }
-}
-function aimedBomb(){
- const direction=playerShotDirection(playerMuzzle(combatPose(p.facing,aim.x,aim.y,true).facing));
- return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx);
-}
-function directBombHit(b:Bomb){
- return game.enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
-  Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height));
-}
-function throwBomb(){
- const previewed=bombPreview.takeLaunch();
- game.bombAimDirection=null;
- if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
- const b=previewed??aimedBomb();p.ink-=BOMB_COST;game.bombThrown=true;
- const model=new SplatBombModel(friendlyPalette,modelLook);
- const mesh=model.group;
- model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
- mesh.position.z=drawDepth();
- scene.add(mesh);
- bombs.push({...b,z:playDepth(),mesh,model});
-}
-function explode(x:number,y:number,hostile=false,z=playDepth()){
- const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
- squareBlast(x,y,radius,owner,z);
- const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
- flash.position.set(x,y+.35,z+2.5);scene.add(flash);game.particles.push({mesh:flash,vx:0,vy:1,life:.27});
- for(let i=0;i<9;i++){
-  const angle=i*Math.PI/4,drop=inkEffect(hostile,'drop',.38+rand(i)*.45,.26+rand(i+7)*.24,friendlyPalette);
-  drop.position.set(x,y+.3,z+2.4);drop.rotation.z=angle;scene.add(drop);
-  game.particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
- }
- if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
- courseProps.blast(bs,x,y,BLAST_RADIUS,z);
- goals().forEach((goal,i)=>{
-  if(!goal.ink)return;
-  const mark=square.puzzles[i].mark;
-  if(mark&&square.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
-  const b=square.surfaces[goal.ink.block].block;
-  if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
- });
- for(const e of game.enemies)if(e.hp>0){
-  const stats=enemyStats[e.kind],distance=Math.hypot(Math.max(0,Math.abs(x-e.x)-stats.width*.32),Math.max(0,Math.abs(y-e.y-stats.height*.5)-stats.height*.36));
-  if(e.kind==='maws')continue;
-  if(e.kind==='scrapper'&&shieldFaces(e,x))continue;
-  const amount=blastDamage(distance,stats.hp,e.kind==='boss');if(amount)hurtEnemy(e,amount);
- }
-}
-function removeBomb(b:(typeof bombs)[number]){
- if(b.model)b.model.dispose();
- else scene.remove(b.mesh);
-}
-function updateBombs(dt:number){
- for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=advanceBomb(b,shotBlocks(b.z),dt);
-  if(b.model)b.model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
-  else{
-   b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
-   b.mesh.rotation.z=b.roll;
-  }
-  b.mesh.position.z=squareView!=='side'?b.z:drawDepth();
-  const trap=game.enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
-  if(trap)hurtEnemy(trap,trap.hp);
-  const direct=!!trap||directBombHit(b);
-  if(expired||direct){explode(b.x,b.y,false,b.z);removeBomb(b);bombs.splice(i,1);}
- }
-}
 function salmonHit(enemy:Enemy,amount:number){
  if(!damage(amount,SALMON_INK))return false;
  p.ground=null;
@@ -979,45 +732,6 @@ function animateEnemies(dt:number){
   e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:game.elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
-/** Move every shot, and settle what it hits. */
-function updateShots(dt:number){
- for(let i=shots.length-1;i>=0;i--){
- const s=shots[i];
- const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet);
- const nx=next.x,ny=next.y;
- s.life-=dt;
- if(s.enemy)s.vy-=dt*(s.gravity??.7);
- let kill=s.life<=0;const hit=hitBlock(shotBlocks(s.z),s.x,s.y,nx,ny);
- const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
- if(!kill&&shield&&(!hit||shield.t<=hit.t)){
-  spawnShield.flash(shield.x,shield.y);
-  const speed=s.vx*shield.normal.x+s.vy*shield.normal.y;
-  s.vx=(s.vx-2*speed*shield.normal.x)*.53;
-  s.vy=(s.vy-2*speed*shield.normal.y)*.53;
-  s.x=shield.x;s.y=shield.y;s.deflected=true;s.blast=false;s.life=.19;
-  continue;
- }
- if(hit){
-  if(s.blast)explode(hit.x,hit.y,true,s.z);
-  else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage,s.z);
-  kill=true;
- }
- if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true,s.z);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of game.enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
- if(e.kind==='maws'&&e.rise<.35)continue;
- if(e.kind==='scrapper'&&shieldFaces(e,s.x)){
-  enemyFlash(nx,ny,.45);
-  if(!e.stun&&(e.shieldHits+=s.damage)>=5){
-   e.stun=SCRAPPER_STUN;e.shieldHits=0;
-   toast('SCRAPPER STUNNED — HIT THE BACK');
-  }
- }else{
-  hurtEnemy(e,e.kind==='maws'?s.damage*.35:s.damage);
-  burst(nx,ny);
- }
- kill=true;break;}}}
- if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
- else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,s.z);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
-}
 const surgeReadyCue=new Audio('/surge-ready.wav');
 surgeReadyCue.preload='auto';
 surgeReadyCue.volume=.55;
@@ -1153,11 +867,6 @@ followToggle.onchange=()=>{
 for(const view of ['side','top','angle'] as const)el('square-'+view).onclick=()=>setSquareView(view);
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
-const reticle=new T.Group();
-export const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});
-reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));
-reticle.position.z=2;
-scene.add(reticle);
 let last=performance.now(),acc=0,hudTick=0;
 export let cameraOrbit=0;
 const roomSize=new T.Vector3();

@@ -9,7 +9,8 @@ import {p,game} from './state';
 import {rand,scene,actors,modelLook} from './stage';
 import {friendlyPalette} from './paint';
 import {liveStyle} from './look';
-import {playDepth,drawDepth,bs} from '../main';
+import {bs} from './weapons';
+import {playDepth,drawDepth} from '../main';
 
 export function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+.12);m.rotation.z=rand(i+10)*6.28;scene.add(m);game.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
 export function enemyFlash(x:number,y:number,size=.65){
