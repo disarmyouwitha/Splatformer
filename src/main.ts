@@ -6,7 +6,6 @@ import {SquareInkRender} from './square-ink';
 import {SquareCourse,quarterTurn} from './square-course';
 import {drainsInSight,patrolInView,roomSpot,turnLock,turnSpot,type TurnLock} from './square-actors';
 import {SewerDrain} from './sewer-drain';
-import {createControlsHud} from './controls-hud';
 import {ShoulderCamera} from './shoulder-camera';
 import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
@@ -20,7 +19,7 @@ import {InkStream} from './ink-stream';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from './ink-flight';
 import * as T from 'three';
 import {mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,faceCellCenter} from './physics';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,faceCellCenter} from './physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,playerInk,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
@@ -28,11 +27,9 @@ import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchO
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColors} from './runner-colors';
-import {createTouchControls} from './touch-controls';
-import {PadTracker,preferredGamepad,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,type PadInput} from './gamepad';
-import {JumpInput,MouseChord,combatPose,keyboardMovement} from './input';
+import {padAimDirection} from './gamepad';
+import {combatPose,keyboardMovement} from './input';
 import {basic} from './art';
-import {connectSwitch2,type Switch2Usb} from './switch2-usb';
 import {BONUS,backdropShift,nextCampaignCourse,patrolLimits} from './maps';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
@@ -45,15 +42,12 @@ import {bossCannons,enemyMuzzle} from './enemy-motion';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
 import {RenderLookPass} from './render-look-pass';
 import {el,physicsConsole,toast} from './game/page';
-import {type SquareView,p,type Shot,keys,type Enemy,setPlayer,game} from './game/state';
+import {type SquareView,p,type Shot,type Enemy,setPlayer,keys,game} from './game/state';
 import {courses,course,scenic,courseTheme} from './game/campaign';
 import {scene,sideCamera,overviewCamera,group,batch,trim,modelLook,rand,teal,hazard,floorHaz,chamber,surveyWater,silhouette,deathEffect,actors,damageVeil,canvas,renderer} from './game/stage';
+import {inputMode,clearInput,directionalInput,bombInput,jumpInput,shiftJumpInput,pressed,pad,touchControls,firing,pollController} from './game/controls';
+import {hud} from './game/hud';
 
-el('ink').style.backgroundColor=FRIENDLY_INK.top;
-el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
-const bombNotch=el('bomb-ink-notch');
-bombNotch.style.left=BOMB_COST+'%';
-bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
 const squareInk=new SquareInkRender();
 scene.add(squareInk.group,squareInk.rims);
 const runoff=new InkRunoff(scene);
@@ -101,8 +95,8 @@ pivotSelect.onchange=()=>{
  try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
 };
-let squareView:SquareView='side';
-function setSquareView(view:SquareView){
+export let squareView:SquareView='side';
+export function setSquareView(view:SquareView){
  squareView=view;
  resize();
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
@@ -168,15 +162,15 @@ function goalInPlane(goal:{x:number;y:number;z?:number}){
 }
 let shots:Shot[]=[];
 let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
-const bombPreview=new BombPreview();
+export const bombPreview=new BombPreview();
 bombPreview.group.position.z=-3.3;
 scene.add(bombPreview.group);
 const bombObjectives=new Set<number>();
 let courseProps:CourseProps;
 let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
 let spawnShield:SpawnShield;
-const goals=()=>square.puzzles;
-const exitGoal=()=>goals().at(-1)!;
+export const goals=()=>square.puzzles;
+export const exitGoal=()=>goals().at(-1)!;
 const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
@@ -184,26 +178,9 @@ mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replac
 const inkGlow={value:0};
 const inkStream=new InkStream(inkGlow);
 scene.add(inkStream.mesh);
-const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
-const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
-const travelCamera=new TravelCamera();
-function clearInput(){travelCamera.clearReversal();touchControls.clear();bombInput.cancel();bombPreview.cancel();game.bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
-const padTracker=new PadTracker();
-let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
-const pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3();
-const touchControls=createTouchControls({
- activate:()=>{inputMode='touch';if(!isSquidRolling(p))game.centerAimDirection=null;},
- canAct:()=>game.active,
- onWall:()=>p.fluid&&!p.ground&&friendlyWallContact(p),
- jump:held=>jumpInput.set('touch',held),
- cancelJump:()=>{jumpInput.cancel('touch');p.charge=0;},
- bomb:held=>bombInput.set('touch',held),
- cancelBomb:()=>{bombInput.cancel('touch');bombPreview.cancel();game.bombAimDirection=null;}
-});
-document.getElementById('game')!.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch'){inputMode='touch';touchControls.setVisible(game.active);}
-});
-function directionalInput(){return inputMode==='gamepad'?pad:inputMode==='touch'?touchControls:null;}
+export const travelCamera=new TravelCamera();
+export const pointer=new T.Vector2(.65,0);
+const aim=new T.Vector2(1,0),target=new T.Vector3();
 
 function textSprite(text:string,color='#fff7df',size=1.25){const c=document.createElement('canvas');c.width=768;c.height=128;const ctx=c.getContext('2d')!;ctx.font='italic 1000 53px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#38263f';ctx.lineWidth=9;ctx.strokeText(text,384,64);ctx.fillText(text,384,64);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(size*6,size,1);return spr;}
 function sign(label:string,x:number,y:number,z=0){
@@ -493,7 +470,7 @@ function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  square.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
  runoff.splash(deck,'top',at,SALMON_INK_OWNER);
 }
-function rotateSquare(dir:-1|1){
+export function rotateSquare(dir:-1|1){
  if(!game.active||game.launch||p.dead||game.squareTurn>0)return;
  if(game.viewLock||findTurnLock()){
   if(!game.refusedTurn){game.refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
@@ -516,14 +493,15 @@ function rotateSquare(dir:-1|1){
 
 const startButton=el('start') as HTMLButtonElement;
 let liveLoad:Promise<void>|undefined;
-let characterReady=false;
+export let characterReady=false;
 function readyToPlay(){
  if(characterReady)return;
  characterReady=true;
  startButton.textContent='ENTER CHROMA WORKS';
  startButton.disabled=false;
 }
-let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
+export let liveStyle=false;
+let gameWeapon:CuttleWeapon='blaster';
 const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
 let gameLook=presetLook();
@@ -582,7 +560,7 @@ addEventListener('storage',event=>{
  runnerColors.styleInks=savedRunnerColors().styleInks;
  selectInkFinish(savedInkFinish(current));
 });
-function cycleInkFinish(){
+export function cycleInkFinish(){
  const mode=inkSelect.options[(inkSelect.selectedIndex+1)%inkSelect.length].value;
  selectInkFinish(mode);
  toast(mode);
@@ -606,7 +584,7 @@ lookSelect.onchange=()=>{
  selectRenderLook(Number(lookSelect.value));
  lookSelect.blur();
 };
-function toggleFriendAlias(){
+export function toggleFriendAlias(){
  if(!characterReady)return;
  liveStyle=!liveStyle;
  actors.setLiveStyle(liveStyle);
@@ -615,7 +593,7 @@ function toggleFriendAlias(){
  if(game.closeView)resize();
  toast(liveStyle?'Inkling Girl':'FriendAlias 2D');
 }
-function cycleRenderLook(){
+export function cycleRenderLook(){
  if(!liveStyle)return;
  selectRenderLook(nextRenderPreset(gameLook.preset));
 }
@@ -660,7 +638,7 @@ function loadCharacter(){
  });
 }
 
-function exitReady(){
+export function exitReady(){
  const guard=exitGoal()?.guard;
  return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
   guardHp:guard===undefined?undefined:game.enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
@@ -669,7 +647,7 @@ const jumpPadCue=el('jump-pad-cue');
 const jumpPadTitle=el('jump-pad-title');
 const jumpPadInstruction=el('jump-pad-instruction');
 
-function jumpPadControl(){
+export function jumpPadControl(){
  return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
 }
 function onLaunchPad(goal=exitGoal()){
@@ -759,7 +737,7 @@ function updateLaunch(dt:number){
  el('overlay').querySelector('p')!.textContent=course().name+' · '+game.elapsed.toFixed(1)+' seconds · '+game.deaths+' reconstitutions';
  el('start').textContent='PLAY AGAIN';
 }
-function respawn(atSpawner=false){
+export function respawn(atSpawner=false){
  game.launchCharge=0;
  const cp=atSpawner||game.checkpoint===0?square.start:goals()[game.checkpoint-1];
  game.squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);
@@ -770,13 +748,13 @@ function respawn(atSpawner=false){
  clearProjectiles();clearInput();game.cameraX=cp.x+6;game.cameraY=cp.y+3.5;
 }
 function reset(){if(!characterReady)return;game.launch=null;el('launch-veil').style.opacity='0';game.checkpoint=0;game.deaths=0;game.elapsed=0;game.complete=false;rebuild();respawn();game.active=true;el('overlay').hidden=true;toast(course().name);}
-function nextCourse(){
+export function nextCourse(){
  // The last level leads back to the first.
  game.courseIndex=0;
  reset();
 }
 mapSelect.addEventListener('change',()=>{game.courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=game.closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
+export function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=game.closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);
 function updateAim(){
  const directional=directionalInput();
@@ -820,7 +798,7 @@ function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=f
  if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,z,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
-function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-square.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
+export function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-square.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
 function playerMuzzle(facing:number,preparing=false){
  const offset=actors.muzzle(facing,preparing,Math.abs(p.vx)>.3);
  // Bring the outlet under the grip for vertical fire so the 2D shot can hit
@@ -1203,7 +1181,6 @@ function animateEnemies(dt:number){
   e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:game.elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
-const pressed=(...names:string[])=>names.some(n=>keys.has(n));
 /** Move every shot, and settle what it hits. */
 function updateShots(dt:number){
  for(let i=shots.length-1;i>=0;i--){
@@ -1353,111 +1330,7 @@ function sim(dt:number){
  }
 
 }
-const connectButton=el('padstatus') as HTMLButtonElement;
-let connectingController=false;
-const setupButton=el('usb-start') as HTMLButtonElement;
-function controllerHelp(text:string){
- el('pad-info').textContent=text;
- el('pad-help').hidden=false;
-}
-el('pad-dismiss').onclick=()=>{el('pad-help').hidden=true;};
-async function setupController(){
- if(connectingController)return;
- const usb=(navigator as Navigator&{usb?:Switch2Usb}).usb;
- if(!usb){
-  controllerHelp('Switch 2 USB setup needs Chrome or Edge on HTTPS. For Bluetooth or an original Switch Pro, pair in macOS and press a button.');
-  return;
- }
- connectingController=true;
- connectButton.disabled=setupButton.disabled=true;
- clearInput();
- game.controllerReadyUntil=0;
- controllerHelp('Choose the Switch 2 Pro Controller in the USB prompt, then click Connect.');
- try{
-  await connectSwitch2(usb);
-  game.controllerReadyUntil=performance.now()+15000;
-  controllerHelp('USB setup complete. Press B with this tab focused so the browser can detect input.');
- }catch(error){
-  const name=error instanceof Error?error.name:'';
-  if(name==='NotFoundError')controllerHelp('No Switch 2 Pro selected. Use a USB data cable directly to the Mac, approve the accessory if prompted, then try again.');
-  else if(name==='SecurityError'||name==='NotAllowedError')controllerHelp('Chrome blocked USB access. Allow USB devices in this site’s permissions and try again.');
-  else if(name==='NetworkError'||name==='InvalidStateError')controllerHelp('Could not open the controller. Close other tabs or apps using it, unplug the USB cable, then reconnect and retry.');
-  else controllerHelp('USB setup failed. '+(error instanceof Error?error.message:'Reconnect and try again.'));
- }finally{
-  connectingController=false;
-  connectButton.disabled=setupButton.disabled=false;
-  connectButton.blur();setupButton.blur();
- }
-}
-connectButton.onclick=setupButton.onclick=setupController;
-connectButton.disabled=setupButton.disabled=false;
-connectButton.textContent='CONNECT CONTROLLER';
-setupButton.textContent='CONNECT SWITCH 2 PRO · USB';
-const instructions=Array.from(el('overlay').querySelectorAll('.instructions span'));
-const touchInstructions=[
- 'Drag the left thumb to move. Tilt down to swim through your ink.',
- 'Tap the right thumb to jump. Hold and drag to aim and shoot.',
- 'Hold the right thumb still on an inked wall, then release to surge. Hold the bomb button to aim.'
-];
-const keyboardInstructions=[
- 'Move with WASD or the arrow keys. Aim with the mouse. Hold Enter or left-click to fire.',
- 'Jump with Space or right Shift. Reverse direction + jump at swim speed to squid roll.',
- 'Swim up painted walls. Hold and release Space to surge. Hold E or ’ to aim a bomb, release to throw.'
-];
-const gamepadInstructions=[
- 'Hold ZL and accelerate through your ink.',
- 'Jump with B. Reverse direction + B at swim speed to squid roll.',
- 'Hold and release B on painted walls to surge. Hold R to aim a bomb, release to throw.'
-];
-let lastHelpMode='';
-const controls=createControlsHud(el('controls-dock'),el('controls-chart'),()=>{if(game.active)toggle();});
-function controlsHud(){
- const ready=performance.now()<game.controllerReadyUntil;
- if(game.controllerReadyUntil&&!ready){
-  game.controllerReadyUntil=0;
-  if(!padConnected&&!el('pad-help').hidden)controllerHelp('USB initialized, but no gamepad input arrived. Press B with the game focused, or reconnect directly using a USB data cable.');
- }
- setupButton.hidden=padConnected||inputMode==='touch';
- setupButton.textContent=connectingController?'INITIALIZING USB…':ready?'USB READY · PRESS B':'CONNECT SWITCH 2 PRO · USB';
- connectButton.textContent=connectingController?'INITIALIZING USB…':padConnected?(padMapping==='standard'?'CONTROLLER CONNECTED':'CONTROLLER • CHECK MAPPING'):ready?'USB READY • PRESS B':'CONNECT CONTROLLER';
- connectButton.dataset.connected=String(padConnected);
- connectButton.title=(padConnected?padId+' · ':'')+'Click to initialize or reconnect a Switch 2 Pro Controller via USB.';
- const gp=inputMode==='gamepad',mobile=inputMode==='touch';
- controls.update({mode:inputMode,liveStyle,turnLocked:!!game.viewLock,bombReady:p.ink>=BOMB_COST,
-  active:{move:gp?pad.move!==0||pad.up||pad.down:pressed('KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'),
-   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,turn:game.squareTurn>0},
-  pad:{ZL:pad.fluid,ZR:pad.fire,R:pad.bomb,B:pad.jump,X:pad.swapWeapon,Y:pad.cameraReset,A:pad.faceRight,'+':pad.pause,'−':pad.checkpoint,
-   LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.cameraToggle}});
- el('game').dataset.input=inputMode;touchControls.setVisible(game.active&&mobile);
- if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
- const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
-}
-function hud(){controlsHud();const stage=goals()[Math.min(game.checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=game.launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(game.checkpoint/Math.max(1,goals().length)*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=game.enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
-function pollController(){
- let device:Gamepad|null=null;
- try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
- const next=padTracker.update(device,performance.now());
- padConnected=next.connected;padId=device?.id||'';padMapping=isSwitch2ProRaw(device)?'standard':device?.mapping||'';
- if(next.changed&&!next.connected){bombInput.cancel('pad');if(!bombInput.held){bombPreview.cancel();game.bombAimDirection=null;}if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
- if(next.activity){if(!connectingController){game.controllerReadyUntil=0;el('pad-help').hidden=true;}if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='gamepad';}
- pad=next;
- if(document.hidden||(!document.hasFocus()&&inputMode!=='touch')){pad={...EMPTY_PAD};clearInput();return;}
- if(game.launch)return;
- if(next.pausePressed){toggle();return;}
- if(!characterReady)return;
- if(!game.active){if(next.jumpPressed){if(game.complete)nextCourse();else{game.active=true;el('overlay').hidden=true;}}return;}
- if(next.cameraTogglePressed)setShoulderView(!physicsConsole.settings.shoulderCamera||squareView!=='side');
- if(next.swapWeaponPressed)setSquareView(squareView==='side'?'top':squareView==='top'?'angle':'side');
- const leftTurn=next.cameraResetPressed;
- const rightTurn=next.faceRightPressed;
- if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);
- if(next.cycleLookPressed)cycleRenderLook();
- if(next.cycleInkPressed)cycleInkFinish();
- if(next.connected)bombInput.set('pad',next.bomb);
- if(next.checkpointPressed&&!p.dead){respawn();toast('CHECKPOINT RELOADED');}
- if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
-}
-function toggle(){if(game.launch||!characterReady)return;if(game.complete){nextCourse();return}game.active=!game.active;el('overlay').hidden=game.active;if(!game.active){el('overlay').dataset.paused='true';el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
+export function toggle(){if(game.launch||!characterReady)return;if(game.complete){nextCourse();return}game.active=!game.active;el('overlay').hidden=game.active;if(!game.active){el('overlay').dataset.paused='true';el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
 startButton.addEventListener('click',()=>{
  if(!characterReady){
   startButton.disabled=true;
@@ -1468,7 +1341,7 @@ startButton.addEventListener('click',()=>{
  if(game.complete){nextCourse();return}game.active=true;el('overlay').hidden=true;});
 el('pause').onclick=toggle;
 el('reset').onclick=reset;
-function setShoulderView(on:boolean){
+export function setShoulderView(on:boolean){
  if(!!physicsConsole.settings.shoulderCamera!==on)physicsConsole.toggleShoulder();
  if(squareView!=='side')setSquareView('side');
  toast(on?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
@@ -1485,33 +1358,6 @@ followToggle.onchange=()=>{
 for(const view of ['side','top','angle'] as const)el('square-'+view).onclick=()=>setSquareView(view);
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
-window.addEventListener('keydown',e=>{
- if(game.active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
-    !(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]'))){
-  e.preventDefault();rotateSquare(e.code==='KeyQ'?-1:1);
- }
- if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){game.closeView=!game.closeView;resize();toast(game.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if((e.code==='KeyE'||e.code==='Quote')&&game.active)bombInput.set(e.code,true);if(e.code==='Space'&&game.active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&game.active)shiftJumpInput.set('rightShift',true);keys.add(e.code);});
-window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')shiftJumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});
-window.addEventListener('blur',()=>{clearInput();});
-function mousePosition(e:MouseEvent,deliberate=false){
- if(inputMode!=='keyboard'&&!deliberate)return;
- const switching=inputMode==='gamepad';
- inputMode='keyboard';
- const r=canvas.getBoundingClientRect();
- const x=(e.clientX-r.left)/r.width*2-1,y=-(e.clientY-r.top)/r.height*2+1;
- if(!isSquidRolling(p)&&(deliberate||switching||Math.abs(x-pointer.x)>.0001||Math.abs(y-pointer.y)>.0001)){
-  game.centerAimDirection=null;
-  game.pointerAiming=true;
- }
- pointer.set(x,y);
-}
-function mouseButtons(e:MouseEvent){mouseChord.update(e.buttons,performance.now());jumpInput.set('mouse',mouseChord.jump);}
-canvas.addEventListener('mousemove',e=>{mousePosition(e);});
-canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')e.preventDefault();});
-canvas.addEventListener('mousedown',e=>{if((e as MouseEvent&{sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return;if(e.button===0||e.button===2){e.preventDefault();mousePosition(e,true);if(game.active)mouseButtons(e);}});
-window.addEventListener('mouseup',e=>{if(game.active)mouseButtons(e);else mouseChord.clear();});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('pointercancel',()=>{mouseChord.clear();jumpInput.cancel('mouse');p.charge=0;});
 const reticle=new T.Group();
 const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});
 reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));
