@@ -33,6 +33,9 @@ Open **Editor** in the game toolbar. It opens the level you are playing in the b
 
 Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only authenticated PUT requests can replace it. Initialize a new server with `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`, grant the Nginx worker write access to that directory, create `/etc/nginx/splatformer.htpasswd` with htpasswd, and include `server/world-route.conf` in the HTTPS site. The seed script leaves existing levels alone. A server set up before the side-scrolling levels were retired needs `scripts/renumber-world.mjs` once, before the seed script: it backs up the old files and moves the rooms to their new numbers. The files are outside the build directory and survive deployments. The local dev server uses a separate folder, `.world-data`. Its level files are committed, so commit them after **Save to World** to share a level. Deployed servers keep their own copies.
 
+## Checking that nothing changed
+`npm run play-check` plays the real game 34 times in a hidden Chrome or Edge, with scripted controls and a fixed clock, and compares positions, ink, camera and text with `scripts/play-check/recording.json`. It takes about two minutes. After a change that is meant to be seen, save a new recording with `npm run play-check -- --record`.
+
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.
 - `src/maps.ts`: the levels. `src/square-course.ts`: a level as a turnable room, with its platforms, ink and four views.
