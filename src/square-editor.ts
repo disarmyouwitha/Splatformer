@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {areaTheme,terrainMaterials} from './chamber-art';
 import {courseMarkers,type Marker} from './level-data';
-import type {Course} from './maps';
+import type {Course,PlatformFace} from './maps';
 import {squareDeckAt,squarePlatform,resolveSquareSpawn,squareGridSize} from './square-course';
 
 const deckColors={invisible:0xe59ee8,wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386,glass:0x65d9ee};
@@ -26,7 +26,7 @@ export class SquareEditor{
  private readonly aim=new T.Vector2();
  private readonly ray=new T.Raycaster();
 
- constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker)=>void,
+ constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker,face?:PlatformFace)=>void,
   move:(index:number,x:number,top:number,z:number)=>void,
   placeSpawn:(hit?:{index:number;x:number;z:number})=>boolean){
   this.renderer=new T.WebGLRenderer({canvas,antialias:true});
@@ -64,7 +64,9 @@ export class SquareEditor{
    const dot=hits.find(item=>item.object.userData.marker);
    const hit=hits.find(item=>item.object.userData.index!==undefined);
    if(placeSpawn(hit?.face?.normal.y===1?{index:hit.object.userData.index,x:hit.point.x,z:hit.point.z}:undefined))return;
-   select(dot?null:hit?.object.userData.index??null,dot?.object.userData.marker);
+   const n=hit?.face?.normal;
+   const face=n&&(n.x?n.x>0?'right':'left':n.y?n.y>0?'top':'bottom':n.z>0?'front':'back');
+   select(dot?null:hit?.object.userData.index??null,dot?.object.userData.marker, dot?undefined:face);
   });
  }
 

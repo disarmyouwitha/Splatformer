@@ -121,6 +121,8 @@ function syncPivotControls(){
 syncPivotControls();
 pivotSelect.onchange=()=>{
  syncPivotControls();
+ square?.setSingleView(levelPivot());
+ updateSquareContacts();
  try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
 };
@@ -326,6 +328,7 @@ function rebuild(turning=false){
   squareTurn=0;
   if(square){
    square.z=square.start.z;
+   square.setSingleView(levelPivot());
    setSquareView('side');
   }
   resize();
@@ -421,7 +424,7 @@ function rebuild(turning=false){
 function rotateSquare(dir:-1|1){
  if(!square||!active||launch||p.dead||squareTurn>0)return;
  const before={x:p.x,z:square.z};
- square.rotate(p,dir,!levelPivot());
+ square.rotate(p,dir);
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
  squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
@@ -1138,7 +1141,7 @@ function sim(dt:number){
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
  if(square){
-  square.followSupport(p,!levelPivot());
+  square.followSupport(p);
   square.syncInk();
  }
  travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);
@@ -1488,7 +1491,7 @@ function updateSquareLaneTint(){
  for(const {block,z,depth} of square.surfaces){
   const entry=squarePanels.get(block);
   if(!entry)continue;
-  const offLane=depthView&&Math.abs(z-square.z)>depth/2+HALF&&!bs.includes(block);
+  const offLane=depthView&&!bs.includes(block)&&(levelPivot()?block.passThroughFaces?.length===4:Math.abs(z-square.z)>depth/2+HALF);
   for(const [i,material] of entry.materials.entries()){
    material.color.copy(entry.colors[i]);
    if(offLane)material.color.lerp(offLaneTint,.55);

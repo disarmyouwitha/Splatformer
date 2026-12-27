@@ -15,7 +15,7 @@ export const wallTextures={
 } as const;
 export const platformFaces=['left','right','top','bottom','front','back'] as const;
 export type PlatformFace=typeof platformFaces[number];
-export type WallAppearance={texture?:keyof typeof wallTextures;color?:string;fixedDepth?:boolean;uninkableFaces?:PlatformFace[]};
+export type WallAppearance={texture?:keyof typeof wallTextures;color?:string;fixedDepth?:boolean;faceProjection?:Partial<Record<PlatformFace,'fixed'|'aligned'>>;uninkableFaces?:PlatformFace[]};
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null, lane?:-1|1|null,z?:number|null,depth?:number|null,appearance?:WallAppearance|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};

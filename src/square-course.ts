@@ -16,7 +16,7 @@ function trackPositions(center:number,width:number){
  return Array.from({length:last-first+1},(_,i)=>(first+i)*squareGridSize);
 }
 type Point={x:number;y:number;z:number};
-type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
+type Surface={legacyFixed:boolean;fixedFaces:Face[];inheritedFaces:Face[];invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
  radius:number;width:number;owner:number;trail:boolean};
 
@@ -78,6 +78,7 @@ export function resolveSquareSpawn(course:Course){
 
 export class SquareCourse{
  private index=0;
+ private singleView=false;
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
@@ -104,7 +105,16 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
+    const appearance=course.platforms[i][8];
+    const fixedFaces:Face[]=[],inheritedFaces:Face[]=[];
+    for(const face of ['top','bottom','left','right'] as const){
+     const source=face==='left'?wallFaces[turn]:face==='right'?wallFaces[(turn+2)%4]:face;
+     const mode=appearance?.faceProjection?.[source];
+     if(mode==='fixed')fixedFaces.push(face);
+     if(!mode)inheritedFaces.push(face);
+    }
+    block.passThroughFaces=fixedFaces;
+    return {block,fixedFaces,inheritedFaces,legacyFixed:!!appearance?.fixedDepth,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!appearance?.fixedDepth&&!appearance.faceProjection,initial:structuredClone(block.ink)};
    });
    const point=({x,y}:{x:number;y:number}):Point=>{
     const index=squareDeckAt(course,x,y);
@@ -113,6 +123,18 @@ export class SquareCourse{
    };
    return {surfaces,start:{...project(spawn.x,spawn.z),y:spawn.y},puzzles:course.puzzles.map(goal=>({...goal,...point(goal)}))};
   });
+ }
+
+ setSingleView(enabled:boolean){
+  if(enabled===this.singleView)return;
+  this.singleView=enabled;
+  for(const {surfaces} of this.views)for(const s of surfaces){
+   s.fixedDepth=!enabled&&s.legacyFixed&&s.inheritedFaces.length===4;
+   s.block.passThroughFaces=enabled&&(s.legacyFixed||s.glass)
+    ?[...s.fixedFaces,...s.inheritedFaces]:s.fixedFaces;
+  }
+  this.sampledDepth=NaN;
+  this.syncInk();
  }
 
  get view(){return this.index;}
@@ -124,22 +146,22 @@ export class SquareCourse{
  get puzzles(){return this.views[this.index].puzzles;}
 
  private inPlane(surface:Surface){
-  return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+  return !this.singleView&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
  blocks(projected=false,player?:State,passUnder=true){
-  if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
+  if(!projected&&!this.singleView)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
-  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&this.inPlane(s));
-  const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.fixedDepth&&!s.invisible);
+  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.singleView||this.inPlane(s)));
+  const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.fixedDepth&&!s.invisible&&s.block.passThroughFaces?.length!==4);
   return this.surfaces.filter(surface=>{
-   if(surface.ghost)return false;
+   if(surface.ghost||surface.block.passThroughFaces?.length===4)return false;
    if(this.inPlane(surface))return true;
    if(surface.glass||surface.fixedDepth)return false;
    const {block:b}=surface;
    // A coincident projected tower cannot replace the tower in this lane.
-   if(!surface.invisible&&aligned.some(other=>{
-    if(other===surface)return false;
+   if(!surface.invisible&&!surface.block.passThroughFaces?.length&&aligned.some(other=>{
+    if(other===surface||other.block.passThroughFaces?.length)return false;
     const a=other.block;
     if(Math.abs(a.x-b.x)>.01||Math.abs(a.w-b.w)>.01||a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
     return this.inPlane(other)||a.y+a.h>b.y+b.h+.01;
@@ -151,24 +173,26 @@ export class SquareCourse{
     b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
+   if(this.singleView||b.passThroughFaces?.length)return true;
    return !(player.x>b.x+.05&&player.x<b.x+b.w-.05&&
     player.y<b.y+b.h-.015&&player.y+height>b.y+.015);
   // The solver uses the last contact for coplanar surfaces.
   }).sort((a,b)=>Number(this.inPlane(a))-Number(this.inPlane(b))||
-   Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z).map(({block})=>block);
+   (this.singleView?0:Math.abs(this.z-b.z)-Math.abs(this.z-a.z))||a.z-b.z).map(({block})=>block);
  }
 
  private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
   const height=player.fluid?SWIM_HEIGHT:HEIGHT;
   return surfaces.filter(s=>s!==track&&!s.ghost&&
-   Math.abs(s.z-z)<s.depth/2+HALF&&
+   s.block.passThroughFaces?.length!==4&&
+   (this.singleView||Math.abs(s.z-z)<s.depth/2+HALF)&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }
 
- followSupport(player:State,centerOnTrack=true){
+ followSupport(player:State){
   const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
-  if(!surface||(!centerOnTrack&&Math.abs(this.z-surface.z)<=surface.depth/2))return;
+  if(!surface)return;
   const lanes=trackPositions(surface.z,surface.depth).sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z));
   const z=lanes.find(z=>this.clearTrack(player,surface,player.x,z));
   if(z!==undefined)this.z=z;
@@ -182,7 +206,7 @@ export class SquareCourse{
   const point=quarterTurn(player.x,this.z,dir);
   const surfaces=this.views[(this.index+dir+4)%4].surfaces;
   const track=surfaces[ground];
-  if(!track)return point;
+  if(!track)return this.singleView?{x:snapSquareTrack(point.x),z:snapSquareTrack(point.z)}:point;
   const {block:b,z}=track;
   const rows=trackPositions(b.x+b.w/2,b.w),lanes=trackPositions(z,track.depth);
   const candidates=rows.flatMap(x=>lanes.map(z=>({x,z})));
@@ -199,6 +223,7 @@ export class SquareCourse{
  physicalNeighbors(block:Block){
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return [];
+  if(this.singleView)return this.blocks(true);
   return this.surfaces.filter(item=>!item.ghost&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
  }
@@ -211,7 +236,7 @@ export class SquareCourse{
 
  isProjectedLedge(block:Block){
   const surface=this.surfaces.find(s=>s.block===block);
-  return !!surface&&!surface.ghost&&!surface.fixedDepth&&!surface.glass&&!surface.invisible&&
+  return !!surface&&surface.block.passThroughFaces?.length!==4&&!surface.ghost&&!surface.fixedDepth&&!surface.glass&&!surface.invisible&&
    block.h<=1.4&&!this.inPlane(surface);
  }
 
@@ -224,6 +249,7 @@ export class SquareCourse{
  inkTargets(currentBlocks:Block[],depth=this.z){
   // Projected surfaces use the runner's view. Fixed surfaces use the
   // projectile's depth, which can differ after the runner changes lanes.
+  if(this.singleView)return currentBlocks.slice().reverse();
   const fixed=this.surfaces.filter(s=>!s.ghost&&(s.fixedDepth||s.glass));
   if(!fixed.length)return currentBlocks.slice().reverse();
   const fixedBlocks=new Set(fixed.map(s=>s.block));
@@ -237,6 +263,7 @@ export class SquareCourse{
  }
 
  shotBlocks(depth:number){
+  if(this.singleView)return this.blocks(true).reverse();
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
@@ -263,7 +290,7 @@ export class SquareCourse{
   if(surface.fixedDepth&&!this.containsDepth(surface,z))return;
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
-  const depth=!this.containsDepth(surface,z)
+  const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
@@ -302,6 +329,7 @@ export class SquareCourse{
   const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
   const center=quarterTurn(mark.x,mark.z,delta);
   const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
+  if(this.singleView&&b.passThroughFaces?.includes(face))return;
   const projected=!this.surfaces[mark.platform].fixedDepth;
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
@@ -333,7 +361,7 @@ export class SquareCourse{
   }
  }
 
- rotate(player:State,dir:-1|1,centerOnTrack=true){
+ rotate(player:State,dir:-1|1){
   const previous=this.surfaces;
   // Antipodal views share the same physical wall faces. Horizontal ink
   // runs read in reverse along the deck when viewed from the other side.
@@ -351,7 +379,7 @@ export class SquareCourse{
    }
   }
   const ground=previous.findIndex(({block})=>block===player.ground);
-  const point=centerOnTrack?this.turnLanding(player,dir,ground):quarterTurn(player.x,this.z,dir);
+  const point=this.turnLanding(player,dir,ground);
   this.index=(this.index+dir+4)%4;
   this.sampledDepth=NaN;
   this.z=point.z;

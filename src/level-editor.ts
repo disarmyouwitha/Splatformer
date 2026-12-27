@@ -104,8 +104,10 @@ const positionZ=$<HTMLInputElement>('pz'),sizeZ=$<HTMLInputElement>('pd');
 function get3d(){
  if(view3d)return view3d;
  try{
-  view3d=new SquareEditor(canvas3d,(next,object)=>{
+  view3d=new SquareEditor(canvas3d,(next,object,face)=>{
    selected=next;marker=object??null;sync();
+   for(const row of faceInputs)row.label.classList.toggle('picked',row.face===face);
+   if(face)faceInputs.find(row=>row.face===face)?.label.scrollIntoView({block:'nearest'});
   },(i,x,y,z)=>{
    if(!course.square)return;
    const current=squarePlatform(course,i),b=course.platforms[i];
@@ -149,9 +151,26 @@ const faceInputs=platformFaces.map(face=>{
  const input=document.createElement('input');
  input.type='checkbox';
  input.id='inkable-'+face;
+ const projection=document.createElement('select');
+ projection.setAttribute('aria-label',face+' projection');
+ projection.title='Fixed position lets you pass through this face. Screen-aligned blocks movement and uses the ink checkbox.';
+ projection.append(new Option('Block default',''),new Option('Fixed position','fixed'),new Option('Screen-aligned','aligned'));
+ projection.onchange=()=>{
+  if(selected===null)return;
+  const next=cloneCourse(course),platform=next.platforms[selected];
+  const appearance={...platform[8]};
+  const modes={...appearance.faceProjection};
+  const mode=projection.value;
+  if(mode==='fixed'||mode==='aligned')modes[face]=mode;
+  else delete modes[face];
+  if(Object.keys(modes).length)appearance.faceProjection=modes;
+  else delete appearance.faceProjection;
+  platform[8]=Object.keys(appearance).length?appearance:null;
+  mutate(next);
+ };
  const axis={left:'−X',right:'+X',top:'+Y',bottom:'−Y',front:'+Z',back:'−Z'}[face];
  label.title=axis+' in the editor';
- label.append(input,face[0].toUpperCase()+face.slice(1));
+ label.append(input,face[0].toUpperCase()+face.slice(1),projection);
  $('inkable-face-options').append(label);
  input.onchange=()=>{
   if(selected===null)return;
@@ -165,7 +184,7 @@ const faceInputs=platformFaces.map(face=>{
   platform[8]=Object.keys(appearance).length?appearance:null;
   mutate(next);
  };
- return {face,input,label};
+ return {face,input,label,projection};
 });
 const projectionMode=$<HTMLSelectElement>('projection-mode');
 const textureInput=$<HTMLSelectElement>('wall-texture');
@@ -248,8 +267,12 @@ function sync(){
   inputs.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(round(b[i] as number));});
   coat.value=b[4]??'';
   const sealed=b[4]==='glass'||b[4]==='invisible'||b[4]==='sealed';
-  inkableFaces.hidden=sealed;
-  for(const {face,input,label} of faceInputs){
+  inkableFaces.hidden=sealed&&(!course.square||b[4]!=='sealed');
+  inkableFaces.classList.toggle('square',!!course.square);
+  for(const {face,input,label,projection} of faceInputs){
+   input.disabled=sealed;
+   projection.hidden=!course.square;
+   projection.value=b[8]?.faceProjection?.[face]??'';
    label.hidden=!course.square&&(face==='front'||face==='back');
    input.checked=!b[8]?.uninkableFaces?.includes(face);
   }

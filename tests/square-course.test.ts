@@ -508,18 +508,43 @@ test('a projected ledge behind a fixed tower accepts shots and holds a squid sur
  assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });
 
-test('level-center turns keep the grounded runner at the same world point',()=>{
+test('level-center turns snap to the same grid intersection in all four views',()=>{
  const room=new SquareCourse(course);
+ room.setSingleView(true);
  const p=player(2.7,0);
  room.z=3.1;
  p.ground=room.surfaces[0].block;
- const world={x:p.x,z:room.z};
  for(let i=0;i<4;i++){
-  room.rotate(p,1,false);
-  room.followSupport(p,false);
-  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),world);
+  room.rotate(p,1);
+  room.followSupport(p);
+  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:4,z:4});
   assert.equal(p.ground,room.surfaces[0].block);
  }
+});
+
+test('level center uses the same solid and paintable faces across lanes and rotates physical overrides',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-2,8,4,8,null,null,0,4,{fixedDepth:true,faceProjection:{front:'aligned',right:'aligned'},uninkableFaces:['right']}]);
+ assert.equal(validCourse(draft),true);
+ const room=new SquareCourse(draft);
+ room.setSingleView(true);
+ const p=player(-4,0);
+ const tower=room.surfaces.at(-1)!.block;
+ for(const lane of [-4,0,4]){
+  room.z=lane;
+  const targets=room.inkTargets(room.blocks(true,p),lane);
+  assert.equal(hitBlock(targets,-4,2,0,2),null);
+  assert.equal(hitBlock(targets,4,2,0,2)?.b,tower);
+  assert.equal(canPaintFace(tower,'right'),false);
+ }
+ room.rotate(p,1);
+ const turned=room.surfaces.at(-1)!.block;
+ assert.equal(hitBlock(room.shotBlocks(-4),-4,2,0,2)?.b,turned);
+ assert.equal(canPaintFace(turned,'left'),true);
+ room.splat(turned,'left',2,-4,1,.5,1);
+ room.z=4;
+ room.syncInk();
+ assert.equal(sample(turned,'left',2),1);
 });
 
 test('fixed targets use the projectile depth even when the runner changes lanes',()=>{
