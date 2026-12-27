@@ -1,13 +1,17 @@
 // Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
 import * as T from 'three';
 import './corner-editor.css';
-import {courses,crateSize,drainKinds,gateWidth,type Course,type DrainSpawn} from './maps.ts';
+import {courses,crateSize,drainKinds,gateWidth,type Course,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
 import {cloneCourse,courseProblem,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse} from './world.ts';
 import {quarterTurn} from './square-course.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';
 import {drainSpot} from './square-actors.ts';
+import {enemyDeck} from './level-data.ts';
+import {enemyStats} from './combat-art.ts';
+import {monsterDepth,patrolSpan,platformInView,setPatrolEnd,snapHalf,standOn} from './monster-place.ts';
+import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -17,10 +21,11 @@ const MAP=LEVELS.includes(asked)?asked:LEVELS[0];
 const NAME=courses[MAP].name,TITLE=NAME.split('· ')[1]??NAME;
 const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===LEVELS[0]?'':'.'+MAP+'.exact');
 const SIDES=['South','East','North','West'];
-type Tool=Block|'spawn'|'checkpoint'|'drain'|'erase';
-const MARKERS:readonly Tool[]=['spawn','checkpoint','drain'];
+type Tool=Block|'spawn'|'checkpoint'|'monster'|'drain'|'erase';
+const MARKERS:readonly Tool[]=['spawn','checkpoint','monster','drain'];
+const MOST_MONSTERS=60;
 const DRAIN_COLOR='#adf44e',MOST_DRAINS=20;
-const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','drain','erase'];
+const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','monster','drain','erase'];
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 
 let drawing:Drawing=starterDrawing();
@@ -35,7 +40,8 @@ renderer.setPixelRatio(Math.min(2,devicePixelRatio));
 const scene=new T.Scene();scene.background=new T.Color('#1b2c38');
 const sun=new T.DirectionalLight('#ffe9cc',1.8);sun.position.set(12,30,18);
 const blocks=new T.Group(),marks=new T.Group();
-scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks);
+const monsters=new MonsterMarks();
+scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks,monsters.group);
 // Grid lines every 4 m, for judging distance.
 const grid=new T.GridHelper(160,40,'#5d8b90','#4a7480');scene.add(grid);
 const orbit=new T.PerspectiveCamera(40,1,.1,900),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,900);
@@ -65,7 +71,7 @@ function build(){
   const [i,j,k]=spot,ink=type==='hostile'?hostile:friendly;
   const strip=(x:number,y:number,z:number,w:number,h:number,d:number)=>{const m=new T.Mesh(cube,ink);m.position.set(x,y,z);m.scale.set(w,h,d);blocks.add(m);};
   if((type==='floor'||type==='hostile'||type==='wall')&&!drawing.cells[spotKey([i,j+1,k])])strip(CELL_WIDE*i,j+1.02,CELL_WIDE*k,CELL_WIDE*.98,.08,CELL_WIDE*.98);
-  if(type==='wall')for(const [di,dk] of[[1,0],[-1,0],[0,1],[0,-1]])
+  if(type==='wall'||type==='floor')for(const [di,dk] of[[1,0],[-1,0],[0,1],[0,-1]])
    if(!drawing.cells[spotKey([i+di,j,k+dk])])strip(CELL_WIDE*i+di*1.02,j+.5,CELL_WIDE*k+dk*1.02,di?.08:CELL_WIDE*.9,.98,dk?.08:CELL_WIDE*.9);
  }
  for(const [index,[left,top,width,height,coat,,z,depth]] of (drawing.keep?.fixed??[]).entries()){
@@ -80,12 +86,7 @@ function build(){
  };
  if(supported(drawing,drawing.spawn))flag(drawing.spawn,'#62ead3',1.3);
  drawing.checkpoints.forEach((spot,n)=>flag(spot,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77',1.7));
- // Monsters are shown where they stand; the old level editor moves them.
- for(const {x,y} of keptEnemies(drawing)){
-  const m=new T.Mesh(new T.OctahedronGeometry(.8),new T.MeshBasicMaterial({color:'#b26cff'}));
-  m.position.set(x,y+.9,0);marks.add(m);
- }
- // So are crates, the locked door, eggs and bomb targets.
+ // Crates, the locked door, eggs and bomb targets are shown where they stand.
  const {crates=[],gate,eggs=[]}=keptProps(drawing);
  const prop=(x:number,y:number,color:string,w:number,h:number,d:number)=>{
   const m=new T.Mesh(cube,new T.MeshBasicMaterial({color}));m.position.set(x,y+h/2,0);m.scale.set(w,h,d);marks.add(m);
@@ -102,6 +103,7 @@ function build(){
   pipe.position.set(x,mouth+.55,z);line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);pad.position.set(x,y+.1,z);
   marks.add(pipe,line,pad);
  }
+ showMonsters(course);
  grid.visible=!flat;
 }
 
@@ -123,7 +125,12 @@ function previews(){
    g.fillStyle=BLOCKS[type].color;g.fillRect(left,top,w+.5,size(type)*scale+.5);
    g.fillStyle=type==='hostile'?HOSTILE_INK.top:FRIENDLY_INK.top;
    if((type==='floor'||type==='hostile'||type==='wall')&&!drawing.cells[spotKey([i,j+1,k])])g.fillRect(left,top,w,Math.max(2,scale*.2));
-   if(type==='wall'){g.fillRect(left,top,Math.max(2,scale*.2),scale);g.fillRect(left+w-Math.max(2,scale*.2),top,Math.max(2,scale*.2),scale);}
+   if(type==='wall'||type==='floor'){
+    // Only the sides with no block against them.
+    const open=(way:number)=>{const step=quarterTurn(way,0,4-v);return !drawing.cells[spotKey([i+step.x,j,k+step.z])];},edge=Math.max(2,scale*.2);
+    if(open(-1))g.fillRect(left,top,edge,scale);
+    if(open(1))g.fillRect(left+w-edge,top,edge,scale);
+   }
    g.globalAlpha=1;
   }
   const dot=(spot:Spot,color:string)=>{g.fillStyle=color;g.beginPath();g.arc(sx(flatten(spot).x),sy(spot[1]+1.8),4,0,7);g.fill();};
@@ -135,6 +142,9 @@ function previews(){
   }
   if(supported(drawing,drawing.spawn))dot(drawing.spawn,'#62ead3');
   for(const {at} of keptDrains(drawing))dot(at,DRAIN_COLOR);
+  for(const {x,y,z=0} of keptEnemies(drawing)){
+   g.fillStyle='#b26cff';g.beginPath();g.arc(sx(quarterTurn(x,z,v).x),sy(y+.8),3,0,7);g.fill();
+  }
   drawing.checkpoints.forEach((s,n)=>dot(s,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77'));
   out.classList.toggle('on',flat&&v===view);
  }
@@ -161,7 +171,7 @@ function refresh(){
  $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
  $('report').classList.toggle('bad',!!wrong);
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
- $('drain-options').hidden=tool!=='drain';
+ $('drain-options').hidden=tool!=='drain';$('monster-options').hidden=tool!=='monster';
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
  for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===tool);
 }
@@ -171,6 +181,119 @@ function step(from:string[],to:string[]){
  const text=from.pop();if(!text)return;
  to.push(JSON.stringify(drawing));drawing=JSON.parse(text);keep();refresh();
 }
+
+// ---- monsters: drag one to move it, drag its arrows to set how far it patrols ----
+let chosen=-1;
+const placedMonsters=()=>drawing.keep?.enemies??[];
+/** A drawing made from scratch gets a place to keep its monsters. */
+function monsterList(){
+ if(!drawing.keep){
+  const {name,start,puzzles}=toCourse(drawing,NAME);
+  drawing.keep={name,start,puzzles,enemies:[]};
+ }
+ return drawing.keep.enemies;
+}
+function showMonsters(course=toCourse(drawing)){
+ const list=placedMonsters();
+ if(!list[chosen])chosen=-1;
+ monsters.show(list.map((enemy,index)=>{
+  const held=enemyDeck(course,enemy)>=0;
+  return {enemy,held,z:held?monsterDepth(course,enemy):enemy.z??0,span:patrolSpan(course,enemy,patrolMargin(enemy.kind)),chosen:index===chosen};
+ }),flat&&view%2===1);
+ const enemy=list[chosen];
+ $('monster-panel').hidden=!enemy;
+ if(!enemy)return;
+ const {left,right}=patrolSpan(course,enemy,patrolMargin(enemy.kind)),far=(n:number)=>Math.round(n*10)/10+' m';
+ $('monster-name').textContent=enemyStats[enemy.kind].name;
+ $('monster-range').textContent=enemyDeck(course,enemy)<0?'Nothing to stand on. Drag it to a platform, or it goes when you save.':
+  right-left<.05?'Stands still. Drag an arrow to give it a patrol.':`Patrols ${far(enemy.x-left)} left and ${far(right-enemy.x)} right.`;
+}
+function monsterAt(x:number,y:number):MonsterHit|undefined{
+ aim(x,y);
+ const hit=monsters.pick(ray);
+ if(!hit||hit.side||flat)return hit;
+ // One behind a wall is out of reach.
+ const wall=ray.intersectObjects(picks,false)[0];
+ return wall&&wall.distance<hit.distance?undefined:hit;
+}
+function removeMonster(index:number){
+ remember();
+ const kept=drawing.keep!;
+ kept.enemies=kept.enemies.filter((_,i)=>i!==index);
+ // Checkpoints name their guard by number.
+ kept.puzzles=kept.puzzles.map(({guard,...goal})=>guard===undefined||guard===index?goal:{...goal,guard:guard>index?guard-1:guard});
+ chosen=-1;keep();refresh();
+}
+let hauling:{course:Course;enemy:EnemySpawn;side?:'left'|'right';grip:number;moved:boolean;before:string}|undefined;
+/** Where the pointer is along the patrol of a monster. */
+function alongPatrol(enemy:EnemySpawn,z:number){
+ if(flat)return quarterTurn(ray.ray.origin.x,ray.ray.origin.z,view).x*(view===2?-1:1);
+ const on=new T.Vector3();
+ ray.ray.distanceSqToSegment(new T.Vector3(-400,enemy.y,z),new T.Vector3(400,enemy.y,z),undefined,on);
+ return on.x;
+}
+function grabMonster(hit:MonsterHit){
+ chosen=hit.index;
+ const course=toCourse(drawing),enemy=placedMonsters()[chosen];
+ const span=patrolSpan(course,enemy,patrolMargin(enemy.kind));
+ hauling={course,enemy,side:hit.side,grip:hit.side?span[hit.side]-alongPatrol(enemy,monsterDepth(course,enemy)):0,moved:false,before:JSON.stringify(drawing)};
+ showMonsters(course);
+}
+function haulMonster(x:number,y:number){
+ const {course,enemy,side,grip}=hauling!;
+ aim(x,y);
+ let next:EnemySpawn|undefined;
+ if(side)next=setPatrolEnd(course,enemy,side,snapHalf(alongPatrol(enemy,monsterDepth(course,enemy))+grip),patrolMargin(enemy.kind));
+ else if(flat){
+  const {origin}=ray.ray,u=quarterTurn(origin.x,origin.z,view).x,here=quarterTurn(enemy.x,monsterDepth(course,enemy),view);
+  const index=platformInView(course,u,origin.y-.8,view,here.z);
+  if(index>=0){
+   const at=quarterTurn(snapHalf(u),here.z,(4-view)%4);
+   next=standOn(course,enemy,index,at.x,at.z);
+  }
+ }else{
+  const hit=ray.intersectObjects(picks,false)[0];
+  let index=-1,at:T.Vector3|undefined=hit?.point;
+  if(hit){
+   // Any side of a platform or tower leads to the top above the pointer.
+   const inside=hit.point.clone().addScaledVector(hit.face!.normal,-.05);
+   for(const [i,[left,top,width,,coat,,z,depth]] of course.platforms.entries()){
+    if((i===0&&course.ghostFloor)||coat==='glass'||top<inside.y-.1)continue;
+    if(inside.x<left||inside.x>left+width||Math.abs(inside.z-(z??0))>(depth??6)/2)continue;
+    if(index<0||top<course.platforms[index][1])index=i;
+   }
+  }
+  if(index<0){
+   // Past the edge, slide along the platform it is on.
+   index=enemyDeck(course,placedMonsters()[chosen]);
+   at=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-placedMonsters()[chosen].y),new T.Vector3())??undefined;
+  }
+  if(index>=0&&at)next=standOn(course,enemy,index,snapHalf(at.x),snapHalf(at.z));
+ }
+ if(!next||JSON.stringify(next)===JSON.stringify(placedMonsters()[chosen]))return;
+ hauling!.moved=true;
+ drawing.keep!.enemies=placedMonsters().map((old,i)=>i===chosen?next:old);
+ showMonsters(course);
+}
+function dropMonster(){
+ const {moved,before}=hauling!;
+ hauling=undefined;
+ if(!moved)return;
+ undo.push(before);if(undo.length>200)undo.shift();redo.length=0;
+ keep();refresh();
+}
+/** Give the chosen monster a patrol to both ends of its platform, or none. */
+function wholePatrol(whole:boolean){
+ const course=toCourse(drawing),margin=patrolMargin(placedMonsters()[chosen].kind);
+ let enemy=placedMonsters()[chosen];
+ for(const side of ['left','right'] as const)enemy=setPatrolEnd(course,enemy,side,whole?(side==='left'?-1e3:1e3):enemy.x,margin);
+ remember();
+ drawing.keep!.enemies=placedMonsters().map((old,i)=>i===chosen?enemy:old);
+ keep();refresh();
+}
+$('monster-still').onclick=()=>wholePatrol(false);
+$('monster-whole').onclick=()=>wholePatrol(true);
+$('monster-remove').onclick=()=>removeMonster(chosen);
 
 // ---- editing ----
 function depthOf([i,,k]:Spot){return Math.round(quarterTurn(i,k,view).z);}
@@ -192,6 +315,16 @@ function apply(spot:Spot,erase:boolean){
   const at=drawing.checkpoints.findIndex(s=>spotKey(s)===key);
   if(at>=0)drawing.checkpoints.splice(at,1);
   else{drawing.checkpoints.push(spot);if(drawing.checkpoints.length>3)drawing.checkpoints.shift();}
+  return;
+ }
+ if(tool==='monster'){
+  const at=[0,-1,1].map((d):Spot=>[i,j,k+d]).find(s=>landing(drawing,s)),list=monsterList();
+  if(!at||list.length>=MOST_MONSTERS)return;
+  const course=toCourse(drawing),y=at[1]+1;
+  const fresh:EnemySpawn={kind:$<HTMLSelectElement>('monster-kind').value as EnemyKind,x:CELL_WIDE*at[0],y:Math.round(y*1e6)/1e6,z:CELL_WIDE*at[2]};
+  const deck=enemyDeck(course,fresh);
+  if(deck<0)return;
+  list.push(standOn(course,fresh,deck,fresh.x,fresh.z!));chosen=list.length-1;
   return;
  }
  if(tool==='drain'){
@@ -256,6 +389,11 @@ let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolea
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
  canvas.setPointerCapture(e.pointerId);
+ if(e.button===0&&!e.altKey&&!e.shiftKey){
+  const hit=monsterAt(e.clientX,e.clientY);
+  if(hit){if(tool==='erase')removeMonster(hit.index);else grabMonster(hit);return;}
+  if(chosen>=0){chosen=-1;showMonsters();}
+ }
  const erase=e.button===2||tool==='erase';
  drag={button:e.button,x:e.clientX,y:e.clientY,moved:false,erase,box:e.shiftKey,done:new Set()};
  if(e.button!==0)return;
@@ -271,7 +409,11 @@ canvas.addEventListener('pointerdown',e=>{
  if(!drag.box){apply(found.spot,erase);drag.done.add(spotKey(found.spot));keep();refresh();}
 });
 canvas.addEventListener('pointermove',e=>{
+ if(hauling){haulMonster(e.clientX,e.clientY);return;}
  if(!drag){
+  const over=monsterAt(e.clientX,e.clientY);
+  canvas.style.cursor=over?(over.side?'ew-resize':'grab'):'';
+  if(over){cursor.visible=false;return;}
   const found=pick(e.clientX,e.clientY,onto(tool==='erase'));
   cursor.visible=!!found;
   if(found){cursor.position.set(CELL_WIDE*found.spot[0],found.spot[1]+.5,CELL_WIDE*found.spot[2]);cursor.scale.set(CELL_WIDE,1,CELL_WIDE);}
@@ -304,7 +446,9 @@ canvas.addEventListener('pointermove',e=>{
   target.x-=Math.cos(angle)*dx*per;target.z+=Math.sin(angle)*dx*per;target.y+=dy*per;
  }
 });
+canvas.addEventListener('lostpointercapture',()=>{if(hauling)dropMonster();});
 canvas.addEventListener('pointerup',e=>{
+ if(hauling){dropMonster();return;}
  const d=drag;drag=undefined;
  if(!d)return;
  if(d.button===0&&d.box&&d.from&&d.to){
@@ -314,6 +458,8 @@ canvas.addEventListener('pointerup',e=>{
     for(let k=Math.min(a[2],b[2]);k<=Math.max(a[2],b[2]);k++)apply([i,j,k],d.erase);
   keep();refresh();
  }else if(d.button===2&&!d.moved){
+  const monster=monsterAt(e.clientX,e.clientY);
+  if(monster){removeMonster(monster.index);return;}
   const found=pick(e.clientX,e.clientY,true);
   if(found&&(drawing.cells[spotKey(found.spot)]||pieceAt(found.spot)>=0)){remember();apply(found.spot,true);keep();refresh();}
  }
@@ -350,6 +496,8 @@ addEventListener('keydown',e=>{
  }
  const digit=/^Digit([1-9])$/.exec(e.code);
  if(digit)tool=TOOLS[Number(digit[1])-1];
+ else if((e.code==='Delete'||e.code==='Backspace')&&chosen>=0&&!hauling)return removeMonster(chosen);
+ else if(e.code==='Escape')chosen=-1;
  else if(e.code==='KeyX')tool='erase';
  else if(e.code==='KeyF'){if(!flat)return setFlat(view);flat=false;}
  else if(e.code==='KeyQ'||e.code==='KeyE'){const d=e.code==='KeyQ'?-1:1;if(flat)return setFlat((view+d+4)%4);yaw+=d*Math.PI/2;return;}
@@ -393,12 +541,14 @@ function moveCamera(dt:number){
 for(const [n,t] of TOOLS.entries()){
  const b=document.createElement('button');b.dataset.tool=t;
  const block=t in BLOCKS?BLOCKS[t as Block]:undefined;
- b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':t==='drain'?'Sewer drain':'Erase'));
+ b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':t==='monster'?'Monster':t==='drain'?'Sewer drain':'Erase'));
  b.title=block?.help??(t==='drain'?'drops monsters here after a turn':'');
+ if(t==='monster')b.style.setProperty('--swatch','#b26cff');
  if(t==='drain')b.style.setProperty('--swatch',DRAIN_COLOR);
  if(block)b.style.setProperty('--swatch',block.color);
  b.onclick=()=>{tool=t;refresh();};$('tools').append(b);
 }
+for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('monster-kind').add(new Option(name,kind,kind==='smallfry',kind==='smallfry'));
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
 for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
 $('free').onclick=()=>{flat=false;refresh();};
@@ -476,6 +626,7 @@ async function load(){
 let before=performance.now();
 function frame(now:number){
  moveCamera(Math.min(.05,(now-before)/1000));before=now;
+ monsters.animate(now/1000,flat?view*Math.PI/2:yaw,flat?zoom/40:distance/60);
  const w=canvas.clientWidth,h=canvas.clientHeight;
  if(w&&h){
   if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);

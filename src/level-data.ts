@@ -45,7 +45,7 @@ export function validCourse(value:unknown):value is Course{
  const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&!b[8]?.layer&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(c.start.z!==undefined&&(!c.square||!finite(c.start.z)||squareDeckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
- if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
+ if(!c.enemies.every(e=>point(e)&&onDeck(e)&&(e.z===undefined||(!!c.square&&finite(e.z)&&enemyDeck(c,e)>=0))&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
   &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0))))return false;
  if(c.eggs!==undefined&&(!Array.isArray(c.eggs)||c.eggs.length>60||!c.eggs.every(e=>point(e)&&onDeck(e))))return false;
@@ -161,9 +161,18 @@ function fitEnemy(c:Course,m:Marker,b:Platform){
   e.patrol.right=Math.min(e.patrol.right,b[0]+b[2]-e.x);
  }
 }
+/** The platform a monster stands on, or -1. */
+export function enemyDeck(course:Course,enemy:{x:number;y:number;z?:number}){
+ return course.platforms.findIndex((b,i)=>{
+  if((i===0&&course.ghostFloor)||b[4]==='glass'||b[8]?.layer||!markerOnPlatform(enemy,b))return false;
+  if(enemy.z===undefined)return true;
+  const deck=squarePlatform(course,i);
+  return Math.abs(deck.z-enemy.z)<=deck.depth/2;
+ });
+}
 export function patrolEndpoints(course:Course,index:number,margin=0):PatrolLimits{
  const enemy=course.enemies[index];
- const deck=course.platforms.find((b,i)=>!(i===0&&course.ghostFloor)&&markerOnPlatform(enemy,b));
+ const deck=course.platforms[enemyDeck(course,enemy)];
  if(!deck)return {left:enemy.x,right:enemy.x};
  const limits=patrolLimits(enemy);
  return {
@@ -175,7 +184,7 @@ export function movePatrolEnd(course:Course,index:number,side:keyof PatrolLimits
  const next=cloneCourse(course);
  const enemy=next.enemies[index];
  const endpoints=patrolEndpoints(next,index,margin);
- const deck=next.platforms.find((b,i)=>!(i===0&&next.ghostFloor)&&markerOnPlatform(enemy,b));
+ const deck=next.platforms[enemyDeck(next,enemy)];
  if(!deck)return next;
  const limits={left:enemy.x-endpoints.left,right:endpoints.right-enemy.x};
  limits[side]=side==='left'?enemy.x-clamp(x,Math.min(deck[0]+margin,enemy.x),enemy.x)
@@ -226,6 +235,10 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number,platfor
   const margin=Math.min(.18,deck.depth/2);
   c.start.z=clamp(z??(winner===0?squareSpawnDepth(c):deck.z),deck.z-deck.depth/2+margin,deck.z+deck.depth/2-margin);
   c.start.y=resolveSquareSpawn(c).y;
+ }
+ if(marker.kind==='enemy'&&c.enemies[marker.index].z!==undefined){
+  const deck=squarePlatform(c,winner);
+  c.enemies[marker.index].z=clamp(c.enemies[marker.index].z!,deck.z-deck.depth/2,deck.z+deck.depth/2);
  }
  if(marker.kind==='puzzle'){
   const ink=c.puzzles[marker.index].ink;

@@ -1,7 +1,8 @@
 import {block,canPaintFace,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'|'cohock'|'goldie'|'maws'|'scrapper';
-export type EnemySpawn={kind:EnemyKind;x:number;y:number;range?:number;patrol?:PatrolLimits};
+/** `z` is only needed in a room where the platform alone does not say how deep the monster stands. */
+export type EnemySpawn={kind:EnemyKind;x:number;y:number;z?:number;range?:number;patrol?:PatrolLimits};
 export type PatrolLimits={left:number;right:number};
 export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  const salmon=enemy.kind==='smallfry'||enemy.kind==='chum'||enemy.kind==='cohock'||enemy.kind==='goldie'||enemy.kind==='maws'||enemy.kind==='scrapper';

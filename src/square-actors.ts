@@ -6,11 +6,12 @@ import {quarterTurn,squareDeckAt,squarePlatform} from './square-course.ts';
 export type RoomSpot={x:number;z:number};
 
 /** The platform a spawn stands on, and its place in the first view. */
-export function roomSpot(course:Course,spawn:{x:number;y:number}){
+export function roomSpot(course:Course,spawn:{x:number;y:number;z?:number}){
  const center=squarePlatform(course,0);
  const deck=course.platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&course.ghostFloor)&&coat!=='glass'&&
-  Math.abs(top-spawn.y)<.001&&spawn.x>=left&&spawn.x<=left+width);
- return {deck,x:spawn.x-center.x,z:squarePlatform(course,Math.max(0,deck)).z-center.z};
+  Math.abs(top-spawn.y)<.001&&spawn.x>=left&&spawn.x<=left+width&&
+  (spawn.z===undefined||Math.abs(squarePlatform(course,i).z-spawn.z)<=squarePlatform(course,i).depth/2));
+ return {deck,x:spawn.x-center.x,z:(spawn.z??squarePlatform(course,Math.max(0,deck)).z)-center.z};
 }
 
 /** Where a drain hangs in the first view: over its platform, and under any ceiling. */

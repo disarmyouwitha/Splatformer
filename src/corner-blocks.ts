@@ -6,7 +6,7 @@ export const CELL_WIDE=2;
 export const LIMIT={side:40,low:-6,high:40,platforms:120};
 export const BLOCKS={
  stone:{label:'Stone',coat:null,thin:0,color:'#8d99a8',help:'blank, takes ink'},
- floor:{label:'Inked floor',coat:'friendly',thin:0,color:'#5f7d8c',help:'starts with your ink on top'},
+ floor:{label:'Friendly ink',coat:'friendly',thin:0,color:'#5f7d8c',help:'starts with your ink on top and on every open side'},
  wall:{label:'Inked wall',coat:'wall',thin:0,color:'#a9826a',help:'starts with your ink on its sides'},
  hostile:{label:'Enemy ink',coat:'hostile',thin:0,color:'#7952bc',help:'starts with enemy ink on top'},
  steel:{label:'Steel',coat:'sealed',thin:0,color:'#4a5261',help:'never takes ink'},
@@ -101,8 +101,8 @@ export function landing(drawing:Drawing,[i,j,k]:Spot){
 export function keptEnemies(drawing:Drawing){
  return (drawing.keep?.enemies??[]).filter(spot=>standing(drawing,spot));
 }
-const standing=(drawing:Drawing,{x,y}:{x:number;y:number})=>pieceUnder(drawing,x,y)||Object.keys(drawing.cells).some(key=>{
- const [i,j]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1;
+export const standing=(drawing:Drawing,{x,y,z}:{x:number;y:number;z?:number})=>pieceUnder(drawing,x,y,z)||Object.keys(drawing.cells).some(key=>{
+ const [i,j,k]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1&&(z===undefined||Math.abs(CELL_WIDE*k-z)<=1);
 });
 /** The eggs, crates and locked door that still have a block. A door goes when its key does. */
 export function keptProps(drawing:Drawing):Pick<Course,'eggs'|'crates'|'gate'>{
@@ -115,8 +115,8 @@ export function keptProps(drawing:Drawing):Pick<Course,'eggs'|'crates'|'gate'>{
 
 // The top of a marker's block, without the rounding error of adding one back.
 const height=(j:number)=>Math.round((j+1)*1e6)/1e6;
-const pieceUnder=(drawing:Drawing,x:number,y:number)=>!!drawing.keep?.fixed?.some(([left,top,width])=>
- Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6);
+const pieceUnder=(drawing:Drawing,x:number,y:number,z?:number)=>!!drawing.keep?.fixed?.some(([left,top,width,,,,middle,depth])=>
+ Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6&&(z===undefined||Math.abs(z-(middle??0))<=(depth??6)/2));
 /** Whether a spawn or checkpoint still has something to stand on. */
 export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||pieceUnder(drawing,CELL_WIDE*spot[0],height(spot[1]));
 

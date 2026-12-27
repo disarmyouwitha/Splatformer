@@ -28,3 +28,6 @@ p{margin:0;line-height:1.45;opacity:.85}
 #playtest[hidden]{display:none}
 #playtest iframe{flex:1;border:0;width:100%}
 #playtest button{align-self:flex-start;margin:6px}
+#monster-panel{padding:8px;border:1px solid #b26cff;border-radius:5px;display:grid;gap:6px}
+#monster-panel[hidden]{display:none}
+#monster-name{color:#dcbcff}

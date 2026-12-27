@@ -271,6 +271,15 @@ function clearPaint(group:T.Group){
  }
  group.clear();
 }
+/** Ink a block starts with is not shown on the side that squarely faces the camera. It closes up as a turn brings that side round. */
+function shapeFacingInk(){
+ if(!square)return;
+ for(const paintGroup of paintGroups.values()){
+  const across=Math.abs(paintGroup.userData.verticalOnly?Math.sin(cameraOrbit):Math.cos(cameraOrbit));
+  const open=squareView==='side'?T.MathUtils.smoothstep(across,.1,.6):1;
+  for(const coat of paintGroup.children)if(coat.userData.upright){coat.visible=open>0;coat.scale.z=Math.max(.001,open);}
+ }
+}
 function drawInk(b:Block){
  const g=paintGroups.get(b)!;
  clearPaint(g);
@@ -285,7 +294,7 @@ function drawInk(b:Block){
   const material=rounded?activeInkMaterial(coatings[a[i]]!):mat;
   const coat=square?faceInk(len,g.userData.depth,f,x,y,material,trail)
    :inkCoating(len,f,x,y,(horizontal?x:y)-len/2,material,trail);
-  coat.userData.inkCoat=a[i];
+  coat.userData.inkCoat=a[i];coat.userData.upright=!horizontal;
   g.add(coat);
  }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,platformDepth));}
  else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,trail?platformDepth*.22:platformDepth));}
@@ -1752,6 +1761,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   }
  }
  updateTurnLock(dt);
+ shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
  chamber.root.visible=!square||(squareView==='side'&&Math.abs(cameraOrbit)<.68);

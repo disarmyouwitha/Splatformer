@@ -1,5 +1,5 @@
 import {courseBlocks,type Course,type Platform,type PlatformFace} from './maps.ts';
-import {HALF,HEIGHT,SWIM_HEIGHT,canPaintFace,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
+import {HALF,HEIGHT,SWIM_HEIGHT,canPaintFace,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
@@ -102,6 +102,24 @@ export function resolveSquareSpawn(course:Course){
  return {x,y:deck<0?y:course.platforms[deck][1],z,pad:buried?index:-1};
 }
 
+/** Friendly blocks start inked on top and on every side. Only a part covered through its whole depth stays bare. */
+function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coat?:Platform[4]}[],spans:readonly Span[]){
+ const covers=(i:number)=>!(i===0&&course.ghostFloor)&&solids[i].coat!=='glass'&&!course.platforms[i][8]?.layer;
+ for(const [index,block] of blocks.entries()){
+  if(solids[index].coat!=='friendly'||course.platforms[index][8]?.layer||(index===0&&course.ghostFloor))continue;
+  const {lo,hi}=spans[index];
+  for(const face of ['top','left','right'] as const){
+   if(!canPaintFace(block,face))continue;
+   const cells=block.ink[face];
+   for(let i=0;i<cells.length;i++){
+    const at=faceCellCenter(block,face,i);
+    const covering=spans.filter((_,n)=>n!==index&&covers(n)&&!faceExposed(block,face,at,[blocks[n]]));
+    cells[i]=joinSpans(covering).some(span=>span.lo<=lo+.001&&span.hi>=hi-.001)?0:1;
+   }
+  }
+ }
+}
+
 export class SquareCourse{
  private index=0;
  private level:number|undefined;
@@ -131,7 +149,12 @@ export class SquareCourse{
     })}:undefined;
     return [center.x-span/2,authored[1],span,solid.height,solid.coat,authored[5],undefined,undefined,appearance];
    });
-   const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
+   const blocks=courseBlocks({...course,platforms});
+   inkOpenSides(blocks,course,solids,solids.map(({x,z,width,depth})=>{
+    const middle=project(x,z).z,half=(turn%2?width:depth)/2;
+    return {lo:middle-half,hi:middle+half};
+   }));
+   const surfaces=blocks.map((block,i)=>{
     const {x,z,width,depth}=solids[i];
     const appearance=course.platforms[i][8];
     const fixedFaces:Face[]=[],inheritedFaces:Face[]=[];
