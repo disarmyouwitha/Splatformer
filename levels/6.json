@@ -1,0 +1,161 @@
+{
+  "name": "07 · Spillway Relay",
+  "square": true,
+  "ghostFloor": true,
+  "start": {
+    "x": -65,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -12,
+      0,
+      24,
+      1.4
+    ],
+    [
+      -70,
+      0,
+      22,
+      2,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -41,
+      1,
+      13,
+      1.3,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -37,
+      2.95,
+      5.3,
+      1.05,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      -21,
+      0,
+      5,
+      1.4,
+      "hostile",
+      null,
+      0,
+      6
+    ],
+    [
+      -16,
+      0,
+      9,
+      1.4,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      0,
+      1,
+      13,
+      1.8,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      19.5,
+      1,
+      15.5,
+      1.4,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      41,
+      2,
+      14,
+      2,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      55,
+      2,
+      14,
+      2,
+      "hostile",
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -30,
+      "y": 1,
+      "name": "01 / SPLIT CHANNEL",
+      "tip": "Accelerate in your ink and jump the gap at speed. Stay in squid form through the low sluice."
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "name": "02 / BANKED TURN",
+      "tip": "Repaint the purple landing before jumping again. Reverse and jump in your ink to roll past incoming fire."
+    },
+    {
+      "x": 67,
+      "y": 2,
+      "name": "03 / OUTFLOW",
+      "tip": "Clear the last gaps, then bomb the marked deck to open the launch pad.",
+      "ink": {
+        "block": 9,
+        "at": 7
+      }
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "drone",
+      "x": -29.2,
+      "y": 1
+    },
+    {
+      "kind": "chum",
+      "x": -18.5,
+      "y": 0,
+      "range": 1.1
+    },
+    {
+      "kind": "sentry",
+      "x": 10.4,
+      "y": 1
+    },
+    {
+      "kind": "rival",
+      "x": 28,
+      "y": 1,
+      "range": 2.1
+    },
+    {
+      "kind": "lobber",
+      "x": 65,
+      "y": 2
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {bombSupport,flatBombAngle} from '../src/bomb-shape.ts';
 import {block} from '../src/physics.ts';
 import {advanceBomb,blastDamage,launchBomb,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS} from '../src/bomb.ts';
-import {courses,courseBlocks} from '../src/maps.ts';
+import {BONUS,courses,courseBlocks} from '../src/maps.ts';
 import {decodePad,PadTracker,type PadLike} from '../src/gamepad.ts';
 
 test('bomb arcs, rolls on landing, then detonates after its fuse',()=>{
@@ -55,10 +55,10 @@ test('R shoulder is independent of ZR and generates one bomb press per hold',()=
   assert.ok(tracker.update(pad(raw,true)).bombPressed);
  }
 });
-test('campaign courses have three grounded checkpoints and valid enemy objectives',()=>{
- for(const course of courses){
+test('levels have grounded checkpoints and valid enemy objectives',()=>{
+ for(const [index,course] of courses.entries()){
   const blocks=courseBlocks(course);
-  assert.equal(course.puzzles.length,3);
+  assert.equal(course.puzzles.length,index===BONUS?1:3,course.name);
   for(const goal of [course.start,...course.puzzles]){
    assert.ok(blocks.some(b=>goal.x>b.x&&goal.x<b.x+b.w&&goal.y===b.y+b.h),course.name+' checkpoint '+goal.x);
   }

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
+import {fourCorners} from './four-corners.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,type Input} from '../src/physics.ts';
 import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
 
-const course=courses[BONUS];
+const course=fourCorners;
 // An open-floor room with only its spawn ledge, for tests to build on.
 const blankRoom:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:0,y:0},
  platforms:[[-12,0,24,1.4],[-1.5,0,3,.6,'invisible',null,0,3]],puzzles:[],enemies:[]};

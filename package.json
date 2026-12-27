@@ -6,7 +6,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "play-check": "node --experimental-strip-types --no-warnings scripts/play-check/run.mjs"
+    "play-check": "node --experimental-strip-types --no-warnings scripts/play-check/run.mjs",
+    "level-check": "node scripts/level-check/run.mjs"
   },
   "dependencies": {
     "@pixiv/three-vrm-materials-mtoon": "3.5.2",

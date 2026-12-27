@@ -1,0 +1,138 @@
+{
+  "name": "08 · Breakwater Battery",
+  "square": true,
+  "ghostFloor": true,
+  "start": {
+    "x": -37,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -12,
+      0,
+      24,
+      1.4
+    ],
+    [
+      -42,
+      0,
+      17,
+      2,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -25,
+      0,
+      14,
+      2,
+      "hostile",
+      null,
+      0,
+      6
+    ],
+    [
+      -11,
+      7,
+      4,
+      9,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      7,
+      16,
+      1.6,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      14,
+      7.65,
+      18,
+      1.6,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      32,
+      7.65,
+      10,
+      1.6,
+      "hostile",
+      null,
+      0,
+      6
+    ],
+    [
+      -4,
+      10.2,
+      5,
+      1,
+      "sealed",
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -18,
+      "y": 0,
+      "name": "01 / BREACH VALVE",
+      "tip": "Bomb the yellow marker, clear the lower battery, and repaint the purple approach.",
+      "ink": {
+        "block": 2,
+        "at": 7
+      }
+    },
+    {
+      "x": -3,
+      "y": 7,
+      "name": "02 / SURGE TOWER",
+      "tip": "Paint the tower, hold jump while swimming up its face, then release to surge onto the catwalk."
+    },
+    {
+      "x": 39.5,
+      "y": 7.65,
+      "name": "03 / BREAKWATER GUARDIAN",
+      "tip": "Cross the catwalk gap and destroy the guardian to unlock the super jump.",
+      "guard": 3
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "chum",
+      "x": -15,
+      "y": 0,
+      "range": 1.9
+    },
+    {
+      "kind": "lobber",
+      "x": 5,
+      "y": 7
+    },
+    {
+      "kind": "rival",
+      "x": 21,
+      "y": 7.65,
+      "range": 2.3
+    },
+    {
+      "kind": "boss",
+      "x": 36,
+      "y": 7.65,
+      "range": 2.5
+    }
+  ]
+}

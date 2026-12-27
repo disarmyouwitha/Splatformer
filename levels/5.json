@@ -1,0 +1,256 @@
+{
+  "name": "06 · Rebound Spire",
+  "square": true,
+  "ghostFloor": true,
+  "start": {
+    "x": -1.7,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -12,
+      0,
+      24,
+      1.4
+    ],
+    [
+      -7,
+      0,
+      10.6,
+      2,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      4,
+      3,
+      4,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      5.5,
+      3,
+      1.5,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      0.6,
+      8,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      0.6,
+      9.5,
+      3,
+      1.5,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      12,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      -14,
+      12,
+      7,
+      1,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -14,
+      15.25,
+      5.5,
+      1,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      0.6,
+      16,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      0.6,
+      17.5,
+      3,
+      1.5,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      20,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      21.5,
+      3,
+      1.5,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      0.6,
+      24,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      3.6,
+      24,
+      6.5,
+      1,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      5,
+      27.2,
+      5.1,
+      1,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      28,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      -7,
+      29.5,
+      3,
+      1.5,
+      "sealed",
+      null,
+      0,
+      6
+    ],
+    [
+      0.6,
+      32,
+      3,
+      5.3,
+      "wall",
+      null,
+      0,
+      6
+    ],
+    [
+      3.6,
+      32,
+      10,
+      1.4,
+      "friendly",
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -5.2,
+      "y": 12,
+      "name": "01 / LOWER SERVICE ROOM",
+      "tip": "Swim up the left wall. Hold squid form, press away and jump to catch the opposite wall. Repaint any purple ink in your path."
+    },
+    {
+      "x": 1.9,
+      "y": 24,
+      "name": "02 / UPPER SERVICE ROOM",
+      "tip": "Save on the landing, then swim-jump across the shaft to the next wall. Keep rebounding to the roof."
+    },
+    {
+      "x": 11.4,
+      "y": 32,
+      "name": "03 / ROOFTOP BATTERY",
+      "tip": "Crest the last wall, take out the rooftop sentry and super jump out.",
+      "guard": 4
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "sentry",
+      "x": -4.4,
+      "y": 5.5
+    },
+    {
+      "kind": "sentry",
+      "x": 0.95,
+      "y": 9.5
+    },
+    {
+      "kind": "lobber",
+      "x": -4.4,
+      "y": 21.5
+    },
+    {
+      "kind": "sentry",
+      "x": -4.4,
+      "y": 29.5
+    },
+    {
+      "kind": "sentry",
+      "x": 9.2,
+      "y": 32
+    }
+  ]
+}

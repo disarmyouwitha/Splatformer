@@ -1,13 +1,8 @@
 // What the play check plays. Every level from its start, then spots a short random run would never reach.
-import {existsSync,readFileSync} from 'node:fs';
 import {courses,drainKinds} from '../../src/maps.ts';
 import {cloneCourse,enemyDeck,validCourse} from '../../src/level-data.ts';
 
-const saved=new URL('../../.world-data/',import.meta.url);
-const levels=courses.map((course,i)=>{
- const file=new URL(i+'.json',saved);
- return cloneCourse(existsSync(file)?JSON.parse(readFileSync(file,'utf8')):course);
-});
+const levels=courses.map(cloneCourse);
 const title=i=>levels[i].name.replace(/^\d+ · /,'');
 /** The campaign with one level changed. */
 function changed(map,edit){

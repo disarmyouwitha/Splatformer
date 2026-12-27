@@ -1,0 +1,175 @@
+{
+  "name": "05 · Lockbox Depot",
+  "square": true,
+  "ghostFloor": true,
+  "start": {
+    "x": -25.65,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -12,
+      0,
+      24,
+      1.4
+    ],
+    [
+      -35,
+      0,
+      69,
+      2,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -35,
+      8.8,
+      69,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -36,
+      8.8,
+      1,
+      11,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      34,
+      8.8,
+      1,
+      11,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -23,
+      6.8,
+      8,
+      5.98,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -11,
+      2,
+      7,
+      0.5,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -2,
+      3.7,
+      7,
+      1,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      7,
+      4.65,
+      7,
+      1,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      16,
+      3.7,
+      7,
+      1,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      25,
+      1.8,
+      7,
+      0.45,
+      "friendly",
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -13.6,
+      "y": 0,
+      "name": "01 / LOW CLEARANCE",
+      "tip": "Hold ZL or Left Shift and swim through the low tunnel."
+    },
+    {
+      "x": 28,
+      "y": 0,
+      "name": "02 / LOCKBOX",
+      "tip": "Break the gold-marked crate at the far end and pick up the key."
+    },
+    {
+      "x": -32,
+      "y": 0,
+      "name": "03 / RETURN TO THE LOCK",
+      "tip": "Take the upper catwalks back to the tunnel. Bring the key to the door by spawn."
+    }
+  ],
+  "crates": [
+    {
+      "x": -11,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 15,
+      "y": 0
+    },
+    {
+      "x": 28,
+      "y": 0,
+      "key": true
+    }
+  ],
+  "gate": {
+    "x": -28.15,
+    "y": 0,
+    "height": 6.8
+  },
+  "enemies": [
+    {
+      "kind": "drone",
+      "x": 1,
+      "y": 3.7
+    },
+    {
+      "kind": "rival",
+      "x": 13,
+      "y": 0,
+      "range": 2
+    }
+  ]
+}

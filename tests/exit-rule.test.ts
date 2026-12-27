@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {exitOpen} from '../src/exit-rule.ts';
 import {BONUS,courses} from '../src/maps.ts';
+import {fourCorners} from './four-corners.ts';
 
 const shut={checkpoint:0,gate:'none',targetHit:false} as const;
 
@@ -25,7 +26,7 @@ test('every campaign exit is guarded, and stays shut until its guard, door or ta
 });
 
 test('an exit with nothing guarding it asks for the checkpoints before it',()=>{
- const goals=courses[BONUS].puzzles;
+ const goals=fourCorners.puzzles;
  assert.equal(exitOpen(goals,{...shut,checkpoint:1}),false);
  assert.equal(exitOpen(goals,{...shut,checkpoint:2}),true);
  assert.equal(exitOpen([],shut),false);
