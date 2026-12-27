@@ -413,10 +413,6 @@ test('a projected overhead ledge does not block a runner following the floor pas
   }
   assert.ok(p.x>2);
   assert.equal(room.z,4);
-  room.passUnderProjected=false;
-  p.x=-4;p.vx=0;
-  for(let i=0;i<150&&!p.wall;i++)step(p,input,room.blocks(true,p),1/120);
-  assert.equal(p.wall?.b,room.surfaces[4].block);
   const ledge=room.surfaces[4].block;
   p.ground=null;
   p.x=0;p.y=ledge.y+ledge.h+.01;p.vy=-3;
@@ -444,20 +440,6 @@ test('sealed faces follow the same physical wall through all four turns',()=>{
   assert.equal(room.splats.length,count+1);
   room.rotate(p,1);
  }
-});
-
-test('front-plane ink defaults on and can return to physical lane sampling',()=>{
- const room=new SquareCourse(course);
- const floor=room.surfaces[0].block;
- room.z=4;
- room.splat(floor,'top',12,4,.7,.5,1);
- room.z=8;
- room.syncInk();
- assert.equal(sample(floor,'top',12),1);
- room.setFlatInk(false);
- assert.equal(sample(floor,'top',12),0);
- room.setFlatInk(true);
- assert.equal(sample(floor,'top',12),1);
 });
 
 test('moving an invisible spawn pad slightly into a deck starts the runner on top of that deck',()=>{

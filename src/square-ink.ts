@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {inkCoating} from './ink-coating';
-import {CELL,facePoint,faceCellCenter,type Block} from './physics';
+import {CELL,facePoint,faceCellCenter} from './physics';
 import {quarterTurn, type SquareCourse,type SquareSplat} from './square-course';
 
 const grain=(n:number)=>.5+.5*Math.sin(n*127.1+31.7);
@@ -12,7 +12,6 @@ export class SquareInkRender{
  private course:SquareCourse|undefined;
  private view=-1;
  private revision=-1;
- private faded=new Set<Block>();
  readonly rims=new T.Group();
  private readonly layers=new Map<number,T.Mesh<T.BufferGeometry,T.Material>>();
 
@@ -27,7 +26,7 @@ export class SquareInkRender{
   const screenX=main.x-normal.x*.035,screenY=mark.y-ny*.035;
   const edgeOn=normal.z===0;
   const laneWidth=horizontal&&delta%2?mark.radius:mark.width;
-  const nearest=edgeOn&&((arena.flatInk&&!arena.surfaces[mark.platform].fixedDepth)||Math.abs(main.z-arena.z)<=laneWidth)&&arena.visibleRim(b,screenX,screenY)!==undefined;
+  const nearest=edgeOn&&((!arena.surfaces[mark.platform].fixedDepth)||Math.abs(main.z-arena.z)<=laneWidth)&&arena.visibleRim(b,screenX,screenY)!==undefined;
   const point=(u:number,v:number,lift:number)=>{
    const p=quarterTurn(mark.x+(horizontal?u:0),mark.z+v,delta);
    return [
@@ -64,7 +63,7 @@ export class SquareInkRender{
   const batches=new Map<number,T.BufferGeometry[]>();
   const ink=arena.rimInk();
   for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
-   if(glass||ghost||this.faded.has(b))continue;
+   if(glass||ghost)continue;
    for(const face of ['top','left','right'] as const){
     const size=face==='top'?b.w:b.h;
     const owners=ink[index].ink[face].map((owner,k)=>{
@@ -102,21 +101,18 @@ export class SquareInkRender{
   }
  }
 
- update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material,faded:ReadonlySet<Block>=new Set()){
+ update(arena:SquareCourse|undefined,material:(owner:number)=>T.Material){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
-  const fadeChanged=faded.size!==this.faded.size||Array.from(faded).some(b=>!this.faded.has(b));
-  if(fadeChanged||this.course!==arena||this.view!==view||this.revision!==revision){
+  if(this.course!==arena||this.view!==view||this.revision!==revision){
    for(const mesh of this.layers.values())mesh.geometry.dispose();
    this.layers.clear();
    this.group.clear();
    for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
    this.rims.clear();
-   this.course=arena;this.view=view;this.revision=revision;this.faded=new Set(faded);
+   this.course=arena;this.view=view;this.revision=revision;
    if(arena)this.rebuildRims(arena,material);
    const buffers=new Map<number,number[]>();
    if(arena)for(const mark of arena.splats){
-    const block=arena.surfaces[mark.platform].block;
-    if(this.faded.has(block))continue;
     const positions=buffers.get(mark.owner)??[];
     this.stamp(positions,arena,mark);
     buffers.set(mark.owner,positions);
