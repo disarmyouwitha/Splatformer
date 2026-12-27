@@ -350,6 +350,34 @@ test('grounded turns center the new track and keep the player outside a central 
  assert.ok(p.x===0);
 });
 
+test('level center keeps the purple deck underfoot across a projected white ledge',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-6,12,12,16,null,null,0,12],[2,12,4,1,null,null,8,4]);
+ const room=new SquareCourse(draft);
+ room.setSingleView(true);
+ room.z=4;
+ const p=player(1,12);
+ const deck=room.surfaces[2].block,ledge=room.surfaces[3].block;
+ p.ground=deck;
+ const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(let i=0;i<160&&p.x<5.8;i++){
+  step(p,input,room.blocks(true,p),1/120);
+  room.followSupport(p);
+  assert.equal(p.ground,deck);
+  assert.equal(room.z,4);
+ }
+ assert.ok(p.x>=5.8);
+ assert.equal(hitBlock(room.inkTargets(room.blocks(true,p)),4,13,4,11)?.b,deck);
+ // A ledge extending past the deck can still take over at the edge.
+ ledge.w=6;
+ for(let i=0;i<40&&p.ground===deck;i++){
+  step(p,input,room.blocks(true,p),1/120);
+  room.followSupport(p);
+ }
+ assert.equal(p.ground,ledge);
+ assert.equal(room.z,8);
+});
+
 test('screen-aligned overlap keeps the current lane until the local floor ends',()=>{
  const draft=cloneCourse(courses.at(-1)!);
  draft.platforms.push([-5,0,10,1,null,null,0,10],[1,0,5,1,'friendly',null,7,4]);

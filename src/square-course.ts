@@ -177,8 +177,14 @@ export class SquareCourse{
    return !(player.x>b.x+.05&&player.x<b.x+b.w-.05&&
     player.y<b.y+b.h-.015&&player.y+height>b.y+.015);
   // The solver uses the last contact for coplanar surfaces.
-  }).sort((a,b)=>Number(this.inPlane(a))-Number(this.inPlane(b))||
-   (this.singleView?0:Math.abs(this.z-b.z)-Math.abs(this.z-a.z))||a.z-b.z).map(({block})=>block);
+  }).sort((a,b)=>{
+   // Keep the current support last while it still overlaps the runner.
+   // This breaks ties between equal-height floors without changing which
+   // platforms are reachable in the shared projection.
+   if(this.singleView&&ground&&(a===ground||b===ground))return a===ground?1:-1;
+   return Number(this.inPlane(a))-Number(this.inPlane(b))||
+    Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z;
+  }).map(({block})=>block);
  }
 
  private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
