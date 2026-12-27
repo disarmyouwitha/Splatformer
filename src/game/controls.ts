@@ -7,7 +7,8 @@ import {el,physicsConsole,toast} from './page';
 import {keys,p,game} from './state';
 import {canvas} from './stage';
 import {connectingController} from './controller-setup';
-import {travelCamera,bombPreview,toggle,characterReady,nextCourse,setShoulderView,squareView,setSquareView,rotateSquare,cycleRenderLook,cycleInkFinish,respawn,toggleFriendAlias,resize,pointer} from '../main';
+import {characterReady,cycleRenderLook,cycleInkFinish,toggleFriendAlias} from './look';
+import {travelCamera,bombPreview,toggle,nextCourse,setShoulderView,squareView,setSquareView,rotateSquare,respawn,resize,pointer} from '../main';
 
 export const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 export const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));

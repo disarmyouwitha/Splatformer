@@ -10,7 +10,8 @@ import {p,game} from './state';
 import {course} from './campaign';
 import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bombInput,touchControls} from './controls';
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
-import {toggle,liveStyle,goals,exitReady,exitGoal,jumpPadControl,protectedBySpawn} from '../main';
+import {liveStyle} from './look';
+import {toggle,goals,exitReady,exitGoal,jumpPadControl,protectedBySpawn} from '../main';
 
 el('ink').style.backgroundColor=FRIENDLY_INK.top;
 el('bosshealth').style.backgroundColor=HOSTILE_INK.top;

@@ -2,31 +2,26 @@
 import './style.css';
 import {placeOrbitCamera} from './orbit-camera';
 import {exitOpen} from './exit-rule';
-import {SquareInkRender} from './square-ink';
 import {SquareCourse,quarterTurn} from './square-course';
 import {drainsInSight,patrolInView,roomSpot,turnLock,turnSpot,type TurnLock} from './square-actors';
 import {SewerDrain} from './sewer-drain';
 import {ShoulderCamera} from './shoulder-camera';
 import {TravelCamera} from './travel-camera';
-import {setInkMatchLook} from './ink-match-look';
-import {InkRunoff} from './ink-runoff';
-import {faceInk,inkCoatMaterials,activeInkMaterial,tintInkCoat} from './ink-coating';
-import {customInksKey,inkChoices,inkUniforms,ownStyle,refreshCustomInks,savedInkFinish,setInkFinish,styleInk} from './ink-finish';
+import {activeInkMaterial} from './ink-coating';
+import {inkUniforms} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
-import {areaTheme,terrainMaterials,inkEffect,refreshInkEffects,droneArt} from './chamber-art';
+import {areaTheme,terrainMaterials,inkEffect,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
-import {InkStream} from './ink-stream';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from './ink-flight';
 import * as T from 'three';
 import {mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,faceCellCenter} from './physics';
-import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,playerInk,type InkPalette} from './ink-palette';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,faceCellCenter} from './physics';
+import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
-import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColors} from './runner-colors';
 import {padAimDirection} from './gamepad';
 import {combatPose,keyboardMovement} from './input';
 import {basic} from './art';
@@ -39,31 +34,22 @@ import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,mawsCanCatchBom
 import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
-import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
-import {RenderLookPass} from './render-look-pass';
 import {el,physicsConsole,toast} from './game/page';
 import {type SquareView,p,type Shot,type Enemy,setPlayer,keys,game} from './game/state';
 import {courses,course,scenic,courseTheme} from './game/campaign';
-import {scene,sideCamera,overviewCamera,group,batch,trim,modelLook,rand,teal,hazard,floorHaz,chamber,surveyWater,silhouette,deathEffect,actors,damageVeil,canvas,renderer} from './game/stage';
+import {sideCamera,overviewCamera,scene,group,trim,modelLook,rand,teal,hazard,floorHaz,chamber,surveyWater,batch,deathEffect,damageVeil,canvas,renderer,actors,silhouette} from './game/stage';
 import {inputMode,clearInput,directionalInput,bombInput,jumpInput,shiftJumpInput,pressed,pad,touchControls,firing,pollController} from './game/controls';
 import {hud} from './game/hud';
+import {paintGroups,drawInk,salmonInkMat,hostileInkMat,runoff,clearPaint,friendlyPalette,shapeFacingInk,squareInk,inkMats,coatings,inkStream} from './game/paint';
+import {liveStyle,characterReady,gameWeapon,startButton,loadCharacter,gameLookPass,gameLook,tintPlayerInk} from './game/look';
 
-const squareInk=new SquareInkRender();
-scene.add(squareInk.group,squareInk.rims);
-const runoff=new InkRunoff(scene);
 const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 const shoulderCamera=new ShoulderCamera(),pointerRay=new T.Vector3();
 let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
 let viewW=28,viewH=16;
-const friendlyPalette:InkPalette=playerInk;
-const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
-const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
-const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=>styleInk(m.clone()))];
-const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map((palette,i)=>inkCoatMaterials(palette.top,i===0))];
 let bs:Block[]=[];
-const paintGroups=new Map<Block,T.Group>();
-let square:SquareCourse;
+export let square:SquareCourse;
 let squareShotCandidates:Block[]=[];
 const squareShotTargets=new Map<number,Block[]>();
 const followToggle=el('square-follow') as HTMLInputElement;
@@ -147,7 +133,7 @@ let centerFrom:{x:number;z:number}|undefined;
 let squareTurnDir=0;
 const playDepth=()=>square.z??0;
 /** Following the runner through a room from behind. The overhead views and the super jump take over from it. */
-const overShoulder=()=>squareView==='side'&&!game.launch&&!!physicsConsole.settings.shoulderCamera;
+export const overShoulder=()=>squareView==='side'&&!game.launch&&!!physicsConsole.settings.shoulderCamera;
 const flatSide=()=>squareView==='side'&&game.squareTurn===0&&!overShoulder();
 const drawDepth=()=>flatSide()?square.foregroundDepth+.26:playDepth();
 function playerDepth(){
@@ -175,9 +161,6 @@ const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
-const inkGlow={value:0};
-const inkStream=new InkStream(inkGlow);
-scene.add(inkStream.mesh);
 export const travelCamera=new TravelCamera();
 export const pointer=new T.Vector2(.65,0);
 const aim=new T.Vector2(1,0),target=new T.Vector3();
@@ -196,40 +179,6 @@ function sign(label:string,x:number,y:number,z=0){
  g.fillStyle='#142b38';g.beginPath();g.moveTo(10,10);g.lineTo(630,10);g.lineTo(600,150);g.lineTo(10,150);g.closePath();g.fill();g.strokeStyle='#e9bd65';g.lineWidth=6;g.stroke();
  g.fillStyle='#35d8ba';g.fillRect(22,28,12,104);g.fillStyle='#f4e6c5';g.font='900 44px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(label,320,80,540);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,z-1.45);sign.userData.checkpointSign=true;group.add(sign);
-}
-function clearPaint(group:T.Group){
- for(const obj of group.children){
-  if(!(obj instanceof T.Mesh))continue;
-  if(obj instanceof T.InstancedMesh)obj.dispose();
-  if(obj.userData.inkFront){
-   const material=obj.material as T.MeshBasicMaterial;
-   material.map?.dispose();material.dispose();obj.geometry.dispose();
-  }else if(obj.userData.inkCoat)obj.geometry.dispose();
- }
- group.clear();
-}
-/** Ink a block starts with is not shown on the side that squarely faces the camera. It closes up as a turn brings that side round. */
-function shapeFacingInk(){
- for(const paintGroup of paintGroups.values()){
-  const across=Math.abs(paintGroup.userData.verticalOnly?Math.sin(cameraOrbit):Math.cos(cameraOrbit));
-  const open=squareView==='side'&&!overShoulder()?T.MathUtils.smoothstep(across,.1,.6):1;
-  for(const coat of paintGroup.children)if(coat.userData.upright){coat.visible=open>0;coat.scale.z=Math.max(.001,open);}
- }
-}
-function drawInk(b:Block){
- const g=paintGroups.get(b)!;
- clearPaint(g);
- const faces:Face[]=g.userData.verticalOnly?['left','right']:['top','bottom','left','right'];
- const rounded=inkUniforms.inkFinish.value>=0;
- const ink=square.authoredInk(b)??b.ink;
- for(const f of faces){const a=ink[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}let j=i+1;while(j<a.length&&a[j]===a[i])j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
-  const horizontal=f==='top'||f==='bottom';
-  const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
-  const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;
-  const coat=faceInk(len,g.userData.depth,f,x,y,rounded?activeInkMaterial(coatings[a[i]]!):mat);
-  coat.userData.inkCoat=a[i];coat.userData.upright=!horizontal;
-  g.add(coat);
- i=j;}}batch(g);
 }
 const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
 function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
@@ -489,153 +438,6 @@ export function rotateSquare(dir:-1|1){
  game.centerAimDirection=p.facing;
  const side=['South','East','North','West'][square.view];
  el('square-heading').textContent=side+' view';
-}
-
-const startButton=el('start') as HTMLButtonElement;
-let liveLoad:Promise<void>|undefined;
-export let characterReady=false;
-function readyToPlay(){
- if(characterReady)return;
- characterReady=true;
- startButton.textContent='ENTER CHROMA WORKS';
- startButton.disabled=false;
-}
-export let liveStyle=false;
-let gameWeapon:CuttleWeapon='blaster';
-const gameLookPass=new RenderLookPass();
-let appliedGameLook=readGameLook()??presetLook();
-let gameLook=presetLook();
-const inkSelect=el('inkFinish') as HTMLSelectElement;
-
-const inkKey='splatformer.ink-finish';
-const listInks=()=>inkSelect.replaceChildren(...inkChoices().map(name=>new Option(name,name)));
-listInks();
-try{
- inkSelect.value=savedInkFinish(localStorage.getItem(inkKey));
-}catch{}
-const runnerColors=savedRunnerColors();
-setInkFinish(inkSelect.value,runnerColors);
-const showRunnerColors=addColorPanel(el('physics-controls'),runnerColors,
- part=>part==='ink'?playerInk.top:runnerParts.find(p=>p.key===part)!.own,
- ()=>ownStyle(inkSelect.value),
- ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value,runnerColors);tintPlayerInk();},
- ()=>{saveRunnerColors(runnerColors);selectInkFinish(savedInkFinish(null));toast('LOOK RESET');});
-/** Put everything the runner's ink touches in its current colour. */
-function tintPlayerInk(){
- refreshInkEffects(playerInk);
- tintInkCoat(coatings[1]!,playerInk.top);
- runoff.tint(playerInk.top);silhouette.recolor(playerInk.top);
- friendlyInkMat.color.set(playerInk.top);
- inkMats[1]!.color.set(playerInk.top).lerp(new T.Color(playerInk.light),.38*inkGlow.value);
- inkStream.setPalette(playerInk);
- retMat.color.set(playerInk.light);
- wakeMats.forEach((material,i)=>material.color.set(i?playerInk.light:playerInk.dark));
- el('ink').style.backgroundColor=playerInk.top;
- el('game').style.setProperty('--runner-ink',playerInk.top);
- deathEffect.recolor(playerInk);
- actors.setColors(playerInk,paintedParts(runnerColors,playerInk.top));
- showRunnerColors();
-}
-function selectInkFinish(mode:string){
- const previous=inkUniforms.inkFinish.value;
- setInkFinish(mode,runnerColors);tintPlayerInk();
- inkSelect.value=mode;
- const next=inkUniforms.inkFinish.value;
- if((previous<0)!==(next<0)){
-  for(const block of paintGroups.keys())drawInk(block);
- }else{
-  for(const group of paintGroups.values())for(const coat of group.children){
-   if(coat instanceof T.Mesh&&coat.userData.inkCoat)coat.material=activeInkMaterial(coatings[coat.userData.inkCoat]!);
-  }
- }
- try{localStorage.setItem(inkKey,inkSelect.value);}catch{}
- inkSelect.blur();
-}
-inkSelect.onchange=()=>selectInkFinish(inkSelect.value);
-// Inks saved or deleted in the Render Lab show up here straight away.
-addEventListener('storage',event=>{
- if(event.key!==customInksKey)return;
- const current=inkSelect.value;
- refreshCustomInks();listInks();
- runnerColors.styleInks=savedRunnerColors().styleInks;
- selectInkFinish(savedInkFinish(current));
-});
-export function cycleInkFinish(){
- const mode=inkSelect.options[(inkSelect.selectedIndex+1)%inkSelect.length].value;
- selectInkFinish(mode);
- toast(mode);
-}
-function applyGameLook(){
- setInkMatchLook(gameLook);
- actors.setLook(gameLook);
- modelLook.setLook(gameLook,gameLook.wireframe);
- inkGlow.value=gameLook.glow;
- inkMats[1]!.color.set(playerInk.top).lerp(new T.Color(playerInk.light),.38*inkGlow.value);
-}
-const lookSelect=el('gameLook') as HTMLSelectElement;
-for(const [index,look] of renderLooks.entries())lookSelect.add(new Option(look.name,String(index)));
-lookSelect.value=String(gameLook.preset);
-watchGameLook(look=>{
- appliedGameLook=gameLook=look??presetLook();
- lookSelect.value=String(gameLook.preset);
- applyGameLook();
-});
-lookSelect.onchange=()=>{
- selectRenderLook(Number(lookSelect.value));
- lookSelect.blur();
-};
-export function toggleFriendAlias(){
- if(!characterReady)return;
- liveStyle=!liveStyle;
- actors.setLiveStyle(liveStyle);
- el('lookControl').hidden=el('weaponControl').hidden=!liveStyle;
- el('sprite-credit').textContent=liveStyle?'Inkling Girl · supplied rig':'Inkling sprite sheet by FriendAlias · used with artist permission';
- if(game.closeView)resize();
- toast(liveStyle?'Inkling Girl':'FriendAlias 2D');
-}
-export function cycleRenderLook(){
- if(!liveStyle)return;
- selectRenderLook(nextRenderPreset(gameLook.preset));
-}
-function selectRenderLook(preset:number){
- lookSelect.value=String(preset);
- gameLook=preset===appliedGameLook.preset?appliedGameLook:presetLook(preset);
- applyGameLook();
- toast(renderLooks[preset].name);
-}
-const weaponSelect=el('gameWeapon') as HTMLSelectElement;
-function setWeapon(weapon:CuttleWeapon){
- gameWeapon=weapon;
- weaponSelect.value=weapon;
- actors.setWeapon(weapon);
-}
-weaponSelect.onchange=()=>{
- setWeapon(weaponSelect.value==='rifle'?'rifle':'blaster');
- weaponSelect.blur();
-};
-function loadCharacter(){
- liveLoad??=actors.loadLive().then(()=>actors.loadInkling()).catch(error=>{
-  liveLoad=undefined;
-  throw error;
- });
- liveLoad.then(()=>{
-  liveStyle=true;
-  actors.setLiveStyle(true);
-  actors.setInklingScale();
-  actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
-  applyGameLook();
-  actors.setWeapon(gameWeapon);
-  readyToPlay();
-  el('lookControl').hidden=false;
-  el('weaponControl').hidden=false;
-  el('sprite-credit').hidden=false;
-  el('sprite-credit').textContent='Inkling Girl · supplied rig';
- }).catch(error=>{
-  console.warn(error);
-  startButton.textContent='Retry loading Inkling Girl';
-  startButton.disabled=false;
-  toast('Could not load Inkling Girl. Try again.');
- });
 }
 
 export function exitReady(){
@@ -1359,13 +1161,13 @@ for(const view of ['side','top','angle'] as const)el('square-'+view).onclick=()=
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
 const reticle=new T.Group();
-const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});
+export const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});
 reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));
 reticle.position.z=2;
 scene.add(reticle);
 const wake=new T.Group();
 scene.add(wake);
-const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
+export const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
 for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
 
 function updateWake(now:number,peeking:boolean){
@@ -1422,7 +1224,8 @@ function distanceToLanding(){
  }
  return nearest;
 }
-let last=performance.now(),acc=0,hudTick=0,cameraOrbit=0;
+let last=performance.now(),acc=0,hudTick=0;
+export let cameraOrbit=0;
 const roomSize=new T.Vector3();
 const roomFraming=new T.Vector2();
 const offLaneTint=new T.Color(0x567f9a);
