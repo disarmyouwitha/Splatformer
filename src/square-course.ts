@@ -1,4 +1,4 @@
-import {courseBlocks,type Course,type PlatformFace} from './maps.ts';
+import {courseBlocks,type Course,type Platform,type PlatformFace} from './maps.ts';
 import {HALF,HEIGHT,SWIM_HEIGHT,canPaintFace,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
@@ -16,7 +16,7 @@ function trackPositions(center:number,width:number){
  return Array.from({length:last-first+1},(_,i)=>(first+i)*squareGridSize);
 }
 type Point={x:number;y:number;z:number};
-type Surface={legacyFixed:boolean;fixedFaces:Face[];inheritedFaces:Face[];invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
+type Surface={layer?:'background'|'foreground';legacyFixed:boolean;fixedFaces:Face[];inheritedFaces:Face[];invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
  radius:number;width:number;owner:number;trail:boolean};
 
@@ -38,6 +38,21 @@ export function squarePlatform(course:Course,index:number){
   width,height,depth:span,coat};
 }
 
+// Recess a small playable step into the clicked facade. All dimensions
+// stay inside the host, even at its corners or on a narrow wall.
+export function insetLedge(course:Course,index:number,face:PlatformFace,point:{x:number;y:number;z:number}):Platform{
+ const host=squarePlatform(course,index);
+ const width=Math.min(2,host.width),depth=Math.min(2,host.depth),height=Math.min(1,host.height);
+ const inside=(value:number,center:number,span:number,size:number)=>{
+  const half=(span-size)/2;
+  return Math.max(center-half,Math.min(center+half,Math.round(value*2)/2));
+ };
+ const x=inside(face==='left'?host.x-host.width/2:face==='right'?host.x+host.width/2:point.x,host.x,host.width,width);
+ const z=inside(face==='front'?host.z+host.depth/2:face==='back'?host.z-host.depth/2:point.z,host.z,host.depth,depth);
+ const y=inside(point.y-height/2,host.y,host.height,height);
+ return [x-width/2,y+height/2,width,height,null,null,z,depth];
+}
+
 export function squareSpawnDepth(course:Course){
  const deck=squarePlatform(course,0);
  return deck.z+(deck.depth-cornerWidth)/2;
@@ -45,7 +60,7 @@ export function squareSpawnDepth(course:Course){
 
 export function squareDeckAt(course:Course,x:number,y:number,z?:number){
  return course.platforms.findIndex(([left,top,width,,coat],i)=>{
-  if((i===0&&course.ghostFloor)||coat==='glass'||Math.abs(top-y)>=.001||x<left||x>left+width)return false;
+  if((i===0&&course.ghostFloor)||coat==='glass'||course.platforms[i][8]?.layer||Math.abs(top-y)>=.001||x<left||x>left+width)return false;
   if(z===undefined)return true;
   const deck=squarePlatform(course,i);
   return Math.abs(deck.z-z)<=deck.depth/2;
@@ -97,6 +112,7 @@ export class SquareCourse{
     const span=turn%2?solid.depth:solid.width;
     const authored=course.platforms[i];
     const sealed=authored[8]?.uninkableFaces;
+     if(authored[8]?.layer)return [center.x-span/2,authored[1],span,solid.height,'sealed'];
     const appearance=sealed?{uninkableFaces:(['top','bottom','left','right'] as const).filter(face=>{
      const source=face==='left'?wallFaces[turn]:face==='right'?wallFaces[(turn+2)%4]:face;
      return sealed.includes(source);
@@ -113,8 +129,9 @@ export class SquareCourse{
      if(mode==='fixed')fixedFaces.push(face);
      if(!mode)inheritedFaces.push(face);
     }
+    if(appearance?.layer)fixedFaces.splice(0,fixedFaces.length,'top','bottom','left','right');
     block.passThroughFaces=fixedFaces;
-    return {block,fixedFaces,inheritedFaces,legacyFixed:!!appearance?.fixedDepth,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!appearance?.fixedDepth&&!appearance.faceProjection,initial:structuredClone(block.ink)};
+    return {block,layer:appearance?.layer,fixedFaces,inheritedFaces,legacyFixed:!!appearance?.fixedDepth,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!appearance?.fixedDepth&&!appearance.faceProjection,initial:structuredClone(block.ink)};
    });
    const point=({x,y}:{x:number;y:number}):Point=>{
     const index=squareDeckAt(course,x,y);
@@ -130,7 +147,7 @@ export class SquareCourse{
   this.singleView=enabled;
   for(const {surfaces} of this.views)for(const s of surfaces){
    s.fixedDepth=!enabled&&s.legacyFixed&&s.inheritedFaces.length===4;
-   s.block.passThroughFaces=enabled&&(s.legacyFixed||s.glass)
+   s.block.passThroughFaces=s.layer?s.fixedFaces:enabled&&(s.legacyFixed||s.glass)
     ?[...s.fixedFaces,...s.inheritedFaces]:s.fixedFaces;
   }
   this.sampledDepth=NaN;
@@ -150,7 +167,7 @@ export class SquareCourse{
  }
 
  blocks(projected=false,player?:State,passUnder=true){
-  if(!projected&&!this.singleView)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
+  if(!projected&&!this.singleView)return this.surfaces.filter(surface=>!surface.ghost&&!surface.layer&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
   const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.singleView||this.inPlane(s)));
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.fixedDepth&&!s.invisible&&s.block.passThroughFaces?.length!==4);
@@ -234,7 +251,7 @@ export class SquareCourse{
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return [];
   if(this.singleView)return this.blocks(true);
-  return this.surfaces.filter(item=>!item.ghost&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
+  return this.surfaces.filter(item=>!item.ghost&&!item.layer&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
  }
 
@@ -265,7 +282,7 @@ export class SquareCourse{
    const local=new Set(this.surfaces.filter(s=>this.containsDepth(s,depth)).map(s=>s.block));
    return currentBlocks.slice().reverse().sort((a,b)=>Number(local.has(b))-Number(local.has(a)));
   }
-  const fixed=this.surfaces.filter(s=>!s.ghost&&(s.fixedDepth||s.glass));
+  const fixed=this.surfaces.filter(s=>!s.ghost&&!s.layer&&(s.fixedDepth||s.glass));
   if(!fixed.length)return currentBlocks.slice().reverse();
   const fixedBlocks=new Set(fixed.map(s=>s.block));
   const physical=fixed.filter(s=>this.containsDepth(s,depth))
@@ -279,15 +296,15 @@ export class SquareCourse{
 
  shotBlocks(depth:number){
   if(this.singleView)return this.inkTargets(this.blocks(true),depth);
-  return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
+  return this.surfaces.filter(s=>!s.ghost&&!s.layer&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
 
  visibleRim(block:Block,x:number,y:number){
   const surface=this.surfaces.find(item=>item.block===block);
-  if(!surface||surface.glass||surface.ghost||surface.invisible)return undefined;
+  if(!surface||surface.layer||surface.glass||surface.ghost||surface.invisible)return undefined;
   const front=surface.z+surface.depth/2;
-  return this.surfaces.some(other=>!other.ghost&&!other.glass&&!other.invisible&&other!==surface&&other.z+other.depth/2>front+.001&&
+  return this.surfaces.some(other=>!other.ghost&&!other.glass&&!other.invisible&&!other.layer&&other!==surface&&other.z+other.depth/2>front+.001&&
    x>other.block.x&&x<other.block.x+other.block.w&&y>other.block.y&&y<other.block.y+other.block.h)
    ?undefined:front;
  }

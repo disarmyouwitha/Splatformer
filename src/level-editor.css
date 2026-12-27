@@ -18,6 +18,6 @@
 #inkable-face-options label[hidden]{display:none}
 #inkable-face-options input{width:auto;margin:0;accent-color:#64d8c5}
 
-.square #inkable-face-options{grid-template-columns:1fr}
-#inkable-face-options select{margin-left:auto;min-width:0;padding:5px}
 #inkable-face-options .picked{color:#ffcb73;background:#354b55;outline:1px solid #ffcb73}
+
+#inset-ledge{margin-top:5px;white-space:normal;background:#28534f;color:#97ffe0}

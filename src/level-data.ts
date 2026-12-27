@@ -16,14 +16,16 @@ export function cloneCourse(course:Course):Course{
  return cloned;
 }
 function validPlatformDepth(p:Platform,square:boolean){
- return (p[5]==null||(square&&(p[5]===-1||p[5]===1)))&&
+ return (!p[8]?.layer||square)&&
+  (p[5]==null||(square&&(p[5]===-1||p[5]===1)))&&
   (p[6]==null||(square&&finite(p[6])))&&
   (p[7]==null||(square&&finite(p[7])&&p[7]>=.8&&p[7]<=150));
 }
 function validWallAppearance(value:Platform[8]){
  if(value==null)return true;
  if(typeof value!=='object'||Array.isArray(value))return false;
- return Object.keys(value).every(key=>key==='texture'||key==='color'||key==='fixedDepth'||key==='uninkableFaces'||key==='faceProjection')&&
+ return Object.keys(value).every(key=>key==='texture'||key==='color'||key==='fixedDepth'||key==='uninkableFaces'||key==='faceProjection'||key==='layer')&&
+  (value.layer===undefined||value.layer==='background'||value.layer==='foreground')&&
   (value.faceProjection===undefined||value.faceProjection!==null&&typeof value.faceProjection==='object'&&!Array.isArray(value.faceProjection)&&
    Object.entries(value.faceProjection).every(([face,mode])=>platformFaces.includes(face as typeof platformFaces[number])&&(mode==='fixed'||mode==='aligned')))&&
   (value.uninkableFaces===undefined||Array.isArray(value.uninkableFaces)&&value.uninkableFaces.length<=platformFaces.length&&
@@ -40,7 +42,7 @@ export function validCourse(value:unknown):value is Course{
  if(c.ghostFloor!==undefined&&(!c.square||c.ghostFloor!==true))return false;
  if(c.square!==undefined&&(c.square!==true||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass'))return false;
  if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=9&&validWallAppearance(p[8])&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||(coats.includes(p[4])||(c.square&&p[4]==='glass')))))return false;
- const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
+ const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&!b[8]?.layer&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(c.start.z!==undefined&&(!c.square||!finite(c.start.z)||squareDeckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)

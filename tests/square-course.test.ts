@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,nextCampaignCourse} from '../src/maps.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,canPaintFace,paint,type Input} from '../src/physics.ts';
-import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
+import {insetLedge,quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,changePlatform,cloneCourse,moveMarker} from '../src/level-data.ts';
 
 const course=courses.find(course=>course.square)!;
@@ -559,6 +559,35 @@ test('level-center turns snap to the same grid intersection in all four views',(
   room.followSupport(p);
   assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:4,z:4});
   assert.equal(p.ground,room.surfaces[0].block);
+ }
+});
+
+test('inset ledges stay solid and paintable inside scenery through all four turns',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-2,8,4,8,null,null,0,4,{layer:'background'}]);
+ const ledge=insetLedge(draft,2,'right',{x:2,y:3,z:0});
+ assert.deepEqual(ledge,[0,3,2,1,null,null,0,2]);
+ draft.platforms.push(ledge,[-2,8,4,8,null,null,0,4,{layer:'foreground'}]);
+ assert.equal(validCourse(draft),true);
+ for(const singleView of [false,true]){
+  const room=new SquareCourse(draft);
+  room.setSingleView(singleView);
+  const p=player(1,3);
+  p.ground=room.surfaces[3].block;
+  for(let i=0;i<4;i++){
+   const [,,building,stepBlock,front]=room.surfaces;
+   const blocks=room.blocks(true,p);
+   assert.ok(blocks.includes(stepBlock.block));
+   assert.ok(!blocks.includes(building.block)&&!blocks.includes(front.block));
+   const x=stepBlock.block.x+stepBlock.block.w/2;
+   const hit=hitBlock(room.inkTargets(blocks),x,4,x,2);
+   assert.equal(hit?.b,stepBlock.block);
+   room.splat(hit!.b,hit!.face,hit!.at,room.z,.6,.5,1);
+   assert.equal(sample(stepBlock.block,'top',hit!.at),1);
+   assert.ok(room.visibleRim(stepBlock.block,x,2.99)!==undefined);
+   room.rotate(p,1);
+   assert.equal(p.ground,room.surfaces[3].block);
+  }
  }
 });
 

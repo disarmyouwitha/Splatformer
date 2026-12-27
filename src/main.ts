@@ -247,7 +247,7 @@ function drawInk(b:Block){
  if(square||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
  const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
-const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[]}>();
+const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
 function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
@@ -282,7 +282,7 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
   const edges=new T.Group();
   edges.add(...edging);
   group.add(edges);
-  squarePanels.set(b,{materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
+  squarePanels.set(b,{slab,edges,materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
  }else group.add(...edging);
  const paintGroup=new T.Group();
  paintGroup.position.z=z;paintGroup.userData.depth=depth;
@@ -375,7 +375,7 @@ function rebuild(turning=false){
   perpendicular.rotation.y=Math.PI/2;
   group.add(perpendicular);
   for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
-   if(i===0||glass||course().platforms[i][4]==='invisible')continue;
+   if(i===0||glass||course().platforms[i][8]?.layer||course().platforms[i][4]==='invisible')continue;
    const paintGroup=new T.Group();
    paintGroup.userData.verticalOnly=true;
    paintGroup.position.z=z;
@@ -1488,10 +1488,28 @@ const offLaneTint=new T.Color(0x567f9a);
 function updateSquareLaneTint(){
  if(!square)return;
  const depthView=squareView==='side'&&squareTurn===0;
- for(const {block,z,depth} of square.surfaces){
+ for(const {block,z,depth,layer} of square.surfaces){
   const entry=squarePanels.get(block);
   if(!entry)continue;
-  const offLane=depthView&&!bs.includes(block)&&(levelPivot()?block.passThroughFaces?.length===4:Math.abs(z-square.z)>depth/2+HALF);
+  if(layer){
+   // Separate scenery only in the flat view. Keep its authored position
+   // during the turn and in the overhead views.
+   const offset=depthView?(layer==='background'?roomBounds.min.z-depth/2-1:roomBounds.max.z+depth/2+1)-z:0;
+   entry.slab.position.z=z+offset;
+   entry.edges.position.z=offset;
+   entry.edges.visible=depthView&&layer==='background';
+   for(const material of entry.materials){
+    const translucent=!depthView||layer==='foreground';
+    if(material.transparent!==translucent){
+     material.transparent=translucent;
+     material.needsUpdate=true;
+    }
+    material.depthWrite=!translucent;
+    material.stencilWrite=false;
+    material.opacity=translucent?.35:1;
+   }
+  }
+  const offLane=depthView&&!layer&&!bs.includes(block)&&(levelPivot()?block.passThroughFaces?.length===4:Math.abs(z-square.z)>depth/2+HALF);
   for(const [i,material] of entry.materials.entries()){
    material.color.copy(entry.colors[i]);
    if(offLane)material.color.lerp(offLaneTint,.55);

@@ -30,7 +30,7 @@ export class SquareEditor{
  private readonly aim=new T.Vector2();
  private readonly ray=new T.Raycaster();
 
- constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker,face?:PlatformFace)=>void,
+ constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker,face?:PlatformFace,point?:T.Vector3)=>void,
   move:(index:number,x:number,top:number,z:number)=>void,
   placeSpawn:(hit?:{index:number;x:number;z:number})=>boolean){
   const border=new T.LineSegments(new T.EdgesGeometry(this.facePlane),new T.LineBasicMaterial({color:0xffdf85}));
@@ -74,11 +74,11 @@ export class SquareEditor{
    if(placeSpawn(hit?.face?.normal.y===1?{index:hit.object.userData.index,x:hit.point.x,z:hit.point.z}:undefined))return;
    const n=hit?.face?.normal;
    const face=n&&(n.x?n.x>0?'right':'left':n.y?n.y>0?'top':'bottom':n.z>0?'front':'back');
-   select(dot?null:hit?.object.userData.index??null,dot?.object.userData.marker, dot?undefined:face);
+   select(dot?null:hit?.object.userData.index??null,dot?.object.userData.marker, dot?undefined:face,hit?.point);
   });
  }
 
- update(course:Course,selected:number|null,grid:boolean,snap:boolean,selectedMarker:Marker|null,face?:PlatformFace){
+ update(course:Course,selected:number|null,grid:boolean,snap:boolean,selectedMarker:Marker|null,face?:PlatformFace,filter='all'){
   this.transform.detach();
   this.faceHighlight.removeFromParent();
   for(const object of this.boxes.children){
@@ -95,6 +95,8 @@ export class SquareEditor{
   for(const [index,platform] of course.platforms.entries()){
    const appearance=platform[8];
    const model=squarePlatform(course,index);
+   const layer=appearance?.layer??(appearance?.fixedDepth?'background':'midground');
+   if(filter!=='all'&&filter!==layer)continue;
    if(index===0&&course.ghostFloor){
     const outline=new T.LineSegments(this.edges,this.selection);
     outline.position.set(model.x,platform[1],model.z);
@@ -110,6 +112,13 @@ export class SquareEditor{
     ?terrainMaterials(index,model.width,model.height,model.depth,model.coat==='sealed',areaTheme(8),appearance)
     :undefined;
    const solid=new T.Mesh(this.cube,textured?.faces??material);
+   if((appearance?.layer||appearance?.fixedDepth)&&filter==='all'){
+    for(const panel of textured?.unique??[material]){
+     panel.transparent=true;
+     panel.opacity=.32;
+     panel.depthWrite=false;
+    }
+   }
    if(textured)material.dispose();
    solid.position.set(model.x,model.y,model.z);
    solid.scale.set(model.width,model.height,model.depth);
@@ -124,7 +133,7 @@ export class SquareEditor{
   const spawnPoint=resolveSquareSpawn(course);
   for(const point of courseMarkers(course)){
    const i=squareDeckAt(course,point.x,point.y);
-   if(i<0)continue;
+   if(i<0||filter==='background'||filter==='foreground')continue;
    const model=squarePlatform(course,i);
    const spawn=point.marker.kind==='start';
    const marker=new T.Mesh(this.dot,spawn?this.spawn:this.marker);

@@ -1,5 +1,5 @@
 import {SquareEditor} from './square-editor';
-import {squarePlatform,squareDeckAt,squareSpawnDepth,resolveSquareSpawn,snapSquareTrack,squareGridSize} from './square-course';
+import {insetLedge,squarePlatform,squareDeckAt,squareSpawnDepth,resolveSquareSpawn,snapSquareTrack,squareGridSize} from './square-course';
 import {courses,wallTextures,platformFaces,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
 import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
@@ -28,7 +28,9 @@ let publishing=false;
 const mapIndex=Number(new URLSearchParams(location.search).get('map'));
 let index=Number.isInteger(mapIndex)&&saved[mapIndex]?mapIndex:0;
 let course=cloneCourse(saved[index]),selected:number|null=null,marker:Marker|null=null;
-let pickedFace:{index:number;face:typeof platformFaces[number]}|undefined;
+let pickedFace:{index:number;face:typeof platformFaces[number];point:{x:number;y:number;z:number}}|undefined;
+const layerFilter=$<HTMLSelectElement>('layer-filter');
+layerFilter.onchange=()=>{selected=null;marker=null;sync();};
 let use3d=!!course.square,view3d:SquareEditor|undefined,placingSpawn=false;
 let grid=true,snap=true,scale=24,ox=40,oy=200,width=1,height=1,space=false;
 let undo:Course[]=[],redo:Course[]=[];
@@ -105,10 +107,11 @@ const positionZ=$<HTMLInputElement>('pz'),sizeZ=$<HTMLInputElement>('pd');
 function get3d(){
  if(view3d)return view3d;
  try{
-  view3d=new SquareEditor(canvas3d,(next,object,face)=>{
-   pickedFace=next!==null&&face?{index:next,face}:undefined;
+  view3d=new SquareEditor(canvas3d,(next,object,face,point)=>{
+   pickedFace=next!==null&&face&&point?{index:next,face,point}:undefined;
    selected=next;marker=object??null;sync();
-   if(face)faceInputs.find(row=>row.face===face)?.label.scrollIntoView({block:'nearest'});
+   if(!$('inset-ledge').hidden)$('inset-ledge').scrollIntoView({block:'nearest'});
+   else if(face)faceInputs.find(row=>row.face===face)?.label.scrollIntoView({block:'nearest'});
   },(i,x,y,z)=>{
    if(!course.square)return;
    const current=squarePlatform(course,i),b=course.platforms[i];
@@ -152,26 +155,9 @@ const faceInputs=platformFaces.map(face=>{
  const input=document.createElement('input');
  input.type='checkbox';
  input.id='inkable-'+face;
- const projection=document.createElement('select');
- projection.setAttribute('aria-label',face+' projection');
- projection.title='Fixed position lets you pass through this face. Screen-aligned blocks movement and uses the ink checkbox.';
- projection.append(new Option('Block default',''),new Option('Fixed position','fixed'),new Option('Screen-aligned','aligned'));
- projection.onchange=()=>{
-  if(selected===null)return;
-  const next=cloneCourse(course),platform=next.platforms[selected];
-  const appearance={...platform[8]};
-  const modes={...appearance.faceProjection};
-  const mode=projection.value;
-  if(mode==='fixed'||mode==='aligned')modes[face]=mode;
-  else delete modes[face];
-  if(Object.keys(modes).length)appearance.faceProjection=modes;
-  else delete appearance.faceProjection;
-  platform[8]=Object.keys(appearance).length?appearance:null;
-  mutate(next);
- };
  const axis={left:'−X',right:'+X',top:'+Y',bottom:'−Y',front:'+Z',back:'−Z'}[face];
  label.title=axis+' in the editor';
- label.append(input,face[0].toUpperCase()+face.slice(1),projection);
+ label.append(input,face[0].toUpperCase()+face.slice(1));
  $('inkable-face-options').append(label);
  input.onchange=()=>{
   if(selected===null)return;
@@ -185,7 +171,7 @@ const faceInputs=platformFaces.map(face=>{
   platform[8]=Object.keys(appearance).length?appearance:null;
   mutate(next);
  };
- return {face,input,label,projection};
+ return {face,input,label};
 });
 const projectionMode=$<HTMLSelectElement>('projection-mode');
 const textureInput=$<HTMLSelectElement>('wall-texture');
@@ -209,7 +195,15 @@ function sync(){
  if(use3d&&course.square)get3d();
  const show3d=!!course.square&&use3d;
  if(!show3d||pickedFace?.index!==selected)pickedFace=undefined;
+ $('layer-filter-row').hidden=!show3d;
  $('move-block').hidden=!pickedFace;
+ const inset=$<HTMLButtonElement>('inset-ledge');
+ const host=pickedFace&&course.platforms[pickedFace.index];
+ inset.hidden=!pickedFace||pickedFace.face==='top'||pickedFace.face==='bottom'||!host||
+  host[4]==='invisible'||host[4]==='glass'||!(host[8]?.fixedDepth||host[8]?.layer==='background');
+ inset.disabled=course.platforms.length>=120;
+ inset.title=host?.[8]?.fixedDepth?'Place a 2 × 1 × 2 ledge and change this building to Background':'Place a 2 × 1 × 2 playable ledge inside this face at the clicked point';
+ inset.textContent=host?.[8]?.fixedDepth?'+ Inset · make background':'+ Inset ledge';
  for(const row of faceInputs)row.label.classList.toggle('picked',row.face===pickedFace?.face);
  placeSpawnButton.hidden=!show3d||marker?.kind!=='start';
  if(placeSpawnButton.hidden)placingSpawn=false;
@@ -221,7 +215,7 @@ function sync(){
  viewButton.setAttribute('aria-pressed',String(show3d));
  viewButton.textContent=show3d?'Side view':'3D view';
  $('snap').textContent=snap?(show3d?'Snap · 4-unit grid':'Snap on'):'Snap off';
- editorHelp.textContent=placingSpawn?'Click the top face of a solid platform':show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a face to edit it · Move block shows the axes':sideHelp;
+ editorHelp.textContent=placingSpawn?'Click the top face of a solid platform':show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a face to edit it or add a block against it · Move block shows the axes':sideHelp;
  $('depth-properties').hidden=!course.square;
  $('add-glass').hidden=!course.square;
  $('ghost-row').hidden=$('marker-row').hidden=!course.square;
@@ -272,17 +266,15 @@ function sync(){
   inputs.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(round(b[i] as number));});
   coat.value=b[4]??'';
   const sealed=b[4]==='glass'||b[4]==='invisible'||b[4]==='sealed';
-  inkableFaces.hidden=sealed&&(!course.square||b[4]!=='sealed');
-  inkableFaces.classList.toggle('square',!!course.square);
-  for(const {face,input,label,projection} of faceInputs){
+  inkableFaces.hidden=sealed||!!b[8]?.layer;
+
+  for(const {face,input,label} of faceInputs){
    input.disabled=sealed;
-   projection.hidden=!course.square;
-   projection.value=b[8]?.faceProjection?.[face]??'';
    label.hidden=!course.square&&(face==='front'||face==='back');
    input.checked=!b[8]?.uninkableFaces?.includes(face);
   }
-  projectionMode.disabled=b[4]==='glass'||selected===0;
-  projectionMode.value=b[4]==='glass'||b[8]?.fixedDepth?'fixed':'aligned';
+  projectionMode.disabled=b[4]==='glass'||b[4]==='invisible'||selected===0;
+  projectionMode.value=b[8]?.layer??(b[4]==='glass'||b[8]?.fixedDepth?'fixed':'aligned');
   textureInput.disabled=b[4]==='glass'||b[4]==='invisible';
   tintInput.disabled=b[4]==='invisible';
   textureInput.value=b[8]?.texture??'';
@@ -384,7 +376,7 @@ function drawProp(prop:Prop,active:boolean){
  ctx.restore();
 }
 function draw(){
- if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap,marker,pickedFace?.face);return;}
+ if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap,marker,pickedFace?.face,layerFilter.value);return;}
  ctx.clearRect(0,0,width,height);ctx.fillStyle='#102631';ctx.fillRect(0,0,width,height);
  if(grid){
   const unit=scale*gridSize,major=scale*2;
@@ -591,7 +583,7 @@ $('remove-prop').onclick=()=>{
 };
 function zoom(factor:number,x=width/2,y=height/2){if(use3d&&course.square){view3d?.zoom(factor);return;}const p=world(x,y);scale=clamp(scale*factor,3,120);ox=x-p.x*scale;oy=y+p.y*scale;draw();}
 canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.001),e.clientX-r.left,e.clientY-r.top);},{passive:false});
-selector.onchange=()=>{saved[index]=cloneCourse(course);index=Number(selector.value);course=cloneCourse(saved[index]);selected=null;marker=null;undo=[];redo=[];use3d=!!course.square;fit();sync();};
+selector.onchange=()=>{saved[index]=cloneCourse(course);index=Number(selector.value);course=cloneCourse(saved[index]);selected=null;marker=null;layerFilter.value='all';undo=[];redo=[];use3d=!!course.square;fit();sync();};
 for(const input of inputs)input.addEventListener('change',()=>{
  if(selected===null)return;const values=inputs.map(i=>i.valueAsNumber);
  if(values.some(v=>!Number.isFinite(v))){sync();return;}
@@ -649,22 +641,62 @@ projectionMode.onchange=()=>{
  if(selected===null||!course.square)return;
  const next=cloneCourse(course),platform=next.platforms[selected];
  const appearance={...platform[8]};
+ delete appearance.faceProjection;
+ delete appearance.layer;
+ if(projectionMode.value==='background'||projectionMode.value==='foreground')appearance.layer=projectionMode.value;
  if(projectionMode.value==='fixed')appearance.fixedDepth=true;
  else delete appearance.fixedDepth;
  platform[8]=Object.keys(appearance).length?appearance:null;
+ layerFilter.value='all';
  mutate(cloneCourse(next));
 };
 textureInput.onchange=()=>editWallAppearance('texture',textureInput.value);
 tintInput.onchange=()=>editWallAppearance('color',tintInput.value);
 defaultTint.onclick=()=>editWallAppearance('color','');
 
+$('inset-ledge').onclick=()=>{
+ if(!pickedFace||course.platforms.length>=120)return;
+ const {index,face,point}=pickedFace;
+ const next=cloneCourse(course);
+ const host=next.platforms[index];
+ if(!host[8]?.layer){
+  const appearance={...host[8],layer:'background' as const};
+  delete appearance.fixedDepth;
+  delete appearance.faceProjection;
+  host[8]=appearance;
+ }
+ next.platforms.push(insetLedge(course,index,face,point));
+ selected=next.platforms.length-1;
+ layerFilter.value='all';
+ mutate(next);
+ message('Inset ledge added. Choose Midground under Show to edit it without scenery.');
+};
+function placeAgainstFace(block:Platform,base:ReturnType<typeof squarePlatform>){
+ const face=pickedFace?.face??'top';
+ const w=block[2],h=block[3],depth=block[7]??w;
+ const point=pickedFace?.point??base;
+ const center=(value:number,origin:number,span:number,size:number)=>{
+  const limit=Math.max(0,(span-size)/2);
+  return origin+clamp(Math.round(value-origin),-limit,limit);
+ };
+ const x=face==='left'?base.x-(base.width+w)/2:face==='right'?base.x+(base.width+w)/2:center(point.x,base.x,base.width,w);
+ const z=face==='front'?base.z+(base.depth+depth)/2:face==='back'?base.z-(base.depth+depth)/2:center(point.z,base.z,base.depth,depth);
+ const y=face==='top'?base.y+base.height/2+h:face==='bottom'?base.y-base.height/2:center(point.y,base.y,base.height,h)+h/2;
+ block[0]=round(x-w/2);
+ block[1]=round(y);
+ block[6]=round(z);
+ block[7]=depth;
+}
 function addPlatform(w:number,h:number,surface:Platform[4],topOffset=0){
  const at=world(width/2,height/2),next=cloneCourse(course);
  if(course.square){
+  layerFilter.value='all';
   const deck=squarePlatform(course,0);
   const base=selected!==null?squarePlatform(course,selected):deck;
   const top=selected!==null?base.y+base.height/2:course.start.y;
-  next.platforms.push([round(base.x-w/2),round(top+h),w,h,surface,null,base.z,w]);
+  const block:Platform=[round(base.x-w/2),round(top+h),w,h,surface,null,base.z,w];
+  if(pickedFace)placeAgainstFace(block,base);
+  next.platforms.push(block);
  }else next.platforms.push([snapped(at.x-w/2),snapped(at.y+topOffset),w,h,surface]);
  selected=next.platforms.length-1;
  marker=null;
@@ -674,7 +706,21 @@ $('add').onclick=()=>addPlatform(squareGridSize,course.square?squareGridSize:1,'
 $('add-wall').onclick=()=>addPlatform(1.2,4.8,'sealed',2.4);
 $('add-invisible').onclick=()=>addPlatform(squareGridSize,.6,'invisible');
 $('add-glass').onclick=()=>addPlatform(3,2.5,'glass');
-$('duplicate').onclick=()=>{if(selected===null)return;const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;b[0]=snapped(b[0]+1.5);b[1]=snapped(b[1]+2);next.platforms.push(b);selected=next.platforms.length-1;mutate(next);};
+$('duplicate').onclick=()=>{
+ if(selected===null||course.platforms.length>=120)return;
+ const next=cloneCourse(course),b=[...next.platforms[selected]] as Platform;
+ if(course.square){
+  const base=squarePlatform(course,selected);
+  b[7]=base.depth;
+  placeAgainstFace(b,base);
+ }else{
+  b[0]=snapped(b[0]+1.5);
+  b[1]=snapped(b[1]+2);
+ }
+ next.platforms.push(b);
+ selected=next.platforms.length-1;
+ mutate(next);
+};
 $('delete').onclick=()=>{if(selected===null)return;const next=removePlatform(course,selected);if(!next){
  if(course.square&&selected===0){ghostFloor.checked=true;changeFloor();return;}
  message('Select an attached object to move or delete it first.');return;
