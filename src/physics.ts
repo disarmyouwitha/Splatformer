@@ -75,7 +75,7 @@ export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-
  for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
  for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
 export type State={spawnInk?:boolean;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
-export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,surgeHeld?:boolean,surgeReleased?:boolean};
+export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,surgeHeld?:boolean,surgeReleased?:boolean;steadyWall?:Block};
 export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
 /** Facing and neutral aim are locked while the squid is visibly rolling. */
 export function isSquidRolling(p:State){return p.fluid&&p.rollTime>0;}
@@ -280,7 +280,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
    if(surgeHeld){
     p.charge=Math.min(1,p.charge+dt*1.5);
     // Charging slips gently downward; explicit vertical input allows creeping.
-    p.vy=input.down?-1:input.up?.55:p.rollWall?0:-.45;
+    p.vy=input.down?-1:input.up?.55:p.rollWall||input.steadyWall===wall.b?0:-.45;
    }else{
     if(input.jumpReleased)p.rollInput.wallJumpTime=0;
     if(p.vy>9)p.vy-=9*dt;

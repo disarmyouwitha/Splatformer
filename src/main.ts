@@ -95,6 +95,7 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let square:SquareCourse|undefined;
+let squareShotTargets:Block[]=[];
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 type SquareView='side'|'top'|'angle';
@@ -332,7 +333,7 @@ function rebuild(turning=false){
  group.clear();squarePanels.clear();paintGroups.clear();bombObjectives.clear();bombMarkers.clear();
  if(square){
   square.syncInk();
-  bs=square.blocks(true,p);
+  updateSquareContacts();
   roomBounds.makeEmpty();
   square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
    if(!ghost)makeBlock(block,index,z,depth,glass);
@@ -697,7 +698,12 @@ function playerShotDirection(origin:{x:number;y:number}){
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
-const shotBlocks=()=>square?.inkTargets(bs)??bs;
+function updateSquareContacts(){
+ if(!square)return;
+ bs=square.blocks(true,p);
+ squareShotTargets=square.inkTargets(p.ground?square.blocks(true,p,false):bs);
+}
+const shotBlocks=()=>square?squareShotTargets:bs;
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
  if(courseProps.isCrate(hit.b)){
   if(!enemy&&!droplet){
@@ -1090,8 +1096,9 @@ function sim(dt:number){
  const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
  const {move,trackMove}=square?{move:horizontal,trackMove:0}:travelCamera.movement(horizontal,wallControl?0:forward,physicsConsole.settings);
- const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
- if(square){square.syncInk();bs=square.blocks(true,p);}
+ const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
+  steadyWall:p.wall&&square?.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
+ if(square){square.syncInk();updateSquareContacts();}
  p.spawnInk=protectedBySpawn();
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,nextCampaignCourse} from '../src/maps.ts';
-import {player,step,hitBlock,sample,canPaintFace,paint,type Input} from '../src/physics.ts';
+import {player,step,hitBlock,sample,friendlyWallContact,canPaintFace,paint,type Input} from '../src/physics.ts';
 import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
 import {validCourse,courseProblem,changePlatform,cloneCourse,moveMarker} from '../src/level-data.ts';
 
@@ -479,4 +479,31 @@ test('placing the spawn records the chosen surface top and the clicked depth in 
  const invalid=cloneCourse(placed);
  invalid.start.z=9;
  assert.equal(validCourse(invalid),false);
+});
+
+test('a projected ledge behind a fixed tower accepts shots and holds a squid surge charge',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}],
+  [-2,20,4,8,null,null,0,4,{fixedDepth:true}],[6,14.1,4,1,null,null,0,4]);
+ const room=new SquareCourse(draft);
+ const p=player(-4,12);
+ room.rotate(p,-1);
+ room.z=4;p.x=-3.2;
+ p.ground=room.surfaces[2].block;
+ const ledge=room.surfaces[4].block;
+ assert.equal(room.blocks(true,p).includes(ledge),false);
+ const targets=room.inkTargets(room.blocks(true,p,false));
+ const hit=hitBlock(targets,-3.2,12.73,-1.5,13.6);
+ assert.equal(hit?.b,ledge);
+ room.splat(ledge,hit!.face,hit!.at,room.z,.62,.53,1);
+ assert.equal(room.nearbyProjectedLedge(p),ledge);
+ p.x=ledge.x-.39;p.y=ledge.y-.55;p.ground=null;p.fluid=true;
+ p.wall={b:ledge,face:'left'};
+ const input:Input={move:0,up:false,down:false,fluid:true,jump:true,jumpPressed:false,jumpReleased:false,surgeHeld:true,steadyWall:ledge};
+ for(let i=0;i<85;i++)step(p,input,room.blocks(true,p),1/120);
+ assert.ok(friendlyWallContact(p));
+ assert.equal(p.charge,1);
+ step(p,{...input,jump:false,jumpReleased:true,surgeHeld:false,surgeReleased:true},room.blocks(true,p),1/120);
+ assert.ok(p.vy>10);
+ assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });

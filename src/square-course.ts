@@ -127,7 +127,7 @@ export class SquareCourse{
   return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
- blocks(projected=false,player?:State){
+ blocks(projected=false,player?:State,passUnder=true){
   if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
   const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&this.inPlane(s));
@@ -147,7 +147,7 @@ export class SquareCourse{
    if(!player)return true;
    // An overhead platform projected from another lane must not catch
    // the runner's head while the current floor continues underneath it.
-   if(ground&&b.y>player.y+.015&&b.y<player.y+height&&
+   if(passUnder&&ground&&b.y>player.y+.015&&b.y<player.y+height&&
     b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
@@ -207,6 +207,18 @@ export class SquareCourse{
   const surface=this.surfaces.find(item=>item.block===support);
   return !!surface&&Math.abs(surface.z-goal.z)<=surface.depth/2+.001&&
    goal.x>=support.x&&goal.x<=support.x+support.w&&Math.abs(goal.y-support.y-support.h)<.15;
+ }
+
+ isProjectedLedge(block:Block){
+  const surface=this.surfaces.find(s=>s.block===block);
+  return !!surface&&!surface.ghost&&!surface.fixedDepth&&!surface.glass&&!surface.invisible&&
+   block.h<=1.4&&!this.inPlane(surface);
+ }
+
+ nearbyProjectedLedge(player:State){
+  return this.surfaces.find(({block:b})=>b.x<player.x+1.8&&b.x+b.w>player.x-1.8&&
+   b.y+b.h>player.y+.015&&b.y<player.y+2.2&&this.isProjectedLedge(b)&&
+   this.visibleRim(b,b.x+b.w/2,b.y+b.h/2)===undefined)?.block;
  }
 
  inkTargets(currentBlocks:Block[]){

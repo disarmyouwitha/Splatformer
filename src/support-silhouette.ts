@@ -38,7 +38,7 @@ export class SupportSilhouette{
  update(arena:SquareCourse|undefined,p:State,model:T.Group){
   this.group.visible=!!arena&&model.visible;
   if(!arena||!model.visible)return;
-  const support=p.ground??p.wall?.b;
+  const support=p.wall?.b??arena.nearbyProjectedLedge(p)??p.ground;
   const surface=arena.surfaces.find(s=>s.block===support);
   this.deck.visible=!!surface&&!surface.invisible;
   if(surface&&(support!==this.lastSupport||arena.inkRevision!==this.revision)){
