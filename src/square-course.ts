@@ -2,6 +2,7 @@ import {courseBlocks,type Course,type PlatformFace} from './maps.ts';
 import {HALF,HEIGHT,SWIM_HEIGHT,canPaintFace,faceCellCenter,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
+const spawnDeckTolerance=.5;
 // Which physical face becomes the left side after each quarter turn.
 const wallFaces:readonly PlatformFace[]=['left','front','right','back'];
 export const squareGridSize=4;
@@ -42,8 +43,37 @@ export function squareSpawnDepth(course:Course){
  return deck.z+(deck.depth-cornerWidth)/2;
 }
 
-export function squareDeckAt(course:Course,x:number,y:number){
- return course.platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&course.ghostFloor)&&coat!=='glass'&&Math.abs(top-y)<.001&&x>=left&&x<=left+width);
+export function squareDeckAt(course:Course,x:number,y:number,z?:number){
+ return course.platforms.findIndex(([left,top,width,,coat],i)=>{
+  if((i===0&&course.ghostFloor)||coat==='glass'||Math.abs(top-y)>=.001||x<left||x>left+width)return false;
+  if(z===undefined)return true;
+  const deck=squarePlatform(course,i);
+  return Math.abs(deck.z-z)<=deck.depth/2;
+ });
+}
+
+export function resolveSquareSpawn(course:Course){
+ const {x,y}=course.start;
+ const index=squareDeckAt(course,x,y,course.start.z);
+ const pad=index<0?undefined:squarePlatform(course,index);
+ const z=course.start.z??(index>0&&pad?pad.z:squareSpawnDepth(course));
+ let deck=-1;
+ if(pad?.coat==='invisible'){
+  // A moved starter pad can sit just below a deck. Start on the deck
+  // instead of putting the player inside its collision volume.
+  deck=course.platforms.findIndex((platform,i)=>{
+   if(i===0&&course.ghostFloor)return false;
+   const rise=platform[1]-y;
+   if(rise<-.015||rise>spawnDeckTolerance)return false;
+   const s=squarePlatform(course,i);
+   return s.coat!=='invisible'&&s.coat!=='glass'&&
+    Math.abs(x-s.x)<s.width/2&&Math.abs(z-s.z)<s.depth/2;
+  });
+ }
+ const support=deck<0?undefined:squarePlatform(course,deck);
+ const buried=!!(pad&&support&&Math.abs(pad.x-support.x)+pad.width/2<=support.width/2+.15&&
+  Math.abs(pad.z-support.z)+pad.depth/2<=support.depth/2+.15);
+ return {x,y:deck<0?y:course.platforms[deck][1],z,pad:buried?index:-1};
 }
 
 export class SquareCourse{
@@ -60,13 +90,7 @@ export class SquareCourse{
  constructor(course:Course){
   const deck=squarePlatform(course,0);
   const solids=course.platforms.map((_,index)=>squarePlatform(course,index));
-  // Keep the spawn coordinates, but let a real deck replace the starter pad.
-  const spawnIndex=squareDeckAt(course,course.start.x,course.start.y);
-  const spawn=solids[spawnIndex];
-  const redundantSpawn=spawn?.coat==='invisible'&&solids.some((s,i)=>
-   !(i===0&&course.ghostFloor)&&s.coat!=='invisible'&&s.coat!=='glass'&&
-   Math.abs(course.platforms[i][1]-course.start.y)<.015&&
-   Math.abs(s.x-course.start.x)<s.width/2&&Math.abs(s.z-spawn.z)<s.depth/2);
+  const spawn=resolveSquareSpawn(course);
   this.views=Array.from({length:4},(_,turn)=>{
    const project=(x:number,z:number)=>quarterTurn(x-deck.x,z-deck.z,turn);
    const platforms:Course['platforms']=solids.map((solid,i)=>{
@@ -82,15 +106,14 @@ export class SquareCourse{
    });
    const surfaces=courseBlocks({...course,platforms}).map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||(i===spawnIndex&&redundantSpawn),z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
+    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',fixedDepth:!!course.platforms[i][8]?.fixedDepth,initial:structuredClone(block.ink)};
    });
-   const legacyStart=squareSpawnDepth(course);
-   const point=({x,y}:{x:number;y:number},fallback=deck.z):Point=>{
+   const point=({x,y}:{x:number;y:number}):Point=>{
     const index=squareDeckAt(course,x,y);
-    const z=index>0?solids[index].z:fallback;
+    const z=index>0?solids[index].z:deck.z;
     return {...project(x,z),y};
    };
-   return {surfaces,start:point(course.start,legacyStart),puzzles:course.puzzles.map(goal=>({...goal,...point(goal)}))};
+   return {surfaces,start:{...project(spawn.x,spawn.z),y:spawn.y},puzzles:course.puzzles.map(goal=>({...goal,...point(goal)}))};
   });
  }
 

@@ -1,5 +1,7 @@
 import {courses,crateSize,gateWidth,patrolLimits,wallTextures,platformFaces,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
 
+import {resolveSquareSpawn,squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course.ts';
+
 const STORAGE_KEY='splatformer.edited-courses.v1';
 const coats=['friendly','hostile','wall','sealed','invisible'];
 const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'];
@@ -38,6 +40,7 @@ export function validCourse(value:unknown):value is Course{
  if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=9&&validWallAppearance(p[8])&&validPlatformDepth(p,!!c.square)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||(coats.includes(p[4])||(c.square&&p[4]==='glass')))))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
+ if(c.start.z!==undefined&&(!c.square||!finite(c.start.z)||squareDeckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
   &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0))))return false;
@@ -183,6 +186,8 @@ export function changePlatform(course:Course,index:number,next:Platform){
  const mapX=(x:number,marker?:Marker)=>safeX(next,next[0]+(x-old[0])/old[2]*next[2],marker);
  for(const entry of courseMarkers(course)){
   if((index===0&&course.ghostFloor)||!markerOnPlatform(entry,old))continue;
+  if(entry.marker.kind==='start'&&course.square&&course.start.z!==undefined&&
+   squareDeckAt(course,course.start.x,course.start.y,course.start.z)!==index)continue;
   const point=markerData(c,entry.marker);
   point.x=mapX(entry.x,entry.marker);point.y=next[1];
   if(entry.marker.kind==='enemy'){
@@ -197,7 +202,7 @@ export function changePlatform(course:Course,index:number,next:Platform){
  for(const puzzle of c.puzzles)if(puzzle.ink?.block===index)puzzle.ink.at=mapX(old[0]+puzzle.ink.at)-next[0];
  return c;
 }
-export function moveMarker(course:Course,marker:Marker,x:number,y:number,platform?:number){
+export function moveMarker(course:Course,marker:Marker,x:number,y:number,platform?:number,z?:number){
  const c=cloneCourse(course),point=markerData(c,marker);
  let winner=0,distance=Infinity;
  for(const [i,b] of c.platforms.entries()){
@@ -207,6 +212,12 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number,platfor
  }
  const b=c.platforms[winner];
  point.x=safeX(b,x,marker);point.y=b[1];
+ if(marker.kind==='start'&&c.square){
+  const deck=squarePlatform(c,winner);
+  const margin=Math.min(.18,deck.depth/2);
+  c.start.z=clamp(z??(winner===0?squareSpawnDepth(c):deck.z),deck.z-deck.depth/2+margin,deck.z+deck.depth/2-margin);
+  c.start.y=resolveSquareSpawn(c).y;
+ }
  if(marker.kind==='puzzle'){
   const ink=c.puzzles[marker.index].ink;
   if(ink){ink.block=winner;ink.at=point.x-b[0];}

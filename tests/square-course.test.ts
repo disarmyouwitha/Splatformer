@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {courses,nextCampaignCourse} from '../src/maps.ts';
 import {player,step,hitBlock,sample,canPaintFace,paint,type Input} from '../src/physics.ts';
 import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
-import {validCourse,courseProblem,changePlatform,cloneCourse} from '../src/level-data.ts';
+import {validCourse,courseProblem,changePlatform,cloneCourse,moveMarker} from '../src/level-data.ts';
 
 const course=courses.find(course=>course.square)!;
 
@@ -458,4 +458,43 @@ test('front-plane ink defaults on and can return to physical lane sampling',()=>
  assert.equal(sample(floor,'top',12),0);
  room.setFlatInk(true);
  assert.equal(sample(floor,'top',12),1);
+});
+
+test('moving an invisible spawn pad slightly into a deck starts the runner on top of that deck',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.start={x:4,y:11.6};
+ draft.platforms[1]=[2,11.6,4,4,'invisible',null,4,4];
+ draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}]);
+ const room=new SquareCourse(draft);
+ const input:Input={move:-1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ const p=player();
+ for(let i=0;i<4;i++){
+  p.x=room.start.x;p.y=room.start.y+.02;room.z=room.start.z;
+  p.vx=p.vy=0;p.ground=null;
+  assert.equal(room.start.y,12);
+  assert.equal(room.surfaces[1].ghost,true);
+  for(let frame=0;frame<140&&p.x>0;frame++){
+   step(p,input,room.blocks(true,p),1/120);
+   room.followSupport(p);
+  }
+  if(room.start.x>0){
+   assert.ok(p.x<=0);
+   assert.equal(p.ground,room.surfaces[2].block);
+   assert.equal(p.y,12);
+  }
+  room.rotate(p,1);
+ }
+});
+
+test('placing the spawn records the chosen surface top and the clicked depth in a saved level',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}]);
+ const placed=moveMarker(draft,{kind:'start',index:0},4,11.9,2,4);
+ assert.deepEqual(placed.start,{x:4,y:12,z:4});
+ assert.ok(validCourse(JSON.parse(JSON.stringify(placed))));
+ const room=new SquareCourse(placed);
+ assert.deepEqual(room.start,placed.start);
+ const invalid=cloneCourse(placed);
+ invalid.start.z=9;
+ assert.equal(validCourse(invalid),false);
 });

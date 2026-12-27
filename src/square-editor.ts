@@ -4,7 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {areaTheme,terrainMaterials} from './chamber-art';
 import {courseMarkers,type Marker} from './level-data';
 import type {Course} from './maps';
-import {squareDeckAt,squarePlatform,squareSpawnDepth,squareGridSize} from './square-course';
+import {squareDeckAt,squarePlatform,resolveSquareSpawn,squareGridSize} from './square-course';
 
 const deckColors={invisible:0xe59ee8,wall:0xc27c36,friendly:0xb05b28,hostile:0x7952bc,sealed:0x647386,glass:0x65d9ee};
 
@@ -27,7 +27,8 @@ export class SquareEditor{
  private readonly ray=new T.Raycaster();
 
  constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker)=>void,
-  move:(index:number,x:number,top:number,z:number)=>void){
+  move:(index:number,x:number,top:number,z:number)=>void,
+  placeSpawn:(hit?:{index:number;x:number;z:number})=>boolean){
   this.renderer=new T.WebGLRenderer({canvas,antialias:true});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   this.scene.background=new T.Color(0x102631);
@@ -62,6 +63,7 @@ export class SquareEditor{
    const hits=this.ray.intersectObjects(this.boxes.children,false);
    const dot=hits.find(item=>item.object.userData.marker);
    const hit=hits.find(item=>item.object.userData.index!==undefined);
+   if(placeSpawn(hit?.face?.normal.y===1?{index:hit.object.userData.index,x:hit.point.x,z:hit.point.z}:undefined))return;
    select(dot?null:hit?.object.userData.index??null,dot?.object.userData.marker);
   });
  }
@@ -105,6 +107,7 @@ export class SquareEditor{
    this.boxes.add(solid);
    if(selected===index)this.transform.attach(solid);
   }
+  const spawnPoint=resolveSquareSpawn(course);
   for(const point of courseMarkers(course)){
    const i=squareDeckAt(course,point.x,point.y);
    if(i<0)continue;
@@ -113,8 +116,7 @@ export class SquareEditor{
    const marker=new T.Mesh(this.dot,spawn?this.spawn:this.marker);
    marker.userData.marker=point.marker;
    if(selectedMarker?.kind===point.marker.kind&&selectedMarker.index===point.marker.index)marker.scale.setScalar(1.65);
-   const z=spawn&&i===0?squareSpawnDepth(course):model.z;
-   marker.position.set(point.x,point.y+.34,z);
+   marker.position.set(point.x,(spawn?spawnPoint.y:point.y)+.34,spawn?spawnPoint.z:model.z);
    this.boxes.add(marker);
   }
   this.resize();

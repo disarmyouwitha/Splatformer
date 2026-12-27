@@ -1,5 +1,5 @@
 import {SquareEditor} from './square-editor';
-import {squarePlatform,squareDeckAt,squareSpawnDepth,snapSquareTrack,squareGridSize} from './square-course';
+import {squarePlatform,squareDeckAt,squareSpawnDepth,resolveSquareSpawn,snapSquareTrack,squareGridSize} from './square-course';
 import {courses,wallTextures,platformFaces,crateSize,gateWidth,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps';
 import {cloneCourse,oldBrowserLevels,validCourse,courseProblem,courseMarkers,changePlatform,moveMarker,removePlatform,chooseKey,removeProp,addEnemy,removeEnemy,isProp,propBounds,patrolEndpoints,movePatrolEnd,type Marker,type Prop} from './level-data';
 import {enemyStats} from './combat-art';
@@ -28,7 +28,7 @@ let publishing=false;
 const mapIndex=Number(new URLSearchParams(location.search).get('map'));
 let index=Number.isInteger(mapIndex)&&saved[mapIndex]?mapIndex:0;
 let course=cloneCourse(saved[index]),selected:number|null=null,marker:Marker|null=null;
-let use3d=!!course.square,view3d:SquareEditor|undefined;
+let use3d=!!course.square,view3d:SquareEditor|undefined,placingSpawn=false;
 let grid=true,snap=true,scale=24,ox=40,oy=200,width=1,height=1,space=false;
 let undo:Course[]=[],redo:Course[]=[];
 const gridSize=.4,handles=['nw','n','ne','e','se','s','sw','w'] as const;
@@ -50,6 +50,11 @@ for(const [i,c] of saved.entries()){const o=document.createElement('option');o.v
 selector.value=String(index);
 const canvas3d=$<HTMLCanvasElement>('editor-3d');
 const viewButton=$<HTMLButtonElement>('view-3d');
+const placeSpawnButton=$<HTMLButtonElement>('place-spawn');
+placeSpawnButton.onclick=()=>{
+ placingSpawn=!placingSpawn;
+ sync();
+};
 const markerSelect=$<HTMLSelectElement>('marker-select');
 const moveSelect=$<HTMLSelectElement>('move-marker');
 const ghostFloor=$<HTMLInputElement>('ghost-floor');
@@ -115,8 +120,19 @@ function get3d(){
    const left=snap&&i!==0?origin.x+snapCenter(x+b[2]/2-origin.x,b[2])-b[2]/2:x;
    const depth=snap&&i!==0?origin.z+snapCenter(z-origin.z,current.depth):z;
    const next=changePlatform(course,i,[round(left),round(y),b[2],b[3],b[4]]);
-   next.platforms[i][6]=round(depth);
+   movePlatformDepth(course,next,i,round(depth));
    mutate(next);
+  },hit=>{
+   if(!placingSpawn)return false;
+   if(!hit||course.platforms[hit.index][4]==='glass'){
+    message('Click the top face of a solid platform.');
+    return true;
+   }
+   placingSpawn=false;
+   const b=course.platforms[hit.index];
+   mutate(moveMarker(course,{kind:'start',index:0},round(hit.x),b[1],hit.index,round(hit.z)));
+   message('Spawn placed on the surface.');
+   return true;
   });
   view3d.fit(course);
   return view3d;
@@ -171,13 +187,17 @@ function patrolHandles(c:Course,i:number){
 function sync(){
  if(use3d&&course.square)get3d();
  const show3d=!!course.square&&use3d;
+ placeSpawnButton.hidden=!show3d||marker?.kind!=='start';
+ if(placeSpawnButton.hidden)placingSpawn=false;
+ placeSpawnButton.setAttribute('aria-pressed',String(placingSpawn));
+ placeSpawnButton.textContent=placingSpawn?'Cancel placement':'Place spawn on surface';
  canvas3d.hidden=!show3d;
  canvas.style.visibility=show3d?'hidden':'visible';
  viewButton.hidden=!course.square;
  viewButton.setAttribute('aria-pressed',String(show3d));
  viewButton.textContent=show3d?'Side view':'3D view';
  $('snap').textContent=snap?(show3d?'Snap · 4-unit grid':'Snap on'):'Snap off';
- editorHelp.textContent=show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a marker or drag a block by its axes':sideHelp;
+ editorHelp.textContent=placingSpawn?'Click the top face of a solid platform':show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a marker or drag a block by its axes':sideHelp;
  $('depth-properties').hidden=!course.square;
  $('add-glass').hidden=!course.square;
  $('ghost-row').hidden=$('marker-row').hidden=!course.square;
@@ -266,7 +286,9 @@ function sync(){
    }
   }
   $('marker-title').textContent=entry.label;
-  $('marker-position').textContent='X '+round(entry.x)+' · Y '+round(entry.y);
+  const markerY=course.square&&marker.kind==='start'?resolveSquareSpawn(course).y:entry.y;
+  const z=course.square&&marker.kind==='start'?' · Z '+round(resolveSquareSpawn(course).z):'';
+  $('marker-position').textContent='X '+round(entry.x)+' · Y '+round(markerY)+z;
  }
  $<HTMLButtonElement>('undo').disabled=!undo.length;
  $<HTMLButtonElement>('redo').disabled=!redo.length;
@@ -555,11 +577,27 @@ for(const side of patrolSides)patrolInputs[side].onchange=()=>{
  input.value=String(round(patrolEndpoints(course,marker.index,margin)[side]));
 };
 viewButton.onclick=()=>{use3d=!use3d;sync();if(use3d)view3d?.fit(course);};
+function movePlatformDepth(before:Course,next:Course,index:number,z:number){
+ const start=before.start;
+ if(start.z!==undefined&&squareDeckAt(before,start.x,start.y,start.z)===index){
+  next.start.z=start.z+z-squarePlatform(before,index).z;
+ }
+ next.platforms[index][6]=z;
+}
 for(const [input,field] of [[positionZ,6],[sizeZ,7]] as const)input.onchange=()=>{
  if(selected===null||!course.square)return;
  if(!Number.isFinite(input.valueAsNumber)){sync();return;}
  const next=cloneCourse(course);
- next.platforms[selected][field]=round(clamp(input.valueAsNumber,Number(input.min),Number(input.max)));
+ const value=round(clamp(input.valueAsNumber,Number(input.min),Number(input.max)));
+ if(field===6)movePlatformDepth(course,next,selected,value);
+ else {
+  next.platforms[selected][field]=value;
+  const start=course.start;
+  if(start.z!==undefined&&squareDeckAt(course,start.x,start.y,start.z)===selected){
+   const {z,depth}=squarePlatform(next,selected);
+   next.start.z=clamp(start.z,z-depth/2+.18,z+depth/2-.18);
+  }
+ }
  mutate(next);
 };
 coat.onchange=()=>{
