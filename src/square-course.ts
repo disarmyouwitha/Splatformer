@@ -26,7 +26,10 @@ function joinSpans(spans:Span[]){
 type Point={x:number;y:number;z:number};
 type Surface={layer?:'background'|'foreground';legacyFixed:boolean;fixedFaces:Face[];inheritedFaces:Face[];invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
 export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
- radius:number;width:number;owner:number;trail:boolean;full?:boolean};
+ radius:number;width:number;owner:number;trail:boolean};
+/** Room for every ink owner, counting from bare. */
+export const INK_OWNERS=4;
+type Newest=Partial<Record<Face,number[]>>;
 
 export function quarterTurn(x:number,z:number,turn:number){
  switch((turn%4+4)%4){
@@ -104,8 +107,6 @@ export class SquareCourse{
  private level:number|undefined;
  private singleView=false;
  private nextSplat=0;
- /** Ink on a top or underside covers the platform's whole depth, as in the main game. */
- fullWidthPaint=false;
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
  inkRevision=0;
@@ -363,7 +364,7 @@ export class SquareCourse{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
- splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,wide=this.fullWidthPaint){
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!canPaintFace(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
@@ -373,9 +374,7 @@ export class SquareCourse{
   // hit across a depth gap lands on the camera-facing edge of that solid.
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
-  const full=wide&&(face==='top'||face==='bottom');
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:full?surface.z:this.faceDepth(block,depth),
-   radius,width:full?surface.depth/2:width,owner,trail,full};
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
    this.splats.shift();
    this.sampledDepth=NaN;
@@ -399,12 +398,32 @@ export class SquareCourse{
  // Side-view paint is a property of the surface, independent of the
  // depth slice used for swimming and wall contact.
  rimInk(){
-  const blocks:Block[]=this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined}));
+  const blocks:(Block&{newest:Newest})[]=this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{}}));
   for(const mark of this.splats)this.sampleSplat(mark,blocks);
   return blocks;
  }
 
- private sampleSplat(mark:SquareSplat,rims?:Block[]){
+ /** The newest stroke of each owner along a wall that faces the camera, by height. */
+ facingInk(){
+  const walls=new Map<string,number[]>();
+  for(const mark of this.splats){
+   const key=this.facingWall(mark);
+   if(!key)continue;
+   const {block}=this.surfaces[mark.platform],count=block.ink.left.length;
+   let newest=walls.get(key);
+   if(!newest)walls.set(key,newest=Array(count*INK_OWNERS).fill(-1));
+   for(let i=0;i<count;i++)if(Math.abs(block.y+faceCellCenter(block,'left',i)-mark.y)<=mark.radius)newest[i*INK_OWNERS+mark.owner]=mark.id;
+  }
+  return walls;
+ }
+ /** Names the wall a stroke is on, if this view sees that wall face on. */
+ facingWall(mark:SquareSplat){
+  const turn=this.view-mark.view;
+  if(mark.face==='top'||mark.face==='bottom'||turn%2===0)return undefined;
+  return mark.platform+':'+quarterTurn(mark.face==='left'?-1:1,0,turn).z;
+ }
+
+ private sampleSplat(mark:SquareSplat,rims?:(Block&{newest:Newest})[]){
   const b=rims?.[mark.platform]??this.surfaces[mark.platform].block;
   const delta=this.view-mark.view;
   const horizontal=mark.face==='top'||mark.face==='bottom';
@@ -438,6 +457,10 @@ export class SquareCourse{
      if((along/mark.radius)**2+(across/mark.width)**2>1)continue;
     }
     cells[i]=mark.owner;
+    if(rims){
+     const newest=(target as Block&{newest:Newest}).newest;
+     (newest[face]??=Array(cells.length*INK_OWNERS).fill(-1))[i*INK_OWNERS+mark.owner]=mark.id;
+    }
     if(mark.trail)((target.trail??={})[face]??=new Set()).add(i);
     else target.trail?.[face]?.delete(i);
    }

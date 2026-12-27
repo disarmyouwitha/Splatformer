@@ -1,0 +1,131 @@
+{
+  "name": "11 · Ink Canal (Four Corners)",
+  "start": {
+    "x": -42,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -12,
+      0,
+      24,
+      1.4
+    ],
+    [
+      -47,
+      0,
+      18,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -20,
+      0,
+      13,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -3,
+      2,
+      10,
+      4,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      7,
+      10,
+      5,
+      12,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      12,
+      10,
+      12,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      30,
+      10,
+      15,
+      2,
+      "hostile",
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -15,
+      "y": 0,
+      "name": "01 / MOMENTUM CHANNEL",
+      "tip": "Build swim speed and leap the nine-meter canal."
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "name": "02 / SURGE LOCK",
+      "tip": "Paint the wall, charge your jump as you swim, release to surge."
+    },
+    {
+      "x": 37,
+      "y": 10,
+      "name": "03 / RECLAIM THE DECK",
+      "tip": "Cross the gap right, then bomb the yellow target (hold R / E, then release).",
+      "ink": {
+        "block": 6,
+        "at": 7
+      }
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "drone",
+      "x": 2,
+      "y": 2
+    },
+    {
+      "kind": "lobber",
+      "x": 20,
+      "y": 10
+    },
+    {
+      "kind": "rival",
+      "x": 42,
+      "y": 10,
+      "range": 2
+    },
+    {
+      "kind": "cohock",
+      "x": 14.5,
+      "y": 10,
+      "range": 1.5
+    },
+    {
+      "kind": "maws",
+      "x": -13,
+      "y": 0
+    }
+  ],
+  "square": true,
+  "ghostFloor": true
+}

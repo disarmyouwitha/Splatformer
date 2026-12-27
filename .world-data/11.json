@@ -1,0 +1,143 @@
+{
+  "name": "12 · Undercover Foundry (Four Corners)",
+  "start": {
+    "x": -33,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -12,
+      0,
+      24,
+      1.4
+    ],
+    [
+      -38,
+      0,
+      15,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -19,
+      0,
+      20,
+      2,
+      "hostile",
+      null,
+      0,
+      6
+    ],
+    [
+      1,
+      6,
+      5,
+      8,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -8,
+      7,
+      5,
+      1,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -17,
+      9,
+      4,
+      1,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -10,
+      11,
+      4,
+      1,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      0,
+      12,
+      15,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      20,
+      12,
+      17,
+      2,
+      null,
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -4,
+      "y": 0,
+      "name": "01 / STEALTH CORRIDOR",
+      "tip": "Paint a path through hostile ink, then dive to cross the marked checkpoint.",
+      "stealth": true
+    },
+    {
+      "x": -15,
+      "y": 9,
+      "name": "02 / WALL REBOUND",
+      "tip": "Swim up the wall, flick away and jump onto the upper catwalks."
+    },
+    {
+      "x": 29,
+      "y": 12,
+      "name": "03 / ARTILLERY NEST",
+      "tip": "Cross the upper gaps and disable the bombardier.",
+      "guard": 2
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "sentry",
+      "x": -2,
+      "y": 0
+    },
+    {
+      "kind": "rival",
+      "x": 9,
+      "y": 12,
+      "range": 3
+    },
+    {
+      "kind": "lobber",
+      "x": 31,
+      "y": 12
+    },
+    {
+      "kind": "scrapper",
+      "x": -12,
+      "y": 0
+    }
+  ],
+  "square": true,
+  "ghostFloor": true
+}

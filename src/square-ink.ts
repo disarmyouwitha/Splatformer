@@ -2,7 +2,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {inkCoating} from './ink-coating';
 import {CELL,facePoint,faceCellCenter} from './physics';
-import {quarterTurn, type SquareCourse,type SquareSplat} from './square-course';
+import {clipTriangles,heldStretches} from './ink-clip';
+import {INK_OWNERS,quarterTurn,type SquareCourse,type SquareSplat} from './square-course';
 
 const grain=(n:number)=>.5+.5*Math.sin(n*127.1+31.7);
 const trim=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
@@ -49,20 +50,6 @@ export class SquareInkRender{
    }
   };
   const seed=mark.id*4.7;
-  if(mark.full){
-   // A band from one side of the path to the other, ragged only at its ends.
-   const steps=Math.max(1,Math.ceil(mark.width*4));
-   const rows=Array.from({length:steps+1},(_,i)=>{
-    const v=mark.width*(i*2/steps-1),end=(n:number)=>mark.radius*(.82+.18*grain(seed+n+i));
-    return [point(-end(0),v,.01),point(end(17),v,.01)];
-   });
-   for(let i=0;i<steps;i++){
-    const [a,b]=rows[i],[d,c]=rows[i+1];
-    if(mark.face==='top')points.push(...a,...c,...b,...a,...d,...c);
-    else points.push(...a,...b,...c,...a,...c,...d);
-   }
-   return;
-  }
   fan(0,0,mark.radius,mark.width,21,seed);
   if(mark.trail||mark.radius<.25)return;
   for(let i=0;i<4;i++){
@@ -73,9 +60,18 @@ export class SquareInkRender{
   }
  }
 
- private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material){
+ /** Leaves out the parts of a stroke that another owner has painted over since. */
+ private held(points:number[],arena:SquareCourse,mark:SquareSplat,ink:ReturnType<SquareCourse['rimInk']>,facing:ReturnType<SquareCourse['facingInk']>){
+  const {block:b}=arena.surfaces[mark.platform],horizontal=mark.face==='top'||mark.face==='bottom';
+  const wall=arena.facingWall(mark),flipped=!horizontal&&Math.abs(arena.view-mark.view)===2;
+  const face=flipped?(mark.face==='left'?'right':'left'):mark.face;
+  const newest=wall?facing.get(wall):ink[mark.platform].newest[face];
+  const stretches=newest&&heldStretches(newest,INK_OWNERS,CELL,horizontal?b.x:b.y,horizontal?b.w:b.h,mark.id,mark.owner);
+  return stretches?clipTriangles(points,horizontal?0:1,stretches):points;
+ }
+
+ private rebuildRims(arena:SquareCourse,material:(owner:number)=>T.Material,ink:ReturnType<SquareCourse['rimInk']>){
   const batches=new Map<number,T.BufferGeometry[]>();
-  const ink=arena.rimInk();
   for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
    if(glass||ghost)continue;
    for(const face of ['top','left','right'] as const){
@@ -124,14 +120,19 @@ export class SquareInkRender{
    for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
    this.rims.clear();
    this.course=arena;this.view=view;this.revision=revision;
-   if(arena)this.rebuildRims(arena,material);
    const buffers=new Map<number,number[]>();
-   if(arena)for(const mark of arena.splats){
-    const positions=buffers.get(mark.owner)??[];
-    this.stamp(positions,arena,mark);
-    buffers.set(mark.owner,positions);
+   if(arena){
+    const ink=arena.rimInk(),facing=arena.facingInk();
+    this.rebuildRims(arena,material,ink);
+    for(const mark of arena.splats){
+     const positions=buffers.get(mark.owner)??[],stroke:number[]=[];
+     this.stamp(stroke,arena,mark);
+     for(const n of this.held(stroke,arena,mark,ink,facing))positions.push(n);
+     buffers.set(mark.owner,positions);
+    }
    }
    for(const [owner,positions] of buffers){
+    if(!positions.length)continue;
     const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     geometry.computeVertexNormals();

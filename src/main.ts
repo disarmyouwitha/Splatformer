@@ -103,9 +103,6 @@ let square:SquareCourse|undefined;
 let squareShotCandidates:Block[]=[];
 const squareShotTargets=new Map<number,Block[]>();
 const followToggle=el('square-follow') as HTMLInputElement;
-const fullPaintToggle=el('square-full-paint') as HTMLInputElement;
-const fullPaintKey='splatformer.four-corners.full-paint';
-try{fullPaintToggle.checked=localStorage.getItem(fullPaintKey)!=='0';}catch{}
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')!=='0';}catch{}
 const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
 const pivotKey='splatformer.four-corners.turn-pivot';
@@ -387,7 +384,6 @@ function rebuild(turning=false){
   if(square){
    square.z=square.start.z;
    square.setSingleView(levelPivot());
-   square.fullWidthPaint=fullPaintToggle.checked;
    setSquareView('side');
   }
   resize();
@@ -522,7 +518,7 @@ function fallEnemy(e:Enemy,dt:number){
  e.fall!+=fallGravity*dt;e.y-=e.fall!*dt;
  if(e.y<=floor){
   e.y=floor;e.fall=undefined;e.timer=Math.max(e.timer,.5);
-  if(isSalmon(e.kind))squareBlast(e.x,floor+.07,.9,SALMON_INK_OWNER,e.z);
+  if(isSalmon(e.kind)||e.kind==='scrapper')squareBlast(e.x,floor+.07,.9,SALMON_INK_OWNER,e.z);
   burst(e.x,floor+.15,false,SALMON_INK);
  }
  e.mesh.position.y=e.y;
@@ -533,7 +529,7 @@ function enemyDeck(e:Enemy){
  return bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
 }
 /** Four Corners ink from a blast, on every face it can see. */
-function squareBlast(x:number,y:number,radius:number,owner:number,z:number,wide?:boolean){
+function squareBlast(x:number,y:number,radius:number,owner:number,z:number){
  const solids=shotBlocks(z);
  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
   const horizontal=face==='top'||face==='bottom';
@@ -542,16 +538,24 @@ function squareBlast(x:number,y:number,radius:number,owner:number,z:number,wide?
   const distance=Math.hypot(x-point.x,y-point.y);
   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
   const span=Math.sqrt(radius**2-distance**2)*.83;
-  square!.splat(block,face,at,z,span,span*.78,owner,false,wide);
+  square!.splat(block,face,at,z,span,span*.78,owner);
   const rim=square!.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
 }
-/** Salmonids leave ink right across the path behind them. */
+/** Salmonids leave a strip of ink behind them. */
+function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
+ const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
+ if(square){squareTrail(e,deck,at,radius);return;}
+ const before=deck.ink.top.join('');
+ paint(deck,'top',at,radius,SALMON_INK_OWNER,bs);
+ if(before===deck.ink.top.join(''))return;
+ drawInk(deck);runoff.splash(deck,'top',e.x-deck.x,SALMON_INK_OWNER);
+}
 function squareTrail(e:Enemy,deck:Block,at:number,radius:number){
  const bare=deck.ink.top.some((owner,i)=>owner!==SALMON_INK_OWNER&&Math.abs(faceCellCenter(deck,'top',i)-at)<=radius);
  if(!bare)return;
- square!.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER,false,true);
+ square!.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
  runoff.splash(deck,'top',at,SALMON_INK_OWNER);
 }
 function rotateSquare(dir:-1|1){
@@ -1088,6 +1092,7 @@ function salmonPlayerDeck(){
  return deck;
 }
 
+const SCRAPPER_TRAIL=.5;
 function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const deck=enemyDeck(e);
  if(!deck)return;
@@ -1139,8 +1144,11 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const speed=target===undefined ? .85 : e.kind==='maws'?3.8:2.45;
  const next=e.x+T.MathUtils.clamp(delta,-speed*dt,speed*dt);
  if(!hitBlock(bs,e.x,e.y+.25,next+e.direction*margin,e.y+.25)){
-  e.moving=Math.abs(next-e.x)>.001;
+  const oldX=e.x;
+  e.moving=Math.abs(next-oldX)>.001;
   e.x=next;e.mesh.position.x=next;
+  // A Maws swims under the surface, so only the Scrapper paints.
+  if(e.moving&&e.kind==='scrapper')leaveTrail(e,deck,oldX,SCRAPPER_TRAIL);
  }else if(target===undefined)e.direction*=-1;
 }
 
@@ -1185,7 +1193,7 @@ function updateEnemies(dt:number){
    }
    if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
     const strikeX=e.x+e.direction*spec.reach*.66;
-    if(square)squareBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z,true);
+    if(square)squareBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
     else paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
     burst(strikeX,e.y+.15,false,SALMON_INK);
     if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
@@ -1218,15 +1226,7 @@ function updateEnemies(dt:number){
     }
    }
    e.moving=Math.abs(e.x-oldX)>.12*dt;
-   if(e.moving&&deck){
-    const distance=Math.abs(e.x-oldX);
-    if(square){squareTrail(e,deck,(oldX+e.x)/2-deck.x,spec.trail+distance/2);continue;}
-    const before=deck.ink.top.join('');
-    paint(deck,'top',(oldX+e.x)/2-deck.x,spec.trail+distance/2,SALMON_INK_OWNER,bs);
-    if(before!==deck.ink.top.join('')){
-     drawInk(deck);runoff.splash(deck,'top',e.x-deck.x,SALMON_INK_OWNER);
-    }
-   }
+   if(e.moving&&deck)leaveTrail(e,deck,oldX,spec.trail);
    continue;
   }
   const target=enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
@@ -1554,11 +1554,6 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
-fullPaintToggle.onchange=()=>{
- if(square)square.fullWidthPaint=fullPaintToggle.checked;
- try{localStorage.setItem(fullPaintKey,fullPaintToggle.checked?'1':'0');}catch{}
- fullPaintToggle.blur();
-};
 lockToggle.onchange=()=>{
  try{localStorage.setItem(lockKey,lockToggle.checked?'1':'0');}catch{}
  lockToggle.blur();

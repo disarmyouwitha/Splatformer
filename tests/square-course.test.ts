@@ -641,20 +641,13 @@ test('fixed targets use the projectile depth even when the runner changes lanes'
  assert.equal(sample(room.rimInk()[2],'left',2),1);
 });
 
-test('painting the whole path inks a platform from edge to edge in depth',()=>{
- const draft={name:'t',square:true as const,start:{x:0,y:0},puzzles:[],enemies:[],
-  platforms:[[-10,0,20,2,null,null,0,12]] as Course['platforms']};
- for(const full of [false,true]){
-  const room=new SquareCourse(draft);
-  room.fullWidthPaint=full;
-  room.splat(room.surfaces[0].block,'top',10,3,.62,.53,1);
-  // A quarter turn later, the old depth axis runs across the screen.
-  room.rotate(player(0,0),1);
-  const inked=room.surfaces[0].block.ink.top.filter(Boolean).length;
-  const cells=room.surfaces[0].block.ink.top.length;
-  if(full)assert.equal(inked,cells);
-  else assert.ok(inked>0&&inked<cells/4,`${inked} of ${cells}`);
- }
+test('after a turn, only the strip that was painted counts',()=>{
+ const room=new SquareCourse({name:'t',square:true,start:{x:0,y:0},puzzles:[],enemies:[],platforms:[[-10,0,20,2,null,null,0,12]]});
+ room.splat(room.surfaces[0].block,'top',10,3,.62,.53,1);
+ // A quarter turn later, the old depth axis runs across the screen.
+ room.rotate(player(0,0),1);
+ const {top}=room.surfaces[0].block.ink,inked=top.filter(Boolean).length;
+ assert.ok(inked>0&&inked<top.length/4,`${inked} of ${top.length}`);
 });
 
 test('the built-in Four Corners 2 is a course the game accepts',()=>{
