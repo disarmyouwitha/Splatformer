@@ -100,11 +100,26 @@ const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
 const pivotKey='splatformer.four-corners.turn-pivot';
+const levelZoom=el('square-level-zoom') as HTMLInputElement;
+const levelZoomKey='splatformer.four-corners.level-zoom';
+try{levelZoom.value=localStorage.getItem(levelZoomKey)??'150';}catch{}
+function showLevelZoom(){
+ el('square-level-zoom-value').textContent=levelZoom.value+'%';
+}
+showLevelZoom();
+levelZoom.oninput=()=>{
+ showLevelZoom();
+ try{localStorage.setItem(levelZoomKey,levelZoom.value);}catch{}
+};
 try{pivotSelect.value=localStorage.getItem(pivotKey)==='level'?'level':'runner';}catch{}
 const levelPivot=()=>pivotSelect.value==='level';
-followToggle.disabled=levelPivot();
-pivotSelect.onchange=()=>{
+function syncPivotControls(){
  followToggle.disabled=levelPivot();
+ el('square-level-zoom-row').hidden=!levelPivot();
+}
+syncPivotControls();
+pivotSelect.onchange=()=>{
+ syncPivotControls();
  try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
 };
@@ -1455,6 +1470,7 @@ function distanceToLanding(){
 }
 let last=performance.now(),acc=0,hudTick=0,cameraOrbit=0;
 const roomSize=new T.Vector3();
+const roomFraming=new T.Vector2();
 const offLaneTint=new T.Color(0x567f9a);
 function updateSquareLaneTint(){
  if(!square)return;
@@ -1469,18 +1485,25 @@ function updateSquareLaneTint(){
   }
  }
 }
-function frameSquareOverview(yaw:number,tilt:number,fitLevelSide=false){
+function frameSquareOverview(yaw:number,tilt:number,focus?:{x:number;y:number;z:number}){
  roomBounds.getSize(roomSize);
  const sin=Math.abs(Math.sin(yaw)),cos=Math.abs(Math.cos(yaw));
  const diameter=Math.hypot(roomSize.x,roomSize.z);
- const width=fitLevelSide?diameter:cos*roomSize.x+sin*roomSize.z;
+ const width=focus?diameter:cos*roomSize.x+sin*roomSize.z;
  const height=Math.sin(tilt)*(sin*roomSize.x+cos*roomSize.z)+Math.cos(tilt)*roomSize.y;
  const aspect=viewW/viewH;
- const halfHeight=.56*Math.max(height,width/aspect);
- overviewCamera.left=-halfHeight*aspect;overviewCamera.right=halfHeight*aspect;
- overviewCamera.top=halfHeight;overviewCamera.bottom=-halfHeight;
- const distance=fitLevelSide?Math.max(46,diameter/2+16):46;
- overviewCamera.far=fitLevelSide?distance+diameter:140;
+ const zoom=focus?levelZoom.valueAsNumber/100:1;
+ const halfHeight=.56*Math.max(height,width/aspect)/zoom;
+ const framing=focus?T.MathUtils.smoothstep(zoom,1,2.25):0;
+ // Shift the orthographic frame toward the runner. The camera itself
+ // keeps its position and look-at pivot on the room's orbit.
+ const offsetX=focus?((focus.x-roomCenter.x)*Math.cos(yaw)-(focus.z-roomCenter.z)*Math.sin(yaw))*framing:0;
+ const offsetY=focus?(focus.y+.85-roomCenter.y)*framing:0;
+ roomFraming.set(roomCenter.x+offsetX,roomCenter.y+offsetY);
+ overviewCamera.left=offsetX-halfHeight*aspect;overviewCamera.right=offsetX+halfHeight*aspect;
+ overviewCamera.top=offsetY+halfHeight;overviewCamera.bottom=offsetY-halfHeight;
+ const distance=focus?Math.max(46,diameter/2+16):46;
+ overviewCamera.far=focus?distance+diameter:140;
  overviewCamera.updateProjectionMatrix();
  placeOrbitCamera(overviewCamera,roomCenter.x,roomCenter.y,distance,yaw,tilt,roomCenter.z);
 }
@@ -1512,7 +1535,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
     cameraOrbit=spin;
     if(roomSide){
      camera=overviewCamera;
-     frameSquareOverview(cameraOrbit,0,true);
+     frameSquareOverview(cameraOrbit,0,{x:renderX,y:p.y,z:renderZ});
     }else placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
    }else{
     camera=overviewCamera;
@@ -1528,7 +1551,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  camera.getWorldDirection(cameraForward);
  chamber.root.visible=!square||(squareView==='side'&&Math.abs(cameraOrbit)<.68);
  surveyWater.visible=!!square;
- chamber.update(roomSide?roomCenter.x:cameraX,roomSide?roomCenter.y:cameraY);
+ chamber.update(roomSide?roomFraming.x:cameraX,roomSide?roomFraming.y:cameraY);
  updateAim();
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const weaponPose=firing()||muzzleFlash>0;
@@ -1601,7 +1624,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateSquareLaneTint();
  squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45;
  squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),roomSide?roomCenter.x:cameraX,roomSide?roomCenter.y:cameraY,roomSide?overviewCamera.right*2:viewW,roomSide?overviewCamera.top*2:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:cameraX,roomSide?roomFraming.y:cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
   toast('RESPAWNED AT SPAWNER');
