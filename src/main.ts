@@ -601,7 +601,8 @@ setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);
 const showRunnerColors=addColorPanel(el('physics-controls'),runnerColors,
  part=>part==='ink'?playerInk.top:runnerParts.find(p=>p.key===part)!.own,
  ()=>inkSelect.value!=='Glitter'&&!!signatureInks[inkSelect.value as InkFinish],
- ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);tintPlayerInk();});
+ ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);tintPlayerInk();},
+ ()=>{saveRunnerColors(runnerColors);selectInkFinish(savedInkFinish(null));toast('LOOK RESET');});
 /** Put everything the runner's ink touches in its current colour. */
 function tintPlayerInk(){
  refreshInkEffects(playerInk);

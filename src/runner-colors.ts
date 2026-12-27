@@ -37,7 +37,7 @@ export function paintedParts(colors:RunnerColors,top:string):RunnerPaint{
 }
 
 /** The colour section of Tune. `shown` gives a part's colour now; `ownInk` says the ink style brings its own. */
-export function addColorPanel(parent:HTMLElement,colors:RunnerColors,shown:(part:RunnerPart)=>string,ownInk:()=>boolean,changed:()=>void){
+export function addColorPanel(parent:HTMLElement,colors:RunnerColors,shown:(part:RunnerPart)=>string,ownInk:()=>boolean,changed:()=>void,reset:()=>void){
  const group=document.createElement('fieldset');group.id='runner-colors';
  const heading=document.createElement('legend');heading.textContent='Inkling colors';
  const grid=document.createElement('div');grid.className='runner-colors';
@@ -54,7 +54,10 @@ export function addColorPanel(parent:HTMLElement,colors:RunnerColors,shown:(part
   return {part,input,clear};
  });
  const note=document.createElement('small');
- group.append(note);
+ const all=document.createElement('button');all.type='button';all.id='runner-reset';all.textContent='Reset look';
+ all.title='Default ink style and original colors';
+ all.addEventListener('click',()=>{for(const {key} of runnerParts)delete colors[key];reset();});
+ group.append(note,all);
  parent.prepend(group);
  return ()=>{
   const own=ownInk();
