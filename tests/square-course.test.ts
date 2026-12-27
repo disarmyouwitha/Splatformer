@@ -521,3 +521,26 @@ test('level-center turns keep the grounded runner at the same world point',()=>{
   assert.equal(p.ground,room.surfaces[0].block);
  }
 });
+
+test('fixed targets use the projectile depth even when the runner changes lanes',()=>{
+ const draft=cloneCourse(courses.at(-1)!);
+ draft.platforms.push([0,6,2,6,null,null,0,4,{fixedDepth:true}],[3,6,2,6,null,null,5,2]);
+ const room=new SquareCourse(draft);
+ const p=player(-2,1);
+ const fixed=room.surfaces[2].block,aligned=room.surfaces[3].block;
+ room.z=0;
+ const local=room.blocks(true,p);
+ assert.equal(hitBlock(room.inkTargets(local,4),-2,2,4,2)?.b,aligned);
+ assert.equal(hitBlock(room.inkTargets(local,2.1),-2,2,4,2)?.b,aligned);
+ room.splat(fixed,'left',2,4,.6,.5,1);
+ assert.equal(room.splats.length,0);
+ room.z=4;
+ const otherLane=room.blocks(true,p);
+ const hit=hitBlock(room.inkTargets(otherLane,0),-2,2,4,2);
+ assert.equal(hit?.b,fixed);
+ room.splat(fixed,'left',2,0,.6,.5,1);
+ assert.equal(room.splats.length,1);
+ room.syncInk();
+ assert.equal(sample(fixed,'left',2),0);
+ assert.equal(sample(room.rimInk()[2],'left',2),1);
+});

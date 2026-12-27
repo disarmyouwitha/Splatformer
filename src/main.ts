@@ -95,14 +95,15 @@ const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
 let square:SquareCourse|undefined;
-let squareShotTargets:Block[]=[];
+let squareShotCandidates:Block[]=[];
+const squareShotTargets=new Map<number,Block[]>();
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
 const pivotKey='splatformer.four-corners.turn-pivot';
 const levelZoom=el('square-level-zoom') as HTMLInputElement;
 const levelZoomKey='splatformer.four-corners.level-zoom';
-try{levelZoom.value=localStorage.getItem(levelZoomKey)??'150';}catch{}
+try{levelZoom.value=localStorage.getItem(levelZoomKey)??'200';}catch{}
 function showLevelZoom(){
  el('square-level-zoom-value').textContent=levelZoom.value+'%';
 }
@@ -151,7 +152,7 @@ let group=new T.Group();scene.add(group);scene.add(actors.group);
 type Enemy={kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
 type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 let enemies:Enemy[]=[];let shots:Shot[]=[];
-let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
+let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();
 bombPreview.group.position.z=-3.3;scene.add(bombPreview.group);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
@@ -726,9 +727,18 @@ function playerShotDirection(origin:{x:number;y:number}){
 function updateSquareContacts(){
  if(!square)return;
  bs=square.blocks(true,p);
- squareShotTargets=square.inkTargets(p.ground?square.blocks(true,p,false):bs);
+ squareShotCandidates=p.ground?square.blocks(true,p,false):bs;
+ squareShotTargets.clear();
 }
-const shotBlocks=()=>square?squareShotTargets:bs;
+function shotBlocks(z=playDepth()){
+ if(!square)return bs;
+ let blocks=squareShotTargets.get(z);
+ if(!blocks){
+  blocks=square.inkTargets(squareShotCandidates,z);
+  squareShotTargets.set(z,blocks);
+ }
+ return blocks;
+}
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
  if(courseProps.isCrate(hit.b)){
   if(!enemy&&!droplet){
@@ -838,12 +848,12 @@ function throwBomb(){
  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
  mesh.position.z=drawDepth();
  scene.add(mesh);
- bombs.push({...b,mesh,model});
+ bombs.push({...b,z:playDepth(),mesh,model});
 }
-function explode(x:number,y:number,hostile=false){
+function explode(x:number,y:number,hostile=false,z=playDepth()){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
  if(square){
-  const depth=playDepth(),solids=shotBlocks();
+  const solids=shotBlocks(z);
   for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
    const horizontal=face==='top'||face==='bottom';
    const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
@@ -851,7 +861,7 @@ function explode(x:number,y:number,hostile=false){
    const distance=Math.hypot(x-point.x,y-point.y);
    if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
    const span=Math.sqrt(radius**2-distance**2)*.83;
-   square.splat(block,face,at,depth,span,span*.78,owner);
+   square.splat(block,face,at,z,span,span*.78,owner);
    const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
    if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
   }
@@ -864,10 +874,10 @@ function explode(x:number,y:number,hostile=false){
   if(Math.hypot(x-block.x-block.w,y-block.y-side)<radius)runoff.splash(block,'right',side,owner);
  }
  const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
- flash.position.set(x,y+.35,playDepth()+2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
+ flash.position.set(x,y+.35,z+2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
  for(let i=0;i<9;i++){
   const angle=i*Math.PI/4,drop=inkEffect(hostile,'drop',.38+rand(i)*.45,.26+rand(i+7)*.24,friendlyPalette);
-  drop.position.set(x,y+.3,playDepth()+2.4);drop.rotation.z=angle;scene.add(drop);
+  drop.position.set(x,y+.3,z+2.4);drop.rotation.z=angle;scene.add(drop);
   particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
  }
  if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
@@ -889,17 +899,17 @@ function removeBomb(b:(typeof bombs)[number]){
 }
 function updateBombs(dt:number){
  for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=advanceBomb(b,bs,dt);
+  const b=bombs[i],expired=advanceBomb(b,square?shotBlocks(b.z):bs,dt);
   if(b.model)b.model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
   else{
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
-  b.mesh.position.z=drawDepth();
+  b.mesh.position.z=square&&squareView!=='side'?b.z:drawDepth();
   const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
-  if(expired||direct){explode(b.x,b.y);removeBomb(b);bombs.splice(i,1);}
+  if(expired||direct){explode(b.x,b.y,false,b.z);removeBomb(b);bombs.splice(i,1);}
  }
 }
 function salmonHit(enemy:Enemy,amount:number){
@@ -1190,7 +1200,7 @@ function sim(dt:number){
  const nx=next.x,ny=next.y;
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
- let kill=s.life<=0;const hit=hitBlock(shotBlocks(),s.x,s.y,nx,ny);
+ let kill=s.life<=0;const hit=hitBlock(shotBlocks(s.z),s.x,s.y,nx,ny);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){
   spawnShield.flash(shield.x,shield.y);
@@ -1201,11 +1211,11 @@ function sim(dt:number){
   continue;
  }
  if(hit){
-  if(s.blast)explode(hit.x,hit.y,true);
+  if(s.blast)explode(hit.x,hit.y,true,s.z);
   else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage,s.z);
   kill=true;
  }
- if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
+ if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true,s.z);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
  if(e.kind==='maws'&&e.rise<.35)continue;
  if(e.kind==='scrapper'&&shieldFaces(e,s.x)){
   enemyFlash(nx,ny,.45);

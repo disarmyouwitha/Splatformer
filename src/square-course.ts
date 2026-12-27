@@ -221,14 +221,23 @@ export class SquareCourse{
    this.visibleRim(b,b.x+b.w/2,b.y+b.h/2)===undefined)?.block;
  }
 
- inkTargets(currentBlocks:Block[]){
-  // The solver picks the last contact on coincident faces; raycasts pick
-  // the first tie. Reverse the list so both pick the same platform.
-  return currentBlocks.slice().reverse();
+ inkTargets(currentBlocks:Block[],depth=this.z){
+  // Projected surfaces use the runner's view. Fixed surfaces use the
+  // projectile's depth, which can differ after the runner changes lanes.
+  const fixed=this.surfaces.filter(s=>!s.ghost&&(s.fixedDepth||s.glass));
+  if(!fixed.length)return currentBlocks.slice().reverse();
+  const fixedBlocks=new Set(fixed.map(s=>s.block));
+  const physical=fixed.filter(s=>this.containsDepth(s,depth))
+   .sort((a,b)=>Math.abs(a.z-depth)-Math.abs(b.z-depth)||b.z-a.z);
+  return [...physical.map(s=>s.block),...currentBlocks.filter(block=>!fixedBlocks.has(block)).reverse()];
+ }
+
+ private containsDepth(surface:Surface,depth:number){
+  return Math.abs(depth-surface.z)<=surface.depth/2+.0001;
  }
 
  shotBlocks(depth:number){
-  return this.surfaces.filter(s=>!s.ghost&&Math.abs(depth-s.z)<=s.depth/2+.0001)
+  return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
 
@@ -251,9 +260,10 @@ export class SquareCourse{
   if(platform<0||!canPaintFace(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
   const surface=this.surfaces[platform];
+  if(surface.fixedDepth&&!this.containsDepth(surface,z))return;
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
-  const depth=Math.abs(z-surface.z)>surface.depth/2
+  const depth=!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
   if(this.splats.length>=640){
