@@ -1,9 +1,10 @@
+/// <reference types="vite/client" />
+import './style.css';
 import {placeOrbitCamera} from './orbit-camera';
-import {SupportSilhouette} from './support-silhouette';
 import {exitOpen} from './exit-rule';
 import {SquareInkRender} from './square-ink';
 import {SquareCourse,quarterTurn} from './square-course';
-import {drainsInSight,patrolInView,roomSpot,turnLock,turnSpot,type RoomSpot,type TurnLock} from './square-actors';
+import {drainsInSight,patrolInView,roomSpot,turnLock,turnSpot,type TurnLock} from './square-actors';
 import {SewerDrain} from './sewer-drain';
 import {createControlsHud} from './controls-hud';
 import {ShoulderCamera} from './shoulder-camera';
@@ -13,32 +14,26 @@ import {InkRunoff} from './ink-runoff';
 import {faceInk,inkCoatMaterials,activeInkMaterial,tintInkCoat} from './ink-coating';
 import {customInksKey,inkChoices,inkUniforms,ownStyle,refreshCustomInks,savedInkFinish,setInkFinish,styleInk} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
-import {RaivoSpawn} from './raivo-spawn';
-import {ChamberBackdrop,areaTheme,terrainMaterials,inkEffect,refreshInkEffects,droneArt} from './chamber-art';
-import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
+import {areaTheme,terrainMaterials,inkEffect,refreshInkEffects,droneArt} from './chamber-art';
+import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
 import {InkStream} from './ink-stream';
-import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type InkFlight} from './ink-flight';
-/// <reference types="vite/client" />
+import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from './ink-flight';
 import * as T from 'three';
-import {avatar,mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State,faceCellCenter} from './physics';
-import './style.css';
-import {DamageVeil} from './damage-fx';
+import {mesh,cube} from './actors';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,faceCellCenter} from './physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,playerInk,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
 import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
-import {createPhysicsConsole} from './physics-console';
 import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColors} from './runner-colors';
 import {createTouchControls} from './touch-controls';
 import {PadTracker,preferredGamepad,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,type PadInput} from './gamepad';
 import {JumpInput,MouseChord,combatPose,keyboardMovement} from './input';
 import {basic} from './art';
 import {connectSwitch2,type Switch2Usb} from './switch2-usb';
-import {BONUS,backdropShift,nextCampaignCourse,patrolLimits,type EnemyKind,type PatrolLimits} from './maps';
-import {playableCourses} from './world';
+import {BONUS,backdropShift,nextCampaignCourse,patrolLimits} from './maps';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
 import {advanceBomb,blastDamage,launchBomb,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {enemyMaterial,enemyStats} from './combat-art';
@@ -48,56 +43,32 @@ import {isSalmon,salmonStats} from './salmon-enemy';
 import {createEnemyVisual} from './enemy-visual';
 import {bossCannons,enemyMuzzle} from './enemy-motion';
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from './render-looks';
-import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
-const courses=await playableCourses();
-const el=(id:string)=>document.getElementById(id)!;
-const canvas=el('view') as HTMLCanvasElement;
-const deathEffect=new RaivoSpawn(canvas);
-el('ink').style.backgroundColor=FRIENDLY_INK.top;el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
-const bombNotch=el('bomb-ink-notch');bombNotch.style.left=BOMB_COST+'%';bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
-const damageVeil=new DamageVeil(el('damage-veil') as HTMLCanvasElement);
-const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-const modelLook=new ModelLook();
-const scene=new T.Scene();
-const silhouette=new SupportSilhouette();scene.add(silhouette.group);
-const squareInk=new SquareInkRender();scene.add(squareInk.group,squareInk.rims);scene.background=new T.Color(0x293d50);
+import {el,physicsConsole,toast} from './game/page';
+import {type SquareView,p,type Shot,keys,type Enemy,setPlayer,game} from './game/state';
+import {courses,course,scenic,courseTheme} from './game/campaign';
+import {scene,sideCamera,overviewCamera,group,batch,trim,modelLook,rand,teal,hazard,floorHaz,chamber,surveyWater,silhouette,deathEffect,actors,damageVeil,canvas,renderer} from './game/stage';
+
+el('ink').style.backgroundColor=FRIENDLY_INK.top;
+el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
+const bombNotch=el('bomb-ink-notch');
+bombNotch.style.left=BOMB_COST+'%';
+bombNotch.setAttribute('aria-label','Bomb requires '+BOMB_COST+'% ink');
+const squareInk=new SquareInkRender();
+scene.add(squareInk.group,squareInk.rims);
 const runoff=new InkRunoff(scene);
-const sideCamera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
-const overviewCamera=new T.OrthographicCamera(-14,14,8,-8,.1,140);
 const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 const shoulderCamera=new ShoulderCamera(),pointerRay=new T.Vector3();
 let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
-let viewW=28,viewH=16,closeView=false;
-const ambient=new T.HemisphereLight(0xd7ecff,0x405074,2.3);scene.add(ambient);const key=new T.DirectionalLight(0xffe4bd,3.2);key.position.set(-9,15,12);scene.add(key);const rim=new T.DirectionalLight(0x70ebff,2.3);rim.position.set(5,6,-9);scene.add(rim);
-const world=new T.Group();scene.add(world);const bg=new T.Group();scene.add(bg);
-function batch(g:T.Group){
- const sets=new Map<string,T.Mesh[]>();for(const child of [...g.children]){if(!(child instanceof T.Mesh)||Array.isArray(child.material))continue;const k=child.geometry.uuid+child.material.uuid;const a=sets.get(k)||[];a.push(child);sets.set(k,a);}
- for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
-}
-const teal=basic(0x17d8b9),trim=basic(0x2e253e),stripe=basic(0xf4d05a);
+let viewW=28,viewH=16;
 const friendlyPalette:InkPalette=playerInk;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
 const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=>styleInk(m.clone()))];
 const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map((palette,i)=>inkCoatMaterials(palette.top,i===0))];
-const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
-const chamber=new ChamberBackdrop();bg.add(chamber.root);
-const surveyWater=new T.Mesh(new T.PlaneGeometry(260,260),new T.ShaderMaterial({
- vertexShader:`varying vec2 deck;void main(){deck=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 deck;void main(){
-  float bands=.5+.5*sin(deck.x*.62+deck.y*.32+sin(deck.y*.55)*.8);
-  float ripples=pow(.5+.5*sin(deck.y*2.35+deck.x*1.4+sin(deck.x*.74)),18.);
-  float light=max(0.,1.-length(deck)*.022);
-  gl_FragColor=vec4(vec3(.075,.16,.21)+light*.04+bands*.017+ripples*.023,1.);
- }`
-}));
-surveyWater.rotation.x=-Math.PI/2;surveyWater.visible=false;scene.add(surveyWater);
-const floorHaz=cube(basic(0x142837),48,-5.3,-1,130,.4,10);scene.add(floorHaz);
-const hazard=new T.Group();scene.add(hazard);
-for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
-let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
+let bs:Block[]=[];
+const paintGroups=new Map<Block,T.Group>();
 let square:SquareCourse;
 let squareShotCandidates:Block[]=[];
 const squareShotTargets=new Map<number,Block[]>();
@@ -130,62 +101,60 @@ pivotSelect.onchange=()=>{
  try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
 };
-type SquareView='side'|'top'|'angle';
 let squareView:SquareView='side';
 function setSquareView(view:SquareView){
  squareView=view;
  resize();
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
- if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
+ if(view==='side'){game.cameraX=p.x;game.cameraY=p.y+2.25;}
 }
 const shoulderToggle=el('square-shoulder') as HTMLInputElement;
 const lockToggle=el('square-turn-lock') as HTMLInputElement;
 const lockKey='splatformer.four-corners.turn-lock';
 try{lockToggle.checked=localStorage.getItem(lockKey)!=='0';}catch{}
 const squareTurnSeconds=.24,centerSeconds=.14,refusedTurnSeconds=.45;
-let refusedTurn=0,refusedTurnDir=0;
-let viewLock:TurnLock,lockLinger=0,unlockedFor=0;
+let refusedTurnDir=0;
 /** Whether monsters are holding this view, judged by what the side view shows. */
 function findTurnLock():TurnLock{
- if(!lockToggle.checked||launch)return undefined;
- const living=enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
+ if(!lockToggle.checked||game.launch)return undefined;
+ const living=game.enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
  // A drain that is opening counts as the monsters it is about to drop.
- for(const d of drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
+ for(const d of game.drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
  const {here,width,height}=sideSight();
  return turnLock(living,here,{x:square.z,y:p.y+2.25,width,height});
 }
 /** What the side view shows. */
 function sideSight(){
- const height=closeView?(liveStyle?8.8:7.6):10.8,width=height*viewW/viewH;
+ const height=game.closeView?(liveStyle?8.8:7.6):10.8,width=height*viewW/viewH;
  const wholeRoom=squareView==='side'&&levelPivot();
  const here=wholeRoom?{x:roomFraming.x,y:roomFraming.y,width:overviewCamera.right-overviewCamera.left,height:overviewCamera.top-overviewCamera.bottom}:
-  {x:cameraX,y:cameraY,width,height};
+  {x:game.cameraX,y:game.cameraY,width,height};
  return {here,width,height};
 }
 function updateTurnLock(dt:number){
- refusedTurn=Math.max(0,refusedTurn-dt);
+ game.refusedTurn=Math.max(0,game.refusedTurn-dt);
  // Hold on briefly, so a monster pacing at the edge does not flicker the lock.
- const found=findTurnLock(),was=viewLock;
- if(found){viewLock=found;lockLinger=.35;}
+ const found=findTurnLock(),was=game.viewLock;
+ if(found){game.viewLock=found;game.lockLinger=.35;}
  // Falling away from monsters does not count as beating them.
- else if(!lockToggle.checked||((p.ground||p.wall)&&!p.dead&&(lockLinger-=dt)<=0))viewLock=undefined;
- unlockedFor=viewLock||!lockToggle.checked?0:was?1.3:Math.max(0,unlockedFor-dt);
+ else if(!lockToggle.checked||((p.ground||p.wall)&&!p.dead&&(game.lockLinger-=dt)<=0))game.viewLock=undefined;
+ game.unlockedFor=game.viewLock||!lockToggle.checked?0:was?1.3:Math.max(0,game.unlockedFor-dt);
  const badge=el('turn-lock');
- badge.hidden=!active||!!launch||(!viewLock&&!unlockedFor);
- badge.dataset.state=viewLock??'open';
- badge.dataset.refused=String(refusedTurn>0);
- const title=viewLock?'VIEW LOCKED':'VIEW UNLOCKED';
+ badge.hidden=!game.active||!!game.launch||(!game.viewLock&&!game.unlockedFor);
+ badge.dataset.state=game.viewLock??'open';
+ badge.dataset.refused=String(game.refusedTurn>0);
+ const title=game.viewLock?'VIEW LOCKED':'VIEW UNLOCKED';
  if(el('turn-lock-title').textContent!==title)el('turn-lock-title').textContent=title;
- const reason=viewLock==='here'?'Beat the monsters on screen to turn':viewLock?'Monsters are waiting around the corner':'Free to turn';
+ const reason=game.viewLock==='here'?'Beat the monsters on screen to turn':game.viewLock?'Monsters are waiting around the corner':'Free to turn';
  if(el('turn-lock-reason').textContent!==reason)el('turn-lock-reason').textContent=reason;
- for(const id of ['square-left','square-right'])el(id).setAttribute('aria-disabled',String(!!viewLock));
+ for(const id of ['square-left','square-right'])el(id).setAttribute('aria-disabled',String(!!game.viewLock));
 }
 let centerFrom:{x:number;z:number}|undefined;
-let squareTurn=0,squareTurnDir=0;
+let squareTurnDir=0;
 const playDepth=()=>square.z??0;
 /** Following the runner through a room from behind. The overhead views and the super jump take over from it. */
-const overShoulder=()=>squareView==='side'&&!launch&&!!physicsConsole.settings.shoulderCamera;
-const flatSide=()=>squareView==='side'&&squareTurn===0&&!overShoulder();
+const overShoulder=()=>squareView==='side'&&!game.launch&&!!physicsConsole.settings.shoulderCamera;
+const flatSide=()=>squareView==='side'&&game.squareTurn===0&&!overShoulder();
 const drawDepth=()=>flatSide()?square.foregroundDepth+.26:playDepth();
 function playerDepth(){
  if(!flatSide())return playDepth();
@@ -197,21 +166,15 @@ function playerDepth(){
 function goalInPlane(goal:{x:number;y:number;z?:number}){
  return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
 }
-let group=new T.Group();scene.add(group);scene.add(actors.group);
-type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
-type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
-let enemies:Enemy[]=[];let drains:SewerDrain[]=[],turnedDrains=false;let shots:Shot[]=[];
+let shots:Shot[]=[];
 let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();
-bombPreview.group.position.z=-3.3;scene.add(bombPreview.group);
-const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
-let courseIndex=Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0;const course=()=>courses[courseIndex];
+bombPreview.group.position.z=-3.3;
+scene.add(bombPreview.group);
 const bombObjectives=new Set<number>();
 let courseProps:CourseProps;
 let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
 let spawnShield:SpawnShield;
-let launch:{x:number;y:number;time:number;arriving:boolean}|null=null;
-let launchCharge=0;
 const goals=()=>square.puzzles;
 const exitGoal=()=>goals().at(-1)!;
 const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
@@ -219,30 +182,26 @@ const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locke
 const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
 const inkGlow={value:0};
-const inkStream=new InkStream(inkGlow);scene.add(inkStream.mesh);
-let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
-let elapsed=0,active=false,complete=false,invuln=0,cooldown=0,muzzleFlash=0,checkpoint=0,deaths=0,keys=new Set<string>();
-let lastHostileOwner=0;
-let leftSpawn=false;
+const inkStream=new InkStream(inkGlow);
+scene.add(inkStream.mesh);
 const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
-let bombAimDirection:T.Vector2|null=null;
 const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
 const travelCamera=new TravelCamera();
-function clearInput(){travelCamera.clearReversal();touchControls.clear();bombInput.cancel();bombPreview.cancel();bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
-const padTracker=new PadTracker();let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
-let centerAimDirection:-1|1|null=null,waitForStickNeutral=false,pointerAiming=false;
-let pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3(),cameraX=8,cameraY=3;
+function clearInput(){travelCamera.clearReversal();touchControls.clear();bombInput.cancel();bombPreview.cancel();game.bombAimDirection=null;keys.clear();mouseChord.clear();jumpInput.cancel();shiftJumpInput.cancel();p.charge=0;p.rollInput.reverseTime=0;p.rollInput.wallJumpTime=0;}
+const padTracker=new PadTracker();
+let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',padConnected=false,padId='',padMapping='';
+const pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3();
 const touchControls=createTouchControls({
- activate:()=>{inputMode='touch';if(!isSquidRolling(p))centerAimDirection=null;},
- canAct:()=>active,
+ activate:()=>{inputMode='touch';if(!isSquidRolling(p))game.centerAimDirection=null;},
+ canAct:()=>game.active,
  onWall:()=>p.fluid&&!p.ground&&friendlyWallContact(p),
  jump:held=>jumpInput.set('touch',held),
  cancelJump:()=>{jumpInput.cancel('touch');p.charge=0;},
  bomb:held=>bombInput.set('touch',held),
- cancelBomb:()=>{bombInput.cancel('touch');bombPreview.cancel();bombAimDirection=null;}
+ cancelBomb:()=>{bombInput.cancel('touch');bombPreview.cancel();game.bombAimDirection=null;}
 });
 document.getElementById('game')!.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch'){inputMode='touch';touchControls.setVisible(active);}
+ if(e.pointerType==='touch'){inputMode='touch';touchControls.setVisible(game.active);}
 });
 function directionalInput(){return inputMode==='gamepad'?pad:inputMode==='touch'?touchControls:null;}
 
@@ -296,9 +255,6 @@ function drawInk(b:Block){
  i=j;}}batch(g);
 }
 const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
-// The campaign rooms have painted scenery. The bonus level stands over open water.
-const scenic=()=>courseIndex<BONUS;
-const courseTheme=()=>scenic()?areaTheme(courseIndex):'spillway' as const;
 function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
@@ -315,7 +271,7 @@ function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
   return;
  }
  // A campaign room's hidden floor comes first, so its textures count from the platform after it.
- const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex));
+ const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(game.courseIndex));
  // Only opaque terrain can reveal a hidden character or ledge.
  for(const material of panels.unique){
   material.stencilWrite=true;
@@ -368,7 +324,7 @@ function unlockBombMarker(index:number){
  bombObjectives.add(index);
  showBombSecured(index);
  if(index===course().puzzles.length-1)toast('TARGET SECURED — REACH THE LAUNCH PAD');
- else if(index===checkpoint)toast('TARGET SECURED — REACH THE BEACON');
+ else if(index===game.checkpoint)toast('TARGET SECURED — REACH THE BEACON');
 }
 function clearProjectiles(){
  for(const s of shots)if(s.mesh)scene.remove(s.mesh);shots=[];
@@ -377,7 +333,7 @@ function clearProjectiles(){
 function rebuild(turning=false){
  if(!turning){
   square=new SquareCourse(course());
-  squareTurn=refusedTurn=lockLinger=unlockedFor=0;viewLock=undefined;
+  game.squareTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
   square.z=square.start.z;
   square.setSingleView(levelPivot());
   setSquareView('side');
@@ -459,13 +415,13 @@ function rebuild(turning=false){
   egg.position.set(seen.x,at.y,seen.z);
   group.add(egg);
  }
- if(turning)for(const e of enemies)group.add(e.mesh);else enemies=course().enemies.map(makeEnemy);
- if(!turning){for(const d of drains)d.dispose();drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));turnedDrains=false;}
- for(const d of drains){d.turnTo(square.view);group.add(d.group);}
+ if(turning)for(const e of game.enemies)group.add(e.mesh);else game.enemies=course().enemies.map(makeEnemy);
+ if(!turning){for(const d of game.drains)d.dispose();game.drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));game.turnedDrains=false;}
+ for(const d of game.drains){d.turnTo(square.view);group.add(d.group);}
  batch(group);clearProjectiles();
- for(const s of particles)scene.remove(s.mesh);particles=[];
- mapSelect.value=String(courseIndex);
- (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+courseIndex;
+ for(const s of game.particles)scene.remove(s.mesh);game.particles=[];
+ mapSelect.value=String(game.courseIndex);
+ (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+game.courseIndex;
  el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
 }
 /** The monster keeps its place in the room while the view goes round it. */
@@ -478,11 +434,11 @@ function turnEnemy(e:Enemy,dir:-1|1){
 const mostDrains=3,fallGravity=26;
 /** Once a turn has settled, the nearest drains on screen open. Each works once until the level restarts. */
 function updateDrains(dt:number){
- if(turnedDrains){
-  turnedDrains=false;
-  if(!p.dead)for(const d of drainsInSight(drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:square.z}).slice(0,mostDrains))d.start();
+ if(game.turnedDrains){
+  game.turnedDrains=false;
+  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:square.z}).slice(0,mostDrains))d.start();
  }
- for(const d of drains){
+ for(const d of game.drains){
   const next=d.advance(dt);
   if(next!==undefined)dropEnemy(d,next);
  }
@@ -496,7 +452,7 @@ function dropEnemy(d:SewerDrain,index:number){
  Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,square.view),fall:0,direction:Math.sign(p.x-x)||1});
  e.y=Math.max(y,d.mouth-enemyStats[kind].height*.6);
  e.mesh.position.set(x,e.y,0);
- enemies.push(e);
+ game.enemies.push(e);
  burst(d.x,d.mouth-.1,false,SALMON_INK);
 }
 /** A dropped monster falls to its platform and only then starts to hunt. */
@@ -538,27 +494,25 @@ function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  runoff.splash(deck,'top',at,SALMON_INK_OWNER);
 }
 function rotateSquare(dir:-1|1){
- if(!active||launch||p.dead||squareTurn>0)return;
- if(viewLock||findTurnLock()){
-  if(!refusedTurn){refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
+ if(!game.active||game.launch||p.dead||game.squareTurn>0)return;
+ if(game.viewLock||findTurnLock()){
+  if(!game.refusedTurn){game.refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
   return;
  }
  const before={x:p.x,z:square.z};
  square.rotate(p,dir);
- for(const e of enemies)turnEnemy(e,dir);
- turnedDrains=true;
+ for(const e of game.enemies)turnEnemy(e,dir);
+ game.turnedDrains=true;
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
- squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
+ squareTurnDir=dir;game.squareTurn=squareTurnSeconds+(center?centerSeconds:0);
  if(overShoulder())shoulderCamera.turned(before,centerFrom,dir);
  rebuild(true);
- cameraX=p.x;
- centerAimDirection=p.facing;
+ game.cameraX=p.x;
+ game.centerAimDirection=p.facing;
  const side=['South','East','North','West'][square.view];
  el('square-heading').textContent=side+' view';
 }
-function toast(s:string){el('toast').textContent=s;el('toast').style.opacity='1';clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el('toast').style.opacity='0',1900);}let toastTimer=0;
-const physicsConsole=createPhysicsConsole(toast);
 
 const startButton=el('start') as HTMLButtonElement;
 let liveLoad:Promise<void>|undefined;
@@ -658,7 +612,7 @@ function toggleFriendAlias(){
  actors.setLiveStyle(liveStyle);
  el('lookControl').hidden=el('weaponControl').hidden=!liveStyle;
  el('sprite-credit').textContent=liveStyle?'Inkling Girl · supplied rig':'Inkling sprite sheet by FriendAlias · used with artist permission';
- if(closeView)resize();
+ if(game.closeView)resize();
  toast(liveStyle?'Inkling Girl':'FriendAlias 2D');
 }
 function cycleRenderLook(){
@@ -681,7 +635,6 @@ weaponSelect.onchange=()=>{
  setWeapon(weaponSelect.value==='rifle'?'rifle':'blaster');
  weaponSelect.blur();
 };
-let bombThrown=false;
 function loadCharacter(){
  liveLoad??=actors.loadLive().then(()=>actors.loadInkling()).catch(error=>{
   liveLoad=undefined;
@@ -709,8 +662,8 @@ function loadCharacter(){
 
 function exitReady(){
  const guard=exitGoal()?.guard;
- return exitOpen(goals(),{checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
-  guardHp:guard===undefined?undefined:enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
+ return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
+  guardHp:guard===undefined?undefined:game.enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
 }
 const jumpPadCue=el('jump-pad-cue');
 const jumpPadTitle=el('jump-pad-title');
@@ -729,21 +682,21 @@ function updateJumpPadCue(){
  screenCue.set(goal.x,goal.y+1.65,goalDepth(goal)).project(camera);
  const x=.5+screenCue.x*.5,y=.5-screenCue.y*.5;
  const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
- const show=active&&!launch&&!p.dead&&exitReady();
+ const show=game.active&&!game.launch&&!p.dead&&exitReady();
  jumpPadCue.hidden=!show;
  if(!show)return;
- const charging=launchCharge>0;
+ const charging=game.launchCharge>0;
  const onPad=onLaunchPad(goal);
  jumpPadCue.dataset.offscreen=String(offscreen);
  jumpPadCue.dataset.charging=String(charging);
  jumpPadCue.style.left=`clamp(var(--cue-inset), ${x*100}%, calc(100% - var(--cue-inset)))`;
  jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
- jumpPadCue.style.setProperty('--pad-charge',String(launchCharge/launchChargeTime));
+ jumpPadCue.style.setProperty('--pad-charge',String(game.launchCharge/launchChargeTime));
  jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
- const next=nextCampaignCourse(courses,courseIndex),title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
+ const next=nextCampaignCourse(courses,game.courseIndex),title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
  const control=jumpPadControl();
  const instruction=charging
-  ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-launchCharge)*10)/10).toFixed(1)}s`
+  ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-game.launchCharge)*10)/10).toFixed(1)}s`
   :onPad?`Hold ${control} to launch`
    :offscreen?'Follow the arrow to the jump pad':`Stand on the pad and hold ${control}`;
  if(jumpPadTitle.textContent!==title)jumpPadTitle.textContent=title;
@@ -751,89 +704,89 @@ function updateJumpPadCue(){
 }
 function startLaunch(){
  const goal=exitGoal();
- launch={x:goal.x,y:goal.y,time:0,arriving:false};
+ game.launch={x:goal.x,y:goal.y,time:0,arriving:false};
  burst(goal.x,goal.y+.18);
- checkpoint=course().puzzles.length;
+ game.checkpoint=course().puzzles.length;
  clearInput();
  clearProjectiles();
- const next=nextCampaignCourse(courses,courseIndex);
- toast(courseIndex===BONUS?'BONUS LEVEL CLEARED':next<0||next===BONUS?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
+ const next=nextCampaignCourse(courses,game.courseIndex);
+ toast(game.courseIndex===BONUS?'BONUS LEVEL CLEARED':next<0||next===BONUS?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
 }
 function updateLaunch(dt:number){
- if(!launch)return;
- launch.time+=dt;
- const offset=launchOffset(launch.time,launch.arriving);
- p.x=launch.x+offset.x;
- p.y=launch.y+offset.y;
+ if(!game.launch)return;
+ game.launch.time+=dt;
+ const offset=launchOffset(game.launch.time,game.launch.arriving);
+ p.x=game.launch.x+offset.x;
+ p.y=game.launch.y+offset.y;
  p.vx=offset.vx;
  p.vy=offset.vy;
  p.fluid=true;
  p.facing=1;
  p.ground=null;
  p.wall=null;
- const seam=launch.arriving?1-launch.time/.18:(launch.time-launchLegTime+.18)/.18;
+ const seam=game.launch.arriving?1-game.launch.time/.18:(game.launch.time-launchLegTime+.18)/.18;
  el('launch-veil').style.opacity=String(.92*T.MathUtils.smoothstep(seam,0,1));
- if(launch.time<launchLegTime)return;
- const next=nextCampaignCourse(courses,courseIndex);
- if(!launch.arriving&&next>=0){
-  courseIndex=next;
-  checkpoint=0;deaths=0;elapsed=0;launchCharge=0;
+ if(game.launch.time<launchLegTime)return;
+ const next=nextCampaignCourse(courses,game.courseIndex);
+ if(!game.launch.arriving&&next>=0){
+  game.courseIndex=next;
+  game.checkpoint=0;game.deaths=0;game.elapsed=0;game.launchCharge=0;
   rebuild();
   const {x,y}=square.start;
-  launch={x,y,time:0,arriving:true};
-  p=player(x-3.4,y+7.6);
+  game.launch={x,y,time:0,arriving:true};
+  setPlayer(player(x-3.4,y+7.6));
   p.fluid=true;
-  cameraX=p.x+.55;cameraY=p.y-.7;
+  game.cameraX=p.x+.55;game.cameraY=p.y-.7;
   return;
  }
- if(launch.arriving){
+ if(game.launch.arriving){
   p.fluid=false;
   p.vx=p.vy=0;
-  if(launch.time<launchLegTime+landingSettleTime)return;
-  launch=null;
-  invuln=.6;
+  if(game.launch.time<launchLegTime+landingSettleTime)return;
+  game.launch=null;
+  game.invuln=.6;
   clearInput();
-  toast(courseIndex===BONUS?'BONUS LEVEL · '+course().name.replace(/^\d+ · /,''):course().name);
+  toast(game.courseIndex===BONUS?'BONUS LEVEL · '+course().name.replace(/^\d+ · /,''):course().name);
   return;
  }
- launch=null;
+ game.launch=null;
  el('launch-veil').style.opacity='0';
  launchPad?.showTrail(0,0,0,0);
- complete=true;
- active=false;
+ game.complete=true;
+ game.active=false;
  el('overlay').hidden=false;delete el('overlay').dataset.paused;
- el('overlay').querySelector('h1')!.innerHTML=courseIndex===BONUS?'BONUS <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
- el('overlay').querySelector('p')!.textContent=course().name+' · '+elapsed.toFixed(1)+' seconds · '+deaths+' reconstitutions';
+ el('overlay').querySelector('h1')!.innerHTML=game.courseIndex===BONUS?'BONUS <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
+ el('overlay').querySelector('p')!.textContent=course().name+' · '+game.elapsed.toFixed(1)+' seconds · '+game.deaths+' reconstitutions';
  el('start').textContent='PLAY AGAIN';
 }
 function respawn(atSpawner=false){
- launchCharge=0;
- const cp=atSpawner||checkpoint===0?square.start:goals()[checkpoint-1];
- squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);
+ game.launchCharge=0;
+ const cp=atSpawner||game.checkpoint===0?square.start:goals()[game.checkpoint-1];
+ game.squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);
  deathEffect.stop();
- p=player(cp.x,cp.y+.02);lastHostileOwner=0;leftSpawn=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
- for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}
- for(const d of drains)d.calm();turnedDrains=false;
- clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
+ setPlayer(player(cp.x,cp.y+.02));game.lastHostileOwner=0;game.leftSpawn=false;damageVeil.reset();game.centerAimDirection=null;game.waitForStickNeutral=false;game.pointerAiming=false;game.invuln=1.2;game.cooldown=0;game.muzzleFlash=0;
+ for(const e of game.enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}
+ for(const d of game.drains)d.calm();game.turnedDrains=false;
+ clearProjectiles();clearInput();game.cameraX=cp.x+6;game.cameraY=cp.y+3.5;
 }
-function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
+function reset(){if(!characterReady)return;game.launch=null;el('launch-veil').style.opacity='0';game.checkpoint=0;game.deaths=0;game.elapsed=0;game.complete=false;rebuild();respawn();game.active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){
  // The last level leads back to the first.
- courseIndex=0;
+ game.courseIndex=0;
  reset();
 }
-mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
-window.addEventListener('resize',resize);resize();rebuild();respawn();
+mapSelect.addEventListener('change',()=>{game.courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=game.closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
 function updateAim(){
  const directional=directionalInput();
  const rollAim=isSquidRolling(p)?p.rollDirection:null;
  if(rollAim===null&&directional){
-  if(!directional.aiming){waitForStickNeutral=false;centerAimDirection=null;}
-  else if(!waitForStickNeutral)centerAimDirection=null;
+  if(!directional.aiming){game.waitForStickNeutral=false;game.centerAimDirection=null;}
+  else if(!game.waitForStickNeutral)game.centerAimDirection=null;
  }
- if(rollAim!==null||centerAimDirection!==null||(!directional&&!pointerAiming)){
-  const direction=rollAim??centerAimDirection??p.facing;
+ if(rollAim!==null||game.centerAimDirection!==null||(!directional&&!game.pointerAiming)){
+  const direction=rollAim??game.centerAimDirection??p.facing;
   if(direction!==null){
    aim.set(direction,0);
    target.set(p.x+direction*3.2,p.y+.73,0);return;
@@ -841,10 +794,10 @@ function updateAim(){
  }
  if(directional){
   if(bombInput.held&&directional.aiming){
-   bombAimDirection??=new T.Vector2();
-   bombAimDirection.set(directional.aimX,directional.aimY).normalize();
+   game.bombAimDirection??=new T.Vector2();
+   game.bombAimDirection.set(directional.aimX,directional.aimY).normalize();
   }
-  if(bombInput.held&&bombAimDirection)aim.copy(bombAimDirection);
+  if(bombInput.held&&game.bombAimDirection)aim.copy(game.bombAimDirection);
   else aim.set(...padAimDirection(directional,p.facing)).normalize();
   target.set(p.x+aim.x*3.2,p.y+.73+aim.y*3.2,0);return;
  }
@@ -876,7 +829,7 @@ function playerMuzzle(facing:number,preparing=false){
  return {x:p.x+offset.x*(1-down),y:p.y+Math.max(offset.y,.31*down)};
 }
 function playerShotDirection(origin:{x:number;y:number}){
- if(directionalInput()||isSquidRolling(p)||centerAimDirection!==null||!pointerAiming)return aim;
+ if(directionalInput()||isSquidRolling(p)||game.centerAimDirection!==null||!game.pointerAiming)return aim;
  const direction=new T.Vector2(target.x-origin.x,target.y-origin.y);
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
@@ -933,21 +886,21 @@ function shedInk(s:Shot,nx:number,ny:number){
  }
  s.distance=end;
 }
-function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+.12);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
+function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+.12);m.rotation.z=rand(i+10)*6.28;scene.add(m);game.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
 function damage(amount=25,palette:InkPalette=HOSTILE_INK){
  if(protectedBySpawn()){spawnShield.flash(p.x,p.y+.55);return false;}
  if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return false;}
- if(invuln>0)return false;
+ if(game.invuln>0)return false;
  p.health=Math.max(0,p.health-amount);
  damageVeil.hit(palette);
- invuln=.85;
+ game.invuln=.85;
  burst(p.x,p.y+.5,false,palette);
  if(p.health<=0)p.dead=true;
  return true;
 }
 function enemyFlash(x:number,y:number,size=.65){
  const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
- particles.push({mesh:flash,vx:0,vy:.7,life:.16});
+ game.particles.push({mesh:flash,vx:0,vy:.7,life:.16});
 }
 function destroyBossGun(e:Enemy,slot:number){
  const stats=enemyStats.boss,offset=enemyMuzzle('boss',stats.width,stats.height,e.direction,slot);
@@ -957,14 +910,14 @@ function destroyBossGun(e:Enemy,slot:number){
   const size=.12+rand(i+slot*20)*.21,material=basic(i%3===0?0x302833:i%3===1?0xffb545:0xe56b2e);
   const chunk=mesh(new T.PlaneGeometry(size,size*.58),material,x,y,2.5);
   chunk.rotation.z=rand(i+2)*6.28;scene.add(chunk);
-  particles.push({mesh:chunk,vx:(rand(i+8)-.5)*9+e.direction*2,vy:2+rand(i+13)*5,life:.4+rand(i+22)*.45});
+  game.particles.push({mesh:chunk,vx:(rand(i+8)-.5)*9+e.direction*2,vy:2+rand(i+13)*5,life:.4+rand(i+22)*.45});
  }
  toast(slot===0?'UPPER CANNON DESTROYED':'LOWER CANNON DESTROYED');
 }
 function hurtEnemy(e:Enemy,amount:number){
  // The opening encounter starts when the player leaves the bubble, even if
  // a longer-range weapon can reach the far end of the runway.
- if(e.hp<=0||((e.kind==='smallfry'||e.kind==='goldie')&&!leftSpawn))return;
+ if(e.hp<=0||((e.kind==='smallfry'||e.kind==='goldie')&&!game.leftSpawn))return;
  const maxHp=enemyStats[e.kind].hp,oldHp=e.hp;
  e.hp=Math.max(0,e.hp-amount);e.bar.scale.x=e.hp/maxHp;e.hitTime=.16;
  if(e.kind==='boss'){
@@ -976,7 +929,7 @@ function hurtEnemy(e:Enemy,amount:number){
   e.warning.visible=false;e.deathTime=.55;e.bar.visible=false;
   burst(e.x,e.y+enemyStats[e.kind].height*.5);
   if(e.kind==='boss'){enemyFlash(e.x,e.y+1.5,4);burst(e.x-1,e.y+1.5);burst(e.x+1,e.y+1.5);}
-  const clearedExit=e===enemies[exitGoal()?.guard??-1]&&exitReady();
+  const clearedExit=e===game.enemies[exitGoal()?.guard??-1]&&exitReady();
   toast(clearedExit?'GUARDIAN DOWN — LAUNCH PAD READY':enemyStats[e.kind].name.toUpperCase()+' DISABLED');
  }
 }
@@ -985,14 +938,14 @@ function aimedBomb(){
  return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx);
 }
 function directBombHit(b:Bomb){
- return enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
+ return game.enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
   Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height));
 }
 function throwBomb(){
  const previewed=bombPreview.takeLaunch();
- bombAimDirection=null;
+ game.bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
- const b=previewed??aimedBomb();p.ink-=BOMB_COST;bombThrown=true;
+ const b=previewed??aimedBomb();p.ink-=BOMB_COST;game.bombThrown=true;
  const model=new SplatBombModel(friendlyPalette,modelLook);
  const mesh=model.group;
  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
@@ -1004,11 +957,11 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
  squareBlast(x,y,radius,owner,z);
  const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
- flash.position.set(x,y+.35,z+2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
+ flash.position.set(x,y+.35,z+2.5);scene.add(flash);game.particles.push({mesh:flash,vx:0,vy:1,life:.27});
  for(let i=0;i<9;i++){
   const angle=i*Math.PI/4,drop=inkEffect(hostile,'drop',.38+rand(i)*.45,.26+rand(i+7)*.24,friendlyPalette);
   drop.position.set(x,y+.3,z+2.4);drop.rotation.z=angle;scene.add(drop);
-  particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
+  game.particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
  }
  if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
  courseProps.blast(bs,x,y,BLAST_RADIUS,z);
@@ -1019,7 +972,7 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
   const b=square.surfaces[goal.ink.block].block;
   if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
  });
- for(const e of enemies)if(e.hp>0){
+ for(const e of game.enemies)if(e.hp>0){
   const stats=enemyStats[e.kind],distance=Math.hypot(Math.max(0,Math.abs(x-e.x)-stats.width*.32),Math.max(0,Math.abs(y-e.y-stats.height*.5)-stats.height*.36));
   if(e.kind==='maws')continue;
   if(e.kind==='scrapper'&&shieldFaces(e,x))continue;
@@ -1039,7 +992,7 @@ function updateBombs(dt:number){
    b.mesh.rotation.z=b.roll;
   }
   b.mesh.position.z=squareView!=='side'?b.z:drawDepth();
-  const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
+  const trap=game.enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
   if(expired||direct){explode(b.x,b.y,false,b.z);removeBomb(b);bombs.splice(i,1);}
@@ -1128,7 +1081,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
 
 function updateEnemies(dt:number){
  const playerDeck=p.dead||protectedBySpawn()?null:salmonPlayerDeck();
- for(const e of enemies){
+ for(const e of game.enemies){
   if(e.hp<=0)continue;
   if(e.fall!==undefined){e.hitTime=Math.max(0,e.hitTime-dt);fallEnemy(e,dt);continue;}
   const stats=enemyStats[e.kind];
@@ -1204,13 +1157,13 @@ function updateEnemies(dt:number){
   }
   const target=enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
   if(e.patrol.left||e.patrol.right){
-   const wave=Math.sin(elapsed*(e.kind==='boss'?.65:1.3)+e.origin);
+   const wave=Math.sin(game.elapsed*(e.kind==='boss'?.65:1.3)+e.origin);
    e.x=e.origin+wave*(wave<0?e.patrol.left:e.patrol.right);
    e.mesh.position.x=e.x;
   }
   e.speed=dt>0?(e.x-oldX)/dt:0;
   e.moving=Math.abs(e.speed)>.12;
-  e.mesh.position.y=e.y+(e.kind==='drone'||e.kind==='lobber'?Math.sin(elapsed*3+e.x)*.12:0);
+  e.mesh.position.y=e.y+(e.kind==='drone'||e.kind==='lobber'?Math.sin(game.elapsed*3+e.x)*.12:0);
   e.warning.visible=false;
   if(!target){if(e.moving)e.direction=e.x<oldX?-1:1;continue;}
   const dx=target.x-e.x;
@@ -1242,89 +1195,17 @@ function updateEnemies(dt:number){
  }
 }
 function animateEnemies(dt:number){
- for(const d of drains)d.draw(elapsed,flatSide()?square.foregroundDepth-.1:d.z);
- for(const e of enemies){
+ for(const d of game.drains)d.draw(game.elapsed,flatSide()?square.foregroundDepth-.1:d.z);
+ for(const e of game.enemies){
   // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
   e.mesh.position.z=flatSide()?square.foregroundDepth:e.z;
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
-  e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
+  e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:game.elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }
 const pressed=(...names:string[])=>names.some(n=>keys.has(n));
-const surgeReadyCue=new Audio('/surge-ready.wav');
-surgeReadyCue.preload='auto';
-surgeReadyCue.volume=.55;
-function sim(dt:number){
- elapsed+=dt;invuln=Math.max(0,invuln-dt);cooldown-=dt;muzzleFlash=Math.max(0,muzzleFlash-dt);
- const keyboard=keyboardMovement(keys);
- const bomb=bombInput.consume();
- const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
- const mobile=inputMode==='touch';
- const fluidHeld=pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire);
- const wallControl=fluidHeld&&p.wall&&friendlyWallContact(p);
- const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
- const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
- const fromShoulder=overShoulder(),move=fromShoulder?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
- const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
-  steadyWall:p.wall&&square.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
- square.syncInk();updateSquareContacts();
- p.spawnInk=protectedBySpawn();
- const beforeMoveX=p.x;
- const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
- square.followSupport(p);
- square.syncInk();
- if(fromShoulder)travelCamera.track(dt,move,(p.x-beforeMoveX)/dt,physicsConsole.settings.cameraFlipDelay);
- if(previousCharge<1&&p.charge===1){
-  surgeReadyCue.currentTime=0;
-  void surgeReadyCue.play().catch(()=>{});
-  surgeFlash=1;
- }
- const wallNeighbors=p.wall?square.physicalNeighbors(p.wall.b):bs;
- const newWallInk=input.up&&!input.down?advanceWallCoat(p,wallNeighbors):null;
- if(newWallInk){
-  if(p.coatWall){
-   const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   square.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
-  }
-  burst(p.x,p.y+.32);
- }
- const shielded=protectedBySpawn();
- p.spawnInk=shielded;
- if(!shielded)leftSpawn=true;
- const hostileOwner=shielded?0:hostileInkOwner(p);
- const surfaceInk=hostileOwner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;
- const inkDamaged=!shielded&&damageInHostileInk(p,dt);
- if(hostileOwner&&p.health<100&&(inkDamaged||hostileOwner!==lastHostileOwner)){
-  damageVeil.setPalette(surfaceInk);
-  if(inkDamaged&&hostileOwner!==lastHostileOwner){
-   damageVeil.hit(surfaceInk);
-   burst(p.x,p.y+.1,false,surfaceInk);
-  }
- }
- lastHostileOwner=hostileOwner;
- if(!hostileOwner)healInFriendlyInk(p,dt);
- const rolling=isSquidRolling(p);
- if(!wasRolling&&rolling){
-  centerAimDirection=p.rollDirection;waitForStickNeutral=directionalInput()?.aiming??false;
-  if(p.rollDirection!==previousRollDirection){burst(p.x,p.y+.12);toast(p.surgeFlight>0?'SQUID SURGE!':'SQUID ROLL!');}
- }else if(wasRolling&&!rolling){
-  centerAimDirection=pointerAiming&&!directionalInput()?null:p.facing;waitForStickNeutral=directionalInput()?.aiming??false;
- }else if(!rolling&&previousFacing!==p.facing&&(!directionalInput()?.aiming)&&!(inputMode==='keyboard'&&pointerAiming)){
-  // A turn restores the forward aim when the right stick is neutral.
-  // An intentional right-stick deflection continues to control the weapon.
-  centerAimDirection=p.facing;
-  waitForStickNeutral=false;
- }
- if(!hadSurgeArmor&&p.surgeArmor>0){burst(p.x,p.y+.35);toast('SURGE ARMOR!');}
- if(input.jumpReleased&&previousCharge>0&&p.vy>9){burst(p.x,p.y+.3);surgeFlash=1;toast('SQUID SURGE!');}
- updateAim();
- const weapon=cuttleWeapons[gameWeapon];
- if(firing()&&!bomb.jumpReleased&&!p.fluid&&cooldown<=0&&p.ink>=weapon.inkCost){
-  p.ink-=weapon.inkCost;cooldown=weapon.interval;muzzleFlash=.07;firePlayer(weapon);
- }
- if(bomb.jumpReleased)throwBomb();
- updateBombs(dt);
- updateDrains(dt);updateEnemies(dt);
+/** Move every shot, and settle what it hits. */
+function updateShots(dt:number){
  for(let i=shots.length-1;i>=0;i--){
  const s=shots[i];
  const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet);
@@ -1346,7 +1227,7 @@ function sim(dt:number){
   else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage,s.z);
   kill=true;
  }
- if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true,s.z);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
+ if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true,s.z);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of game.enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
  if(e.kind==='maws'&&e.rise<.35)continue;
  if(e.kind==='scrapper'&&shieldFaces(e,s.x)){
   enemyFlash(nx,ny,.45);
@@ -1361,40 +1242,119 @@ function sim(dt:number){
  kill=true;break;}}}
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,s.z);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
- for(let i=particles.length-1;i>=0;i--){const s=particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();particles.splice(i,1);}}
+}
+function updateParticles(dt:number){
+ for(let i=game.particles.length-1;i>=0;i--){const s=game.particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();game.particles.splice(i,1);}}
+}
+const surgeReadyCue=new Audio('/surge-ready.wav');
+surgeReadyCue.preload='auto';
+surgeReadyCue.volume=.55;
+function sim(dt:number){
+ game.elapsed+=dt;game.invuln=Math.max(0,game.invuln-dt);game.cooldown-=dt;game.muzzleFlash=Math.max(0,game.muzzleFlash-dt);
+ const keyboard=keyboardMovement(keys);
+ const bomb=bombInput.consume();
+ const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
+ const mobile=inputMode==='touch';
+ const fluidHeld=pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire);
+ const wallControl=fluidHeld&&p.wall&&friendlyWallContact(p);
+ const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
+ const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
+ const fromShoulder=overShoulder(),move=fromShoulder?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
+ const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
+  steadyWall:p.wall&&square.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
+ square.syncInk();updateSquareContacts();
+ p.spawnInk=protectedBySpawn();
+ const beforeMoveX=p.x;
+ const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
+ square.followSupport(p);
+ square.syncInk();
+ if(fromShoulder)travelCamera.track(dt,move,(p.x-beforeMoveX)/dt,physicsConsole.settings.cameraFlipDelay);
+ if(previousCharge<1&&p.charge===1){
+  surgeReadyCue.currentTime=0;
+  void surgeReadyCue.play().catch(()=>{});
+  game.surgeFlash=1;
+ }
+ const wallNeighbors=p.wall?square.physicalNeighbors(p.wall.b):bs;
+ const newWallInk=input.up&&!input.down?advanceWallCoat(p,wallNeighbors):null;
+ if(newWallInk){
+  if(p.coatWall){
+   const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
+   square.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
+  }
+  burst(p.x,p.y+.32);
+ }
+ const shielded=protectedBySpawn();
+ p.spawnInk=shielded;
+ if(!shielded)game.leftSpawn=true;
+ const hostileOwner=shielded?0:hostileInkOwner(p);
+ const surfaceInk=hostileOwner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;
+ const inkDamaged=!shielded&&damageInHostileInk(p,dt);
+ if(hostileOwner&&p.health<100&&(inkDamaged||hostileOwner!==game.lastHostileOwner)){
+  damageVeil.setPalette(surfaceInk);
+  if(inkDamaged&&hostileOwner!==game.lastHostileOwner){
+   damageVeil.hit(surfaceInk);
+   burst(p.x,p.y+.1,false,surfaceInk);
+  }
+ }
+ game.lastHostileOwner=hostileOwner;
+ if(!hostileOwner)healInFriendlyInk(p,dt);
+ const rolling=isSquidRolling(p);
+ if(!wasRolling&&rolling){
+  game.centerAimDirection=p.rollDirection;game.waitForStickNeutral=directionalInput()?.aiming??false;
+  if(p.rollDirection!==previousRollDirection){burst(p.x,p.y+.12);toast(p.surgeFlight>0?'SQUID SURGE!':'SQUID ROLL!');}
+ }else if(wasRolling&&!rolling){
+  game.centerAimDirection=game.pointerAiming&&!directionalInput()?null:p.facing;game.waitForStickNeutral=directionalInput()?.aiming??false;
+ }else if(!rolling&&previousFacing!==p.facing&&(!directionalInput()?.aiming)&&!(inputMode==='keyboard'&&game.pointerAiming)){
+  // A turn restores the forward aim when the right stick is neutral.
+  // An intentional right-stick deflection continues to control the weapon.
+  game.centerAimDirection=p.facing;
+  game.waitForStickNeutral=false;
+ }
+ if(!hadSurgeArmor&&p.surgeArmor>0){burst(p.x,p.y+.35);toast('SURGE ARMOR!');}
+ if(input.jumpReleased&&previousCharge>0&&p.vy>9){burst(p.x,p.y+.3);game.surgeFlash=1;toast('SQUID SURGE!');}
+ updateAim();
+ const weapon=cuttleWeapons[gameWeapon];
+ if(firing()&&!bomb.jumpReleased&&!p.fluid&&game.cooldown<=0&&p.ink>=weapon.inkCost){
+  p.ink-=weapon.inkCost;game.cooldown=weapon.interval;game.muzzleFlash=.07;firePlayer(weapon);
+ }
+ if(bomb.jumpReleased)throwBomb();
+ updateBombs(dt);
+ updateDrains(dt);updateEnemies(dt);
+ updateShots(dt);
+ updateParticles(dt);
  if(p.dead){
-  deaths++;
+  game.deaths++;
   clearInput();
   p.vx=p.vy=0;
-  muzzleFlash=surgeFlash=0;
+  game.muzzleFlash=game.surgeFlash=0;
   // Keep the burst visible even when the player falls below the arena.
-  deathEffect.play(p.x,Math.max(p.y,cameraY-viewH/2+.25));
+  deathEffect.play(p.x,Math.max(p.y,game.cameraY-viewH/2+.25));
   return;
  }
  courseProps.stepDebris(bs,dt);
- const event=courseProps.update(bs,p.x,p.y,elapsed,playDepth());
+ const event=courseProps.update(bs,p.x,p.y,game.elapsed,playDepth());
  if(event==='key'){
   toast(course().gate?'KEY FOUND — RETURN TO THE DOOR':'KEY FOUND');
  }else if(event==='gate')toast(exitReady()?'DOOR OPEN — EXIT PAD READY':'DOOR OPEN');
  const exit=exitGoal();
  const onExit=exitReady()&&onLaunchPad(exit);
- launchCharge=onExit&&input.fluid?Math.min(launchChargeTime,launchCharge+dt):0;
- if(launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
- const goal=goals()[checkpoint];
+ game.launchCharge=onExit&&input.fluid?Math.min(launchChargeTime,game.launchCharge+dt):0;
+ if(game.launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
+ const goal=goals()[game.checkpoint];
  // The lockbox course places a checkpoint directly on the key crate. Custom
  // doors elsewhere don't change the order of existing checkpoints.
- const spot=course().puzzles[checkpoint];
+ const spot=course().puzzles[game.checkpoint];
  const needsKey=course().gate&&goal&&!courseProps.hasKey&&course().crates?.some(c=>c.key&&Math.abs(c.x-spot.x)<.01&&Math.abs(c.y-spot.y)<.01);
  if(goal&&goal!==exit&&!needsKey&&p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
-    (goal.guard===undefined||enemies[goal.guard]?.hp===0)&&
-    (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(checkpoint))){
-  checkpoint++;
-  toast('CHECKPOINT '+checkpoint+' SAVED');
+    (goal.guard===undefined||game.enemies[goal.guard]?.hp===0)&&
+    (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(game.checkpoint))){
+  game.checkpoint++;
+  toast('CHECKPOINT '+game.checkpoint+' SAVED');
  }
 
 }
 const connectButton=el('padstatus') as HTMLButtonElement;
-let connectingController=false,controllerReadyUntil=0;
+let connectingController=false;
 const setupButton=el('usb-start') as HTMLButtonElement;
 function controllerHelp(text:string){
  el('pad-info').textContent=text;
@@ -1411,11 +1371,11 @@ async function setupController(){
  connectingController=true;
  connectButton.disabled=setupButton.disabled=true;
  clearInput();
- controllerReadyUntil=0;
+ game.controllerReadyUntil=0;
  controllerHelp('Choose the Switch 2 Pro Controller in the USB prompt, then click Connect.');
  try{
   await connectSwitch2(usb);
-  controllerReadyUntil=performance.now()+15000;
+  game.controllerReadyUntil=performance.now()+15000;
   controllerHelp('USB setup complete. Press B with this tab focused so the browser can detect input.');
  }catch(error){
   const name=error instanceof Error?error.name:'';
@@ -1450,11 +1410,11 @@ const gamepadInstructions=[
  'Hold and release B on painted walls to surge. Hold R to aim a bomb, release to throw.'
 ];
 let lastHelpMode='';
-const controls=createControlsHud(el('controls-dock'),el('controls-chart'),()=>{if(active)toggle();});
+const controls=createControlsHud(el('controls-dock'),el('controls-chart'),()=>{if(game.active)toggle();});
 function controlsHud(){
- const ready=performance.now()<controllerReadyUntil;
- if(controllerReadyUntil&&!ready){
-  controllerReadyUntil=0;
+ const ready=performance.now()<game.controllerReadyUntil;
+ if(game.controllerReadyUntil&&!ready){
+  game.controllerReadyUntil=0;
   if(!padConnected&&!el('pad-help').hidden)controllerHelp('USB initialized, but no gamepad input arrived. Press B with the game focused, or reconnect directly using a USB data cable.');
  }
  setupButton.hidden=padConnected||inputMode==='touch';
@@ -1463,29 +1423,29 @@ function controlsHud(){
  connectButton.dataset.connected=String(padConnected);
  connectButton.title=(padConnected?padId+' · ':'')+'Click to initialize or reconnect a Switch 2 Pro Controller via USB.';
  const gp=inputMode==='gamepad',mobile=inputMode==='touch';
- controls.update({mode:inputMode,liveStyle,turnLocked:!!viewLock,bombReady:p.ink>=BOMB_COST,
+ controls.update({mode:inputMode,liveStyle,turnLocked:!!game.viewLock,bombReady:p.ink>=BOMB_COST,
   active:{move:gp?pad.move!==0||pad.up||pad.down:pressed('KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'),
-   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:active&&firing(),bomb:bombInput.held,turn:squareTurn>0},
+   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,turn:game.squareTurn>0},
   pad:{ZL:pad.fluid,ZR:pad.fire,R:pad.bomb,B:pad.jump,X:pad.swapWeapon,Y:pad.cameraReset,A:pad.faceRight,'+':pad.pause,'−':pad.checkpoint,
    LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.cameraToggle}});
- el('game').dataset.input=inputMode;touchControls.setVisible(active&&mobile);
+ el('game').dataset.input=inputMode;touchControls.setVisible(game.active&&mobile);
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-function hud(){controlsHud();const stage=goals()[Math.min(checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(checkpoint/Math.max(1,goals().length)*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+function hud(){controlsHud();const stage=goals()[Math.min(game.checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=game.launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(game.checkpoint/Math.max(1,goals().length)*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=game.enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
 function pollController(){
  let device:Gamepad|null=null;
  try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
  const next=padTracker.update(device,performance.now());
  padConnected=next.connected;padId=device?.id||'';padMapping=isSwitch2ProRaw(device)?'standard':device?.mapping||'';
- if(next.changed&&!next.connected){bombInput.cancel('pad');if(!bombInput.held){bombPreview.cancel();bombAimDirection=null;}if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
- if(next.activity){if(!connectingController){controllerReadyUntil=0;el('pad-help').hidden=true;}if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='gamepad';}
+ if(next.changed&&!next.connected){bombInput.cancel('pad');if(!bombInput.held){bombPreview.cancel();game.bombAimDirection=null;}if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
+ if(next.activity){if(!connectingController){game.controllerReadyUntil=0;el('pad-help').hidden=true;}if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='gamepad';}
  pad=next;
  if(document.hidden||(!document.hasFocus()&&inputMode!=='touch')){pad={...EMPTY_PAD};clearInput();return;}
- if(launch)return;
+ if(game.launch)return;
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
- if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
+ if(!game.active){if(next.jumpPressed){if(game.complete)nextCourse();else{game.active=true;el('overlay').hidden=true;}}return;}
  if(next.cameraTogglePressed)setShoulderView(!physicsConsole.settings.shoulderCamera||squareView!=='side');
  if(next.swapWeaponPressed)setSquareView(squareView==='side'?'top':squareView==='top'?'angle':'side');
  const leftTurn=next.cameraResetPressed;
@@ -1497,7 +1457,7 @@ function pollController(){
  if(next.checkpointPressed&&!p.dead){respawn();toast('CHECKPOINT RELOADED');}
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
 }
-function toggle(){if(launch||!characterReady)return;if(complete){nextCourse();return}active=!active;el('overlay').hidden=active;if(!active){el('overlay').dataset.paused='true';el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
+function toggle(){if(game.launch||!characterReady)return;if(game.complete){nextCourse();return}game.active=!game.active;el('overlay').hidden=game.active;if(!game.active){el('overlay').dataset.paused='true';el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
 startButton.addEventListener('click',()=>{
  if(!characterReady){
   startButton.disabled=true;
@@ -1505,7 +1465,9 @@ startButton.addEventListener('click',()=>{
   loadCharacter();
   return;
  }
- if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
+ if(game.complete){nextCourse();return}game.active=true;el('overlay').hidden=true;});
+el('pause').onclick=toggle;
+el('reset').onclick=reset;
 function setShoulderView(on:boolean){
  if(!!physicsConsole.settings.shoulderCamera!==on)physicsConsole.toggleShoulder();
  if(squareView!=='side')setSquareView('side');
@@ -1524,12 +1486,13 @@ for(const view of ['side','top','angle'] as const)el('square-'+view).onclick=()=
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
 window.addEventListener('keydown',e=>{
- if(active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
+ if(game.active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
     !(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]'))){
   e.preventDefault();rotateSquare(e.code==='KeyQ'?-1:1);
  }
- if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){closeView=!closeView;resize();toast(closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&active&&!launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if((e.code==='KeyE'||e.code==='Quote')&&active)bombInput.set(e.code,true);if(e.code==='Space'&&active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&active)shiftJumpInput.set('rightShift',true);keys.add(e.code);});
-window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')shiftJumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});window.addEventListener('blur',()=>{clearInput();});
+ if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){game.closeView=!game.closeView;resize();toast(game.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if((e.code==='KeyE'||e.code==='Quote')&&game.active)bombInput.set(e.code,true);if(e.code==='Space'&&game.active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&game.active)shiftJumpInput.set('rightShift',true);keys.add(e.code);});
+window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')shiftJumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});
+window.addEventListener('blur',()=>{clearInput();});
 function mousePosition(e:MouseEvent,deliberate=false){
  if(inputMode!=='keyboard'&&!deliberate)return;
  const switching=inputMode==='gamepad';
@@ -1537,22 +1500,26 @@ function mousePosition(e:MouseEvent,deliberate=false){
  const r=canvas.getBoundingClientRect();
  const x=(e.clientX-r.left)/r.width*2-1,y=-(e.clientY-r.top)/r.height*2+1;
  if(!isSquidRolling(p)&&(deliberate||switching||Math.abs(x-pointer.x)>.0001||Math.abs(y-pointer.y)>.0001)){
-  centerAimDirection=null;
-  pointerAiming=true;
+  game.centerAimDirection=null;
+  game.pointerAiming=true;
  }
  pointer.set(x,y);
 }
 function mouseButtons(e:MouseEvent){mouseChord.update(e.buttons,performance.now());jumpInput.set('mouse',mouseChord.jump);}
 canvas.addEventListener('mousemove',e=>{mousePosition(e);});
 canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')e.preventDefault();});
-canvas.addEventListener('mousedown',e=>{if((e as MouseEvent&{sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return;if(e.button===0||e.button===2){e.preventDefault();mousePosition(e,true);if(active)mouseButtons(e);}});
-window.addEventListener('mouseup',e=>{if(active)mouseButtons(e);else mouseChord.clear();});
+canvas.addEventListener('mousedown',e=>{if((e as MouseEvent&{sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return;if(e.button===0||e.button===2){e.preventDefault();mousePosition(e,true);if(game.active)mouseButtons(e);}});
+window.addEventListener('mouseup',e=>{if(game.active)mouseButtons(e);else mouseChord.clear();});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointercancel',()=>{mouseChord.clear();jumpInput.cancel('mouse');p.charge=0;});
-const reticle=new T.Group();const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));reticle.position.z=2;scene.add(reticle);
-const wake=new T.Group();scene.add(wake);
+const reticle=new T.Group();
+const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.75,depthTest:false});
+reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));
+reticle.position.z=2;
+scene.add(reticle);
+const wake=new T.Group();
+scene.add(wake);
 const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
-tintPlayerInk();
 for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
 
 function updateWake(now:number,peeking:boolean){
@@ -1565,14 +1532,14 @@ function updateWake(now:number,peeking:boolean){
  wake.scale.x=w?1:d;
  for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
 }
-let surgeFlash=0;
-const speedFX=new T.Group();scene.add(speedFX);
+const speedFX=new T.Group();
+scene.add(speedFX);
 const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.13);speedFX.add(m);return m;});
 const rollShield=protectionBubble(modelLook);
 scene.add(rollShield.mesh);
 function kineticFX(dt:number,now:number){
- const velocity=Math.hypot(p.vx,p.vy);surgeFlash=Math.max(0,surgeFlash-dt*2.5);
- speedFX.visible=active&&(velocity>7||p.charge>.15||surgeFlash>0);
+ const velocity=Math.hypot(p.vx,p.vy);game.surgeFlash=Math.max(0,game.surgeFlash-dt*2.5);
+ speedFX.visible=game.active&&(velocity>7||p.charge>.15||game.surgeFlash>0);
  speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),drawDepth());
  speedFX.rotation.z=Math.atan2(p.vy,p.vx||p.facing);
  for(let i=0;i<streaks.length;i++){
@@ -1595,7 +1562,7 @@ function kineticFX(dt:number,now:number){
  rollShield.mesh.position.set(p.x,p.y+.34,drawDepth());
  rollShield.mesh.scale.setScalar(.49*(1+(1-protection)*.35));
  rollShield.level.value=.35+.65*protection;
- rollShield.flicker.value=surgeFlash*.32;
+ rollShield.flicker.value=game.surgeFlash*.32;
 }
 function distanceToLanding(){
  if(p.ground||p.vy>=0||(!liveStyle&&!p.fluid))return undefined;
@@ -1647,38 +1614,31 @@ function frameSquareOverview(yaw:number,tilt:number,focus?:{x:number;y:number;z:
  overviewCamera.updateProjectionMatrix();
  placeOrbitCamera(overviewCamera,roomCenter.x,roomCenter.y,distance,yaw,tilt,roomCenter.z);
 }
-function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(squareTurn>0){acc=0;squareTurn=Math.max(0,squareTurn-dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
-
- runoff.update(active?dt:0);
- spawnShield.update(dt,active&&protectedBySpawn());
- const inFlight=!!launch&&launch.time<launchLegTime;
- const centering=centerFrom?T.MathUtils.smoothstep(squareTurn,squareTurnSeconds,squareTurnSeconds+centerSeconds):0;
- const renderX=T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering);
- const renderZ=T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering);
- const cx=launch?p.x+.55:!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
- if(inFlight){cameraX=cx;cameraY=cy;}
- else if(!followToggle.checked)cameraX=p.x;
+/** Point the camera for this frame. */
+function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boolean){
+ const cx=game.launch?p.x+.55:!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=game.launch?p.y-.7:p.y+2.25;game.cameraX+=(cx-game.cameraX)*Math.min(1,dt*5);game.cameraY+=(cy-game.cameraY)*Math.min(1,dt*5);
+ if(inFlight){game.cameraX=cx;game.cameraY=cy;}
+ else if(!followToggle.checked)game.cameraX=p.x;
  const fromShoulder=overShoulder();
  if(shoulderToggle.checked!==!!physicsConsole.settings.shoulderCamera)shoulderToggle.checked=!shoulderToggle.checked;
- const roomSide=squareView==='side'&&levelPivot()&&!launch&&!fromShoulder;
- const settings=physicsConsole.settings;
+ const roomSide=squareView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;
  if(fromShoulder){
   // Only what stands at the runner's depth can get between them and the camera.
-  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,settings.cameraEaseTime,square.blocks(),renderZ);
+  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,physicsConsole.settings.cameraEaseTime,square.blocks(),renderZ);
   cameraOrbit=Math.atan2(camera.position.x-renderX,camera.position.z-renderZ);
  }else{
   shoulderCamera.disable();
   camera=sideCamera;
-  const turn=T.MathUtils.smoothstep(squareTurn,0,squareTurnSeconds);
+  const turn=T.MathUtils.smoothstep(game.squareTurn,0,squareTurnSeconds);
   // A refused turn starts the right way, then rattles back into place.
-  const strain=refusedTurn/refusedTurnSeconds;
+  const strain=game.refusedTurn/refusedTurnSeconds;
   const spin=-turn*squareTurnDir*Math.PI/2+refusedTurnDir*.075*strain*Math.sin((1-strain)*Math.PI*5);
   if(squareView==='side'){
    cameraOrbit=spin;
    if(roomSide){
     camera=overviewCamera;
     frameSquareOverview(cameraOrbit,0,{x:renderX,y:p.y,z:renderZ});
-   }else placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
+   }else placeOrbitCamera(sideCamera,game.cameraX+renderX-p.x,game.cameraY,34,cameraOrbit,0,renderZ);
   }else{
    camera=overviewCamera;
    cameraOrbit=spin+(squareView==='angle'?Math.PI/5:0);
@@ -1686,21 +1646,33 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
    frameSquareOverview(cameraOrbit,tilt);
   }
  }
+ return {fromShoulder,roomSide};
+}
+function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&game.active)touchControls.update(now);if(game.launch){acc=0;updateLaunch(dt);}else if(game.squareTurn>0){acc=0;game.squareTurn=Math.max(0,game.squareTurn-dt);}else if(game.active&&!p.dead){acc+=dt;while(acc>=1/120&&game.active&&!game.launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
+
+ runoff.update(game.active?dt:0);
+ spawnShield.update(dt,game.active&&protectedBySpawn());
+ const inFlight=!!game.launch&&game.launch.time<launchLegTime;
+ const centering=centerFrom?T.MathUtils.smoothstep(game.squareTurn,squareTurnSeconds,squareTurnSeconds+centerSeconds):0;
+ const renderX=T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering);
+ const renderZ=T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering);
+ const {fromShoulder,roomSide}=placeCamera(dt,renderX,renderZ,inFlight);
+ const settings=physicsConsole.settings;
  updateTurnLock(dt);
  shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
- chamber.root.visible=squareView==='side'&&(fromShoulder?squareTurn===0:Math.abs(cameraOrbit)<.68);
+ chamber.root.visible=squareView==='side'&&(fromShoulder?game.squareTurn===0:Math.abs(cameraOrbit)<.68);
  surveyWater.visible=!scenic();
  hazard.visible=floorHaz.visible=scenic()&&chamber.root.visible;
  // Rooms count x from their middle, so the backdrop moves with them.
- const shift=backdropShift(courseIndex);
+ const shift=backdropShift(game.courseIndex);
  hazard.position.x=-shift;
- chamber.update((roomSide?roomFraming.x:cameraX)+shift,roomSide?roomFraming.y:cameraY);
+ chamber.update((roomSide?roomFraming.x:game.cameraX)+shift,roomSide?roomFraming.y:game.cameraY);
  chamber.root.position.x=-shift;
  updateAim();
- const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
- const weaponPose=firing()||muzzleFlash>0;
+ const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null));
+ const weaponPose=firing()||game.muzzleFlash>0;
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
  const surgingWall=p.fluid&&!p.ground&&p.surgeCrest!==null;
@@ -1721,11 +1693,11 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   }
  }
  actors.setCharacterAngle(camera===sideCamera||roomSide?settings.characterAngle:90,settings.squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!game.launch||game.invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(game.launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
- bombThrown=false;actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
+ game.bombThrown=false;actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
  if(p.charge&&p.wall&&!wallPose){
   actors.fluid.scale.x=p.wall.face==='left'?1:-1;
   actors.fluid.scale.y=1;
@@ -1738,11 +1710,11 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  actors.group.position.x=renderX;
  actors.group.position.z=renderZ;
  silhouette.update(flatSide()?square:undefined,p,actors.group);
- if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
+ if(!p.fluid&&(directionalInput()||game.centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
  }
- if(camera instanceof T.PerspectiveCamera&&inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null){
+ if(camera instanceof T.PerspectiveCamera&&inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null){
   reticle.position.set(pointer.x,pointer.y,0).unproject(camera);
  }else{
   reticle.position.copy(target);
@@ -1753,29 +1725,33 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  reticle.scale.setScalar(scale);
  reticle.position.z+=drawDepth();
  reticle.quaternion.copy(camera.quaternion);
- reticle.visible=active&&!launch&&!p.dead&&!p.fluid&&squareTurn===0&&squareView==='side';
- launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
+ reticle.visible=game.active&&!game.launch&&!p.dead&&!p.fluid&&game.squareTurn===0&&squareView==='side';
+ launchPad?.update(exitReady(),now,friendlyPalette,game.launchCharge/launchChargeTime);
  updateJumpPadCue();
  spawnPad?.update(true,now,friendlyPalette);
  const heading=Math.atan2(p.vy,p.vx);
- launchPad?.showTrail(p.x,p.y,heading,inFlight&&!launch?.arriving?Math.min(1,launch!.time*9):0);
- spawnPad?.showTrail(p.x,p.y,heading,inFlight&&launch?.arriving?1:0);
+ launchPad?.showTrail(p.x,p.y,heading,inFlight&&!game.launch?.arriving?Math.min(1,game.launch!.time*9):0);
+ spawnPad?.showTrail(p.x,p.y,heading,inFlight&&game.launch?.arriving?1:0);
  if(launchPad)launchPad.trail.position.z=0;
  if(spawnPad)spawnPad.trail.position.z=0;
  bombPreview.group.position.z=drawDepth()-3.3;
- if(active&&!launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
- updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(elapsed*6));}const origin=playerMuzzle(combat.facing);
+ if(game.active&&!game.launch&&!p.dead&&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
+ updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(game.active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(game.elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
- const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
+ const muzzle=!p.dead&&!p.fluid&&game.muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
  updateSquareLaneTint();
  squareInk.rims.visible=squareView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
  squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:cameraX,roomSide?roomFraming.y:cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:game.cameraX,roomSide?roomFraming.y:game.cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(game.active?dt:0,game.cameraX,game.cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
   toast('RESPAWNED AT SPAWNER');
  }
  requestAnimationFrame(frame);
 }
+resize();
+rebuild();
+respawn();
+tintPlayerInk();
 loadCharacter();
 requestAnimationFrame(frame);
