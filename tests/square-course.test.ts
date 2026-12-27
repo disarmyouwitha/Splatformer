@@ -548,6 +548,21 @@ test('a projected ledge behind a fixed tower accepts shots and holds a squid sur
  assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });
 
+test('level center can preserve the exact world point through turns and grounded updates',()=>{
+ const room=new SquareCourse(course);
+ room.setSingleView(true);
+ const p=player(2.7,0);
+ room.z=3.1;
+ p.ground=room.surfaces[0].block;
+ for(const dir of [1,-1] as const){
+  room.rotate(p,dir,false);
+  room.followSupport(p,false);
+  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:2.7,z:3.1});
+ }
+ room.rotate(p,1);
+ assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:4,z:4});
+});
+
 test('level-center turns snap to the same grid intersection in all four views',()=>{
  const room=new SquareCourse(course);
  room.setSingleView(true);
