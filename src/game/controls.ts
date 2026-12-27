@@ -10,7 +10,8 @@ import {connectingController} from './controller-setup';
 import {characterReady,cycleRenderLook,cycleInkFinish,toggleFriendAlias} from './look';
 import {pointer} from './aim';
 import {bombPreview} from './weapons';
-import {travelCamera,toggle,nextCourse,setShoulderView,squareView,setSquareView,rotateSquare,respawn,resize} from '../main';
+import {toggle,nextCourse,respawn} from './session';
+import {travelCamera,setShoulderView,squareView,setSquareView,rotateSquare,resize} from '../main';
 
 export const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 export const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));

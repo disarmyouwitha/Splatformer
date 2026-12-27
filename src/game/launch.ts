@@ -1,0 +1,116 @@
+/** The exit: when it opens, the cue that points to it and the super jump. */
+import {exitOpen} from '../exit-rule';
+import * as T from 'three';
+import {player} from '../physics';
+import {launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from '../course-launch';
+import {BONUS,nextCampaignCourse} from '../maps';
+import {el,toast} from './page';
+import {p,setPlayer,game} from './state';
+import {course,courses} from './campaign';
+import {inputMode,clearInput} from './controls';
+import {burst} from './effects';
+import {clearProjectiles} from './weapons';
+import {exitGoal,goals,courseProps,bombObjectives,goalInPlane,goalDepth,rebuild,square,launchPad} from './room';
+import {camera} from '../main';
+
+const screenCue=new T.Vector3();
+
+export function exitReady(){
+ const guard=exitGoal()?.guard;
+ return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
+  guardHp:guard===undefined?undefined:game.enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
+}
+const jumpPadCue=el('jump-pad-cue');
+const jumpPadTitle=el('jump-pad-title');
+const jumpPadInstruction=el('jump-pad-instruction');
+
+export function jumpPadControl(){
+ return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
+}
+export function onLaunchPad(goal=exitGoal()){
+ return !!p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
+}
+
+export function updateJumpPadCue(){
+ const goal=exitGoal();
+ if(!goal){jumpPadCue.hidden=true;return;}
+ screenCue.set(goal.x,goal.y+1.65,goalDepth(goal)).project(camera);
+ const x=.5+screenCue.x*.5,y=.5-screenCue.y*.5;
+ const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
+ const show=game.active&&!game.launch&&!p.dead&&exitReady();
+ jumpPadCue.hidden=!show;
+ if(!show)return;
+ const charging=game.launchCharge>0;
+ const onPad=onLaunchPad(goal);
+ jumpPadCue.dataset.offscreen=String(offscreen);
+ jumpPadCue.dataset.charging=String(charging);
+ jumpPadCue.style.left=`clamp(var(--cue-inset), ${x*100}%, calc(100% - var(--cue-inset)))`;
+ jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
+ jumpPadCue.style.setProperty('--pad-charge',String(game.launchCharge/launchChargeTime));
+ jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
+ const next=nextCampaignCourse(courses,game.courseIndex),title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
+ const control=jumpPadControl();
+ const instruction=charging
+  ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-game.launchCharge)*10)/10).toFixed(1)}s`
+  :onPad?`Hold ${control} to launch`
+   :offscreen?'Follow the arrow to the jump pad':`Stand on the pad and hold ${control}`;
+ if(jumpPadTitle.textContent!==title)jumpPadTitle.textContent=title;
+ if(jumpPadInstruction.textContent!==instruction)jumpPadInstruction.textContent=instruction;
+}
+export function startLaunch(){
+ const goal=exitGoal();
+ game.launch={x:goal.x,y:goal.y,time:0,arriving:false};
+ burst(goal.x,goal.y+.18);
+ game.checkpoint=course().puzzles.length;
+ clearInput();
+ clearProjectiles();
+ const next=nextCampaignCourse(courses,game.courseIndex);
+ toast(game.courseIndex===BONUS?'BONUS LEVEL CLEARED':next<0||next===BONUS?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
+}
+export function updateLaunch(dt:number){
+ if(!game.launch)return;
+ game.launch.time+=dt;
+ const offset=launchOffset(game.launch.time,game.launch.arriving);
+ p.x=game.launch.x+offset.x;
+ p.y=game.launch.y+offset.y;
+ p.vx=offset.vx;
+ p.vy=offset.vy;
+ p.fluid=true;
+ p.facing=1;
+ p.ground=null;
+ p.wall=null;
+ const seam=game.launch.arriving?1-game.launch.time/.18:(game.launch.time-launchLegTime+.18)/.18;
+ el('launch-veil').style.opacity=String(.92*T.MathUtils.smoothstep(seam,0,1));
+ if(game.launch.time<launchLegTime)return;
+ const next=nextCampaignCourse(courses,game.courseIndex);
+ if(!game.launch.arriving&&next>=0){
+  game.courseIndex=next;
+  game.checkpoint=0;game.deaths=0;game.elapsed=0;game.launchCharge=0;
+  rebuild();
+  const {x,y}=square.start;
+  game.launch={x,y,time:0,arriving:true};
+  setPlayer(player(x-3.4,y+7.6));
+  p.fluid=true;
+  game.cameraX=p.x+.55;game.cameraY=p.y-.7;
+  return;
+ }
+ if(game.launch.arriving){
+  p.fluid=false;
+  p.vx=p.vy=0;
+  if(game.launch.time<launchLegTime+landingSettleTime)return;
+  game.launch=null;
+  game.invuln=.6;
+  clearInput();
+  toast(game.courseIndex===BONUS?'BONUS LEVEL · '+course().name.replace(/^\d+ · /,''):course().name);
+  return;
+ }
+ game.launch=null;
+ el('launch-veil').style.opacity='0';
+ launchPad?.showTrail(0,0,0,0);
+ game.complete=true;
+ game.active=false;
+ el('overlay').hidden=false;delete el('overlay').dataset.paused;
+ el('overlay').querySelector('h1')!.innerHTML=game.courseIndex===BONUS?'BONUS <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
+ el('overlay').querySelector('p')!.textContent=course().name+' · '+game.elapsed.toFixed(1)+' seconds · '+game.deaths+' reconstitutions';
+ el('start').textContent='PLAY AGAIN';
+}

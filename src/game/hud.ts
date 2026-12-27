@@ -12,7 +12,9 @@ import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bo
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
 import {liveStyle} from './look';
 import {protectedBySpawn} from './weapons';
-import {toggle,goals,exitReady,exitGoal,jumpPadControl} from '../main';
+import {goals,exitGoal} from './room';
+import {exitReady,jumpPadControl} from './launch';
+import {toggle} from './session';
 
 el('ink').style.backgroundColor=FRIENDLY_INK.top;
 el('bosshealth').style.backgroundColor=HOSTILE_INK.top;

@@ -22,7 +22,9 @@ import {scene,damageVeil,rand,modelLook} from './stage';
 import {runoff,friendlyPalette} from './paint';
 import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
-import {square,playDepth,spawnShield,courseProps,exitGoal,exitReady,drawDepth,goals,unlockBombMarker,squareView} from '../main';
+import {square,spawnShield,courseProps,exitGoal,goals,unlockBombMarker} from './room';
+import {exitReady} from './launch';
+import {playDepth,drawDepth,squareView} from '../main';
 
 export let bs:Block[]=[];
 let squareShotCandidates:Block[]=[];

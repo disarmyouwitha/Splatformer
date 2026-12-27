@@ -1,49 +1,42 @@
 /// <reference types="vite/client" />
 import './style.css';
 import {placeOrbitCamera} from './orbit-camera';
-import {exitOpen} from './exit-rule';
-import {SquareCourse,quarterTurn} from './square-course';
-import {roomSpot,turnLock,type TurnLock} from './square-actors';
-import {SewerDrain} from './sewer-drain';
+import {quarterTurn} from './square-course';
+import {turnLock,type TurnLock} from './square-actors';
 import {ShoulderCamera} from './shoulder-camera';
 import {TravelCamera} from './travel-camera';
 import {activeInkMaterial} from './ink-coating';
 import {inkUniforms} from './ink-finish';
-import {SpawnShield} from './spawn-shield';
-import {areaTheme,terrainMaterials} from './chamber-art';
-import {enemyAttention,submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
+import {submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
 import * as T from 'three';
-import {mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,isSquidRolling,CELL,HALF,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block} from './physics';
+import {step,groundInkOwner,advanceWallCoat,faceExposed,isSquidRolling,CELL,HALF,hostileInkOwner,isHostileInk,sample,friendlyWallContact} from './physics';
 import {HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER} from './ink-palette';
-import {CourseProps} from './course-props';
-import {CourseLaunchPad,launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from './course-launch';
+import {launchChargeTime,launchLegTime} from './course-launch';
 import {cuttleWeapons} from './cuttle-weapons';
 import {combatPose,keyboardMovement} from './input';
-import {BONUS,backdropShift,nextCampaignCourse} from './maps';
-import {BOMB_MARK_HALF_WIDTH,BOMB_COST} from './bomb';
+import {backdropShift} from './maps';
+import {BOMB_COST} from './bomb';
 import {enemyStats} from './combat-art';
-import {goldenEgg} from './enemy-model';
 import {el,physicsConsole,toast} from './game/page';
-import {type SquareView,p,setPlayer,keys,game} from './game/state';
-import {courses,course,scenic,courseTheme} from './game/campaign';
-import {sideCamera,overviewCamera,group,trim,teal,hazard,floorHaz,chamber,surveyWater,modelLook,scene,batch,deathEffect,damageVeil,canvas,renderer,actors,silhouette} from './game/stage';
-import {inputMode,clearInput,bombInput,jumpInput,shiftJumpInput,pressed,pad,touchControls,directionalInput,firing,pollController} from './game/controls';
+import {type SquareView,p,keys,game} from './game/state';
+import {course,scenic} from './game/campaign';
+import {sideCamera,overviewCamera,canvas,renderer,damageVeil,deathEffect,chamber,surveyWater,hazard,floorHaz,actors,silhouette,scene} from './game/stage';
+import {bombInput,jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,firing,clearInput,pollController} from './game/controls';
 import {hud} from './game/hud';
-import {paintGroups,drawInk,runoff,clearPaint,shapeFacingInk,friendlyPalette,squareInk,inkMats,coatings,inkStream} from './game/paint';
-import {liveStyle,characterReady,gameWeapon,startButton,loadCharacter,gameLookPass,gameLook,tintPlayerInk} from './game/look';
+import {runoff,shapeFacingInk,friendlyPalette,squareInk,inkMats,coatings,inkStream} from './game/paint';
+import {liveStyle,gameWeapon,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {burst,updateParticles,distanceToLanding,updateWake,kineticFX} from './game/effects';
 import {updateAim,aim,playerShotDirection,playerMuzzle,target,reticle,pointer} from './game/aim';
-import {updateSquareContacts,bs,clearProjectiles,protectedBySpawn,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,shots} from './game/weapons';
-import {makeEnemy,turnEnemy,updateDrains,updateEnemies,animateEnemies} from './game/enemies';
+import {updateSquareContacts,protectedBySpawn,bs,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,shots} from './game/weapons';
+import {turnEnemy,updateDrains,updateEnemies,animateEnemies} from './game/enemies';
+import {square,rebuild,courseProps,exitGoal,goals,goalInPlane,bombObjectives,squarePanels,roomBounds,roomCenter,spawnShield,launchPad,spawnPad,bombMarkers} from './game/room';
+import {exitReady,onLaunchPad,startLaunch,updateLaunch,updateJumpPadCue} from './game/launch';
+import {respawn} from './game/session';
 
-const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 const shoulderCamera=new ShoulderCamera();
 export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 export const cameraForward=new T.Vector3(0,0,-1);
-const screenCue=new T.Vector3();
 let viewW=28,viewH=16;
-export let square:SquareCourse;
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')!=='0';}catch{}
 const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
@@ -60,7 +53,7 @@ levelZoom.oninput=()=>{
  try{localStorage.setItem(levelZoomKey,levelZoom.value);}catch{}
 };
 try{pivotSelect.value=localStorage.getItem(pivotKey)==='level'?'level':'runner';}catch{}
-const levelPivot=()=>pivotSelect.value==='level';
+export const levelPivot=()=>pivotSelect.value==='level';
 function syncPivotControls(){
  followToggle.disabled=levelPivot();
  el('square-level-zoom-row').hidden=!levelPivot();
@@ -135,191 +128,7 @@ function playerDepth(){
  // Only a projected jump across a depth gap needs a visual depth change.
  return surface?square.faceDepth(surface.block,playDepth()):playDepth();
 }
-function goalInPlane(goal:{x:number;y:number;z?:number}){
- return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
-}
-const bombObjectives=new Set<number>();
-export let courseProps:CourseProps;
-let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
-export let spawnShield:SpawnShield;
-export const goals=()=>square.puzzles;
-export const exitGoal=()=>goals().at(-1)!;
-const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
-const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
-const mapSelect=el('mapSelect') as HTMLSelectElement;
-mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
 export const travelCamera=new TravelCamera();
-
-function textSprite(text:string,color='#fff7df',size=1.25){const c=document.createElement('canvas');c.width=768;c.height=128;const ctx=c.getContext('2d')!;ctx.font='italic 1000 53px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#38263f';ctx.lineWidth=9;ctx.strokeText(text,384,64);ctx.fillText(text,384,64);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(size*6,size,1);return spr;}
-function sign(label:string,x:number,y:number,z=0){
- // Edited ledges can cross the label. Keep it above the highest obstruction
- // in its path without moving the checkpoint or changing the collision map.
- const halfWidth=2.3,halfHeight=.575,clearance=.25;
- const obstacles=bs.filter(b=>b.x<x+halfWidth&&b.x+b.w>x-halfWidth);
- for(const b of obstacles.sort((a,b)=>a.y-b.y)){
-  if(b.y<y+halfHeight+clearance&&b.y+b.h>y-halfHeight-clearance)
-   y=b.y+b.h+halfHeight+clearance;
- }
- const c=document.createElement('canvas');c.width=640;c.height=160;const g=c.getContext('2d')!;
- g.fillStyle='#142b38';g.beginPath();g.moveTo(10,10);g.lineTo(630,10);g.lineTo(600,150);g.lineTo(10,150);g.closePath();g.fill();g.strokeStyle='#e9bd65';g.lineWidth=6;g.stroke();
- g.fillStyle='#35d8ba';g.fillRect(22,28,12,104);g.fillStyle='#f4e6c5';g.font='900 44px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(label,320,80,540);
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,z-1.45);sign.userData.checkpointSign=true;group.add(sign);
-}
-const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
-function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
- if(course().platforms[index][4]==='invisible')return;
- if(glass){
-  const geometry=new T.BoxGeometry(b.w,b.h,depth);
-  const material=new T.MeshBasicMaterial({color:0x6ddeef,transparent:true,opacity:.22,depthWrite:false});
-  const slab=mesh(geometry,material,b.x+b.w/2,b.y+b.h/2,z);
-  const edges=new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({
-   color:0xa1efff,transparent:true,opacity:.8,depthWrite:false
-  }));
-  slab.add(edges);
-  slab.userData.glassEdges=edges;
-  slab.userData.terrainMaterials=[material];
-  group.add(slab);
-  return;
- }
- // A campaign room's hidden floor comes first, so its textures count from the platform after it.
- const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(game.courseIndex));
- // Only opaque terrain can reveal a hidden character or ledge.
- for(const material of panels.unique){
-  material.stencilWrite=true;
-  material.stencilRef=1;
-  material.stencilZPass=T.ReplaceStencilOp;
- }
- const slab=new T.Mesh(new T.BoxGeometry(b.w,b.h,depth),panels.faces);
- slab.position.set(b.x+b.w/2,b.y+b.h/2,z);
- slab.userData.terrainMaterials=panels.unique;
- group.add(slab);
- const edges=new T.Group();
- edges.add(
-  cube(trim,b.x+b.w/2,b.y+b.h-.035,z+depth/2+.03,b.w,.075,.16),
-  cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16));
- group.add(edges);
- squarePanels.set(b,{slab,edges,materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
- const paintGroup=new T.Group();
- paintGroup.position.z=z;paintGroup.userData.depth=depth;
- paintGroups.set(b,paintGroup);group.add(paintGroup);drawInk(b);
-}
-function beacon(x:number,y:number,z=0){group.add(cube(trim,x,y+.08,z,1.4,.16,1.4),cube(teal,x,y+1,z,.13,2,.13));const ring=mesh(new T.TorusGeometry(.5,.055,10,32),teal,x,y+1.65,z);ring.userData.checkpointRing=true;group.add(ring);}
-function bombMarker(index:number,x:number,y:number,z=0){
- const marker=new T.Group();
- marker.position.z=z;
- const material=new T.MeshBasicMaterial({color:0xffc957,transparent:true,opacity:.93,toneMapped:false,depthWrite:false});
- const ring=mesh(new T.RingGeometry(.48,.61,40),material,x,y+.72,2.25);
- marker.add(ring,cube(material,x,y+.075,2.24,BOMB_MARK_HALF_WIDTH*2,.12,.04));
- const locked=textSprite('BOMB TARGET','#ffcf62',.52),unlocked=textSprite('TARGET SECURED','#76f5d6',.52);
- locked.position.set(x,y+2.35,2.3);unlocked.position.copy(locked.position);unlocked.visible=false;
- marker.add(locked,unlocked);group.add(marker);
- bombMarkers.set(index,{material,ring,locked,unlocked});
-}
-function showBombSecured(index:number){
- const mark=bombMarkers.get(index);
- if(mark){mark.material.color.setHex(0x76f5d6);mark.locked.visible=false;mark.unlocked.visible=true;}
-}
-export function unlockBombMarker(index:number){
- if(bombObjectives.has(index))return;
- bombObjectives.add(index);
- showBombSecured(index);
- if(index===course().puzzles.length-1)toast('TARGET SECURED — REACH THE LAUNCH PAD');
- else if(index===game.checkpoint)toast('TARGET SECURED — REACH THE BEACON');
-}
-function rebuild(turning=false){
- if(!turning){
-  square=new SquareCourse(course());
-  game.squareTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
-  square.z=square.start.z;
-  square.setSingleView(levelPivot());
-  setSquareView('side');
-  resize();
- }
- hazard.visible=floorHaz.visible=scenic();
- chamber.root.visible=true;
- chamber.setTheme(courseTheme());
- launchPad?.dispose();launchPad=undefined;spawnPad?.dispose();spawnShield?.dispose();
- runoff.clear();
- for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
- for(const slab of group.children){
-  if(slab instanceof T.Mesh&&slab.userData.checkpointSign){
-   const material=slab.material as T.MeshBasicMaterial;
-   material.map?.dispose();material.dispose();slab.geometry.dispose();
-  }
-  if(slab instanceof T.Mesh&&slab.userData.checkpointRing)slab.geometry.dispose();
-  const materials=slab.userData.terrainMaterials as T.MeshBasicMaterial[]|undefined;
-  if(!(slab instanceof T.Mesh)||!materials)continue;
-  slab.geometry.dispose();
-  const edges=slab.userData.glassEdges as T.LineSegments<T.EdgesGeometry,T.LineBasicMaterial>|undefined;
-  if(edges){edges.geometry.dispose();edges.material.dispose();}
-  for(const material of materials){material.map?.dispose();material.dispose();}
- }
- group.clear();squarePanels.clear();paintGroups.clear();bombMarkers.clear();
- // A turn or respawn redraws the same room: monsters, crates and targets keep their state.
- if(!turning)bombObjectives.clear();
- square.syncInk();
- updateSquareContacts(false);
- roomBounds.makeEmpty();
- square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
-  if(!ghost)makeBlock(block,index,z,depth,glass);
-  roomBounds.expandByPoint(new T.Vector3(block.x,block.y,z-depth/2));
-  roomBounds.expandByPoint(new T.Vector3(block.x+block.w,block.y+block.h,z+depth/2));
- });
- roomBounds.getCenter(roomCenter);
- surveyWater.position.y=roomBounds.min.y-4.2;
- const perpendicular=new T.Group();
- perpendicular.rotation.y=Math.PI/2;
- group.add(perpendicular);
- for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
-  if(i===0||glass||course().platforms[i][4]==='invisible')continue;
-  const paintGroup=new T.Group();
-  paintGroup.userData.verticalOnly=true;
-  paintGroup.position.z=z;
-  paintGroup.userData.depth=depth;
-  perpendicular.add(paintGroup);
-  paintGroups.set(block,paintGroup);
-  drawInk(block);
- }
- if(turning)courseProps.reattach(group,square.view);else courseProps=new CourseProps(course(),bs,group,modelLook);
- updateSquareContacts();
- const start=square.start;
- spawnPad=new CourseLaunchPad(start.x,start.y,false,modelLook);
- spawnShield=new SpawnShield(start.x,start.y,modelLook);
- spawnPad.group.position.z=spawnShield.group.position.z=goalDepth(start);
- group.add(spawnPad.group,spawnShield.group);
- scene.add(spawnPad.trail);
- goals().forEach((stage,i)=>{
-  if(stage===exitGoal()){
-   launchPad=new CourseLaunchPad(stage.x,stage.y,true,modelLook);
-   launchPad.group.position.z=goalDepth(stage);
-   group.add(launchPad.group);
-   scene.add(launchPad.trail);
-  }else{
-   sign(stage.name,stage.x,stage.y+3.1,goalDepth(stage));
-   beacon(stage.x,stage.y,goalDepth(stage));
-  }
-  if(stage.ink){
-   const b=square.surfaces[stage.ink.block].block;
-   const mark=square.puzzles[i].mark;
-   bombMarker(i,b.x+(mark?.at??stage.ink.at),b.y+b.h,mark?.z);
-   if(bombObjectives.has(i))showBombSecured(i);
-  }
- });
- for(const at of course().eggs??[]){
-  const egg=goldenEgg(modelLook);
-  const spot=roomSpot(course(),at),seen=quarterTurn(spot.x,spot.z,square.view);
-  egg.position.set(seen.x,at.y,seen.z);
-  group.add(egg);
- }
- if(turning)for(const e of game.enemies)group.add(e.mesh);else game.enemies=course().enemies.map(makeEnemy);
- if(!turning){for(const d of game.drains)d.dispose();game.drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));game.turnedDrains=false;}
- for(const d of game.drains){d.turnTo(square.view);group.add(d.group);}
- batch(group);clearProjectiles();
- for(const s of game.particles)scene.remove(s.mesh);game.particles=[];
- mapSelect.value=String(game.courseIndex);
- (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+game.courseIndex;
- el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
-}
 export function rotateSquare(dir:-1|1){
  if(!game.active||game.launch||p.dead||game.squareTurn>0)return;
  if(game.viewLock||findTurnLock()){
@@ -340,123 +149,6 @@ export function rotateSquare(dir:-1|1){
  const side=['South','East','North','West'][square.view];
  el('square-heading').textContent=side+' view';
 }
-
-export function exitReady(){
- const guard=exitGoal()?.guard;
- return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
-  guardHp:guard===undefined?undefined:game.enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
-}
-const jumpPadCue=el('jump-pad-cue');
-const jumpPadTitle=el('jump-pad-title');
-const jumpPadInstruction=el('jump-pad-instruction');
-
-export function jumpPadControl(){
- return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
-}
-function onLaunchPad(goal=exitGoal()){
- return !!p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
-}
-
-function updateJumpPadCue(){
- const goal=exitGoal();
- if(!goal){jumpPadCue.hidden=true;return;}
- screenCue.set(goal.x,goal.y+1.65,goalDepth(goal)).project(camera);
- const x=.5+screenCue.x*.5,y=.5-screenCue.y*.5;
- const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
- const show=game.active&&!game.launch&&!p.dead&&exitReady();
- jumpPadCue.hidden=!show;
- if(!show)return;
- const charging=game.launchCharge>0;
- const onPad=onLaunchPad(goal);
- jumpPadCue.dataset.offscreen=String(offscreen);
- jumpPadCue.dataset.charging=String(charging);
- jumpPadCue.style.left=`clamp(var(--cue-inset), ${x*100}%, calc(100% - var(--cue-inset)))`;
- jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
- jumpPadCue.style.setProperty('--pad-charge',String(game.launchCharge/launchChargeTime));
- jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
- const next=nextCampaignCourse(courses,game.courseIndex),title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
- const control=jumpPadControl();
- const instruction=charging
-  ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-game.launchCharge)*10)/10).toFixed(1)}s`
-  :onPad?`Hold ${control} to launch`
-   :offscreen?'Follow the arrow to the jump pad':`Stand on the pad and hold ${control}`;
- if(jumpPadTitle.textContent!==title)jumpPadTitle.textContent=title;
- if(jumpPadInstruction.textContent!==instruction)jumpPadInstruction.textContent=instruction;
-}
-function startLaunch(){
- const goal=exitGoal();
- game.launch={x:goal.x,y:goal.y,time:0,arriving:false};
- burst(goal.x,goal.y+.18);
- game.checkpoint=course().puzzles.length;
- clearInput();
- clearProjectiles();
- const next=nextCampaignCourse(courses,game.courseIndex);
- toast(game.courseIndex===BONUS?'BONUS LEVEL CLEARED':next<0||next===BONUS?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
-}
-function updateLaunch(dt:number){
- if(!game.launch)return;
- game.launch.time+=dt;
- const offset=launchOffset(game.launch.time,game.launch.arriving);
- p.x=game.launch.x+offset.x;
- p.y=game.launch.y+offset.y;
- p.vx=offset.vx;
- p.vy=offset.vy;
- p.fluid=true;
- p.facing=1;
- p.ground=null;
- p.wall=null;
- const seam=game.launch.arriving?1-game.launch.time/.18:(game.launch.time-launchLegTime+.18)/.18;
- el('launch-veil').style.opacity=String(.92*T.MathUtils.smoothstep(seam,0,1));
- if(game.launch.time<launchLegTime)return;
- const next=nextCampaignCourse(courses,game.courseIndex);
- if(!game.launch.arriving&&next>=0){
-  game.courseIndex=next;
-  game.checkpoint=0;game.deaths=0;game.elapsed=0;game.launchCharge=0;
-  rebuild();
-  const {x,y}=square.start;
-  game.launch={x,y,time:0,arriving:true};
-  setPlayer(player(x-3.4,y+7.6));
-  p.fluid=true;
-  game.cameraX=p.x+.55;game.cameraY=p.y-.7;
-  return;
- }
- if(game.launch.arriving){
-  p.fluid=false;
-  p.vx=p.vy=0;
-  if(game.launch.time<launchLegTime+landingSettleTime)return;
-  game.launch=null;
-  game.invuln=.6;
-  clearInput();
-  toast(game.courseIndex===BONUS?'BONUS LEVEL · '+course().name.replace(/^\d+ · /,''):course().name);
-  return;
- }
- game.launch=null;
- el('launch-veil').style.opacity='0';
- launchPad?.showTrail(0,0,0,0);
- game.complete=true;
- game.active=false;
- el('overlay').hidden=false;delete el('overlay').dataset.paused;
- el('overlay').querySelector('h1')!.innerHTML=game.courseIndex===BONUS?'BONUS <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
- el('overlay').querySelector('p')!.textContent=course().name+' · '+game.elapsed.toFixed(1)+' seconds · '+game.deaths+' reconstitutions';
- el('start').textContent='PLAY AGAIN';
-}
-export function respawn(atSpawner=false){
- game.launchCharge=0;
- const cp=atSpawner||game.checkpoint===0?square.start:goals()[game.checkpoint-1];
- game.squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);
- deathEffect.stop();
- setPlayer(player(cp.x,cp.y+.02));game.lastHostileOwner=0;game.leftSpawn=false;damageVeil.reset();game.centerAimDirection=null;game.waitForStickNeutral=false;game.pointerAiming=false;game.invuln=1.2;game.cooldown=0;game.muzzleFlash=0;
- for(const e of game.enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}
- for(const d of game.drains)d.calm();game.turnedDrains=false;
- clearProjectiles();clearInput();game.cameraX=cp.x+6;game.cameraY=cp.y+3.5;
-}
-function reset(){if(!characterReady)return;game.launch=null;el('launch-veil').style.opacity='0';game.checkpoint=0;game.deaths=0;game.elapsed=0;game.complete=false;rebuild();respawn();game.active=true;el('overlay').hidden=true;toast(course().name);}
-export function nextCourse(){
- // The last level leads back to the first.
- game.courseIndex=0;
- reset();
-}
-mapSelect.addEventListener('change',()=>{game.courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
 export function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=game.closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);
 const surgeReadyCue=new Audio('/surge-ready.wav');
@@ -566,17 +258,6 @@ function sim(dt:number){
  }
 
 }
-export function toggle(){if(game.launch||!characterReady)return;if(game.complete){nextCourse();return}game.active=!game.active;el('overlay').hidden=game.active;if(!game.active){el('overlay').dataset.paused='true';el('overlay').querySelector('h1')!.innerHTML='LAB <span>PAUSED</span>';el('overlay').querySelector('p')!.textContent='Take a breath. Your progress is preserved.';el('start').textContent='RESUME LAB';}clearInput();}
-startButton.addEventListener('click',()=>{
- if(!characterReady){
-  startButton.disabled=true;
-  startButton.textContent='Loading Inkling Girl…';
-  loadCharacter();
-  return;
- }
- if(game.complete){nextCourse();return}game.active=true;el('overlay').hidden=true;});
-el('pause').onclick=toggle;
-el('reset').onclick=reset;
 export function setShoulderView(on:boolean){
  if(!!physicsConsole.settings.shoulderCamera!==on)physicsConsole.toggleShoulder();
  if(squareView!=='side')setSquareView('side');
