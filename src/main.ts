@@ -114,16 +114,7 @@ levelZoom.oninput=()=>{
 };
 try{pivotSelect.value=localStorage.getItem(pivotKey)==='level'?'level':'runner';}catch{}
 const levelPivot=()=>pivotSelect.value==='level';
-const snapTurns=el('square-snap-turns') as HTMLInputElement;
-const snapTurnsKey='splatformer.four-corners.snap-turns';
-try{snapTurns.checked=localStorage.getItem(snapTurnsKey)!=='0';}catch{}
-snapTurns.onchange=()=>{
- try{localStorage.setItem(snapTurnsKey,snapTurns.checked?'1':'0');}catch{}
- snapTurns.blur();
-};
-const centerOnTrack=()=>!levelPivot()||snapTurns.checked;
 function syncPivotControls(){
- el('square-snap-row').hidden=!levelPivot();
  followToggle.disabled=levelPivot();
  el('square-level-zoom-row').hidden=!levelPivot();
 }
@@ -433,7 +424,7 @@ function rebuild(turning=false){
 function rotateSquare(dir:-1|1){
  if(!square||!active||launch||p.dead||squareTurn>0)return;
  const before={x:p.x,z:square.z};
- square.rotate(p,dir,centerOnTrack());
+ square.rotate(p,dir);
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
  squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
@@ -1150,7 +1141,7 @@ function sim(dt:number){
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
  if(square){
-  square.followSupport(p,centerOnTrack());
+  square.followSupport(p);
   square.syncInk();
  }
  travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);

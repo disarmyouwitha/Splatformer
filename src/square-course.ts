@@ -199,10 +199,10 @@ export class SquareCourse{
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }
 
- followSupport(player:State,centerOnTrack=true){
+ followSupport(player:State){
   const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
-  if(!surface||(!centerOnTrack&&this.containsDepth(surface,this.z)))return;
+  if(!surface)return;
   const lanes=trackPositions(surface.z,surface.depth).sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z));
   const z=lanes.find(z=>this.clearTrack(player,surface,player.x,z));
   if(z!==undefined)this.z=z;
@@ -376,7 +376,7 @@ export class SquareCourse{
   }
  }
 
- rotate(player:State,dir:-1|1,centerOnTrack=true){
+ rotate(player:State,dir:-1|1){
   const previous=this.surfaces;
   // Antipodal views share the same physical wall faces. Horizontal ink
   // runs read in reverse along the deck when viewed from the other side.
@@ -394,7 +394,7 @@ export class SquareCourse{
    }
   }
   const ground=previous.findIndex(({block})=>block===player.ground);
-  const point=centerOnTrack?this.turnLanding(player,dir,ground):quarterTurn(player.x,this.z,dir);
+  const point=this.turnLanding(player,dir,ground);
   this.index=(this.index+dir+4)%4;
   this.sampledDepth=NaN;
   this.z=point.z;
