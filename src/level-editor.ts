@@ -28,6 +28,7 @@ let publishing=false;
 const mapIndex=Number(new URLSearchParams(location.search).get('map'));
 let index=Number.isInteger(mapIndex)&&saved[mapIndex]?mapIndex:0;
 let course=cloneCourse(saved[index]),selected:number|null=null,marker:Marker|null=null;
+let pickedFace:{index:number;face:typeof platformFaces[number]}|undefined;
 let use3d=!!course.square,view3d:SquareEditor|undefined,placingSpawn=false;
 let grid=true,snap=true,scale=24,ox=40,oy=200,width=1,height=1,space=false;
 let undo:Course[]=[],redo:Course[]=[];
@@ -105,8 +106,8 @@ function get3d(){
  if(view3d)return view3d;
  try{
   view3d=new SquareEditor(canvas3d,(next,object,face)=>{
+   pickedFace=next!==null&&face?{index:next,face}:undefined;
    selected=next;marker=object??null;sync();
-   for(const row of faceInputs)row.label.classList.toggle('picked',row.face===face);
    if(face)faceInputs.find(row=>row.face===face)?.label.scrollIntoView({block:'nearest'});
   },(i,x,y,z)=>{
    if(!course.square)return;
@@ -203,9 +204,13 @@ function patrolHandles(c:Course,i:number){
  right.y-=38-(overlap?7:0);
  return {left,right};
 }
+$('move-block').onclick=()=>{pickedFace=undefined;sync();};
 function sync(){
  if(use3d&&course.square)get3d();
  const show3d=!!course.square&&use3d;
+ if(!show3d||pickedFace?.index!==selected)pickedFace=undefined;
+ $('move-block').hidden=!pickedFace;
+ for(const row of faceInputs)row.label.classList.toggle('picked',row.face===pickedFace?.face);
  placeSpawnButton.hidden=!show3d||marker?.kind!=='start';
  if(placeSpawnButton.hidden)placingSpawn=false;
  placeSpawnButton.setAttribute('aria-pressed',String(placingSpawn));
@@ -216,7 +221,7 @@ function sync(){
  viewButton.setAttribute('aria-pressed',String(show3d));
  viewButton.textContent=show3d?'Side view':'3D view';
  $('snap').textContent=snap?(show3d?'Snap · 4-unit grid':'Snap on'):'Snap off';
- editorHelp.textContent=placingSpawn?'Click the top face of a solid platform':show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a marker or drag a block by its axes':sideHelp;
+ editorHelp.textContent=placingSpawn?'Click the top face of a solid platform':show3d?'Drag to orbit · Right drag to pan · Scroll to zoom · Click a face to edit it · Move block shows the axes':sideHelp;
  $('depth-properties').hidden=!course.square;
  $('add-glass').hidden=!course.square;
  $('ghost-row').hidden=$('marker-row').hidden=!course.square;
@@ -379,7 +384,7 @@ function drawProp(prop:Prop,active:boolean){
  ctx.restore();
 }
 function draw(){
- if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap,marker);return;}
+ if(use3d&&course.square&&view3d){view3d.update(course,selected,grid,snap,marker,pickedFace?.face);return;}
  ctx.clearRect(0,0,width,height);ctx.fillStyle='#102631';ctx.fillRect(0,0,width,height);
  if(grid){
   const unit=scale*gridSize,major=scale*2;

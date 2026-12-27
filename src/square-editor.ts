@@ -20,6 +20,10 @@ export class SquareEditor{
  private readonly edges=new T.EdgesGeometry(this.cube);
  private readonly line=new T.LineBasicMaterial({color:0xb8d2d1});
  private readonly selection=new T.LineBasicMaterial({color:0x60e6d2});
+ private readonly facePlane=new T.PlaneGeometry();
+ private readonly faceHighlight=new T.Mesh(this.facePlane,new T.MeshBasicMaterial({
+  color:0xffc45a,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
+ }));
  private readonly dot=new T.SphereGeometry(.26,14,10);
  private readonly spawn=new T.MeshBasicMaterial({color:0x62ead3});
  private readonly marker=new T.MeshBasicMaterial({color:0xffce77});
@@ -29,6 +33,10 @@ export class SquareEditor{
  constructor(private readonly canvas:HTMLCanvasElement,select:(index:number|null,marker?:Marker,face?:PlatformFace)=>void,
   move:(index:number,x:number,top:number,z:number)=>void,
   placeSpawn:(hit?:{index:number;x:number;z:number})=>boolean){
+  const border=new T.LineSegments(new T.EdgesGeometry(this.facePlane),new T.LineBasicMaterial({color:0xffdf85}));
+  this.faceHighlight.add(border);
+  this.faceHighlight.renderOrder=2;
+  border.renderOrder=3;
   this.renderer=new T.WebGLRenderer({canvas,antialias:true});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   this.scene.background=new T.Color(0x102631);
@@ -70,8 +78,9 @@ export class SquareEditor{
   });
  }
 
- update(course:Course,selected:number|null,grid:boolean,snap:boolean,selectedMarker:Marker|null){
+ update(course:Course,selected:number|null,grid:boolean,snap:boolean,selectedMarker:Marker|null,face?:PlatformFace){
   this.transform.detach();
+  this.faceHighlight.removeFromParent();
   for(const object of this.boxes.children){
    if(object.userData.index!==undefined){
     const materials=object.userData.materials as (T.MeshBasicMaterial|T.MeshStandardMaterial)[];
@@ -107,7 +116,10 @@ export class SquareEditor{
    solid.userData={index,width:model.width,height:model.height,materials:textured?.unique??[material]};
    solid.add(new T.LineSegments(this.edges,selected===index?this.selection:this.line));
    this.boxes.add(solid);
-   if(selected===index)this.transform.attach(solid);
+   if(selected===index){
+    if(face)this.highlightFace(solid,face);
+    else this.transform.attach(solid);
+   }
   }
   const spawnPoint=resolveSquareSpawn(course);
   for(const point of courseMarkers(course)){
@@ -122,6 +134,16 @@ export class SquareEditor{
    this.boxes.add(marker);
   }
   this.resize();
+ }
+
+ private highlightFace(solid:T.Object3D,face:PlatformFace){
+  const normal=new T.Vector3();
+  const axis=face==='left'||face==='right'?'x':face==='top'||face==='bottom'?'y':'z';
+  normal[axis]=face==='left'||face==='bottom'||face==='back'?-1:1;
+  // The parent is a scaled unit cube. Offset the overlay just above its face.
+  this.faceHighlight.position.copy(normal).multiplyScalar(.501);
+  this.faceHighlight.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal);
+  solid.add(this.faceHighlight);
  }
 
  fit(course:Course){
