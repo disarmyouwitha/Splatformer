@@ -368,6 +368,18 @@ test('level center keeps the purple deck underfoot across a projected white ledg
  }
  assert.ok(p.x>=5.8);
  assert.equal(hitBlock(room.inkTargets(room.blocks(true,p)),4,13,4,11)?.b,deck);
+ // A shot still in flight after a jump keeps the lane it left from.
+ p.ground=null;
+ room.z=8;
+ const airborne=room.blocks(true,p);
+ const hit=hitBlock(room.inkTargets(airborne,4),4,13,4,11)!;
+ assert.equal(hit.b,deck);
+ room.splat(hit.b,hit.face,hit.at,4,.23,.2,1);
+ assert.equal(room.splats.at(-1)?.z,4);
+ assert.equal(hitBlock(room.inkTargets(airborne,8),4,13,4,11)?.b,ledge);
+ room.z=4;
+ assert.equal(hitBlock(room.shotBlocks(4),4,13,4,11)?.b,deck);
+ p.ground=deck;
  // A ledge extending past the deck can still take over at the edge.
  ledge.w=6;
  for(let i=0;i<40&&p.ground===deck;i++){

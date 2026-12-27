@@ -182,6 +182,10 @@ export class SquareCourse{
    // This breaks ties between equal-height floors without changing which
    // platforms are reachable in the shared projection.
    if(this.singleView&&ground&&(a===ground||b===ground))return a===ground?1:-1;
+   if(this.singleView){
+    const local=Number(this.containsDepth(a,this.z))-Number(this.containsDepth(b,this.z));
+    if(local)return local;
+   }
    return Number(this.inPlane(a))-Number(this.inPlane(b))||
     Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z;
   }).map(({block})=>block);
@@ -255,7 +259,12 @@ export class SquareCourse{
  inkTargets(currentBlocks:Block[],depth=this.z){
   // Projected surfaces use the runner's view. Fixed surfaces use the
   // projectile's depth, which can differ after the runner changes lanes.
-  if(this.singleView)return currentBlocks.slice().reverse();
+  if(this.singleView){
+   // A falling droplet can outlive the ground contact that fired it.
+   // Prefer the surface containing the shot's original lane on a tie.
+   const local=new Set(this.surfaces.filter(s=>this.containsDepth(s,depth)).map(s=>s.block));
+   return currentBlocks.slice().reverse().sort((a,b)=>Number(local.has(b))-Number(local.has(a)));
+  }
   const fixed=this.surfaces.filter(s=>!s.ghost&&(s.fixedDepth||s.glass));
   if(!fixed.length)return currentBlocks.slice().reverse();
   const fixedBlocks=new Set(fixed.map(s=>s.block));
@@ -269,7 +278,7 @@ export class SquareCourse{
  }
 
  shotBlocks(depth:number){
-  if(this.singleView)return this.blocks(true).reverse();
+  if(this.singleView)return this.inkTargets(this.blocks(true),depth);
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
