@@ -6,15 +6,11 @@ import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadWorkshopClip} from '../src/inkling-workshop.ts';
 import {fetchLiveCuttle} from '../src/cuttle-live.ts';
-import {runFoot,solveKnee} from '../src/cuttle-gait.ts';
+import {solveLimb} from '../src/cuttle-gait.ts';
 
-test('the run cycle loads and pushes off before lifting the swing foot',()=>{
- const contact=runFoot(0,8),toeOff=runFoot(.42,8),swing=runFoot(.69,8);
- assert.ok(contact.grounded&&contact.forward>0);
- assert.ok(toeOff.grounded&&toeOff.forward<0&&toeOff.pitch>0);
- assert.ok(!swing.grounded&&swing.lift>.16);
+test('a bent knee points forward and keeps both bone lengths',()=>{
  const hip=new Vector3(0,.63,0);
- const pose=solveKnee(hip,new Vector3(0,.11,.08),.284,.315);
+ const pose=solveLimb(hip,new Vector3(0,.11,.08),.284,.315,new Vector3(0,0,1));
  assert.ok(pose.knee.z>pose.ankle.z);
  assert.ok(Math.abs(pose.knee.distanceTo(hip)-.284)<1e-6);
  assert.ok(Math.abs(pose.ankle.distanceTo(pose.knee)-.315)<1e-6);

@@ -11,7 +11,7 @@ import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
 import {InkRunoff} from './ink-runoff';
 import {faceInk,inkCoatMaterials,activeInkMaterial,tintInkCoat} from './ink-coating';
-import {ownStyle,inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
+import {customInksKey,inkChoices,inkUniforms,ownStyle,refreshCustomInks,savedInkFinish,setInkFinish,styleInk} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
 import {ChamberBackdrop,areaTheme,terrainMaterials,inkEffect,refreshInkEffects,droneArt} from './chamber-art';
@@ -303,11 +303,10 @@ function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
   const geometry=new T.BoxGeometry(b.w,b.h,depth);
-  const color=course().platforms[index][8]?.color;
-  const material=new T.MeshBasicMaterial({color:color??0x6ddeef,transparent:true,opacity:.22,depthWrite:false});
+  const material=new T.MeshBasicMaterial({color:0x6ddeef,transparent:true,opacity:.22,depthWrite:false});
   const slab=mesh(geometry,material,b.x+b.w/2,b.y+b.h/2,z);
   const edges=new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({
-   color:color??0xa1efff,transparent:true,opacity:.8,depthWrite:false
+   color:0xa1efff,transparent:true,opacity:.8,depthWrite:false
   }));
   slab.add(edges);
   slab.userData.glassEdges=edges;
@@ -316,7 +315,7 @@ function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
   return;
  }
  // A campaign room's hidden floor comes first, so its textures count from the platform after it.
- const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex),course().platforms[index][8]);
+ const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex));
  // Only opaque terrain can reveal a hidden character or ledge.
  for(const material of panels.unique){
   material.stencilWrite=true;
@@ -420,7 +419,7 @@ function rebuild(turning=false){
  perpendicular.rotation.y=Math.PI/2;
  group.add(perpendicular);
  for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
-  if(i===0||glass||course().platforms[i][8]?.layer||course().platforms[i][4]==='invisible')continue;
+  if(i===0||glass||course().platforms[i][4]==='invisible')continue;
   const paintGroup=new T.Group();
   paintGroup.userData.verticalOnly=true;
   paintGroup.position.z=z;
@@ -577,16 +576,17 @@ let gameLook=presetLook();
 const inkSelect=el('inkFinish') as HTMLSelectElement;
 
 const inkKey='splatformer.ink-finish';
-for(const finish of inkFinishes)inkSelect.add(new Option(finish,finish));
+const listInks=()=>inkSelect.replaceChildren(...inkChoices().map(name=>new Option(name,name)));
+listInks();
 try{
  inkSelect.value=savedInkFinish(localStorage.getItem(inkKey));
 }catch{}
 const runnerColors=savedRunnerColors();
-setInkFinish(inkSelect.value as InkFinish,runnerColors);
+setInkFinish(inkSelect.value,runnerColors);
 const showRunnerColors=addColorPanel(el('physics-controls'),runnerColors,
  part=>part==='ink'?playerInk.top:runnerParts.find(p=>p.key===part)!.own,
- ()=>ownStyle(inkSelect.value as InkFinish),
- ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value as InkFinish,runnerColors);tintPlayerInk();},
+ ()=>ownStyle(inkSelect.value),
+ ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value,runnerColors);tintPlayerInk();},
  ()=>{saveRunnerColors(runnerColors);selectInkFinish(savedInkFinish(null));toast('LOOK RESET');});
 /** Put everything the runner's ink touches in its current colour. */
 function tintPlayerInk(){
@@ -604,14 +604,14 @@ function tintPlayerInk(){
  actors.setColors(playerInk,paintedParts(runnerColors,playerInk.top));
  showRunnerColors();
 }
-function selectInkFinish(mode:InkFinish){
+function selectInkFinish(mode:string){
  const previous=inkUniforms.inkFinish.value;
  setInkFinish(mode,runnerColors);tintPlayerInk();
  inkSelect.value=mode;
  const next=inkUniforms.inkFinish.value;
  if((previous<0)!==(next<0)){
   for(const block of paintGroups.keys())drawInk(block);
- }else if((previous===1)!==(next===1)){
+ }else{
   for(const group of paintGroups.values())for(const coat of group.children){
    if(coat instanceof T.Mesh&&coat.userData.inkCoat)coat.material=activeInkMaterial(coatings[coat.userData.inkCoat]!);
   }
@@ -619,9 +619,17 @@ function selectInkFinish(mode:InkFinish){
  try{localStorage.setItem(inkKey,inkSelect.value);}catch{}
  inkSelect.blur();
 }
-inkSelect.onchange=()=>selectInkFinish(inkSelect.value as InkFinish);
+inkSelect.onchange=()=>selectInkFinish(inkSelect.value);
+// Inks saved or deleted in the Render Lab show up here straight away.
+addEventListener('storage',event=>{
+ if(event.key!==customInksKey)return;
+ const current=inkSelect.value;
+ refreshCustomInks();listInks();
+ runnerColors.styleInks=savedRunnerColors().styleInks;
+ selectInkFinish(savedInkFinish(current));
+});
 function cycleInkFinish(){
- const mode=inkFinishes[(inkSelect.selectedIndex+1)%inkFinishes.length];
+ const mode=inkSelect.options[(inkSelect.selectedIndex+1)%inkSelect.length].value;
  selectInkFinish(mode);
  toast(mode);
 }
@@ -1607,28 +1615,10 @@ const roomFraming=new T.Vector2();
 const offLaneTint=new T.Color(0x567f9a);
 function updateSquareLaneTint(){
  const depthView=flatSide();
- for(const {block,z,depth,layer} of square.surfaces){
+ for(const {block,z,depth} of square.surfaces){
   const entry=squarePanels.get(block);
   if(!entry)continue;
-  if(layer){
-   // Separate scenery only in the flat view. Keep its authored position
-   // during the turn and in the overhead views.
-   const offset=depthView?(layer==='background'?roomBounds.min.z-depth/2-1:roomBounds.max.z+depth/2+1)-z:0;
-   entry.slab.position.z=z+offset;
-   entry.edges.position.z=offset;
-   entry.edges.visible=depthView&&layer==='background';
-   for(const material of entry.materials){
-    const translucent=!depthView||layer==='foreground';
-    if(material.transparent!==translucent){
-     material.transparent=translucent;
-     material.needsUpdate=true;
-    }
-    material.depthWrite=!translucent;
-    material.stencilWrite=false;
-    material.opacity=translucent?.35:1;
-   }
-  }
-  const offLane=depthView&&!layer&&!bs.includes(block)&&(levelPivot()?block.passThroughFaces?.length===4:Math.abs(z-square.z)>depth/2+HALF);
+  const offLane=depthView&&!levelPivot()&&!bs.includes(block)&&Math.abs(z-square.z)>depth/2+HALF;
   for(const [i,material] of entry.materials.entries()){
    material.color.copy(entry.colors[i]);
    if(offLane)material.color.lerp(offLaneTint,.55);

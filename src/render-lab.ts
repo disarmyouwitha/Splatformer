@@ -1,5 +1,3 @@
-import {CameraLab} from './camera-lab';
-import {InkLab} from './ink-lab';
 import {InkGallery} from './ink-gallery';
 import {diveDuration,emergeDuration} from './inkling-transform';
 import {HOSTILE_SPEED_MULTIPLIER} from './physics';
@@ -29,10 +27,8 @@ import './render-lab.css';
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=$<HTMLCanvasElement>('preview');
-let inkLab:InkLab|undefined;
 let inkGallery:InkGallery|undefined;
-let inkActive=false,cameraActive=false,galleryActive=false;
-let cameraLab:CameraLab|undefined;
+let galleryActive=false;
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 const lookPass=new RenderLookPass();
@@ -120,7 +116,7 @@ scrub.oninput=()=>{
  time=scrub.valueAsNumber;
 };
 const playButton=$<HTMLButtonElement>('playPreview');
-const playAvailable=()=>!inkActive&&!cameraActive&&!galleryActive&&!!live&&modelView.value==='character';
+const playAvailable=()=>!galleryActive&&!!live&&modelView.value==='character';
 const play=new RenderLabPlay(canvas,playAvailable,active=>{
  refreshWorkshop();
  playButton.setAttribute('aria-pressed',String(active));
@@ -191,16 +187,8 @@ function showLook(look:SavedLook){
  updateLook();
 }
 function setLookHint(){
- if(cameraActive){
-  $('modeHint').textContent='W / S forward / back · A / D move · Q / E aim';
-  return;
- }
  if(galleryActive){
-  $('modeHint').textContent='Drag to turn the samples. A dot marks the ink you have in the game.';
-  return;
- }
- if(inkActive){
-  $('modeHint').textContent=($<HTMLSelectElement>('inkAction').value==='shot'?'Hold and drag to fire.':'Drag to pour ink.')+' Choose 3D view to orbit and tilt.';
+  $('modeHint').textContent='Drag to turn the ball and block. The floor and wall show it as in the game.';
   return;
  }
  const preset=renderLooks[Number(lookSelect.value)];
@@ -252,38 +240,22 @@ function refreshModel(){
  refreshPlay();
  refreshWorkshop();
 }
-function switchLab(tab:'character'|'ink'|'gallery'|'camera'){
+function switchLab(tab:'character'|'gallery'){
  if(tab!=='character'&&play.active)play.toggle(false);
- if(cameraActive&&tab!=='camera')cameraLab?.leave(scene);
- inkActive=tab==='ink';
- cameraActive=tab==='camera';
  galleryActive=tab==='gallery';
- if(inkActive)inkLab??=new InkLab(canvas);
- inkLab?.setActive(inkActive);
- if(cameraActive){
-  cameraLab??=new CameraLab(previewActor,canvas);
-  cameraLab.enter();
- }
- for(const name of ['character','ink','gallery','camera'] as const)$(name+'Tab').setAttribute('aria-pressed',String(name===tab));
- $('inkControls').hidden=!inkActive;
- $('cameraControls').hidden=!cameraActive;
+ for(const name of ['character','gallery'] as const)$(name+'Tab').setAttribute('aria-pressed',String(name===tab));
  $('galleryControls').hidden=!galleryActive;
  for(const id of ['characterControls','characterOptions','resetView','guestCredit'])$(id).hidden=tab!=='character';
- modelView.parentElement!.hidden=tab!=='character';
- canvas.setAttribute('aria-label',cameraActive?'Camera playground':galleryActive?'Ink viewer':inkActive?'3D ink preview':'Character animation preview');
+ for(const id of ['modelView','orbit','tilt'])$(id).parentElement!.hidden=tab!=='character';
+ canvas.setAttribute('aria-label',galleryActive?'Ink viewer':'Character animation preview');
  if(tab==='character')refreshModel();
  else{
-  $('styleTitle').textContent=inkActive?'3D ink':galleryActive?'Ink viewer':'Camera playground';
-  $('sourceLabel').textContent=inkActive?'Fluid experiment':galleryActive?'Styles and colors':'Over-the-shoulder view';
-  if(inkActive)$('inkAction').oninput=setLookHint;
-  if(galleryActive)inkGallery??=new InkGallery(canvas);
+  inkGallery??=new InkGallery(canvas);
   setLookHint();
  }
  inkGallery?.setActive(galleryActive);
 }
-$('inkTab').onclick=()=>switchLab('ink');
 $('galleryTab').onclick=()=>switchLab('gallery');
-$('cameraTab').onclick=()=>switchLab('camera');
 $('characterTab').onclick=()=>switchLab('character');
 modelView.onchange=refreshModel;
 salmonMotion.onchange=()=>{time=0;};
@@ -324,16 +296,13 @@ motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
 function frame(now:number){
  const isLive=!!live;
  const salmonKind=selectedSalmon();
- const dt=!isLive&&!salmonKind&&!inkActive&&!cameraActive&&!galleryActive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
+ const dt=!isLive&&!salmonKind&&!galleryActive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
  last=now;time+=dt;
  play.poll();
- if((inkActive&&inkLab)||(galleryActive&&inkGallery)||(cameraActive&&cameraLab)){
+ if(galleryActive&&inkGallery){
   const width=canvas.clientWidth,height=canvas.clientHeight,ratio=renderer.getPixelRatio();
   if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))renderer.setSize(width,height,false);
-  const aspect=width/Math.max(1,height);
-  if(cameraActive)cameraLab?.render(renderer,dt,aspect);
-  else if(galleryActive)inkGallery?.render(renderer,dt,aspect,angle('orbit'),angle('tilt'));
-  else inkLab?.render(renderer,dt,aspect,angle('orbit'),angle('tilt'));
+  inkGallery.render(renderer,dt);
   requestAnimationFrame(frame);
   return;
  }

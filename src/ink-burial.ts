@@ -3,8 +3,8 @@
 import {fanReach,strokeFans,type Fan} from './ink-stroke.ts';
 import {quarterTurn,type SquareSplat} from './square-course.ts';
 
-/** A solid in the first view. `exact` ones sample ink by its true outline. */
-export type InkBox={x:number;w:number;y:number;h:number;z:number;depth:number;exact:boolean};
+/** A solid in the first view. */
+export type InkBox={x:number;w:number;y:number;h:number;z:number;depth:number};
 type Range=[number,number];
 type Corner=readonly [u:number,v:number];
 /** The face, measured from the middle of a stroke. Ink that would hang over is squashed onto the edge. */
@@ -79,7 +79,7 @@ export class InkBurial{
     if(v<vlo-step||v>vhi+step)continue;
     const a=u/ru,b=v/rv,far=Math.sqrt(a*a+b*b)-slack;
     if(far>1.14)continue;
-    if(far>.59&&!(box.exact&&far<=1)){
+    if(far>.59){
      const i=between(a,b);
      // Squashing can only push a stroke out along its edge, so keep every spot near one that hangs over.
      if(!squashed&&far>Math.max(reach[i],reach[(i+1)%BODY]))continue;

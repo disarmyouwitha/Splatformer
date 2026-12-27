@@ -1,4 +1,4 @@
-import {drainKinds,crateSize,gateWidth,patrolLimits,wallTextures,platformFaces,type Course,type PatrolLimits,type Platform} from './maps.ts';
+import {drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
 import {squareDeckAt,squarePlatform} from './square-course.ts';
 
 const coats=['friendly','hostile','wall','sealed','invisible'];
@@ -10,24 +10,15 @@ const point=(value:unknown):value is {x:number;y:number}=>{
 };
 export function cloneCourse(course:Course):Course{
  const cloned=structuredClone(course);
- for(const platform of cloned.platforms)while(platform.length>4&&platform.at(-1)==null)platform.pop();
+ for(const platform of cloned.platforms){
+  // Older files can carry wall settings after the depth, which the game no longer has.
+  (platform as unknown[]).splice(8);
+  while(platform.length>4&&platform.at(-1)==null)platform.pop();
+ }
  return cloned;
 }
 function validPlatformDepth(p:Platform){
  return (p[5]==null||p[5]===-1||p[5]===1)&&(p[6]==null||finite(p[6]))&&(p[7]==null||(finite(p[7])&&p[7]>=.8&&p[7]<=150));
-}
-function validWallAppearance(value:Platform[8]){
- if(value==null)return true;
- if(typeof value!=='object'||Array.isArray(value))return false;
- return Object.keys(value).every(key=>key==='texture'||key==='color'||key==='fixedDepth'||key==='uninkableFaces'||key==='faceProjection'||key==='layer')&&
-  (value.layer===undefined||value.layer==='background'||value.layer==='foreground')&&
-  (value.faceProjection===undefined||value.faceProjection!==null&&typeof value.faceProjection==='object'&&!Array.isArray(value.faceProjection)&&
-   Object.entries(value.faceProjection).every(([face,mode])=>platformFaces.includes(face as typeof platformFaces[number])&&(mode==='fixed'||mode==='aligned')))&&
-  (value.uninkableFaces===undefined||Array.isArray(value.uninkableFaces)&&value.uninkableFaces.length<=platformFaces.length&&
-   new Set(value.uninkableFaces).size===value.uninkableFaces.length&&value.uninkableFaces.every(face=>platformFaces.includes(face)))&&
-  (value.fixedDepth===undefined||typeof value.fixedDepth==='boolean')&&
-  (value.texture===undefined||typeof value.texture==='string'&&Object.hasOwn(wallTextures,value.texture))&&
-  (value.color===undefined||typeof value.color==='string'&&/^#[0-9a-f]{6}$/i.test(value.color));
 }
 export function validCourse(value:unknown):value is Course{
  if(!value||typeof value!=='object')return false;
@@ -36,8 +27,8 @@ export function validCourse(value:unknown):value is Course{
     !Array.isArray(c.puzzles)||c.puzzles.length>3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
  // Levels of the old side-scrolling game have no `square`. They no longer load.
  if(c.square!==true||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass')return false;
- if(!c.platforms.every(p=>Array.isArray(p)&&p.length<=9&&validWallAppearance(p[8])&&validPlatformDepth(p)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4])||p[4]==='glass')))return false;
- const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&!b[8]?.layer&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
+ if(!c.platforms.every(p=>Array.isArray(p)&&(p as unknown[]).length<=9&&validPlatformDepth(p)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4])||p[4]==='glass')))return false;
+ const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(c.start.z!==undefined&&(!finite(c.start.z)||squareDeckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&(e.z===undefined||(finite(e.z)&&enemyDeck(c,e)>=0))&&kinds.includes(e.kind)
@@ -78,7 +69,7 @@ function onPlatform(point:{x:number;y:number},b:Platform){return Math.abs(point.
 /** The platform a monster stands on, or -1. */
 export function enemyDeck(course:Course,enemy:{x:number;y:number;z?:number}){
  return course.platforms.findIndex((b,i)=>{
-  if((i===0&&course.ghostFloor)||b[4]==='glass'||b[8]?.layer||!onPlatform(enemy,b))return false;
+  if((i===0&&course.ghostFloor)||b[4]==='glass'||!onPlatform(enemy,b))return false;
   if(enemy.z===undefined)return true;
   const deck=squarePlatform(course,i);
   return Math.abs(deck.z-enemy.z)<=deck.depth/2;

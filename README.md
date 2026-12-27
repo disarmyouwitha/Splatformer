@@ -2,7 +2,7 @@
 An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts and UI are original procedural assets. No Nintendo assets or names are embedded in the game art.
 
 ## Current build
-- FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab. The illustrated prototypes are retained in the repository for possible future work.
+- FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab.
 - Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and can lower health to 70 HP. At or below 70 HP, surface ink deals no further damage.
 - A campaign of eight levels, each built as a 3D room you can turn in quarter turns, then the Four Corners bonus level.
 - A 3D block editor for every level, with monsters, crates, doors, eggs, bomb targets, sewer drains, shared server saves and playtesting.
@@ -39,7 +39,6 @@ Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only aut
 - `src/corner-editor.ts`, `src/corner-blocks.ts`: the block editor.
 - `src/main.ts`: Three.js rendering, checkpoints, enemies and projectiles, inputs, HUD.
 - `src/actors.ts`: Shared character motion and original FriendAlias sprite atlas.
-- `src/variant-atlas.ts`, `src/arm-rig.ts`: Archived illustrated character prototypes and animation assets, indexed by `scripts/index-character-variants.py` (Pillow, NumPy, SciPy).
 - `tests/`: deterministic tests of the physics, rooms, levels, ink, enemies and input. Run them with `npm test`.
 
 The Models Resource listing for Splatoon 2 Inkling (https://models.spriters-resource.com/nintendo_switch/splatoon2/asset/312535/) lists FBX, DAE and texture assets and a Nintendo copyright notice. It is not an open licensed asset pack. Neither the archive nor its assets are included. Rig/animation availability was not verified directly.

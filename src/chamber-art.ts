@@ -2,13 +2,11 @@ import {styleInk} from './ink-finish';
 import {FRIENDLY_INK,HOSTILE_INK,type InkPalette} from './ink-palette';
 import * as T from 'three';
 import {texture} from './art';
-import type {WallAppearance} from './maps';
 const seed=(i:number)=>{const v=Math.sin(i*931.773+27)*43758.54;return v-Math.floor(v)};
 const canv=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')!] as const};
 const loader=new T.TextureLoader();
 const path='/chamber/';
 const mat=(map:T.Texture)=>new T.MeshBasicMaterial({map,toneMapped:false});
-const flat=(color:number)=>new T.MeshBasicMaterial({color,toneMapped:false});
 function plane(w:number,h:number,m:T.Material,x=0,y=0,z=0){const o=new T.Mesh(new T.PlaneGeometry(w,h),m);o.position.set(x,y,z);return o;}
 function loadTex(url:string){const tex=loader.load(url);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;return tex;}
 const areaStyles={
@@ -139,13 +137,10 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:A
  return mat(t);
 }
 
-export function terrainMaterials(index:number,w:number,h:number,depth:number,sealed:boolean,theme:AreaTheme,appearance?:WallAppearance|null){
- const preset=appearance?.texture;
- const textureIndex=preset==='metal'?0:preset==='concrete'?1:preset==='violet'?2:preset==='dark'?3:index;
- const family=preset==='spire'||preset==='spillway'||preset==='battery'?preset:preset?'warehouse':theme;
+export function terrainMaterials(index:number,w:number,h:number,depth:number,sealed:boolean,theme:AreaTheme){
  const panel=(width:number,height:number,color:T.ColorRepresentation)=>{
-  const material=preset==='plain'?flat(0xffffff):chamberPanel(textureIndex,width,height,sealed,family);
-  material.color.set(appearance?.color??color);
+  const material=chamberPanel(index,width,height,sealed,theme);
+  material.color.set(color);
   return material;
  };
  const side=panel(depth,h,0xb9c5d0),deck=panel(w,depth,0xc8d2db),front=panel(w,h,0xffffff);

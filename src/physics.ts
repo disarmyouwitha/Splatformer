@@ -1,9 +1,9 @@
 import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
-export type Block={x:number,y:number,w:number,h:number,paintable:boolean,passThroughFaces?:readonly Face[],uninkableFaces?:readonly Face[],ink:Record<Face,number[]>;trail?:Partial<Record<Face,Set<number>>>};
+export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
-export const ROLL_MIN_SPEED=DEFAULT_PHYSICS.rollMinSpeed, ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
+export const ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
 const LEDGE_JUMP_GRACE=.12, WALL_LIP_GRACE=.15;
@@ -53,12 +53,8 @@ export function faceVisibleFrom(b:Block,face:Face,at:number,x:number,y:number,bl
  if((x-p.x)*p.nx+(y-p.y)*p.ny<-.00001||!faceExposed(b,face,at,blocks))return false;
  return !blocks.some(solid=>crossesSolid(solid,x,y,p.x,p.y));
 }
-function solidFace(b:Block,face:Face){return !b.passThroughFaces?.includes(face);}
-export function canPaintFace(b:Block,face:Face){
- return solidFace(b,face)&&b.paintable&&!b.uninkableFaces?.includes(face);
-}
 export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:readonly Block[]=[]){
- if(!canPaintFace(b,face))return false;
+ if(!b.paintable)return false;
  let changed=false;
  const a=b.ink[face];
  for(let i=0;i<a.length;i++){
@@ -163,7 +159,7 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
   if(p.y>=top-.015||p.y+SWIM_HEIGHT<=b.y+.015)continue;
   if(top-p.y>1.22&&p.wallCoatDelay<=0)continue;
   const face=p.x<b.x?'left':p.x>b.x+b.w?'right':null;
-  if(!face||!solidFace(b,face))continue;
+  if(!face)continue;
   const outside=face==='left'?-1:1;
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
   const gap=(p.x-x)*outside;
@@ -188,7 +184,7 @@ export function advanceWallCoat(p:State,blocks:Block[]){
  const {b,face}=p.wall;
  const contact=p.y+SWIM_HEIGHT*.5-b.y;
  const index=Math.floor((contact+.16)/CELL);
- if(!canPaintFace(b,face)||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
+ if(!b.paintable||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
   ||!faceExposed(b,face,faceCellCenter(b,face,index),blocks))return null;
  const away=face==='left'?-1:1;
  b.ink[face][index]=1;
@@ -308,7 +304,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   if(p.fluid&&p.ground&&groundInk===0&&!input.move&&!input.jumpPressed){
    const deck=p.ground;
    const overhang=p.x<deck.x?p.x-deck.x:p.x>deck.x+deck.w?p.x-deck.x-deck.w:0;
-   if(Math.abs(overhang)>.24&&solidFace(deck,overhang<0?'left':'right')&&faceExposed(deck,overhang<0?'left':'right',deck.h-.03,bs)){
+   if(Math.abs(overhang)>.24&&faceExposed(deck,overhang<0?'left':'right',deck.h-.03,bs)){
     p.vx+=Math.sign(overhang)*tuning.gravity*.38*dt;
    }
   }
@@ -334,15 +330,15 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
-  if(solidFace(b,'left')&&oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
-  if(solidFace(b,'right')&&oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
-  if(solidFace(b,'left')&&Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
-  if(solidFace(b,'right')&&Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
+  if(oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
+  if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
+  if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
+  if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
  }
  p.y+=p.vy*dt;p.ground=null;
  for(const b of bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(solidFace(b,'top')&&p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h){p.y=b.y+b.h;p.vy=0;p.ground=b;p.surgeFlight=0;p.rollTime=0;p.rollArmor=0;
+  if(p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h){p.y=b.y+b.h;p.vy=0;p.ground=b;p.surgeFlight=0;p.rollTime=0;p.rollArmor=0;
    if(p.rollDirection!==null){
     if(moveFacing!==null){
      p.facing=moveFacing;
@@ -352,7 +348,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
     }
     p.rollDirection=null;
    }}
-  if(solidFace(b,'bottom')&&p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
+  if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }
  if(p.ground){
   p.inkJump=false;
@@ -388,7 +384,7 @@ export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number){
  let best:{b:Block,face:Face,t:number,at:number,x:number,y:number}|null=null;
  const dx=nx-x,dy=ny-y;
  function tryFace(b:Block,face:Face,t:number,at:number,len:number){
-  if(!solidFace(b,face)||t<0||t>1||at<0||at>len||best&&best.t<=t)return;
+  if(t<0||t>1||at<0||at>len||best&&best.t<=t)return;
   best={b,face,t,at,x:x+dx*t,y:y+dy*t};
  }
  for(const b of bs){

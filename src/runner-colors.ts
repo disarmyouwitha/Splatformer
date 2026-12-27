@@ -40,7 +40,7 @@ export function paintedParts({styleInks:_,...colors}:RunnerColors,top:string):Ru
 }
 
 /** The picked ink colour, or nothing for the usual one. `style` names an ink style that keeps its own pick. */
-export const pickedColor=(colors:RunnerColors,style?:string)=>style?colors.styleInks?.[style]:colors.ink;
+export const pickedColor=(colors:RunnerColors,style?:string)=>style?Object.entries(colors.styleInks??{}).find(([name])=>name===style)?.[1]:colors.ink;
 export function pickColor(colors:RunnerColors,color:string|undefined,style?:string){
  if(!style){if(color)colors.ink=color;else delete colors.ink;return;}
  const {[style]:_,...others}=colors.styleInks??{};

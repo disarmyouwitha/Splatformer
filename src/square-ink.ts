@@ -7,7 +7,7 @@ import {INK_OWNERS,quarterTurn,type SquareCourse,type SquareSplat} from './squar
 
 type Paint=(owner:number)=>T.Material;
 /** One stroke, its triangles before any are cut away, and where the rest sit in its layer. */
-type Stroke={owner:number;shape:Float64Array;low:number;high:number;depth:number;cut:string;points:Float64Array;at:number};
+type Stroke={owner:number;shape:Float64Array;low:number;high:number;cut:string;points:Float64Array;at:number};
 const rimFaces=['top','left','right'] as const;
 
 /** All strokes of one owner in one mesh. New strokes go on the end; the rest of the buffer is left alone. */
@@ -90,7 +90,7 @@ export class SquareInkRender{
  private edges:{seen:Uint8Array[];drawn:Uint8Array;meshes:T.Mesh[]}[]=[];
 
  private stamp(arena:SquareCourse,mark:SquareSplat){
-  const {block:b,z,depth,fixedDepth}=arena.surfaces[mark.platform];
+  const {block:b,z,depth}=arena.surfaces[mark.platform];
   const delta=((arena.view-mark.view)%4+4)%4;
   const horizontal=mark.face==='top'||mark.face==='bottom';
   const normal=quarterTurn(horizontal?0:mark.face==='left'?-1:1,0,delta);
@@ -99,8 +99,7 @@ export class SquareInkRender{
   // Raise the silhouette only for the solid on the camera side of the stack.
   const screenX=main.x-normal.x*.035,screenY=mark.y-ny*.035;
   const edgeOn=normal.z===0;
-  const laneWidth=horizontal&&delta%2?mark.radius:mark.width;
-  const nearest=edgeOn&&(!fixedDepth||Math.abs(main.z-arena.z)<=laneWidth)&&arena.visibleRim(b,screenX,screenY)!==undefined;
+  const nearest=edgeOn&&arena.visibleRim(b,screenX,screenY)!==undefined;
   const right=b.x+b.w,top=b.y+b.h,back=z-depth/2,front=z+depth/2;
   const put=(to:Float64Array,at:number,u:number,v:number,lift:number)=>{
    const px=mark.x+(horizontal?u:0),pz=mark.z+v,py=mark.y+(horizontal?0:u);
@@ -141,14 +140,12 @@ export class SquareInkRender{
   for(const mark of arena.splats){
    gone.delete(mark.id);
    let stroke=this.strokes.get(mark.id);
-   // Only ink on a surface with a fixed depth looks different from another lane.
-   const depth=arena.surfaces[mark.platform].fixedDepth?arena.z:Infinity,fresh=stroke?.depth!==depth;
-   if(!stroke||fresh){
-    if(stroke)this.layers.get(stroke.owner)!.remove(stroke);
+   const fresh=!stroke;
+   if(!stroke){
     const shape=this.stamp(arena,mark),axis=mark.face==='top'||mark.face==='bottom'?0:1;
     let low=Infinity,high=-Infinity;
     for(let i=axis;i<shape.length;i+=3){low=Math.min(low,shape[i]);high=Math.max(high,shape[i]);}
-    this.strokes.set(mark.id,stroke={owner:mark.owner,shape,low,high,depth,cut:'',points:shape,at:0});
+    this.strokes.set(mark.id,stroke={owner:mark.owner,shape,low,high,cut:'',points:shape,at:0});
    }
    const stretches=this.held(arena,mark,stroke,ink,facing),cut=stretches?JSON.stringify(stretches):'';
    if(!fresh&&cut===stroke.cut)continue;

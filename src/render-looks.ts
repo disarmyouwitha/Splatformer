@@ -1,12 +1,7 @@
 export const renderLooks=[
  {name:'Base (Flat)',shade:0,outline:0},
- {name:'Cel Shaded',outline:0},
  {name:'Cel + Outline'},
- {name:'Rim Light',rim:.78},
- {name:'Specular Highlights',gloss:.84},
  {name:'Global Illumination (GI)',bounce:.82,note:'Live colored bounce-light approximation.'},
- {name:'Ink-Enhanced',rim:.49,gloss:.42,glow:.85},
- {name:'MToon · Inkling Girl',keyAngle:-18,shade:.85,outline:.006,rim:.28,gloss:.18,bounce:.12},
  {name:'Dithered · 3D Models',dither:.9,modelDither:true,note:'Ordered dither on foreground 3D models.'},
  {name:'Black & White',monochrome:1,note:'Grayscale ink and shading on 3D models.'},
  {name:'Manga',monochrome:2,shade:1,outline:.012,note:'Black contour lines and screen-tone hatching on 3D models.'}
@@ -19,10 +14,10 @@ export function modelDitherPreset(preset?:number){
 export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,dither:0};
 
 export const defaultCuttleLook={keyAngle:0,shade:1,outline:.007};
-// Saved looks before the preset removal used the original menu indices.
-const legacyPresets=[0,1,2,3,4,-1,5,-1,-1,-1,-1,6,7];
+// Looks saved without a name used the original menu's order. Those since removed fall back to the default.
+const legacyPresets=[0,-1,1,-1,-1,-1,2];
 const storageKey='splatformer.cuttle-look.v1';
-export const defaultPreset=2;
+export const defaultPreset=1;
 export const lookRanges={
  keyAngle:[-180,180],shade:[0,1],outline:[0,.018],
  rim:[0,1],gloss:[0,1],bounce:[0,1],glow:[0,1],

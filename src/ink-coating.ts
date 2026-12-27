@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {inkSurfaceMaterial,inkToonMaterial,setInkToonColor} from './ink-material';
+import {inkSurfaceMaterial,inkToonMaterial,setInkToonColor,tuneIsPlain} from './ink-material';
 import {inkUniforms,rivalFinish} from './ink-finish';
 import type {Face} from './physics';
 
@@ -8,6 +8,7 @@ const grain=(n:number)=>T.MathUtils.euclideanModulo(Math.sin(n*78.233)*43758.545
 export function inkCoatMaterials(color:string,runner=false){
  const surface=inkSurfaceMaterial(color);
  surface.uniforms.finish=runner?inkUniforms.inkFinish:rivalFinish;
+ if(runner)for(const key of ['inkTuneA','inkTuneB','inkTuneC','inkSecond'] as const)surface.uniforms[key]=inkUniforms[key];
  // Patterns belong to the room, so they stay put while a run of paint grows.
  surface.vertexShader=surface.vertexShader.replace('P=position;','P=(modelMatrix*vec4(position,1.)).xyz;');
  const toon=inkToonMaterial();
@@ -18,8 +19,9 @@ export function inkCoatMaterials(color:string,runner=false){
 export function tintInkCoat({surface,toon}:ReturnType<typeof inkCoatMaterials>,color:string){
  setInkToonColor(toon,surface.uniforms.ink.value.set(color));
 }
-export function activeInkMaterial(materials:ReturnType<typeof inkCoatMaterials>){
- return inkUniforms.inkFinish.value===1?materials.toon:materials.surface;
+/** MToon has a material of its own, but only the shared one has sliders. */
+export function activeInkMaterial({surface,toon}:ReturnType<typeof inkCoatMaterials>){
+ return surface.uniforms.finish.value===1&&tuneIsPlain(surface.uniforms)?toon:surface;
 }
 
 export type CoatShape={positions:Float32Array;normals:Float32Array;indices:Uint32Array};

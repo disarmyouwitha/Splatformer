@@ -1,23 +1,6 @@
 import * as T from 'three';
-import {INKLING_SOURCE} from './inkling-atlas.ts';
 import type {EnemyKind} from './maps.ts';
 
-export function bombMaterial(){
- const material=new T.MeshBasicMaterial({transparent:true,alphaTest:.15,depthWrite:false,toneMapped:false,color:0xffffff});
- const image=new Image();
- image.onload=()=>{
-  const canvas=document.createElement('canvas');canvas.width=29;canvas.height=26;
-  const ctx=canvas.getContext('2d')!;
-  ctx.drawImage(image,665,82,29,26,0,0,29,26);
-  const pixels=ctx.getImageData(0,0,29,26);
-  for(let i=0;i<pixels.data.length;i+=4)if(pixels.data[i]===0&&pixels.data[i+1]===174&&pixels.data[i+2]===240)pixels.data[i+3]=0;
-  ctx.putImageData(pixels,0,0);
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
-  material.map=tex;material.needsUpdate=true;
- };
- image.src=INKLING_SOURCE;
- return material;
-}
 const chumHeight=1.75;
 
 export const enemyStats:Record<EnemyKind,{hp:number;width:number;height:number;range:number;name:string}>={

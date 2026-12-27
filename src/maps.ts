@@ -1,4 +1,4 @@
-import {block,canPaintFace,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
+import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'|'cohock'|'goldie'|'maws'|'scrapper';
 /** `z` is only needed where the platform alone does not say how deep the monster stands. */
@@ -10,14 +10,7 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export const wallTextures={
- metal:'Blue steel',concrete:'Concrete',violet:'Violet steel',dark:'Dark steel',
- spire:'Spire panels',spillway:'Spillway panels',battery:'Battery panels',plain:'Solid color'
-} as const;
-export const platformFaces=['left','right','top','bottom','front','back'] as const;
-export type PlatformFace=typeof platformFaces[number];
-export type WallAppearance={layer?:'background'|'foreground';texture?:keyof typeof wallTextures;color?:string;fixedDepth?:boolean;faceProjection?:Partial<Record<PlatformFace,'fixed'|'aligned'>>;uninkableFaces?:PlatformFace[]};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null, lane?:-1|1|null,z?:number|null,depth?:number|null,appearance?:WallAppearance|null];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null, lane?:-1|1|null,z?:number|null,depth?:number|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};
@@ -179,18 +172,15 @@ export function nextCampaignCourse(levels:readonly Course[],index:number){
  return index+1>=levels.length?-1:index+1;
 }
 export function courseBlocks(course:Course):Block[]{
- const blocks=course.platforms.map(([x,top,width,height,coat,,,,appearance])=>{
-  const b=block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'&&coat!=='invisible');
-  if(appearance?.uninkableFaces)b.uninkableFaces=appearance.uninkableFaces.filter((face):face is Face=>face!=='front'&&face!=='back');
-  return b;
- });
+ const blocks=course.platforms.map(([x,top,width,height,coat])=>
+  block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'&&coat!=='invisible'));
  const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass');
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
-  if((coat==='friendly'||coat==='hostile')&&canPaintFace(b,'top'))b.ink.top.fill(coat==='friendly'?1:2);
+  if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
   const neighbors=lane?blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
-  if(coat==='wall'){if(canPaintFace(b,'top'))b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
+  if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
   // Prepainted areas also respect the surrounding geometry.
   for(const face of Object.keys(b.ink) as Face[]){
    const cells=b.ink[face];

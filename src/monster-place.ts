@@ -7,7 +7,7 @@ import {quarterTurn,squarePlatform} from './square-course.ts';
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 const tidy=(n:number)=>Math.round(n*1000)/1000+0;
 export const snapHalf=(n:number)=>Math.round(n*2)/2;
-const canHold=(course:Course,index:number)=>!(index===0&&course.ghostFloor)&&course.platforms[index][4]!=='glass'&&!course.platforms[index][8]?.layer;
+const canHold=(course:Course,index:number)=>!(index===0&&course.ghostFloor)&&course.platforms[index][4]!=='glass';
 
 /** How deep in the room a monster stands. Without a depth of its own it takes the middle of its platform. */
 export function monsterDepth(course:Course,enemy:EnemySpawn){
