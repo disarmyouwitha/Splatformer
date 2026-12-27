@@ -1,0 +1,80 @@
+{
+  "name": "09 · Four Corners",
+  "square": true,
+  "start": {
+    "x": 6,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -9,
+      0,
+      18,
+      1,
+      null,
+      null,
+      -6,
+      18
+    ],
+    [
+      3,
+      0,
+      6,
+      1,
+      null,
+      null,
+      6,
+      6
+    ],
+    [
+      -3,
+      9,
+      6,
+      9,
+      null,
+      null,
+      -6,
+      6
+    ],
+    [
+      9,
+      3,
+      6,
+      1,
+      null,
+      null,
+      -6,
+      6
+    ],
+    [
+      -3,
+      6,
+      12,
+      1,
+      null,
+      null,
+      -18,
+      6
+    ],
+    [
+      -21,
+      9,
+      6,
+      1,
+      null,
+      null,
+      0,
+      6
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -18,
+      "y": 9,
+      "name": "Marker 1",
+      "tip": "Reach the next marker."
+    }
+  ],
+  "enemies": []
+}

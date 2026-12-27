@@ -1,0 +1,122 @@
+{
+  "name": "01 · Spiral Test Chamber",
+  "start": {
+    "x": 1,
+    "y": 0
+  },
+  "platforms": [
+    [
+      -4,
+      0,
+      20,
+      2
+    ],
+    [
+      21,
+      0,
+      12,
+      2,
+      "friendly"
+    ],
+    [
+      33,
+      7,
+      5,
+      9,
+      "wall"
+    ],
+    [
+      22,
+      7.6,
+      8,
+      1,
+      "friendly"
+    ],
+    [
+      12.8,
+      9.6,
+      6,
+      1,
+      "friendly"
+    ],
+    [
+      6,
+      13,
+      4.5,
+      4.2,
+      "friendly"
+    ],
+    [
+      -1.2,
+      15,
+      4.7,
+      1.8,
+      "friendly"
+    ],
+    [
+      -7.2,
+      16.8,
+      4,
+      1,
+      "friendly"
+    ],
+    [
+      -0.4,
+      19,
+      4.4,
+      1,
+      "friendly"
+    ],
+    [
+      9,
+      19,
+      23,
+      3.4,
+      "friendly"
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": 35,
+      "y": 7,
+      "name": "01 / PAINT THE TOWER",
+      "tip": "Cross the runway, paint the tower face and swim up."
+    },
+    {
+      "x": 1.2171428571428577,
+      "y": 15,
+      "name": "02 / ASCENDING SWITCHBACK",
+      "tip": "Reverse course across the rising ledges. Each landing gets narrower."
+    },
+    {
+      "x": 20,
+      "y": 19,
+      "name": "03 / REFINERY GUARDIAN",
+      "tip": "Climb the last two small ledges, then defeat the guardian.",
+      "guard": 1
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "lobber",
+      "x": 8,
+      "y": 13
+    },
+    {
+      "kind": "boss",
+      "x": 26,
+      "y": 19,
+      "range": 4
+    },
+    {
+      "kind": "smallfry",
+      "x": 13.6,
+      "y": 0
+    },
+    {
+      "kind": "chum",
+      "x": 27.2,
+      "y": 0
+    }
+  ]
+}
