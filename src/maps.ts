@@ -20,7 +20,11 @@ export type Platform=[x:number,top:number,width:number,height:number,coat?:'frie
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;key?:boolean};
 export type GateSpawn={x:number;y:number;height:number};
-export type Course={square?:true;ghostFloor?:true;name:string;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn};
+/** What may come out of a sewer drain. */
+export const drainKinds=['smallfry','chum','cohock','goldie','scrapper','rival'] as const satisfies readonly EnemyKind[];
+/** A sewer drain over the platform at this spot. It drops its monsters after a turn. */
+export type DrainSpawn={x:number;y:number;z:number;kind:typeof drainKinds[number];count:number};
+export type Course={square?:true;ghostFloor?:true;name:string;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
 export const courses:Course[]=[
  {name:'01 · Spiral Test Chamber',start:{x:1,y:0},
  platforms:[[-4,0,20,2,'friendly'],[21,0,12,2,'friendly'],[33,7,5,9,'wall'],

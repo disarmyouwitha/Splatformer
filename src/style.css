@@ -240,3 +240,4 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #physics-console .runner-color button{padding:2px 6px;font-size:13px}
 #physics-console .runner-color button:disabled{visibility:hidden}
 #runner-colors small{display:block;margin-top:9px;font-size:11px;line-height:1.4;color:#b7c8c6}
+.runner-color input:disabled{opacity:.45;cursor:default}

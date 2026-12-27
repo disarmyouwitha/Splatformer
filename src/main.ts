@@ -2,7 +2,9 @@ import {placeOrbitCamera} from './orbit-camera';
 import {SupportSilhouette} from './support-silhouette';
 import {SquareInkRender} from './square-ink';
 import {SquareCourse,quarterTurn} from './square-course';
-import {patrolInView,roomSpot,turnLock,turnSpot,type RoomSpot,type TurnLock} from './square-actors';
+import {drainsInSight,patrolInView,roomSpot,turnLock,turnSpot,type RoomSpot,type TurnLock} from './square-actors';
+import {SewerDrain} from './sewer-drain';
+import {signatureInks} from './ink-material';
 import {createControlsHud} from './controls-hud';
 import {ShoulderCamera} from './shoulder-camera';
 import {DEFAULT_PHYSICS} from './physics-tuning';
@@ -150,11 +152,18 @@ let viewLock:TurnLock,lockLinger=0,unlockedFor=0;
 function findTurnLock():TurnLock{
  if(!square||!lockToggle.checked||launch)return undefined;
  const living=enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
+ // A drain that is opening counts as the monsters it is about to drop.
+ for(const d of drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
+ const {here,width,height}=sideSight();
+ return turnLock(living,here,{x:square.z,y:p.y+2.25,width,height});
+}
+/** What the side view shows. */
+function sideSight(){
  const height=closeView?(liveStyle?8.8:7.6):10.8,width=height*viewW/viewH;
  const wholeRoom=squareView==='side'&&levelPivot();
  const here=wholeRoom?{x:roomFraming.x,y:roomFraming.y,width:overviewCamera.right-overviewCamera.left,height:overviewCamera.top-overviewCamera.bottom}:
   {x:cameraX,y:cameraY,width,height};
- return turnLock(living,here,{x:square.z,y:p.y+2.25,width,height});
+ return {here,width,height};
 }
 function updateTurnLock(dt:number){
  refusedTurn=Math.max(0,refusedTurn-dt);
@@ -191,9 +200,9 @@ function goalInPlane(goal:{x:number;y:number;z?:number}){
  return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
 }
 let group=new T.Group();scene.add(group);scene.add(actors.group);
-type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number};
+type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
 type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
-let enemies:Enemy[]=[];let shots:Shot[]=[];
+let enemies:Enemy[]=[];let drains:SewerDrain[]=[],turnedDrains=false;let shots:Shot[]=[];
 let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
 const bombPreview=new BombPreview();
 bombPreview.group.position.z=-3.3;scene.add(bombPreview.group);
@@ -467,6 +476,8 @@ function rebuild(turning=false){
   group.add(egg);
  }
  if(turning)for(const e of enemies)group.add(e.mesh);else enemies=course().enemies.map(makeEnemy);
+ if(!turning){for(const d of drains)d.dispose();drains=square?(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook)):[];turnedDrains=false;}
+ for(const d of drains){d.turnTo(square!.view);group.add(d.group);}
  batch(group);clearProjectiles();
  for(const s of particles)scene.remove(s.mesh);particles=[];
  mapSelect.value=String(courseIndex);
@@ -479,6 +490,42 @@ function turnEnemy(e:Enemy,dir:-1|1){
  e.home=turnSpot(e.home,dir);e.origin=e.home.x;
  e.patrol=patrolInView(e.range,square!.view);
  e.attackTime=0;e.warning.visible=false;e.mesh.position.x=e.x;
+}
+const mostDrains=3,fallGravity=26;
+/** Once a turn has settled, the nearest drains on screen open. Each works once until the level restarts. */
+function updateDrains(dt:number){
+ if(!square)return;
+ if(turnedDrains){
+  turnedDrains=false;
+  if(!p.dead)for(const d of drainsInSight(drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:square.z}).slice(0,mostDrains))d.start();
+ }
+ for(const d of drains){
+  const next=d.advance(dt);
+  if(next!==undefined)dropEnemy(d,next);
+ }
+}
+function dropEnemy(d:SewerDrain,index:number){
+ const {kind,y}=d.spawn,deck=square!.surfaces[d.deck].block,side=(index%2?-1:1)*Math.ceil(index/2)*.8;
+ const margin=Math.min(deck.w/2,enemyStats[kind].width*.45);
+ const x=T.MathUtils.clamp(d.x+side,deck.x+margin,deck.x+deck.w-margin);
+ const e=makeEnemy({kind,x:0,y});
+ const range=patrolLimits({kind,x,y});
+ Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,square!.view),fall:0,direction:Math.sign(p.x-x)||1});
+ e.y=Math.max(y,d.mouth-enemyStats[kind].height*.6);
+ e.mesh.position.set(x,e.y,0);
+ enemies.push(e);
+ burst(d.x,d.mouth-.1,false,SALMON_INK);
+}
+/** A dropped monster falls to its platform and only then starts to hunt. */
+function fallEnemy(e:Enemy,dt:number){
+ const deck=enemyDeck(e)!,floor=deck.y+deck.h;
+ e.fall!+=fallGravity*dt;e.y-=e.fall!*dt;
+ if(e.y<=floor){
+  e.y=floor;e.fall=undefined;e.timer=Math.max(e.timer,.5);
+  if(isSalmon(e.kind))squareBlast(e.x,floor+.07,.9,SALMON_INK_OWNER,e.z);
+  burst(e.x,floor+.15,false,SALMON_INK);
+ }
+ e.mesh.position.y=e.y;
 }
 /** The ledge a monster stands on. */
 function enemyDeck(e:Enemy){
@@ -516,6 +563,7 @@ function rotateSquare(dir:-1|1){
  const before={x:p.x,z:square.z};
  square.rotate(p,dir);
  for(const e of enemies)turnEnemy(e,dir);
+ turnedDrains=true;
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
  squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
@@ -551,7 +599,8 @@ try{
 const runnerColors=savedRunnerColors();
 setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);
 const showRunnerColors=addColorPanel(el('physics-controls'),runnerColors,
- part=>part==='ink'||runnerParts.find(p=>p.key===part)!.follows?playerInk.top:runnerParts.find(p=>p.key===part)!.own,
+ part=>part==='ink'?playerInk.top:runnerParts.find(p=>p.key===part)!.own,
+ ()=>inkSelect.value!=='Glitter'&&!!signatureInks[inkSelect.value as InkFinish],
  ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);tintPlayerInk();});
 /** Put everything the runner's ink touches in its current colour. */
 function tintPlayerInk(){
@@ -771,6 +820,7 @@ function respawn(atSpawner=false){
  deathEffect.stop();
  p=player(cp.x,cp.y+.02);lastHostileOwner=0;leftSpawn=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}
+ for(const d of drains)d.calm();turnedDrains=false;
  clearProjectiles();clearInput();cameraX=cp.x+6;cameraY=cp.y+3.5;
 }
 function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
@@ -1097,6 +1147,7 @@ function updateEnemies(dt:number){
  const playerDeck=p.dead||protectedBySpawn()?null:salmonPlayerDeck();
  for(const e of enemies){
   if(e.hp<=0)continue;
+  if(e.fall!==undefined){e.hitTime=Math.max(0,e.hitTime-dt);fallEnemy(e,dt);continue;}
   const stats=enemyStats[e.kind];
   const outside=spawnShield.enemyBoundary(e.x,e.y+Math.min(stats.height*.5,.7),stats.width*.45);
   if(outside!==e.x){
@@ -1217,6 +1268,7 @@ function updateEnemies(dt:number){
  }
 }
 function animateEnemies(dt:number){
+ for(const d of drains)d.draw(elapsed,flatSide()?square!.foregroundDepth-.1:d.z);
  for(const e of enemies){
   // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
   e.mesh.position.z=square?(flatSide()?square.foregroundDepth:e.z):0;
@@ -1301,7 +1353,7 @@ function sim(dt:number){
  }
  if(bomb.jumpReleased)throwBomb();
  updateBombs(dt);
- updateEnemies(dt);
+ updateDrains(dt);updateEnemies(dt);
  for(let i=shots.length-1;i>=0;i--){
  const s=shots[i];
  const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet);

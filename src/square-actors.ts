@@ -1,6 +1,6 @@
 // Where monsters stand in a Four Corners room, so they turn with their platforms.
-import type {Course,PatrolLimits} from './maps.ts';
-import {quarterTurn,squarePlatform} from './square-course.ts';
+import type {Course,DrainSpawn,PatrolLimits} from './maps.ts';
+import {quarterTurn,squareDeckAt,squarePlatform} from './square-course.ts';
 
 /** A point as the current view sees it: x runs across the screen, z toward the camera. */
 export type RoomSpot={x:number;z:number};
@@ -11,6 +11,18 @@ export function roomSpot(course:Course,spawn:{x:number;y:number}){
  const deck=course.platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&course.ghostFloor)&&coat!=='glass'&&
   Math.abs(top-spawn.y)<.001&&spawn.x>=left&&spawn.x<=left+width);
  return {deck,x:spawn.x-center.x,z:squarePlatform(course,Math.max(0,deck)).z-center.z};
+}
+
+/** Where a drain hangs in the first view: over its platform, and under any ceiling. */
+export function drainSpot(course:Course,{x,y,z}:DrainSpawn){
+ const center=squarePlatform(course,0),deck=squareDeckAt(course,x,y,z);
+ let mouth=y+5;
+ for(const [i,[,top,,height,coat]] of course.platforms.entries()){
+  if((i===0&&course.ghostFloor)||coat==='glass')continue;
+  const solid=squarePlatform(course,i),under=top-height;
+  if(under>y+.01&&Math.abs(solid.x-x)<solid.width/2+.7&&Math.abs(solid.z-z)<solid.depth/2+.7)mouth=Math.min(mouth,under-1.15);
+ }
+ return {deck,x:x-center.x,z:z-center.z,mouth:Math.max(y+1.9,mouth)};
 }
 
 export const turnSpot=(spot:RoomSpot,dir:-1|1):RoomSpot=>quarterTurn(spot.x,spot.z,dir);
@@ -26,6 +38,12 @@ export type Sight={x:number;y:number;width:number;height:number};
 /** A monster's feet, and how much room its body takes. */
 export type Body=RoomSpot&{y:number;width:number;height:number};
 export type TurnLock='here'|'around'|undefined;
+
+/** The drains whose landing spot is on screen, nearest the runner first. */
+export function drainsInSight<D extends RoomSpot&{spawn:{y:number}}>(drains:readonly D[],sight:Sight,runner:RoomSpot&{y:number}):D[]{
+ const away=(d:D)=>Math.hypot(d.x-runner.x,d.spawn.y-runner.y,d.z-runner.z);
+ return drains.filter(d=>inSight(d.x,{x:d.x,z:d.z,y:d.spawn.y,width:0,height:1.5},sight)).sort((a,b)=>away(a)-away(b));
+}
 
 const inSight=(x:number,body:Body,sight:Sight)=>
  Math.abs(x-sight.x)<(sight.width+body.width)/2&&

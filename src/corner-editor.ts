@@ -1,13 +1,14 @@
 // Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
 import * as T from 'three';
 import './corner-editor.css';
-import {courses,crateSize,gateWidth,type Course} from './maps.ts';
+import {courses,crateSize,drainKinds,gateWidth,type Course,type DrainSpawn} from './maps.ts';
 import {cloneCourse,courseProblem,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse} from './world.ts';
 import {quarterTurn} from './square-course.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptEnemies,keptProps,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
+import {drainSpot} from './square-actors.ts';
+import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
 const LEVELS=courses.flatMap((course,index)=>course.square?[index]:[]);
@@ -16,8 +17,10 @@ const MAP=LEVELS.includes(asked)?asked:LEVELS[0];
 const NAME=courses[MAP].name,TITLE=NAME.split('· ')[1]??NAME;
 const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===LEVELS[0]?'':'.'+MAP+'.exact');
 const SIDES=['South','East','North','West'];
-type Tool=Block|'spawn'|'checkpoint'|'erase';
-const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','erase'];
+type Tool=Block|'spawn'|'checkpoint'|'drain'|'erase';
+const MARKERS:readonly Tool[]=['spawn','checkpoint','drain'];
+const DRAIN_COLOR='#adf44e',MOST_DRAINS=20;
+const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','drain','erase'];
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 
 let drawing:Drawing=starterDrawing();
@@ -91,6 +94,14 @@ function build(){
  for(const {x,y} of eggs)prop(x,y,'#ffc12e',.6,.7,.6);
  if(gate)prop(gate.x,gate.y,'#d98c45',gateWidth,gate.height,2.8);
  for(const at of drawing.keep?.targets??[])if(at)prop(at.x,at.y,'#ffc957',2,.15,6.2);
+ // Drains hang where the game puts them, with a line down to the landing spot.
+ const course=toCourse(drawing);
+ for(const drain of course.drains??[]){
+  const {x,y,z}=drain,{mouth}=drainSpot(course,drain),look=new T.MeshBasicMaterial({color:DRAIN_COLOR});
+  const pipe=new T.Mesh(new T.CylinderGeometry(.75,.75,1.1,16),look),line=new T.Mesh(cube,look),pad=new T.Mesh(new T.CylinderGeometry(.6,.6,.08,16),look);
+  pipe.position.set(x,mouth+.55,z);line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);pad.position.set(x,y+.1,z);
+  marks.add(pipe,line,pad);
+ }
  grid.visible=!flat;
 }
 
@@ -123,6 +134,7 @@ function previews(){
    g.fillRect(sx(centre-span/2),sy(top),sx(centre+span/2)-sx(centre-span/2),sy(top-height)-sy(top));
   }
   if(supported(drawing,drawing.spawn))dot(drawing.spawn,'#62ead3');
+  for(const {at} of keptDrains(drawing))dot(at,DRAIN_COLOR);
   drawing.checkpoints.forEach((s,n)=>dot(s,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77'));
   out.classList.toggle('on',flat&&v===view);
  }
@@ -139,7 +151,8 @@ function lostMarkers(){
  const {keep}=drawing,{eggs=[],crates=[],gate}=keptProps(drawing);
  const monsters=(keep?.enemies.length??0)-keptEnemies(drawing).length;
  const props=(keep?.eggs?.length??0)+(keep?.crates?.length??0)+(keep?.gate?1:0)-eggs.length-crates.length-(gate?1:0);
- const lost=[monsters&&`${monsters} monster${monsters>1?'s':''}`,props&&`${props} prop${props>1?'s':''}`].filter(Boolean).join(' and ');
+ const drains=(drawing.drains?.length??0)-keptDrains(drawing).length;
+ const lost=[drains&&`${drains} drain${drains>1?'s':''}`,monsters&&`${monsters} monster${monsters>1?'s':''}`,props&&`${props} prop${props>1?'s':''}`].filter(Boolean).join(' and ');
  return lost?` · ${lost} without a block will be removed on save`:'';
 }
 function refresh(){
@@ -148,6 +161,7 @@ function refresh(){
  $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
  $('report').classList.toggle('bad',!!wrong);
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
+ $('drain-options').hidden=tool!=='drain';
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
  for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===tool);
 }
@@ -178,6 +192,18 @@ function apply(spot:Spot,erase:boolean){
   const at=drawing.checkpoints.findIndex(s=>spotKey(s)===key);
   if(at>=0)drawing.checkpoints.splice(at,1);
   else{drawing.checkpoints.push(spot);if(drawing.checkpoints.length>3)drawing.checkpoints.shift();}
+  return;
+ }
+ if(tool==='drain'){
+  // Near the edge of an exact platform, use the closest spot that is on it.
+  const at=[0,-1,1].map((d):Spot=>[i,j,k+d]).find(s=>landing(drawing,s));
+  if(!at)return;
+  const kind=$<HTMLSelectElement>('drain-kind').value as DrainSpawn['kind'],count=Number($<HTMLSelectElement>('drain-count').value);
+  const drains=drawing.drains??=[],n=drains.findIndex(d=>spotKey(d.at)===spotKey(at));
+  if(n<0){if(drains.length<MOST_DRAINS)drains.push({at,kind,count});}
+  // Clicking a drain again removes it, unless the choices changed.
+  else if(drains[n].kind===kind&&drains[n].count===count)drains.splice(n,1);
+  else drains[n]={at,kind,count};
   return;
  }
  if(tool==='erase')return;
@@ -224,7 +250,7 @@ function pick(x:number,y:number,onto:boolean):Found|undefined{
  // On bare grid the block sits under it, so its top is the game's ground height.
  if(at&&!onto)return {spot:[Math.round(at.x/CELL_WIDE),-1,Math.round(at.z/CELL_WIDE)],plane:new T.Plane(new T.Vector3(0,1,0),.5)};
 }
-const onto=(erase:boolean)=>erase||tool==='spawn'||tool==='checkpoint';
+const onto=(erase:boolean)=>erase||MARKERS.includes(tool);
 
 let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolean;from?:Spot;to?:Spot;plane?:T.Plane;done:Set<string>}|undefined;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -253,7 +279,7 @@ canvas.addEventListener('pointermove',e=>{
  }
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(drag.button===0){
-  if(tool==='spawn'||tool==='checkpoint'||!drag.from)return;
+  if(MARKERS.includes(tool)||!drag.from)return;
   let spot:Spot|undefined;
   if(flat)spot=pick(e.clientX,e.clientY,false)?.spot;
   else{
@@ -367,11 +393,13 @@ function moveCamera(dt:number){
 for(const [n,t] of TOOLS.entries()){
  const b=document.createElement('button');b.dataset.tool=t;
  const block=t in BLOCKS?BLOCKS[t as Block]:undefined;
- b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':'Erase'));
- b.title=block?.help??'';
+ b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':t==='drain'?'Sewer drain':'Erase'));
+ b.title=block?.help??(t==='drain'?'drops monsters here after a turn':'');
+ if(t==='drain')b.style.setProperty('--swatch',DRAIN_COLOR);
  if(block)b.style.setProperty('--swatch',block.color);
  b.onclick=()=>{tool=t;refresh();};$('tools').append(b);
 }
+for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
 for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
 $('free').onclick=()=>{flat=false;refresh();};
 $('undo').onclick=()=>step(undo,redo);

@@ -3,7 +3,7 @@ import {DEFAULT_PHYSICS} from './physics-tuning.ts';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
 import {characterInk,type InkPalette} from './ink-palette.ts';
-import type {RunnerColors,RunnerPart} from './runner-colors.ts';
+import type {RunnerPaint} from './runner-colors.ts';
 import {fetchCharacterAsset} from './character-assets.ts';
 import {InklingTransform} from './inkling-transform.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
@@ -50,7 +50,7 @@ const inklingWeaponColors:Record<string,T.Color>={
 
 // Which picked colour each surface of the Inkling takes. 'ink' repaints its bright
 // texels, 'cloth' its plain ones, 'skin' all of them, and 'flat' has no texture.
-type Dye={part:RunnerPart;kind:'ink'|'cloth'|'skin'|'flat';own?:string};
+type Dye={part:keyof RunnerPaint;kind:'ink'|'cloth'|'skin'|'flat';own?:string};
 const dyes:Record<string,Dye>={
  'Orange tentacles':{part:'hair',kind:'ink'},'Orange brows':{part:'hair',kind:'flat'},
  'Amber eyes':{part:'eyes',kind:'ink'},'Tank ink':{part:'tank',kind:'flat'},
@@ -115,7 +115,7 @@ export class LiveCuttle{
  private readonly accent={value:orangeAccent.clone()};
  private readonly coatInk={value:new T.Color(1,.19,.018)};
  private readonly dyed:{dye:Dye;material:MToonMaterial;original:T.Color;amount:{value:number};color:{value:T.Color}}[]=[];
- private colors?:{ink:InkPalette;parts:RunnerColors};
+ private colors?:{ink:InkPalette;parts:RunnerPaint};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
  private presentationScale=1;
@@ -351,7 +351,7 @@ export class LiveCuttle{
   }
  }
  /** Paint the Inkling and everything she carries. Parts left out go back to their own look. */
- setColors(ink:InkPalette,parts:RunnerColors){
+ setColors(ink:InkPalette,parts:RunnerPaint){
   this.colors={ink:{...ink},parts};
   for(const {dye,material,original,amount,color} of this.dyed){
    const picked=parts[dye.part];

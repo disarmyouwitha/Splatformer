@@ -1,5 +1,5 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
-import type {Course,Platform,Puzzle} from './maps.ts';
+import type {Course,DrainSpawn,Platform,Puzzle} from './maps.ts';
 
 /** A cell is 2 m wide and deep, 1 m tall. Cell (i,j,k) is centred on x=2i, z=2k with its top at y=j+1. */
 export const CELL_WIDE=2;
@@ -17,7 +17,9 @@ export const BLOCKS={
 export type Block=keyof typeof BLOCKS;
 export type Spot=[i:number,j:number,k:number];
 /** Spawn and checkpoints name the block they stand on. */
-export interface Drawing{cells:Record<string,Block>;spawn:Spot;checkpoints:Spot[];keep?:Kept}
+/** A sewer drain, by the block its monsters land on. */
+export type Drain={at:Spot;kind:DrainSpawn['kind'];count:number};
+export interface Drawing{cells:Record<string,Block>;spawn:Spot;checkpoints:Spot[];drains?:Drain[];keep?:Kept}
 /** What a course holds besides blocks. The editor shows or ignores it, and saves it back. */
 export interface Kept{name:string;floor?:Platform;
  /** Platforms that are off the block grid. They are kept exactly, and only removed whole. */
@@ -79,7 +81,20 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
     name:old?.name??`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]}`,
     tip:old?.tip??'Paint a way up, and turn the room to find it.',...(old?.stealth?{stealth:true}:{}),...(guard<0?{}:{guard}),...target(n)};
   }),
-  enemies,...props};
+  enemies,...props,...drainsOf(drawing)};
+}
+function drainsOf(drawing:Drawing):Pick<Course,'drains'>{
+ const drains=keptDrains(drawing).map(({at:[i,j,k],kind,count}):DrainSpawn=>({x:CELL_WIDE*i,y:height(j),z:CELL_WIDE*k,kind,count}));
+ return drains.length?{drains}:{};
+}
+/** The drains that still have a clear block under them. */
+export const keptDrains=(drawing:Drawing)=>(drawing.drains??[]).filter(({at})=>landing(drawing,at));
+/** Whether monsters can land here: the top of an exact platform, or a block with nothing on it. */
+export function landing(drawing:Drawing,[i,j,k]:Spot){
+ const type=drawing.cells[spotKey([i,j,k])];
+ if(type)return type!=='glass'&&!drawing.cells[spotKey([i,j+1,k])];
+ return !!drawing.keep?.fixed?.some(([left,top,width,,coat,,z,depth])=>coat!=='glass'&&Math.abs(top-height(j))<1e-6&&
+  CELL_WIDE*i>=left&&CELL_WIDE*i<=left+width&&Math.abs(CELL_WIDE*k-(z??0))<=(depth??6)/2);
 }
 
 /** The course's monsters that still have a block to stand on. */
@@ -143,7 +158,8 @@ export function fromCourse(course:Course):Drawing|undefined{
   const deck=ink&&course.platforms[ink.block];
   return deck?{x:deck[0]+ink.at,y:deck[1]}:null;
  });
- return {cells,spawn,checkpoints,keep:{name,floor,fixed,start,puzzles,enemies,
+ const drains=course.drains?.map(({x,y,z,kind,count}):Drain=>({at:[x/CELL_WIDE,y-1,z/CELL_WIDE],kind,count}));
+ return {cells,spawn,checkpoints,...(drains&&{drains}),keep:{name,floor,fixed,start,puzzles,enemies,
   ...(eggs&&{eggs}),...(crates&&{crates}),...(gate&&{gate}),...(targets.some(Boolean)&&{targets})}};
 }
 

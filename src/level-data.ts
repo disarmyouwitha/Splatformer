@@ -1,4 +1,4 @@
-import {courses,crateSize,gateWidth,patrolLimits,wallTextures,platformFaces,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
+import {courses,drainKinds,crateSize,gateWidth,patrolLimits,wallTextures,platformFaces,type Course,type EnemyKind,type PatrolLimits,type Platform} from './maps.ts';
 
 import {resolveSquareSpawn,squareDeckAt,squarePlatform,squareSpawnDepth} from './square-course.ts';
 
@@ -54,6 +54,8 @@ export function validCourse(value:unknown):value is Course{
  if((c.crates??[]).filter(crate=>crate.key).length>1)return false;
  if(c.gate!==undefined&&(!point(c.gate)||!onDeck(c.gate)||!finite(c.gate.height)||
   c.gate.height<1.2||!(c.crates??[]).some(crate=>crate.key)))return false;
+ if(c.drains!==undefined&&(!c.square||!Array.isArray(c.drains)||c.drains.length>20||!c.drains.every(d=>
+  point(d)&&finite(d.z)&&squareDeckAt(c,d.x,d.y,d.z)>=0&&drainKinds.includes(d.kind)&&Number.isInteger(d.count)&&d.count>=1&&d.count<=3)))return false;
  return c.puzzles.every(p=>point(p)&&onDeck(p)&&typeof p.name==='string'&&p.name.length<200&&typeof p.tip==='string'&&p.tip.length<1500&&(p.stealth===undefined||typeof p.stealth==='boolean')&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length&&c.platforms[p.ink.block][4]!=='glass'&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
@@ -203,6 +205,9 @@ export function changePlatform(course:Course,index:number,next:Platform){
   }
   fitEnemy(c,entry.marker,next);
  }
+ for(const [i,drain] of (course.drains??[]).entries())if(squareDeckAt(course,drain.x,drain.y,drain.z)===index){
+  c.drains![i].x=mapX(drain.x);c.drains![i].y=next[1];
+ }
  for(const puzzle of c.puzzles)if(puzzle.ink?.block===index)puzzle.ink.at=mapX(old[0]+puzzle.ink.at)-next[0];
  return c;
 }
@@ -231,7 +236,8 @@ export function moveMarker(course:Course,marker:Marker,x:number,y:number,platfor
 }
 export function removePlatform(course:Course,index:number){
  const old=course.platforms[index];
- if((course.square&&index===0)||course.platforms.length<=1||courseMarkers(course).some(m=>markerOnPlatform(m,old))||course.puzzles.some(p=>p.ink?.block===index))return null;
+ if((course.square&&index===0)||course.platforms.length<=1||courseMarkers(course).some(m=>markerOnPlatform(m,old))||course.puzzles.some(p=>p.ink?.block===index)||
+  course.drains?.some(d=>squareDeckAt(course,d.x,d.y,d.z)===index))return null;
  const c=cloneCourse(course);c.platforms.splice(index,1);
  for(const p of c.puzzles)if(p.ink&&p.ink.block>index)p.ink.block--;
  return c;
