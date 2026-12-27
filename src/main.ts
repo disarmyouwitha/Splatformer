@@ -9,13 +9,13 @@ import {ShoulderCamera} from './shoulder-camera';
 import {TravelCamera} from './travel-camera';
 import {activeInkMaterial} from './ink-coating';
 import {inkUniforms} from './ink-finish';
-import {SpawnShield,protectionBubble} from './spawn-shield';
+import {SpawnShield} from './spawn-shield';
 import {areaTheme,terrainMaterials,inkEffect,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk} from './enemy';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from './ink-flight';
 import * as T from 'three';
 import {mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,faceCellCenter} from './physics';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,faceCellCenter} from './physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,type InkPalette} from './ink-palette';
 import {BombPreview} from './bomb-preview';
 import {CourseProps} from './course-props';
@@ -42,13 +42,14 @@ import {inputMode,clearInput,directionalInput,bombInput,jumpInput,shiftJumpInput
 import {hud} from './game/hud';
 import {paintGroups,drawInk,salmonInkMat,hostileInkMat,runoff,clearPaint,friendlyPalette,shapeFacingInk,squareInk,inkMats,coatings,inkStream} from './game/paint';
 import {liveStyle,characterReady,gameWeapon,startButton,loadCharacter,gameLookPass,gameLook,tintPlayerInk} from './game/look';
+import {burst,enemyFlash,updateParticles,distanceToLanding,updateWake,kineticFX} from './game/effects';
 
 const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 const shoulderCamera=new ShoulderCamera(),pointerRay=new T.Vector3();
 let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 const cameraForward=new T.Vector3(0,0,-1),screenCue=new T.Vector3();
 let viewW=28,viewH=16;
-let bs:Block[]=[];
+export let bs:Block[]=[];
 export let square:SquareCourse;
 let squareShotCandidates:Block[]=[];
 const squareShotTargets=new Map<number,Block[]>();
@@ -131,11 +132,11 @@ function updateTurnLock(dt:number){
 }
 let centerFrom:{x:number;z:number}|undefined;
 let squareTurnDir=0;
-const playDepth=()=>square.z??0;
+export const playDepth=()=>square.z??0;
 /** Following the runner through a room from behind. The overhead views and the super jump take over from it. */
 export const overShoulder=()=>squareView==='side'&&!game.launch&&!!physicsConsole.settings.shoulderCamera;
 const flatSide=()=>squareView==='side'&&game.squareTurn===0&&!overShoulder();
-const drawDepth=()=>flatSide()?square.foregroundDepth+.26:playDepth();
+export const drawDepth=()=>flatSide()?square.foregroundDepth+.26:playDepth();
 function playerDepth(){
  if(!flatSide())return playDepth();
  const support=p.ground??p.wall?.b;
@@ -666,7 +667,6 @@ function shedInk(s:Shot,nx:number,ny:number){
  }
  s.distance=end;
 }
-function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+.12);m.rotation.z=rand(i+10)*6.28;scene.add(m);game.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
 function damage(amount=25,palette:InkPalette=HOSTILE_INK){
  if(protectedBySpawn()){spawnShield.flash(p.x,p.y+.55);return false;}
  if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return false;}
@@ -677,10 +677,6 @@ function damage(amount=25,palette:InkPalette=HOSTILE_INK){
  burst(p.x,p.y+.5,false,palette);
  if(p.health<=0)p.dead=true;
  return true;
-}
-function enemyFlash(x:number,y:number,size=.65){
- const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
- game.particles.push({mesh:flash,vx:0,vy:.7,life:.16});
 }
 function destroyBossGun(e:Enemy,slot:number){
  const stats=enemyStats.boss,offset=enemyMuzzle('boss',stats.width,stats.height,e.direction,slot);
@@ -1022,9 +1018,6 @@ function updateShots(dt:number){
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
  else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,s.z);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
 }
-function updateParticles(dt:number){
- for(let i=game.particles.length-1;i>=0;i--){const s=game.particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();game.particles.splice(i,1);}}
-}
 const surgeReadyCue=new Audio('/surge-ready.wav');
 surgeReadyCue.preload='auto';
 surgeReadyCue.volume=.55;
@@ -1165,65 +1158,6 @@ export const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparen
 reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));
 reticle.position.z=2;
 scene.add(reticle);
-const wake=new T.Group();
-scene.add(wake);
-export const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
-for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
-
-function updateWake(now:number,peeking:boolean){
- const sub=!peeking&&!p.dead&&!p.charge&&p.surgeCrest===null&&submerged(p);wake.visible=sub;
- if(!sub)return;
- actors.fluid.visible=false;
- const w=p.wall&&!p.ground?p.wall:null;const d=p.facing;
- wake.position.set(p.x,p.y+.07,drawDepth());wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
- if(w){wake.position.x=w.face==='left'?w.b.x-.12:w.b.x+w.b.w+.12;wake.position.y=p.y+.35;}
- wake.scale.x=w?1:d;
- for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
-}
-const speedFX=new T.Group();
-scene.add(speedFX);
-const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.13);speedFX.add(m);return m;});
-const rollShield=protectionBubble(modelLook);
-scene.add(rollShield.mesh);
-function kineticFX(dt:number,now:number){
- const velocity=Math.hypot(p.vx,p.vy);game.surgeFlash=Math.max(0,game.surgeFlash-dt*2.5);
- speedFX.visible=game.active&&(velocity>7||p.charge>.15||game.surgeFlash>0);
- speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),drawDepth());
- speedFX.rotation.z=Math.atan2(p.vy,p.vx||p.facing);
- for(let i=0;i<streaks.length;i++){
-  const m=streaks[i],t=(now*.0017+i*.161)%1;
-  if(p.rollTime>0){
-   const phase=Math.min(1,(1-p.rollTime/p.rollDuration)/.8)*Math.PI*2-i*.95;
-   const radius=.22+t*.24;
-   m.position.set(-.24-t*1.7,Math.sin(phase)*radius,Math.cos(phase)*.18);
-   m.rotation.z=Math.atan2(Math.cos(phase)*radius,-1.7);
-   m.scale.x=.75+t*.75;
-   (m.material as T.MeshBasicMaterial).opacity=(1-t)*(.45+.5*(.5+Math.cos(phase)*.5));
-  }else{
-   m.position.set(-.24-t*1.7,(i%2?1:-1)*(.13+rand(i)*.55),0);
-   m.rotation.z=0;m.scale.x=.6+t*1.6;
-   (m.material as T.MeshBasicMaterial).opacity=(1-t)*Math.min(1,velocity/13+.15);
-  }
- }
- const protection=Math.max(p.rollArmor/ROLL_ARMOR,p.surgeArmor/SURGE_ARMOR);
- rollShield.mesh.visible=!p.dead&&protection>0;
- rollShield.mesh.position.set(p.x,p.y+.34,drawDepth());
- rollShield.mesh.scale.setScalar(.49*(1+(1-protection)*.35));
- rollShield.level.value=.35+.65*protection;
- rollShield.flicker.value=game.surgeFlash*.32;
-}
-function distanceToLanding(){
- if(p.ground||p.vy>=0||(!liveStyle&&!p.fluid))return undefined;
- // Look down the short portion of the path the character can cover before bracing.
- const lead=p.x+p.vx*.09;
- let nearest=Infinity;
- for(const block of bs){
-  const distance=p.y-(block.y+block.h);
-  if(distance<0||lead+HALF<=block.x+.015||lead-HALF>=block.x+block.w-.015)continue;
-  nearest=Math.min(nearest,distance);
- }
- return nearest;
-}
 let last=performance.now(),acc=0,hudTick=0;
 export let cameraOrbit=0;
 const roomSize=new T.Vector3();

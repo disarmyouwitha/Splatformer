@@ -13,7 +13,8 @@ import {el,toast,physicsConsole} from './page';
 import {game} from './state';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
 import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,inkStream,paintGroups,drawInk} from './paint';
-import {retMat,wakeMats,resize} from '../main';
+import {wakeMats} from './effects';
+import {retMat,resize} from '../main';
 
 export const startButton=el('start') as HTMLButtonElement;
 let liveLoad:Promise<void>|undefined;
