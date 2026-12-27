@@ -28,7 +28,7 @@
 #inkControls input[type=color]{width:82px;height:34px;background:#33283e;border:1px solid #766183}
 .lab-tabs{margin-bottom:18px}
 
-#cameraControls[hidden]{display:none}.camera-sliders{display:grid;gap:12px}#cameraReadout{color:#d6fa57;font-variant-numeric:tabular-nums}
+#cameraControls[hidden]{display:none}.camera-sliders{display:grid;gap:12px}
 
 #galleryControls[hidden],.ink-labels[hidden]{display:none}
 #galleryInks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

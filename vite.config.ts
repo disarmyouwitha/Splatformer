@@ -52,5 +52,5 @@ export default defineConfig(({command})=>({
    });
   }
  }],
- build:{rollupOptions:{input:{game:resolve(import.meta.dirname,'index.html'),renderLab:resolve(import.meta.dirname,'render-lab.html'),levelEditor:resolve(import.meta.dirname,'level-editor.html'),cornerEditor:resolve(import.meta.dirname,'corner-editor.html')}}}
+ build:{rollupOptions:{input:{game:resolve(import.meta.dirname,'index.html'),renderLab:resolve(import.meta.dirname,'render-lab.html'),cornerEditor:resolve(import.meta.dirname,'corner-editor.html')}}}
 }));

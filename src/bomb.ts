@@ -1,5 +1,5 @@
 import {BOMB_REST_HEIGHT,bombSupport,flatBombAngle} from './bomb-shape.ts';
-import {hitBlock,faceCellCenter,facePoint,faceVisibleFrom,type Block,type Face} from './physics.ts';
+import {hitBlock,faceVisibleFrom,type Block} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
 export const BOMB_PREVIEW_MAX_POINTS=80;
@@ -74,26 +74,6 @@ export function blastDamage(distance:number,maxHp:number,boss=false){
  if(distance>BLAST_RADIUS)return 0;
  if(distance<=LETHAL_RADIUS)return boss?9:maxHp;
  return Math.max(1,Math.ceil(4*(1-distance/BLAST_RADIUS)));
-}
-export function paintBlast(blocks:Block[],x:number,y:number,radius=BLAST_RADIUS,owner=1){
- const changed:Block[]=[];
- const faces:Face[]=['top','bottom','left','right'];
- for(const b of blocks){
-  if(!b.paintable)continue;
-  let dirty=false;
-  for(const face of faces){
-   const cells=b.ink[face];
-   for(let i=0;i<cells.length;i++){
-    if(cells[i]===owner&&!b.trail?.[face]?.has(i))continue;
-    const at=faceCellCenter(b,face,i),p=facePoint(b,face,at);
-    if(Math.hypot(p.x-x,p.y-y)>radius||!faceVisibleFrom(b,face,at,x,y,blocks))continue;
-    b.trail?.[face]?.delete(i);
-    cells[i]=owner;dirty=true;
-   }
-  }
-  if(dirty)changed.push(b);
- }
- return changed;
 }
 
 export const BOMB_MARK_HALF_WIDTH=1.1;

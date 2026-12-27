@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courses,type Course} from '../src/maps.ts';
+import {courses,BONUS,type Course} from '../src/maps.ts';
 import {courseProblem} from '../src/level-data.ts';
 import {SquareCourse} from '../src/square-course.ts';
 import {player,step} from '../src/physics.ts';
@@ -54,7 +54,7 @@ test('a saved block course loads back as the same drawing',()=>{
 });
 
 test('a hand-made course is left alone rather than squashed into blocks',()=>{
- assert.equal(fromCourse(courses.find(c=>c.name.endsWith('Four Corners'))!),undefined);
+ assert.equal(fromCourse(courses[BONUS]),undefined);
 });
 
 test('a course with monsters and an open floor survives the editor',()=>{

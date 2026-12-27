@@ -61,8 +61,8 @@ function plank(parent:T.Group,x:number,y:number,z:number,length:number,width:num
 }
 
 /** A cube with planks on every side looks the same from all four views of a room. */
-export function woodenCrate({x,y,key=false}:CrateSpawn,cube=false):WoodCrate{
- const depth=cube?1.12:2.57,back=(2.57-depth)/2;
+export function woodenCrate({x,y,key=false}:CrateSpawn):WoodCrate{
+ const depth=1.12,back=(2.57-depth)/2;
  const group=new T.Group();
  group.name='Breakable shipping crate';
  group.position.set(x,y,0);
@@ -84,12 +84,10 @@ export function woodenCrate({x,y,key=false}:CrateSpawn,cube=false):WoodCrate{
  // Two scarf joints split as the lateral braces pull away.
  boards.push(plank(group,0,.575,1.48-back,1.12,.115,Math.PI/4,4));
  for(const sign of [-1,1])boards.push(plank(group,sign*.215,.575-sign*.215,1.48-back,.465,.115,-Math.PI/4,2));
- if(cube){
-  const planks=group.children.filter(part=>part!==core);
-  for(let turn=1;turn<4;turn++){
-   const side=new T.Group();side.rotation.y=turn*Math.PI/2;
-   side.add(...planks.map(part=>part.clone()));group.add(side);
-  }
+ const planks=group.children.filter(part=>part!==core);
+ for(let turn=1;turn<4;turn++){
+  const side=new T.Group();side.rotation.y=turn*Math.PI/2;
+  side.add(...planks.map(part=>part.clone()));group.add(side);
  }
  return {face:1.525-back,body:block(x-size/2,y,size,size,false),group,hp:3,key,shake:0,boards};
 }

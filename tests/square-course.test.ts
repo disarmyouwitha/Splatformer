@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {type Course,courses,nextCampaignCourse} from '../src/maps.ts';
+import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,canPaintFace,paint,type Input} from '../src/physics.ts';
-import {insetLedge,quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
-import {validCourse,courseProblem,changePlatform,cloneCourse,moveMarker} from '../src/level-data.ts';
+import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
+import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
 
-const course=courses.find(course=>course.square)!;
+const course=courses[BONUS];
 // An open-floor room with only its spawn ledge, for tests to build on.
 const blankRoom:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:0,y:0},
  platforms:[[-12,0,24,1.4],[-1.5,0,3,.6,'invisible',null,0,3]],puzzles:[],enemies:[]};
@@ -92,17 +92,15 @@ test('projected silhouettes do not count as physical neighbors for painting',()=
 
 });
 
-test('depth edits survive the existing platform tools and JSON round trip',()=>{
+test('depth edits survive a JSON round trip',()=>{
  const edited=cloneCourse(course);
  edited.platforms[5][6]=10;
  edited.platforms[5][7]=2.4;
- const moved=changePlatform(edited,5,[2,1.4,3.6,.8,null]);
- const imported=JSON.parse(JSON.stringify(moved));
+ const imported=JSON.parse(JSON.stringify(edited));
  assert.ok(validCourse(imported));
  const shape=squarePlatform(cloneCourse(imported),5);
  assert.equal(shape.z,10);
  assert.equal(shape.depth,2.4);
- assert.equal(shape.height,.8);
 });
 
 test('ink splats on fixed-depth towers stay at impact and only coat intersecting slices',()=>{
@@ -151,23 +149,25 @@ test('glass blocks the player and shots only when it crosses their depth',()=>{
  }
 });
 
-test('wall textures and tints survive geometry edits and are validated on import',()=>{
+test('wall textures and tints are validated on import',()=>{
  const draft=cloneCourse(course);
  draft.platforms[1][8]={texture:'violet',color:'#aeddff'};
- const edited=changePlatform(draft,1,[-12,8,4.9,8,'wall']);
- assert.deepEqual(edited.platforms[1][8],draft.platforms[1][8]);
- assert.ok(validCourse(JSON.parse(JSON.stringify(edited))));
- edited.platforms[1][8]={color:'transparent'};
- assert.equal(validCourse(edited),false);
+ assert.ok(validCourse(JSON.parse(JSON.stringify(draft))));
+ draft.platforms[1][8]={color:'transparent'};
+ assert.equal(validCourse(draft),false);
 });
 
 
-test('the selectable lab stays out of the campaign launch sequence',()=>{
- const lab=courses.indexOf(course);
- assert.ok(lab>0);
- assert.equal(nextCampaignCourse(courses,lab-2),lab-1);
- assert.equal(nextCampaignCourse(courses,lab-1),-1);
- assert.equal(nextCampaignCourse(courses,lab),-1);
+test('the campaign runs through eight rooms and ends with the Four Corners bonus',()=>{
+ for(let level=0;level<BONUS;level++){
+  assert.ok(courses[level].square);
+  assert.ok(courses[level].name.startsWith(`0${level+1} · `));
+  assert.equal(nextCampaignCourse(courses,level),level+1);
+ }
+ assert.equal(nextCampaignCourse(courses,BONUS),-1);
+ assert.equal(courses.length,BONUS+1);
+ const {square:_,...sideScroller}=cloneCourse(courses[1]);
+ assert.equal(validCourse(sideScroller),false,'levels of the old game no longer load');
 });
 
 test('front-plane ink supports a depth-changing ledge and centers the runner on its track',()=>{
@@ -510,11 +510,10 @@ test('moving an invisible spawn pad slightly into a deck starts the runner on to
  }
 });
 
-test('placing the spawn records the chosen surface top and the clicked depth in a saved level',()=>{
+test('the spawn keeps its height and depth in a saved level',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12,{fixedDepth:true}]);
- const placed=moveMarker(draft,{kind:'start',index:0},4,11.9,2,4);
- assert.deepEqual(placed.start,{x:4,y:12,z:4});
+ const placed={...draft,start:{x:4,y:12,z:4}};
  assert.ok(validCourse(JSON.parse(JSON.stringify(placed))));
  const room=new SquareCourse(placed);
  assert.deepEqual(room.start,placed.start);
@@ -567,9 +566,7 @@ test('level-center turns keep the same spot in all four views',()=>{
 test('inset ledges stay solid and paintable inside scenery through all four turns',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-2,8,4,8,null,null,0,4,{layer:'background'}]);
- const ledge=insetLedge(draft,2,'right',{x:2,y:3,z:0});
- assert.deepEqual(ledge,[0,3,2,1,null,null,0,2]);
- draft.platforms.push(ledge,[-2,8,4,8,null,null,0,4,{layer:'foreground'}]);
+ draft.platforms.push([0,3,2,1,null,null,0,2],[-2,8,4,8,null,null,0,4,{layer:'foreground'}]);
  assert.equal(validCourse(draft),true);
  for(const singleView of [false,true]){
   const room=new SquareCourse(draft);
@@ -650,8 +647,8 @@ test('after a turn, only the strip that was painted counts',()=>{
  assert.ok(inked>0&&inked<top.length/4,`${inked} of ${top.length}`);
 });
 
-test('the built-in Four Corners 2 is a course the game accepts',()=>{
- const spiral=courses.find(level=>level.name.endsWith('Four Corners 2'))!;
+test('the built-in Spiral Test Chamber room is a course the game accepts',()=>{
+ const spiral=courses[0];
  assert.equal(validCourse(spiral),true);
  assert.equal(courseProblem(spiral),null);
 });

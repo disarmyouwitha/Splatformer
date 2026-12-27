@@ -2,7 +2,7 @@ import * as T from 'three';
 import {inkMatchUniforms} from './ink-match-look';
 import {inkFinishes,labInkFinishes,liquidLighting,matchColorsMode,signatureInks,type InkFinish} from './ink-material';
 import {FRIENDLY_INK,playerInk} from './ink-palette';
-import {inkPalette} from './runner-colors';
+import {inkPalette,pickedColor,type RunnerColors} from './runner-colors';
 
 export {inkFinishes,type InkFinish};
 export const inkUniforms={...inkMatchUniforms,inkFinish:{value:Number(matchColorsMode)}};
@@ -14,12 +14,17 @@ const legacy:Record<string,InkFinish>={
 export function savedInkFinish(stored:string|null):InkFinish{
  return inkFinishes.find(finish=>finish===stored)??(stored&&Object.hasOwn(legacy,stored)?legacy[stored]:'Match colors');
 }
-/** Which colour a style is seen in: its own, or else the one picked in Tune. Glitter gives way to a pick. */
-export const inkFor=(mode:InkFinish,picked?:string)=>picked&&(mode==='Glitter'||!signatureInks[mode])?inkPalette(picked):signatureInks[mode]??FRIENDLY_INK;
-export function setInkFinish(mode:InkFinish,picked?:string){
+/** The style's name if it keeps a pick of its own. Glitter shares the general one. */
+export const ownStyle=(mode:InkFinish)=>mode!=='Glitter'&&signatureInks[mode]?mode:undefined;
+/** Which colour a style is seen in: the one picked for it, or else its usual one. */
+export function inkFor(mode:InkFinish,colors:RunnerColors){
+ const picked=pickedColor(colors,ownStyle(mode));
+ return picked?inkPalette(picked):signatureInks[mode]??FRIENDLY_INK;
+}
+export function setInkFinish(mode:InkFinish,colors:RunnerColors={}){
  inkUniforms.inkFinish.value=mode==='Original'?-1:mode==='Match colors'?matchColorsMode:labInkFinishes.indexOf(mode);
  rivalFinish.value=signatureInks[mode]?matchColorsMode:inkUniforms.inkFinish.value;
- Object.assign(playerInk,inkFor(mode,picked));
+ Object.assign(playerInk,inkFor(mode,colors));
 }
 
 // Flat ink particles use an approximation of the rounded surface normal.

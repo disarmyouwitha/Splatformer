@@ -3,7 +3,6 @@ import {inkSurfaceMaterial,inkToonMaterial,setInkToonColor} from './ink-material
 import {inkUniforms,rivalFinish} from './ink-finish';
 import type {Face} from './physics';
 
-export const platformDepth=2.9;
 const grain=(n:number)=>T.MathUtils.euclideanModulo(Math.sin(n*78.233)*43758.5453,1);
 
 export function inkCoatMaterials(color:string,runner=false){
@@ -23,11 +22,22 @@ export function activeInkMaterial(materials:ReturnType<typeof inkCoatMaterials>)
  return inkUniforms.inkFinish.value===1?materials.toon:materials.surface;
 }
 
-/** One continuous skin per painted run, with rounded banks over both rims. */
-export function inkCoating(length:number,face:Face,x:number,y:number,seed:number,material:T.Material,trail=false,width=platformDepth){
- const steps=Math.max(8,Math.ceil(length/.08));
+export type CoatShape={positions:Float32Array;normals:Float32Array;indices:Uint32Array};
+/** One continuous skin per painted run, with rounded banks over both rims, lying along x. */
+export function coatShape(length:number,seed:number,trail:boolean,width:number,face:Face):CoatShape{
+ const steps=Math.max(8,Math.ceil(length/.08)),sides=21;
  const half=width/2;
- const points:number[]=[],indices:number[]=[];
+ // Small beads mark where the film broke away onto the platform's front panel.
+ // Fold these into the coating mesh so paint runs still use one draw call each.
+ const beads:number[]=[];
+ for(let s=.19;!trail&&s<length-.12;){
+  beads.push(s);
+  s+=.28+grain(seed*11+s*7+5)*.55;
+ }
+ const ring=8,positions=new Float32Array(((steps+1)*sides+beads.length*(ring+1))*3),indices=new Uint32Array((2*(sides-2)+steps*sides*2+beads.length*ring)*3);
+ let m=0;
+ const across=new Float64Array(sides),out=new Float64Array(sides);
+ let n=0;
  for(let i=0;i<=steps;i++){
   const s=i/steps*length;
   const cap=T.MathUtils.smoothstep(Math.min(s,length-s),0,Math.min(length*.37,.10));
@@ -39,72 +49,77 @@ export function inkCoating(length:number,face:Face,x:number,y:number,seed:number
   const curl=(.082+lobe+.047*Math.sin(along*37.3)**2)*cap;
   const rimDepth=.11+.08*wave**4;
   const film=.027+.018*cap*(.5+.5*Math.sin(along*12.8));
+  let k=0;
+  const at=(z:number,y:number)=>{across[k]=z;out[k++]=y;};
   // The middle of the face stays above the slab all the way across its depth.
   // Only the rounded rim shrinks at the ends of a run.
-  const section=[
-   [-half,film+.5*lip],[-half+.07,film+.65*lip],[-half+.2,film+.22*lip],
-   [-half*.5,film],[0,film+.008],[half*.5,film],
-   [half-.2,film+.22*lip],[half-.07,film+.65*lip],[half,film+.5*lip],
-   [half+.095,film*.64+.18*lip],[half+rimDepth,-.025*cap],[half+rimDepth,-curl],
-   [half+.09,-curl-.026],[half+.013,-curl-.024],
-   [half-.03,-.035],[-half+.03,-.035],
-   [-half-.013,-curl-.024],[-half-.09,-curl-.026],[-half-rimDepth,-curl],
-   [-half-rimDepth,-.025*cap],[-half-.095,film*.64+.18*lip]
-  ];
-  const sides=section.length;
+  at(-half,film+.5*lip);at(-half+.07,film+.65*lip);at(-half+.2,film+.22*lip);
+  at(-half*.5,film);at(0,film+.008);at(half*.5,film);
+  at(half-.2,film+.22*lip);at(half-.07,film+.65*lip);at(half,film+.5*lip);
+  at(half+.095,film*.64+.18*lip);at(half+rimDepth,-.025*cap);at(half+rimDepth,-curl);
+  at(half+.09,-curl-.026);at(half+.013,-curl-.024);
+  at(half-.03,-.035);at(-half+.03,-.035);
+  at(-half-.013,-curl-.024);at(-half-.09,-curl-.026);at(-half-rimDepth,-curl);
+  at(-half-rimDepth,-.025*cap);at(-half-.095,film*.64+.18*lip);
   if(i===0||i===steps){
    const end=i*sides;
-   for(const [a,b,c] of T.ShapeUtils.triangulateShape(section.map(([z,y])=>new T.Vector2(z,y)),[])){
-    if(i===0)indices.push(end+a,end+b,end+c);
-    else indices.push(end+c,end+b,end+a);
+   for(const [a,b,c] of T.ShapeUtils.triangulateShape(Array.from(across,(z,j)=>new T.Vector2(z,out[j])),[])){
+    indices[m++]=end+(i===0?a:c);indices[m++]=end+b;indices[m++]=end+(i===0?c:a);
    }
   }
-  for(const [j,[z,outward]] of section.entries()){
-   const endWave=.5+.5*Math.sin(z*12+seed+2*Math.cos(z*6));
-   const edgeBite=Math.min(.12,length*.19)*endWave**2;
-   const first=1-T.MathUtils.smoothstep(s,0,.24);
-   const last=1-T.MathUtils.smoothstep(length-s,0,.24);
-   const ripple=trail?Math.sin(along*4.5)*.045:0;
-   const depth=trail?z*.22+ripple:z;
-   points.push(s-length/2+(first-last)*edgeBite,trail?outward*.62:outward,depth);
+  const pull=(1-T.MathUtils.smoothstep(s,0,.24))-(1-T.MathUtils.smoothstep(length-s,0,.24));
+  const ripple=trail?Math.sin(along*4.5)*.045:0;
+  for(let j=0;j<sides;j++){
+   const z=across[j];
+   let x=s-length/2;
+   if(pull){
+    const endWave=.5+.5*Math.sin(z*12+seed+2*Math.cos(z*6));
+    x+=pull*Math.min(.12,length*.19)*endWave**2;
+   }
+   positions[n++]=x;positions[n++]=trail?out[j]*.62:out[j];positions[n++]=trail?z*.22+ripple:z;
    if(i===steps)continue;
    const a=i*sides+j,b=i*sides+(j+1)%sides;
-   indices.push(a,b,a+sides,b,b+sides,a+sides);
+   indices[m++]=a;indices[m++]=b;indices[m++]=a+sides;indices[m++]=b;indices[m++]=b+sides;indices[m++]=a+sides;
   }
  }
- // Small beads mark where the film broke away onto the platform's front panel.
- // Fold these into the coating mesh so paint runs still use one draw call each.
- for(let s=.19;!trail&&s<length-.12;){
+ for(const s of beads){
   const key=seed*11+s*7;
   const r=.018+grain(key+2)*.045;
   const x=s-length/2;
   const y=-.24-grain(key+3)*.16;
   const z=half+.022;
-  const center=points.length/3;
-  points.push(x,y,z+r*.56);
-  const ring=8;
+  const center=n/3;
+  positions[n++]=x;positions[n++]=y;positions[n++]=z+r*.56;
   for(let j=0;j<ring;j++){
    const angle=j/ring*Math.PI*2;
    const size=r*(.75+.25*grain(key+j+4));
-   points.push(x+Math.cos(angle)*size,y+Math.sin(angle)*size*1.3,z);
-   indices.push(center,center+j+1,center+1+(j+1)%ring);
+   positions[n++]=x+Math.cos(angle)*size;positions[n++]=y+Math.sin(angle)*size*1.3;positions[n++]=z;
+   indices[m++]=center;indices[m++]=center+j+1;indices[m++]=center+1+(j+1)%ring;
   }
-  s+=.28+grain(key+5)*.55;
  }
- const geometry=new T.BufferGeometry();
- geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
- geometry.setIndex(indices);
- geometry.computeVertexNormals();
- const coat=new T.Mesh(geometry,material);
- coat.position.set(x,y,0);
- coat.rotation.z=face==='left'?Math.PI/2:face==='right'?-Math.PI/2:face==='bottom'?Math.PI:0;
- return coat;
+ return {positions,normals:smoothNormals(positions,indices),indices:indices.subarray(0,m)};
+}
+/** The same smooth normals three.js works out, without a vector object for every corner. */
+function smoothNormals(p:Float32Array,indices:Uint32Array){
+ const normals=new Float32Array(p.length);
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
+  const ux=p[c]-p[b],uy=p[c+1]-p[b+1],uz=p[c+2]-p[b+2],vx=p[a]-p[b],vy=p[a+1]-p[b+1],vz=p[a+2]-p[b+2];
+  const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+  normals[a]+=x;normals[a+1]+=y;normals[a+2]+=z;
+  normals[b]+=x;normals[b+1]+=y;normals[b+2]+=z;
+  normals[c]+=x;normals[c+1]+=y;normals[c+2]+=z;
+ }
+ for(let i=0;i<normals.length;i+=3){
+  const size=Math.sqrt(normals[i]**2+normals[i+1]**2+normals[i+2]**2)||1;
+  normals[i]/=size;normals[i+1]/=size;normals[i+2]/=size;
+ }
+ return normals;
 }
 
 /** A surface-only coat for the square room. It stays inside the face bounds
  * so a perpendicular view cannot expose a second shell beyond the block. */
-export function faceInk(length:number,depth:number,face:Face,x:number,y:number,material:T.Material,trail:boolean){
- const width=trail?depth*.22:depth;
+export function faceInk(length:number,width:number,face:Face,x:number,y:number,material:T.Material){
  const geometry=new T.PlaneGeometry(length,width,Math.max(2,Math.ceil(length/.14)),8);
  geometry.rotateX(-Math.PI/2);
  const points=geometry.attributes.position;

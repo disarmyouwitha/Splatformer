@@ -31,3 +31,6 @@ p{margin:0;line-height:1.45;opacity:.85}
 #monster-panel{padding:8px;border:1px solid #b26cff;border-radius:5px;display:grid;gap:6px}
 #monster-panel[hidden]{display:none}
 #monster-name{color:#dcbcff}
+#object-panel{padding:8px;border:1px solid #ffc12e;border-radius:5px;display:grid;gap:6px}
+#object-panel[hidden],#object-panel [hidden]{display:none}
+#object-name{color:#ffe09a}

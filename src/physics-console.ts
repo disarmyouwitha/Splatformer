@@ -31,7 +31,6 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));}catch{}};
  function sync(key:keyof PhysicsTuning){
   const entry=entries.get(key)!;
-  if(entry.input.type==='checkbox'){entry.input.checked=!!settings[key];return;}
   entry.input.value=String(settings[key]);
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
@@ -42,12 +41,12 @@ export function createPhysicsConsole(notify:(message:string)=>void){
    const row=document.createElement('div');row.className='physics-row';
    const label=document.createElement('label');label.htmlFor='tuning-'+control.key;label.textContent=control.label;
    const output=document.createElement('output');output.htmlFor=label.htmlFor;
-   const input=document.createElement('input');input.type=control.toggle?'checkbox':'range';input.id=label.htmlFor;
+   const input=document.createElement('input');input.type='range';input.id=label.htmlFor;
    input.min=String(control.min);input.max=String(control.max);input.step=String(control.step);
    entries.set(control.key,{input,output,unit:control.unit});
    sync(control.key);
-   input.addEventListener('input',()=>{settings[control.key]=control.toggle?Number(input.checked):input.valueAsNumber;sync(control.key);save();});
-   if(control.toggle)row.append(label,input);else row.append(label,output,input);
+   input.addEventListener('input',()=>{settings[control.key]=input.valueAsNumber;sync(control.key);save();});
+   row.append(label,output,input);
    group.append(row);
   }
   controls.append(group);
@@ -68,13 +67,10 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('SETTINGS COPIED');}
   catch{notify('COULD NOT COPY SETTINGS');}
  });
- function toggleCamera(key:'directionalCamera'|'shoulderCamera'){
-  settings[key]=settings[key]?0:1;
-  sync(key);save();
+ /** The checkbox for this one is among the turn controls. */
+ function toggleShoulder(){
+  settings.shoulderCamera=settings.shoulderCamera?0:1;
+  save();
  }
- return {settings,toggle,toggleCamera,setCameraView:(orbit:number,tilt=settings.cameraTilt)=>{
-  settings.shoulderCamera=0;sync('shoulderCamera');
-  settings.cameraOrbit=orbit;settings.cameraTilt=tilt;
-  sync('cameraOrbit');sync('cameraTilt');save();
- },close:()=>setOpen(false),isOpen:()=>!panel.hidden};
+ return {settings,toggle,toggleShoulder,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
 }

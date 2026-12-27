@@ -1,9 +1,6 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
- cameraOrbit:0,
- cameraTilt:0,
  shoulderCamera:0,
- directionalCamera:1,
  cameraFlipDelay:.18,
  cameraEaseTime:.48,
  characterAngle:90,
@@ -28,15 +25,11 @@ export const DEFAULT_PHYSICS={
  bombFuse:1.1
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
-type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number;toggle?:boolean};
+type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
- {name:'Camera',controls:[
-  {key:'shoulderCamera',label:'Over-the-shoulder view',unit:'',min:0,max:1,step:1,toggle:true},
-  {key:'cameraOrbit',label:'Orbit (0° = side view)',unit:'°',min:-180,max:180,step:1},
-  {key:'cameraTilt',label:'Tilt (0° = level)',unit:'°',min:-180,max:180,step:1},
-  {key:'directionalCamera',label:'Directional camera',unit:'',min:0,max:1,step:1,toggle:true},
-  {key:'cameraFlipDelay',label:'Direction change delay',unit:'s',min:0,max:1.5,step:.01},
-  {key:'cameraEaseTime',label:'Orbit easing time',unit:'s',min:0,max:2,step:.01}
+ {name:'Over-the-shoulder view',controls:[
+  {key:'cameraFlipDelay',label:'Turn-around delay',unit:'s',min:0,max:1.5,step:.01},
+  {key:'cameraEaseTime',label:'Easing time',unit:'s',min:0,max:2,step:.01}
  ]},
  {name:'Character view',controls:[
   {key:'characterAngle',label:'Inkling angle (90° = side view)',unit:'°',min:30,max:90,step:1},
@@ -73,10 +66,11 @@ export function validatePhysics(value:unknown):PhysicsTuning{
  const result={...DEFAULT_PHYSICS};
  if(!value||typeof value!=='object')return result;
  const stored=value as Partial<PhysicsTuning>;
- for(const {controls} of physicsSections)for(const {key,min,max,toggle} of controls){
+ for(const {controls} of physicsSections)for(const {key,min,max} of controls){
   const n=stored[key];
-  if(typeof n==='number'&&Number.isFinite(n))result[key]=toggle?Number(n>=.5):Math.min(max,Math.max(min,n));
+  if(typeof n==='number'&&Number.isFinite(n))result[key]=Math.min(max,Math.max(min,n));
  }
+ if(typeof stored.shoulderCamera==='number')result.shoulderCamera=Number(stored.shoulderCamera>=.5);
  return result;
 }
 export function jumpVelocity(height:number,gravity:number){

@@ -18,6 +18,10 @@ export const signatureInks:Partial<Record<InkFinish,InkPalette>>={
 };
 export const matchColorsMode=labInkFinishes.length;
 
+const glsl=(color:string)=>`vec3(${new T.Color(color).toArray().map(n=>n.toFixed(5))})`;
+/** Styles painted in several fixed colours. They are drawn as designed, then turned to the picked colour. */
+const turned=(['Molten rock','Deep space','Plasma storm','Toxic slime'] as const).map(style=>({mode:labInkFinishes.indexOf(style),home:signatureInks[style]!.top}));
+
 export const liquidLighting=`
    uniform float inkTime;
    ${inkMatchLighting}
@@ -36,7 +40,25 @@ export const liquidLighting=`
      mix(mix(hash(cell+e.xxy),hash(cell+e.yxy),f.x),mix(hash(cell+e.xyy),hash(cell+1.),f.x),f.y),f.z);
    }
 
+   // Turn every hue the way that takes one colour to another, with its strength and brightness.
+   vec3 recolor(vec3 col,vec3 from,vec3 to){
+    vec3 grey=vec3(.57735);
+    vec3 a=from-dot(from,vec3(1./3.)),b=to-dot(to,vec3(1./3.));
+    float strongA=length(a),strongB=length(b);
+    float bright=max(to.r,max(to.g,to.b)),was=max(from.r,max(from.g,from.b));
+    if(strongB>.0001){
+     float c=dot(a,b)/(strongA*strongB),s=dot(grey,cross(a,b))/(strongA*strongB);
+     col=col*c+cross(grey,col)*s+grey*dot(grey,col)*(1.-c);
+    }
+    float strength=clamp((strongB/max(bright,.001))/(strongA/was),0.,1.25);
+    float level=dot(col,vec3(1./3.));
+    return max(vec3(0.),mix(vec3(level),col,strength))*clamp(bright/was,.3,1.);
+   }
+
 vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
+    vec3 picked=ink,home=ink;
+    ${turned.map(({mode,home})=>`if(mode==${mode})home=${glsl(home)};`).join('\n    ')}
+    ink=home;
     float rim=pow(1.-max(0.,dot(n,v)),3.);
     float diffuse=dot(n,normalize(vec3(-.45,.8,.6)))*.5+.5;
     vec3 col=ink*(.23+diffuse*1.05)+ink*rim*.4;
@@ -195,6 +217,7 @@ vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
      col+=vec3(.55,1.,.25)*rim*.75+vec3(.95,1.,.8)*(stripe*.7+glint*.5);
     }
 
+    if(${turned.map(({mode})=>'mode=='+mode).join('||')})return recolor(col,home,picked);
     if(mode==${matchColorsMode})return shadeMatchingInk(vec4(ink,1.),n,v);
     // The flat projectile preview uses the same two-tone lighting for MToon.
     if(mode==1){

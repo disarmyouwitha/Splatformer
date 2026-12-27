@@ -1,7 +1,7 @@
 // Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
 import * as T from 'three';
 import './corner-editor.css';
-import {courses,crateSize,drainKinds,gateWidth,type Course,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
+import {courses,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
 import {cloneCourse,courseProblem,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse} from './world.ts';
 import {quarterTurn} from './square-course.ts';
@@ -11,21 +11,29 @@ import {drainSpot} from './square-actors.ts';
 import {enemyDeck} from './level-data.ts';
 import {enemyStats} from './combat-art.ts';
 import {monsterDepth,patrolSpan,platformInView,setPatrolEnd,snapHalf,standOn} from './monster-place.ts';
+import {addObject,assignTarget,doorHeight,holdKey,moveObject,objectKinds,placedObjects,removeObject,settle,type ObjectKind,type Placed} from './placed-objects.ts';
+import {ObjectMarks} from './object-marks.ts';
+import {squareDeckAt,squarePlatform} from './square-course.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
-const LEVELS=courses.flatMap((course,index)=>course.square?[index]:[]);
+const LEVELS=courses.map((_,index)=>index);
 const asked=Number(new URLSearchParams(location.search).get('level')??LEVELS[0]);
 const MAP=LEVELS.includes(asked)?asked:LEVELS[0];
 const NAME=courses[MAP].name,TITLE=NAME.split('· ')[1]??NAME;
-const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===LEVELS[0]?'':'.'+MAP+'.exact');
+const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===BONUS?'':'.'+MAP+'.exact');
+// The campaign rooms used to come after the bonus level. Bring drafts along to their new numbers.
+if(MAP<BONUS)try{
+ const old='splatformer.corner-editor.draft.v1.'+(MAP+BONUS+1)+'.exact',text=localStorage.getItem(old);
+ if(text&&!localStorage.getItem(DRAFT)){localStorage.setItem(DRAFT,text);localStorage.removeItem(old);}
+}catch{/* start from the saved course */}
 const SIDES=['South','East','North','West'];
-type Tool=Block|'spawn'|'checkpoint'|'monster'|'drain'|'erase';
-const MARKERS:readonly Tool[]=['spawn','checkpoint','monster','drain'];
+type Tool=Block|'spawn'|'checkpoint'|'monster'|'object'|'drain'|'erase';
+const MARKERS:readonly Tool[]=['spawn','checkpoint','monster','object','drain'];
 const MOST_MONSTERS=60;
 const DRAIN_COLOR='#adf44e',MOST_DRAINS=20;
-const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','monster','drain','erase'];
+const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','monster','object','drain','erase'];
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 
 let drawing:Drawing=starterDrawing();
@@ -40,8 +48,8 @@ renderer.setPixelRatio(Math.min(2,devicePixelRatio));
 const scene=new T.Scene();scene.background=new T.Color('#1b2c38');
 const sun=new T.DirectionalLight('#ffe9cc',1.8);sun.position.set(12,30,18);
 const blocks=new T.Group(),marks=new T.Group();
-const monsters=new MonsterMarks();
-scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks,monsters.group);
+const monsters=new MonsterMarks(),objects=new ObjectMarks();
+scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks,monsters.group,objects.group);
 // Grid lines every 4 m, for judging distance.
 const grid=new T.GridHelper(160,40,'#5d8b90','#4a7480');scene.add(grid);
 const orbit=new T.PerspectiveCamera(40,1,.1,900),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,900);
@@ -86,15 +94,6 @@ function build(){
  };
  if(supported(drawing,drawing.spawn))flag(drawing.spawn,'#62ead3',1.3);
  drawing.checkpoints.forEach((spot,n)=>flag(spot,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77',1.7));
- // Crates, the locked door, eggs and bomb targets are shown where they stand.
- const {crates=[],gate,eggs=[]}=keptProps(drawing);
- const prop=(x:number,y:number,color:string,w:number,h:number,d:number)=>{
-  const m=new T.Mesh(cube,new T.MeshBasicMaterial({color}));m.position.set(x,y+h/2,0);m.scale.set(w,h,d);marks.add(m);
- };
- for(const {x,y,key} of crates)prop(x,y,key?'#ffd478':'#c98343',crateSize,crateSize,crateSize);
- for(const {x,y} of eggs)prop(x,y,'#ffc12e',.6,.7,.6);
- if(gate)prop(gate.x,gate.y,'#d98c45',gateWidth,gate.height,2.8);
- for(const at of drawing.keep?.targets??[])if(at)prop(at.x,at.y,'#ffc957',2,.15,6.2);
  // Drains hang where the game puts them, with a line down to the landing spot.
  const course=toCourse(drawing);
  for(const drain of course.drains??[]){
@@ -103,7 +102,7 @@ function build(){
   pipe.position.set(x,mouth+.55,z);line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);pad.position.set(x,y+.1,z);
   marks.add(pipe,line,pad);
  }
- showMonsters(course);
+ showMonsters(course);showObjects(course);
  grid.visible=!flat;
 }
 
@@ -171,7 +170,7 @@ function refresh(){
  $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
  $('report').classList.toggle('bad',!!wrong);
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
- $('drain-options').hidden=tool!=='drain';$('monster-options').hidden=tool!=='monster';
+ $('drain-options').hidden=tool!=='drain';$('monster-options').hidden=tool!=='monster';$('object-options').hidden=tool!=='object';
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
  for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===tool);
 }
@@ -233,42 +232,45 @@ function alongPatrol(enemy:EnemySpawn,z:number){
  return on.x;
 }
 function grabMonster(hit:MonsterHit){
- chosen=hit.index;
+ chosen=hit.index;picked=undefined;showObjects();
  const course=toCourse(drawing),enemy=placedMonsters()[chosen];
  const span=patrolSpan(course,enemy,patrolMargin(enemy.kind));
  hauling={course,enemy,side:hit.side,grip:hit.side?span[hit.side]-alongPatrol(enemy,monsterDepth(course,enemy)):0,moved:false,before:JSON.stringify(drawing)};
  showMonsters(course);
+}
+/** The platform the pointer means, and where on it, for something being dragged from a spot. Call aim() first. */
+function deckUnder(course:Course,from:{x:number;y:number},depth:number,now:number):{index:number;x:number;z:number}|undefined{
+ if(flat){
+  const {origin}=ray.ray,u=quarterTurn(origin.x,origin.z,view).x,here=quarterTurn(from.x,depth,view);
+  const index=platformInView(course,u,origin.y-.8,view,here.z),at=quarterTurn(snapHalf(u),here.z,(4-view)%4);
+  return index<0?undefined:{index,x:at.x,z:at.z};
+ }
+ const hit=ray.intersectObjects(picks,false)[0];
+ let index=-1,at:T.Vector3|undefined=hit?.point;
+ if(hit){
+  // Any side of a platform or tower leads to the top above the pointer.
+  const inside=hit.point.clone().addScaledVector(hit.face!.normal,-.05);
+  for(const [i,[left,top,width,,coat,,z,depth]] of course.platforms.entries()){
+   if((i===0&&course.ghostFloor)||coat==='glass'||top<inside.y-.1)continue;
+   if(inside.x<left||inside.x>left+width||Math.abs(inside.z-(z??0))>(depth??6)/2)continue;
+   if(index<0||top<course.platforms[index][1])index=i;
+  }
+ }
+ if(index<0){
+  // Past the edge, slide along the platform it is on.
+  index=now;
+  at=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-from.y),new T.Vector3())??undefined;
+ }
+ return index<0||!at?undefined:{index,x:snapHalf(at.x),z:snapHalf(at.z)};
 }
 function haulMonster(x:number,y:number){
  const {course,enemy,side,grip}=hauling!;
  aim(x,y);
  let next:EnemySpawn|undefined;
  if(side)next=setPatrolEnd(course,enemy,side,snapHalf(alongPatrol(enemy,monsterDepth(course,enemy))+grip),patrolMargin(enemy.kind));
- else if(flat){
-  const {origin}=ray.ray,u=quarterTurn(origin.x,origin.z,view).x,here=quarterTurn(enemy.x,monsterDepth(course,enemy),view);
-  const index=platformInView(course,u,origin.y-.8,view,here.z);
-  if(index>=0){
-   const at=quarterTurn(snapHalf(u),here.z,(4-view)%4);
-   next=standOn(course,enemy,index,at.x,at.z);
-  }
- }else{
-  const hit=ray.intersectObjects(picks,false)[0];
-  let index=-1,at:T.Vector3|undefined=hit?.point;
-  if(hit){
-   // Any side of a platform or tower leads to the top above the pointer.
-   const inside=hit.point.clone().addScaledVector(hit.face!.normal,-.05);
-   for(const [i,[left,top,width,,coat,,z,depth]] of course.platforms.entries()){
-    if((i===0&&course.ghostFloor)||coat==='glass'||top<inside.y-.1)continue;
-    if(inside.x<left||inside.x>left+width||Math.abs(inside.z-(z??0))>(depth??6)/2)continue;
-    if(index<0||top<course.platforms[index][1])index=i;
-   }
-  }
-  if(index<0){
-   // Past the edge, slide along the platform it is on.
-   index=enemyDeck(course,placedMonsters()[chosen]);
-   at=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-placedMonsters()[chosen].y),new T.Vector3())??undefined;
-  }
-  if(index>=0&&at)next=standOn(course,enemy,index,snapHalf(at.x),snapHalf(at.z));
+ else{
+  const now=placedMonsters()[chosen],at=deckUnder(course,now,monsterDepth(course,now),enemyDeck(course,now));
+  if(at)next=standOn(course,enemy,at.index,at.x,at.z);
  }
  if(!next||JSON.stringify(next)===JSON.stringify(placedMonsters()[chosen]))return;
  hauling!.moved=true;
@@ -294,6 +296,67 @@ function wholePatrol(whole:boolean){
 $('monster-still').onclick=()=>wholePatrol(false);
 $('monster-whole').onclick=()=>wholePatrol(true);
 $('monster-remove').onclick=()=>removeMonster(chosen);
+
+// ---- objects: crates, eggs, the locked door and bomb targets, dragged like monsters ----
+let picked:Placed|undefined,carrying:{course:Course;moved:boolean;before:string}|undefined;
+const samePlaced=(a:Placed|undefined,b:Placed)=>a?.kind===b.kind&&a.index===b.index;
+const objectDepth=(course:Course,at:{x:number;y:number;z?:number})=>at.z??squarePlatform(course,Math.max(0,squareDeckAt(course,at.x,at.y))).z;
+const pickedPlace=()=>placedObjects(drawing.keep).find(o=>samePlaced(picked,o));
+function showObjects(course=toCourse(drawing)){
+ const list=placedObjects(drawing.keep).filter(o=>o.kind!=='target'||o.index<drawing.checkpoints.length);
+ if(!list.some(o=>samePlaced(picked,o)))picked=undefined;
+ objects.show(list.map(o=>({...o,z:objectDepth(course,o),held:squareDeckAt(course,o.x,o.y,o.z)>=0,chosen:samePlaced(picked,o)})),drawing.keep);
+ $('object-panel').hidden=!picked;
+ if(!picked)return;
+ const {kind,index}=picked,keep=drawing.keep!;
+ $('object-name').textContent=objectKinds[kind];
+ $('object-key-row').hidden=kind!=='crate';$('object-height-row').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
+ if(kind==='crate')$<HTMLInputElement>('object-key').checked=!!keep.crates![index].key;
+ if(kind==='gate'){$<HTMLInputElement>('object-height').value=String(keep.gate!.height);$('object-height-value').textContent=keep.gate!.height+' m';}
+ if(kind==='target'){
+  const goal=$<HTMLSelectElement>('object-goal');
+  goal.replaceChildren(...drawing.checkpoints.map((_,i)=>new Option('Checkpoint '+(i+1),String(i))));goal.value=String(index);
+ }
+}
+function objectAt(x:number,y:number):Placed|undefined{
+ aim(x,y);
+ const hit=objects.pick(ray);
+ if(!hit||flat)return hit?.placed;
+ const wall=ray.intersectObjects(picks,false)[0];
+ return wall&&wall.distance<hit.distance?undefined:hit.placed;
+}
+function dropObjectAway(which:Placed){remember();removeObject(drawing.keep!,which);picked=undefined;keep();refresh();}
+function grabObject(which:Placed){
+ picked=which;chosen=-1;carrying={course:toCourse(drawing),moved:false,before:JSON.stringify(drawing)};
+ showMonsters(carrying.course);showObjects(carrying.course);
+}
+function carryObject(x:number,y:number){
+ const {course}=carrying!,now=pickedPlace()!;
+ aim(x,y);
+ const at=deckUnder(course,now,objectDepth(course,now),squareDeckAt(course,now.x,now.y,now.z));
+ if(!at)return;
+ const next=settle(course,picked!.kind,at.index,at.x,at.z);
+ if(next.x===now.x&&next.y===now.y&&next.z===now.z)return;
+ carrying!.moved=true;moveObject(drawing.keep!,picked!,next);showObjects(course);
+}
+function dropObject(){
+ const {moved,before}=carrying!;carrying=undefined;
+ if(!moved)return;
+ undo.push(before);if(undo.length>200)undo.shift();redo.length=0;
+ keep();refresh();
+}
+const change=(edit:()=>void)=>{remember();edit();keep();refresh();};
+$<HTMLInputElement>('object-key').onchange=e=>{
+ const on=(e.target as HTMLInputElement).checked;
+ // The door needs a key somewhere, so it can only move to another crate.
+ if(!on&&drawing.keep!.gate){showObjects();$('status').textContent='The locked door needs its key. Tick another crate to move it.';return;}
+ change(()=>holdKey(drawing.keep!,on?picked!.index:null));
+};
+$<HTMLInputElement>('object-height').onchange=e=>change(()=>{drawing.keep!.gate!.height=Number((e.target as HTMLInputElement).value);});
+$<HTMLInputElement>('object-height').oninput=e=>{$('object-height-value').textContent=(e.target as HTMLInputElement).value+' m';};
+$('object-fit').onclick=()=>change(()=>{drawing.keep!.gate!.height=doorHeight(toCourse(drawing),drawing.keep!.gate!);});
+$<HTMLSelectElement>('object-goal').onchange=e=>{const to=Number((e.target as HTMLSelectElement).value);change(()=>{assignTarget(drawing,picked!.index,to);picked={kind:'target',index:to};});};
+$('object-remove').onclick=()=>{if(picked)dropObjectAway(picked);};
 
 // ---- editing ----
 function depthOf([i,,k]:Spot){return Math.round(quarterTurn(i,k,view).z);}
@@ -324,7 +387,18 @@ function apply(spot:Spot,erase:boolean){
   const fresh:EnemySpawn={kind:$<HTMLSelectElement>('monster-kind').value as EnemyKind,x:CELL_WIDE*at[0],y:Math.round(y*1e6)/1e6,z:CELL_WIDE*at[2]};
   const deck=enemyDeck(course,fresh);
   if(deck<0)return;
-  list.push(standOn(course,fresh,deck,fresh.x,fresh.z!));chosen=list.length-1;
+  list.push(standOn(course,fresh,deck,fresh.x,fresh.z!));chosen=list.length-1;picked=undefined;
+  return;
+ }
+ if(tool==='object'){
+  const at=[0,-1,1].map((d):Spot=>[i,j,k+d]).find(s=>landing(drawing,s));
+  if(!at)return;
+  monsterList();
+  const course=toCourse(drawing),kind=$<HTMLSelectElement>('object-kind').value as ObjectKind;
+  const y=Math.round((at[1]+1)*1e6)/1e6,deck=squareDeckAt(course,CELL_WIDE*at[0],y,CELL_WIDE*at[2]);
+  if(deck<0)return;
+  const added=addObject(drawing,course,kind,settle(course,kind,deck,CELL_WIDE*at[0],CELL_WIDE*at[2]));
+  if(typeof added==='string')$('status').textContent=added;else{picked=added;chosen=-1;$('status').textContent='';}
   return;
  }
  if(tool==='drain'){
@@ -392,7 +466,9 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.button===0&&!e.altKey&&!e.shiftKey){
   const hit=monsterAt(e.clientX,e.clientY);
   if(hit){if(tool==='erase')removeMonster(hit.index);else grabMonster(hit);return;}
-  if(chosen>=0){chosen=-1;showMonsters();}
+  const object=objectAt(e.clientX,e.clientY);
+  if(object){if(tool==='erase')dropObjectAway(object);else grabObject(object);return;}
+  if(chosen>=0||picked){chosen=-1;picked=undefined;showMonsters();showObjects();}
  }
  const erase=e.button===2||tool==='erase';
  drag={button:e.button,x:e.clientX,y:e.clientY,moved:false,erase,box:e.shiftKey,done:new Set()};
@@ -410,9 +486,11 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
  if(hauling){haulMonster(e.clientX,e.clientY);return;}
+ if(carrying){carryObject(e.clientX,e.clientY);return;}
  if(!drag){
   const over=monsterAt(e.clientX,e.clientY);
   canvas.style.cursor=over?(over.side?'ew-resize':'grab'):'';
+  if(!over&&objectAt(e.clientX,e.clientY)){canvas.style.cursor='grab';cursor.visible=false;return;}
   if(over){cursor.visible=false;return;}
   const found=pick(e.clientX,e.clientY,onto(tool==='erase'));
   cursor.visible=!!found;
@@ -446,9 +524,10 @@ canvas.addEventListener('pointermove',e=>{
   target.x-=Math.cos(angle)*dx*per;target.z+=Math.sin(angle)*dx*per;target.y+=dy*per;
  }
 });
-canvas.addEventListener('lostpointercapture',()=>{if(hauling)dropMonster();});
+canvas.addEventListener('lostpointercapture',()=>{if(hauling)dropMonster();if(carrying)dropObject();});
 canvas.addEventListener('pointerup',e=>{
  if(hauling){dropMonster();return;}
+ if(carrying){dropObject();return;}
  const d=drag;drag=undefined;
  if(!d)return;
  if(d.button===0&&d.box&&d.from&&d.to){
@@ -460,6 +539,8 @@ canvas.addEventListener('pointerup',e=>{
  }else if(d.button===2&&!d.moved){
   const monster=monsterAt(e.clientX,e.clientY);
   if(monster){removeMonster(monster.index);return;}
+  const object=objectAt(e.clientX,e.clientY);
+  if(object){dropObjectAway(object);return;}
   const found=pick(e.clientX,e.clientY,true);
   if(found&&(drawing.cells[spotKey(found.spot)]||pieceAt(found.spot)>=0)){remember();apply(found.spot,true);keep();refresh();}
  }
@@ -497,7 +578,8 @@ addEventListener('keydown',e=>{
  const digit=/^Digit([1-9])$/.exec(e.code);
  if(digit)tool=TOOLS[Number(digit[1])-1];
  else if((e.code==='Delete'||e.code==='Backspace')&&chosen>=0&&!hauling)return removeMonster(chosen);
- else if(e.code==='Escape')chosen=-1;
+ else if((e.code==='Delete'||e.code==='Backspace')&&picked&&!carrying)return dropObjectAway(picked);
+ else if(e.code==='Escape'){chosen=-1;picked=undefined;}
  else if(e.code==='KeyX')tool='erase';
  else if(e.code==='KeyF'){if(!flat)return setFlat(view);flat=false;}
  else if(e.code==='KeyQ'||e.code==='KeyE'){const d=e.code==='KeyQ'?-1:1;if(flat)return setFlat((view+d+4)%4);yaw+=d*Math.PI/2;return;}
@@ -541,14 +623,16 @@ function moveCamera(dt:number){
 for(const [n,t] of TOOLS.entries()){
  const b=document.createElement('button');b.dataset.tool=t;
  const block=t in BLOCKS?BLOCKS[t as Block]:undefined;
- b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':t==='monster'?'Monster':t==='drain'?'Sewer drain':'Erase'));
+ b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':t==='monster'?'Monster':t==='object'?'Object':t==='drain'?'Sewer drain':'Erase'));
  b.title=block?.help??(t==='drain'?'drops monsters here after a turn':'');
+ if(t==='object')b.style.setProperty('--swatch','#ffc12e');
  if(t==='monster')b.style.setProperty('--swatch','#b26cff');
  if(t==='drain')b.style.setProperty('--swatch',DRAIN_COLOR);
  if(block)b.style.setProperty('--swatch',block.color);
  b.onclick=()=>{tool=t;refresh();};$('tools').append(b);
 }
 for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('monster-kind').add(new Option(name,kind,kind==='smallfry',kind==='smallfry'));
+for(const [kind,name] of Object.entries(objectKinds))$<HTMLSelectElement>('object-kind').add(new Option(name,kind));
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
 for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
 $('free').onclick=()=>{flat=false;refresh();};
@@ -615,6 +699,7 @@ async function load(){
  try{const text=localStorage.getItem(DRAFT);if(text)draft=JSON.parse(text);}catch{/* start from the saved course */}
  const built=saved&&fromCourse(saved);
  drawing=draft??built??starterDrawing();
+ if(drawing.keep)drawing.keep.name=NAME;
  // Step back far enough to see a long level.
  const reach=Math.max(16,...toCourse(drawing).platforms.flatMap(([left,,width])=>[Math.abs(left),Math.abs(left+width)]));
  distance=Math.min(260,Math.max(62,reach*2.4));

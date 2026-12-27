@@ -192,7 +192,7 @@ function showLook(look:SavedLook){
 }
 function setLookHint(){
  if(cameraActive){
-  $('modeHint').textContent='A / D move · W / S forward / back in shoulder or directional view · Q / E aim · Y reset';
+  $('modeHint').textContent='W / S forward / back · A / D move · Q / E aim';
   return;
  }
  if(galleryActive){
@@ -273,8 +273,8 @@ function switchLab(tab:'character'|'ink'|'gallery'|'camera'){
  canvas.setAttribute('aria-label',cameraActive?'Camera playground':galleryActive?'Ink viewer':inkActive?'3D ink preview':'Character animation preview');
  if(tab==='character')refreshModel();
  else{
-  $('styleTitle').textContent=inkActive?'3D ink':'Camera playground';
-  $('sourceLabel').textContent=inkActive?'Fluid experiment':'Movement and orbit';
+  $('styleTitle').textContent=inkActive?'3D ink':galleryActive?'Ink viewer':'Camera playground';
+  $('sourceLabel').textContent=inkActive?'Fluid experiment':galleryActive?'Styles and colors':'Over-the-shoulder view';
   if(inkActive)$('inkAction').oninput=setLookHint;
   if(galleryActive)inkGallery??=new InkGallery(canvas);
   setLookHint();

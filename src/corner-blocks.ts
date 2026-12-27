@@ -26,7 +26,7 @@ export interface Kept{name:string;floor?:Platform;
  fixed?:Platform[];start:Course['start'];puzzles:Puzzle[];enemies:Course['enemies'];
  eggs?:Course['eggs'];crates?:Course['crates'];gate?:Course['gate'];
  /** Where each checkpoint's bomb target is painted, by checkpoint. */
- targets?:({x:number;y:number}|null)[]}
+ targets?:({x:number;y:number;z?:number}|null)[]}
 
 export const spotKey=(s:Spot)=>s.join();
 export const spotOf=(key:string)=>key.split(',').map(Number) as Spot;
@@ -69,7 +69,8 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
  const target=(n:number):Pick<Puzzle,'ink'>=>{
   const at=kept?.targets?.[n];
   if(!at)return {};
-  const block=platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&kept?.floor)&&coat!=='glass'&&
+  const block=platforms.findIndex(([left,top,width,,coat,,z,depth],i)=>!(i===0&&kept?.floor)&&coat!=='glass'&&
+   (at.z===undefined||Math.abs(at.z-(z??0))<=(depth??6)/2)&&
    Math.abs(top-at.y)<1e-6&&at.x>=left&&at.x<=left+width);
   return block<0?{}:{ink:{block,at:Math.round((at.x-platforms[block][0])*1e6)/1e6}};
  };
@@ -156,7 +157,7 @@ export function fromCourse(course:Course):Drawing|undefined{
  const {name,start,puzzles,enemies,eggs,crates,gate}=course;
  const targets=puzzles.map(({ink})=>{
   const deck=ink&&course.platforms[ink.block];
-  return deck?{x:deck[0]+ink.at,y:deck[1]}:null;
+  return deck?{x:deck[0]+ink.at,y:deck[1],...(deck[6]==null?{}:{z:deck[6]})}:null;
  });
  const drains=course.drains?.map(({x,y,z,kind,count}):Drain=>({at:[x/CELL_WIDE,y-1,z/CELL_WIDE],kind,count}));
  return {cells,spawn,checkpoints,...(drains&&{drains}),keep:{name,floor,fixed,start,puzzles,enemies,

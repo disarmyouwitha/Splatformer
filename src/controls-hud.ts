@@ -2,7 +2,6 @@
 export type ControlAction='move'|'swim'|'jump'|'fire'|'bomb'|'turn';
 export type ControlsState={
  mode:'keyboard'|'gamepad'|'touch';
- square:boolean;
  liveStyle:boolean;
  active:Partial<Record<ControlAction,boolean>>;
  turnLocked:boolean;
@@ -27,9 +26,9 @@ const keys:Record<'keyboard'|'gamepad',Record<ControlAction,string[]>>={
 };
 const caps=(list:string[])=>list.map(key=>`<kbd>${key}</kbd>`).join('');
 
-function dockMarkup({mode,square}:ControlsState){
+function dockMarkup({mode}:ControlsState){
  const pad=mode==='gamepad';
- const actions=(['move','swim','jump','fire','bomb'] as ControlAction[]).concat(square?['turn']:[]);
+ const actions=['move','swim','jump','fire','bomb','turn'] as ControlAction[];
  return actions.map(action=>`<div class="control" data-action="${action}">
   <span class="control-blob"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[action]}</svg></span>
   <span class="control-keys">${pad&&action==='move'?'<kbd class="stick">L</kbd>':caps(keys[pad?'gamepad':'keyboard'][action])}</span>
@@ -37,7 +36,7 @@ function dockMarkup({mode,square}:ControlsState){
   `<button type="button" class="control-more" title="Pause and show every control"><kbd>${pad?'+':'Esc'}</kbd><span>All controls</span></button>`;
 }
 
-function keyboardChart({square,liveStyle}:ControlsState){
+function keyboardChart({liveStyle}:ControlsState){
  const group=(title:string,rows:[string,string][])=>`<section><h3>${title}</h3><dl>${rows.map(([key,does])=>`<div><dt>${key}</dt><dd>${does}</dd></div>`).join('')}</dl></section>`;
  const or='<i>or</i>';
  return '<div class="key-chart">'+
@@ -51,7 +50,7 @@ function keyboardChart({square,liveStyle}:ControlsState){
    [`<kbd>${mouse('Left')}</kbd>`+or+caps(['Enter']),'Fire'],
    [caps(['E'])+or+caps(["'"]),'Hold to aim a bomb, release to throw']])+
   group('View',[
-   ...(square?[[caps(['Q','F']),'Turn the room'] as [string,string]]:[]),
+   [caps(['Q','F']),'Turn the room'],
    [caps(['C']),'Closer camera'],
    ...(liveStyle?[[caps(['V']),'Next render look'] as [string,string]]:[]),
    [caps(['T']),'Tuning panel']])+
@@ -59,13 +58,12 @@ function keyboardChart({square,liveStyle}:ControlsState){
 }
 
 /** A Pro Controller with each button named. Held buttons light up. */
-function padChart({square,liveStyle}:ControlsState){
+function padChart({liveStyle}:ControlsState){
  const button=(id:string,x:number,y:number,r=12)=>`<g class="pad-button" data-pad="${id}"><circle cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y+4}">${id}</text></g>`;
  const label=(id:string,does:string,side:'left'|'right',y:number,line:string)=>{
   const right=side==='right',x=right?590:130;
   return `<g class="pad-label" data-pad="${id}"><path d="${line}"/><text x="${x}" y="${y}" text-anchor="${right?'start':'end'}">${does}</text></g>`;
  };
- const dpad=!square;
  return `<svg class="pad-chart" viewBox="-30 0 780 300" role="img" aria-label="Controller layout">
   <g class="pad-shell">
    <path class="body" d="M238 68c40-9 204-9 244 0 34 7 47 40 58 88 12 53 22 104 4 121-19 17-42-2-60-28-15-21-27-32-46-32H282c-19 0-31 11-46 32-18 26-41 45-60 28-18-17-8-68 4-121 11-48 24-81 58-88Z"/>
@@ -76,22 +74,22 @@ function padChart({square,liveStyle}:ControlsState){
   <g class="pad-button" data-pad="R"><rect x="457" y="50" width="52" height="14" rx="6"/><text x="483" y="61">R</text></g>
   <g class="pad-button" data-pad="LS"><circle cx="240" cy="118" r="25"/><circle class="cap" cx="240" cy="118" r="16"/><text x="240" y="122">L</text></g>
   <g class="pad-button" data-pad="RS"><circle cx="424" cy="180" r="25"/><circle class="cap" cx="424" cy="180" r="16"/><text x="424" y="184">R</text></g>
-  <path class="dpad" data-off="${!dpad}" d="M289 158h14v14h14v14h-14v14h-14v-14h-14v-14h14Z"/>
+  <path class="dpad" data-off="false" d="M289 158h14v14h14v14h-14v14h-14v-14h-14v-14h14Z"/>
   ${button('−',314,98,8)}${button('+',406,98,8)}
   ${button('X',480,94)}${button('Y',456,118)}${button('A',504,118)}${button('B',480,142)}
   ${label('ZL','Swim','left',40,'M138 36H203')}
   ${label('LS','Move and climb','left',122,'M138 118H213')}
   ${liveStyle?label('L3','Press for next look','left',148,'M138 144H190L221 134'):''}
-  ${dpad?label('D','↑ shoulder  ↓ directional','left',214,'M138 210H262L284 193')+label('D','← → orbit the camera','left',232,'M0 0'):''}
+  ${label('D','↑ over the shoulder','left',223,'M138 210H262L284 193')}
   ${label('−','Back to checkpoint','left',84,'M138 80H288L306 92')}
   ${label('ZR','Fire','right',39,'M517 35H582')}
   ${label('R','Hold to aim a bomb','right',62,'M511 58H582')}
-  ${label('X',square?'Side, top or ¾ view':liveStyle?'Swap weapon':'','right',88,square||liveStyle?'M493 90L500 84H582':'M0 0')}
-  ${label('A',square?'Turn right':'','right',122,square?'M518 118H582':'M0 0')}
+  ${label('X','Side, top or ¾ view','right',88,'M493 90L500 84H582')}
+  ${label('A','Turn right','right',122,'M518 118H582')}
   ${label('B','Jump, surge up walls','right',156,'M493 146L505 152H582')}
   ${label('RS','Aim','right',190,'M451 186H582')}
   ${label('R3','Press for next ink style','right',214,'M443 200L455 210H582')}
-  <g class="pad-label" data-pad="Y"><path d="M444 122 378 146V262"/><text x="378" y="280" text-anchor="middle">${square?'Turn left':'Reset camera'}</text></g>
+  <g class="pad-label" data-pad="Y"><path d="M444 122 378 146V262"/><text x="378" y="280" text-anchor="middle">Turn left</text></g>
   <g class="pad-label" data-pad="+"><path d="M406 88V22"/><text x="400" y="16" text-anchor="middle">Pause</text></g>
  </svg>`;
 }
@@ -107,7 +105,7 @@ export function createControlsHud(dock:HTMLElement,chart:HTMLElement,openAll:()=
   update(state:ControlsState){
    dock.hidden=chart.hidden=state.mode==='touch';
    if(state.mode==='touch')return;
-   const key=[state.mode,state.square,state.liveStyle].join();
+   const key=[state.mode,state.liveStyle].join();
    if(key!==shown){
     shown=key;
     dock.innerHTML=dockMarkup(state);

@@ -1,18 +1,21 @@
 // Cuts strokes away where someone else has painted since, so the ink on show is the ink that counts.
 export type Stretch=[from:number,to:number];
 
-/** The stretches of an edge a stroke still holds. `later[cell*owners+owner]` is the newest stroke of each owner there. */
-export function heldStretches(later:readonly number[],owners:number,cell:number,start:number,length:number,id:number,owner:number):Stretch[]|undefined{
- const held:Stretch[]=[],count=later.length/owners;
+/** The stretches of an edge a stroke still holds, or nothing if it holds all of it. Only the part between `low` and `high` counts. `later[cell*owners+owner]` is the newest stroke of each owner there. */
+export function heldStretches(later:readonly number[],owners:number,cell:number,start:number,length:number,id:number,owner:number,low=-Infinity,high=Infinity):Stretch[]|undefined{
+ const first=Math.max(0,Math.floor((low-start)/cell)-1),count=Math.min(later.length/owners,Math.ceil((high-start)/cell)+1);
  let lost=false;
- for(let i=0;i<count;i++){
+ for(let i=first*owners;i<count*owners&&!lost;i++)lost=later[i]>id&&i%owners!==owner;
+ if(!lost)return undefined;
+ const held:Stretch[]=[];
+ for(let i=first;i<count;i++){
   let taken=false;
   for(let o=0;o<owners;o++)if(o!==owner&&later[i*owners+o]>id)taken=true;
-  if(taken){lost=true;continue;}
+  if(taken)continue;
   const from=start+i*cell,to=start+Math.min(length,(i+1)*cell),last=held.at(-1);
   if(last&&Math.abs(last[1]-from)<1e-6)last[1]=to;else held.push([from,to]);
  }
- return lost?held:undefined;
+ return held;
 }
 
 /** Keep the parts of some triangles (nine numbers each) that lie within the stretches along one axis. */

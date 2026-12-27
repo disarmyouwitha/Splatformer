@@ -4,8 +4,8 @@ An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts
 ## Current build
 - FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab. The illustrated prototypes are retained in the repository for possible future work.
 - Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and can lower health to 70 HP. At or below 70 HP, surface ink deals no further damage.
-- Spiral Test Chamber ships with the edited layout saved in the level editor.
-- A visual level editor for all eight courses, with draggable ledges, resize handles, optional grid and snapping, undo/redo, shared server saves, JSON import/export, and playtesting.
+- A campaign of eight levels, each built as a 3D room you can turn in quarter turns, then the Four Corners bonus level.
+- A 3D block editor for every level, with monsters, crates, doors, eggs, bomb targets, sewer drains, shared server saves and playtesting.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
 - Squid roll: reverse direction and jump while swimming in friendly ink, or flick away from an inked wall and jump. A fresh reverse jump is available immediately after landing on friendly ink at swim speed; airborne jump presses are never queued, and roll aim follows the landing direction. FriendAlias has eight generated axial-spin frames.
@@ -21,28 +21,30 @@ npm run build
 ```
 
 ## Controls
-A/D to move; arrow keys aim in eight directions like the right stick; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E or apostrophe to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Click **TUNE** (or press **T**) for live movement tuning. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
+A/D to move; arrow keys aim in eight directions like the right stick; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E or apostrophe to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Q and F turn the room a quarter turn; living monsters on screen can hold the view. Click **TUNE** (or press **T**) for live movement tuning, the camera views and the ink color. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
 
 ## Inkling Girl
 Inkling Girl uses her own skinned model and squid form. Inkling-Native.clip holds the baked joint poses, Inkling-Weapons.glb holds the rifle and weapon sockets, and the workshop clips drive running and enemy ink. Press Shift+F to toggle the FriendAlias sprites.
 
 ## Level editor
-Open **Editor** in the game toolbar. Place a crate or a locked door by dragging from Objects onto a platform. Select a crate and check **Contains the key** to move the key to it, or choose the crate in the door inspector. Each course supports one door, one key and up to 60 crates. Objects move with their ledges.
+Open **Editor** in the game toolbar. It opens the level you are playing in the block editor. Place and drag blocks, monsters and objects; the panel in the editor lists the mouse, keyboard and controller controls. Drag a monster's arrows to set how far it patrols, and click an object for its settings. A level holds one locked door and one key, which sits in a crate.
 
-**Playtest** previews the current draft privately. **Save to World** publishes just the selected course. Fresh game and editor tabs load the published world. **Load old browser draft** recovers edits made before shared saves were introduced. JSON export and import are optional.
+**Playtest** previews the current draft privately. **Save to World** publishes just the selected level. Fresh game and editor tabs load the published world.
 
-Each world course is one JSON file, served directly by Nginx. Only authenticated PUT requests can replace it. Initialize a new server with `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`, grant the Nginx worker write access to that directory, create `/etc/nginx/splatformer.htpasswd` with htpasswd, and include `server/world-route.conf` in the HTTPS site. The seed script leaves existing courses alone. The files are outside the build directory and survive deployments. The local dev server uses a separate folder, `.world-data`. Its level files are committed, so commit them after **Save to World** to share a level. Deployed servers keep their own copies.
+Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only authenticated PUT requests can replace it. Initialize a new server with `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`, grant the Nginx worker write access to that directory, create `/etc/nginx/splatformer.htpasswd` with htpasswd, and include `server/world-route.conf` in the HTTPS site. The seed script leaves existing levels alone. A server set up before the side-scrolling levels were retired needs `scripts/renumber-world.mjs` once, before the seed script: it backs up the old files and moves the rooms to their new numbers. The files are outside the build directory and survive deployments. The local dev server uses a separate folder, `.world-data`. Its level files are committed, so commit them after **Save to World** to share a level. Deployed servers keep their own copies.
 
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.
-- `src/main.ts`: Three.js orthographic rendering, surface visualization, world and checkpoint data, enemies and projectiles, inputs, HUD.
+- `src/maps.ts`: the levels. `src/square-course.ts`: a level as a turnable room, with its platforms, ink and four views.
+- `src/corner-editor.ts`, `src/corner-blocks.ts`: the block editor.
+- `src/main.ts`: Three.js rendering, checkpoints, enemies and projectiles, inputs, HUD.
 - `src/actors.ts`: Shared character motion and original FriendAlias sprite atlas.
 - `src/variant-atlas.ts`, `src/arm-rig.ts`: Archived illustrated character prototypes and animation assets, indexed by `scripts/index-character-variants.py` (Pillow, NumPy, SciPy).
-- `tests/physics.test.ts`: five deterministic mechanics tests.
+- `tests/`: deterministic tests of the physics, rooms, levels, ink, enemies and input. Run them with `npm test`.
 
 The Models Resource listing for Splatoon 2 Inkling (https://models.spriters-resource.com/nintendo_switch/splatoon2/asset/312535/) lists FBX, DAE and texture assets and a Nintendo copyright notice. It is not an open licensed asset pack. Neither the archive nor its assets are included. Rig/animation availability was not verified directly.
 
-Known limitations: desktop keyboard/mouse only, graybox level, single-player only, simple static enemies, discrete paint cells, procedural animations. Browser smoke test and deterministic physics tests do not replace a full playthrough or device performance testing.
+Known limitations: single-player only. Browser smoke test and deterministic physics tests do not replace a full playthrough or device performance testing.
 
 ## v0.2 — Street-color lab
 - Original illustrated anime-style character sprites and fluid form (six cropped WebP poses) rendered as planes in the 3D space. This is a sprite-based visual experiment rather than a skeletal cel-shaded model.
@@ -52,7 +54,7 @@ Known limitations: desktop keyboard/mouse only, graybox level, single-player onl
 - Seven deterministic tests cover both wall orientations, forward/away surges, boundary collision, paint and falling.
 
 ## v0.3 — Controller support
-Native browser Gamepad API support (standard positional mapping). Nintendo Switch Pro controller: left stick moves/climbs; right stick aims in 360 degrees (last aim retained when released); ZL fluid form; ZR ink fire; B (bottom face button) jump/charge/release; + pause/resume/start; − reload checkpoint. D-pad up toggles shoulder view and down toggles directional camera. In shoulder view, push the left stick up to move forward or down to back up. With directional camera on, forward and back also turn the camera after the configured delay. In directional side view, up moves right and down moves left. W/S and ↑/↓ work too. In squid form on a painted wall, up and down climb and descend. D-pad left and right orbit by −45° and +45°. Y resets the camera to 0° orbit and tilt. X swaps weapons. Keyboard and mouse remain available; prompts change with input activity. A connected status indicator shows whether the browser supplies the standard mapping. Non-standard raw-mapped pads may need additional mapping work. Press a button after opening the game to let the browser expose the device. Includes stick dead zones and edge-triggered jump/pause/reload; disconnect cancels a charged surge. Twelve automated tests passed; physical Mac/Windows controller hardware still needs end-user testing.
+Native browser Gamepad API support (standard positional mapping). Nintendo Switch Pro controller: left stick moves/climbs; right stick aims in 360 degrees (last aim retained when released); ZL fluid form; ZR ink fire; B (bottom face button) jump/charge/release; + pause/resume/start; − reload checkpoint. D-pad up toggles the over-the-shoulder view, where the left stick moves forward and back. Y and A turn the room left and right. X cycles the side, top and ¾ views. In squid form on a painted wall, up and down climb and descend. Keyboard and mouse remain available; prompts change with input activity. A connected status indicator shows whether the browser supplies the standard mapping. Non-standard raw-mapped pads may need additional mapping work. Press a button after opening the game to let the browser expose the device. Includes stick dead zones and edge-triggered jump/pause/reload; disconnect cancels a charged surge. Twelve automated tests passed; physical Mac/Windows controller hardware still needs end-user testing.
 
 ### Character Render Lab (v0.4)
 Open /render-lab.html to compare the same rigged 3D model in PBR, three-band toon, and VRM MToon shading. Camera, illumination, and procedural pose controls are independent from gameplay. The movement lab still uses its existing sprite renderer. Swimming toward a friendly inked wall now initiates a climb without requiring up input; down still takes precedence.

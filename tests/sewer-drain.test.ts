@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,type Course,type DrainSpawn} from '../src/maps.ts';
-import {changePlatform,courseProblem,removePlatform,validCourse} from '../src/level-data.ts';
+import {courseProblem,validCourse} from '../src/level-data.ts';
 import {SquareCourse} from '../src/square-course.ts';
 import {drainSpot,drainsInSight} from '../src/square-actors.ts';
 import {SewerDrain,drainGap,drainWarning} from '../src/sewer-drain.ts';
@@ -52,13 +52,9 @@ test('a low ceiling lowers the drain',()=>{
  assert.ok(drainSpot(roofed,drain).mouth<=7.5);
 });
 
-test('levels check their drains, and platforms carry them along',()=>{
+test('levels check their drains',()=>{
  assert.ok(validCourse(course));
  for(const bad of [{...drain,x:0},{...drain,z:9},{...drain,count:0},{...drain,kind:'boss'}])assert.ok(!validCourse({...course,drains:[bad]}),JSON.stringify(bad));
- assert.equal(removePlatform(course,2),null);
- const moved=changePlatform(course,2,[7,6,8,1]);
- assert.ok(validCourse(moved));
- assert.deepEqual(moved.drains,[{...drain,x:11,y:6}]);
 });
 
 test('drains survive the block editor and leave with their block',()=>{
@@ -73,7 +69,7 @@ test('drains survive the block editor and leave with their block',()=>{
 });
 
 test('drains sit on the exact platforms of a copied level',()=>{
- const lockbox=courses.find(c=>c.name.includes('Lockbox Depot (Four'))!,drawing=fromCourse(lockbox)!;
+ const lockbox=courses.find(c=>c.name.endsWith('Lockbox Depot'))!,drawing=fromCourse(lockbox)!;
  const [left,top,width]=drawing.keep!.fixed!.at(-1)!;
  drawing.drains=[{at:[Math.round((left+width/2)/2),top-1,0],kind:'smallfry',count:3}];
  const built=toCourse(drawing);

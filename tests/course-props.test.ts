@@ -3,21 +3,7 @@ import assert from 'node:assert/strict';
 import {Group} from 'three';
 import {courseBlocks,courses} from '../src/maps.ts';
 import {CourseProps} from '../src/course-props.ts';
-import {player,step,hitBlock} from '../src/physics.ts';
-import {validCourse} from '../src/level-data.ts';
-
-test('Lockbox Depot tunnel stops a runner and admits a swimmer',()=>{
- const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
- assert.ok(validCourse(course));
- const blocks=courseBlocks(course);
- const run=(fluid:boolean)=>{
-  const p=player(course.start.x,course.start.y);
-  for(let i=0;i<240;i++)step(p,{move:1,fluid,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},blocks,1/120);
-  return p.x;
- };
- assert.ok(run(false)<3);
- assert.ok(run(true)>11);
-});
+import {hitBlock} from '../src/physics.ts';
 
 test('crates take damage, expose their key and open the door only on return',()=>{
  const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
@@ -35,7 +21,7 @@ test('crates take damage, expose their key and open the door only on return',()=
  assert.ok(props.hasKey);
  assert.equal(props.update(blocks,course.gate!.x+1,0,0),'gate');
  assert.equal(props.gateOpen,true);
- assert.equal(hitBlock(blocks,0,.5,-4,.5),null);
+ assert.equal(hitBlock(blocks,course.gate!.x+2,.5,course.gate!.x-2,.5),null);
 });
 
 test('crates shed the original planks, clear their collider, and retire debris after a blast',()=>{

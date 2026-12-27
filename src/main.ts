@@ -1,28 +1,27 @@
 import {placeOrbitCamera} from './orbit-camera';
 import {SupportSilhouette} from './support-silhouette';
+import {exitOpen} from './exit-rule';
 import {SquareInkRender} from './square-ink';
 import {SquareCourse,quarterTurn} from './square-course';
 import {drainsInSight,patrolInView,roomSpot,turnLock,turnSpot,type RoomSpot,type TurnLock} from './square-actors';
 import {SewerDrain} from './sewer-drain';
-import {signatureInks} from './ink-material';
 import {createControlsHud} from './controls-hud';
 import {ShoulderCamera} from './shoulder-camera';
-import {DEFAULT_PHYSICS} from './physics-tuning';
 import {TravelCamera} from './travel-camera';
 import {setInkMatchLook} from './ink-match-look';
 import {InkRunoff} from './ink-runoff';
-import {faceInk,inkCoating,inkCoatMaterials,activeInkMaterial,tintInkCoat,platformDepth} from './ink-coating';
-import {inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
+import {faceInk,inkCoatMaterials,activeInkMaterial,tintInkCoat} from './ink-coating';
+import {ownStyle,inkFinishes,inkUniforms,savedInkFinish,setInkFinish,styleInk,type InkFinish} from './ink-finish';
 import {SpawnShield,protectionBubble} from './spawn-shield';
 import {RaivoSpawn} from './raivo-spawn';
-import {ChamberBackdrop,areaTheme,terrainMaterials,paintedFace,inkEffect,inkEffectMap,refreshInkEffects,droneArt} from './chamber-art';
+import {ChamberBackdrop,areaTheme,terrainMaterials,inkEffect,refreshInkEffects,droneArt} from './chamber-art';
 import {enemyAttention,enemyTarget,enemyBulletHits,submerged,healInFriendlyInk,damageInHostileInk,type EnemyAttention} from './enemy';
 import {InkStream} from './ink-stream';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS,type InkFlight} from './ink-flight';
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {avatar,mesh,cube} from './actors';
-import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,paint,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State,faceCellCenter} from './physics';
+import {player,step,groundInkOwner,advanceWallCoat,faceExposed,facePoint,faceVisibleFrom,hitBlock,isSquidRolling,CELL,HALF,ROLL_ARMOR,SURGE_ARMOR,hostileInkContact,hostileInkOwner,isHostileInk,sample,friendlyWallContact,type Block,type Face,type State,faceCellCenter} from './physics';
 import './style.css';
 import {DamageVeil} from './damage-fx';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER,playerInk,type InkPalette} from './ink-palette';
@@ -38,10 +37,10 @@ import {PadTracker,preferredGamepad,isSwitch2ProRaw,EMPTY_PAD,padAimDirection,ty
 import {JumpInput,MouseChord,combatPose,keyboardMovement} from './input';
 import {basic} from './art';
 import {connectSwitch2,type Switch2Usb} from './switch2-usb';
-import {courseBlocks,nextCampaignCourse,patrolLimits,roomSource,type EnemyKind,type PatrolLimits} from './maps';
+import {BONUS,backdropShift,nextCampaignCourse,patrolLimits,type EnemyKind,type PatrolLimits} from './maps';
 import {playableCourses} from './world';
 import {BOMB_REST_HEIGHT,bombSupport} from './bomb-shape';
-import {advanceBomb,blastDamage,launchBomb,paintBlast,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
+import {advanceBomb,blastDamage,launchBomb,blastReachesDeckMark,BOMB_MARK_HALF_WIDTH,BOMB_COST,BLAST_RADIUS,type Bomb} from './bomb';
 import {enemyMaterial,enemyStats} from './combat-art';
 import {goldenEgg,hasEnemyModel} from './enemy-model';
 import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,mawsCanCatchBomb,SCRAPPER_STUN,inBiteZone,shielded as shieldFaces} from './enemy-tactics';
@@ -77,7 +76,7 @@ function batch(g:T.Group){
  const sets=new Map<string,T.Mesh[]>();for(const child of [...g.children]){if(!(child instanceof T.Mesh)||Array.isArray(child.material))continue;const k=child.geometry.uuid+child.material.uuid;const a=sets.get(k)||[];a.push(child);sets.set(k,a);}
  for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
 }
-const teal=basic(0x17d8b9),trim=basic(0x2e253e),side=basic(0x464052),dark=basic(0x30263c),stripe=basic(0xf4d05a);
+const teal=basic(0x17d8b9),trim=basic(0x2e253e),stripe=basic(0xf4d05a);
 const friendlyPalette:InkPalette=playerInk;
 const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
@@ -99,7 +98,7 @@ const floorHaz=cube(basic(0x142837),48,-5.3,-1,130,.4,10);scene.add(floorHaz);
 const hazard=new T.Group();scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}batch(hazard);
 let bs:Block[]=[],p:State=player(),paintGroups=new Map<Block,T.Group>(),actors=avatar(true);
-let square:SquareCourse|undefined;
+let square:SquareCourse;
 let squareShotCandidates:Block[]=[];
 const squareShotTargets=new Map<number,Block[]>();
 const followToggle=el('square-follow') as HTMLInputElement;
@@ -126,7 +125,7 @@ function syncPivotControls(){
 syncPivotControls();
 pivotSelect.onchange=()=>{
  syncPivotControls();
- square?.setSingleView(levelPivot());
+ square.setSingleView(levelPivot());
  updateSquareContacts();
  try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
@@ -139,6 +138,7 @@ function setSquareView(view:SquareView){
  for(const key of ['side','top','angle'])el('square-'+key).setAttribute('aria-pressed',String(view===key));
  if(view==='side'){cameraX=p.x;cameraY=p.y+2.25;}
 }
+const shoulderToggle=el('square-shoulder') as HTMLInputElement;
 const lockToggle=el('square-turn-lock') as HTMLInputElement;
 const lockKey='splatformer.four-corners.turn-lock';
 try{lockToggle.checked=localStorage.getItem(lockKey)!=='0';}catch{}
@@ -147,7 +147,7 @@ let refusedTurn=0,refusedTurnDir=0;
 let viewLock:TurnLock,lockLinger=0,unlockedFor=0;
 /** Whether monsters are holding this view, judged by what the side view shows. */
 function findTurnLock():TurnLock{
- if(!square||!lockToggle.checked||launch)return undefined;
+ if(!lockToggle.checked||launch)return undefined;
  const living=enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
  // A drain that is opening counts as the monsters it is about to drop.
  for(const d of drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
@@ -168,8 +168,8 @@ function updateTurnLock(dt:number){
  const found=findTurnLock(),was=viewLock;
  if(found){viewLock=found;lockLinger=.35;}
  // Falling away from monsters does not count as beating them.
- else if(!square||!lockToggle.checked||((p.ground||p.wall)&&!p.dead&&(lockLinger-=dt)<=0))viewLock=undefined;
- unlockedFor=viewLock||!square||!lockToggle.checked?0:was?1.3:Math.max(0,unlockedFor-dt);
+ else if(!lockToggle.checked||((p.ground||p.wall)&&!p.dead&&(lockLinger-=dt)<=0))viewLock=undefined;
+ unlockedFor=viewLock||!lockToggle.checked?0:was?1.3:Math.max(0,unlockedFor-dt);
  const badge=el('turn-lock');
  badge.hidden=!active||!!launch||(!viewLock&&!unlockedFor);
  badge.dataset.state=viewLock??'open';
@@ -182,18 +182,19 @@ function updateTurnLock(dt:number){
 }
 let centerFrom:{x:number;z:number}|undefined;
 let squareTurn=0,squareTurnDir=0;
-const playDepth=()=>square?.z??0;
-const flatSide=()=>!!square&&squareView==='side'&&squareTurn===0;
-const drawDepth=()=>flatSide()?square!.foregroundDepth+.26:playDepth();
+const playDepth=()=>square.z??0;
+/** Following the runner through a room from behind. The overhead views and the super jump take over from it. */
+const overShoulder=()=>squareView==='side'&&!launch&&!!physicsConsole.settings.shoulderCamera;
+const flatSide=()=>squareView==='side'&&squareTurn===0&&!overShoulder();
+const drawDepth=()=>flatSide()?square.foregroundDepth+.26:playDepth();
 function playerDepth(){
  if(!flatSide())return playDepth();
  const support=p.ground??p.wall?.b;
- const surface=square!.surfaces.find(s=>s.block===support);
+ const surface=square.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
- return surface?square!.faceDepth(surface.block,playDepth()):playDepth();
+ return surface?square.faceDepth(surface.block,playDepth()):playDepth();
 }
 function goalInPlane(goal:{x:number;y:number;z?:number}){
- if(!square)return true;
  return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
 }
 let group=new T.Group();scene.add(group);scene.add(actors.group);
@@ -211,12 +212,12 @@ let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
 let spawnShield:SpawnShield;
 let launch:{x:number;y:number;time:number;arriving:boolean}|null=null;
 let launchCharge=0;
-const goals=()=>square?.puzzles??course().puzzles;
+const goals=()=>square.puzzles;
 const exitGoal=()=>goals().at(-1)!;
 const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
 const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 const mapSelect=el('mapSelect') as HTMLSelectElement;
-mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,''),String(i))));
+mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
 const inkGlow={value:0};
 const inkStream=new InkStream(inkGlow);scene.add(inkStream.mesh);
 let particles:{mesh:T.Mesh,vx:number,vy:number,life:number}[]=[];
@@ -273,10 +274,9 @@ function clearPaint(group:T.Group){
 }
 /** Ink a block starts with is not shown on the side that squarely faces the camera. It closes up as a turn brings that side round. */
 function shapeFacingInk(){
- if(!square)return;
  for(const paintGroup of paintGroups.values()){
   const across=Math.abs(paintGroup.userData.verticalOnly?Math.sin(cameraOrbit):Math.cos(cameraOrbit));
-  const open=squareView==='side'?T.MathUtils.smoothstep(across,.1,.6):1;
+  const open=squareView==='side'&&!overShoulder()?T.MathUtils.smoothstep(across,.1,.6):1;
   for(const coat of paintGroup.children)if(coat.userData.upright){coat.visible=open>0;coat.scale.z=Math.max(.001,open);}
  }
 }
@@ -285,28 +285,21 @@ function drawInk(b:Block){
  clearPaint(g);
  const faces:Face[]=g.userData.verticalOnly?['left','right']:['top','bottom','left','right'];
  const rounded=inkUniforms.inkFinish.value>=0;
- const ink=square?.authoredInk(b)??b.ink;
- for(const f of faces){const a=ink[f],trailCells=square?undefined:b.trail?.[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}const trail=!!trailCells?.has(i);let j=i+1;while(j<a.length&&a[j]===a[i]&&trail===!!trailCells?.has(j))j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
- if(rounded||square){
+ const ink=square.authoredInk(b)??b.ink;
+ for(const f of faces){const a=ink[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}let j=i+1;while(j<a.length&&a[j]===a[i])j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
   const horizontal=f==='top'||f==='bottom';
   const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
   const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;
-  const material=rounded?activeInkMaterial(coatings[a[i]]!):mat;
-  const coat=square?faceInk(len,g.userData.depth,f,x,y,material,trail)
-   :inkCoating(len,f,x,y,(horizontal?x:y)-len/2,material,trail);
+  const coat=faceInk(len,g.userData.depth,f,x,y,rounded?activeInkMaterial(coatings[a[i]]!):mat);
   coat.userData.inkCoat=a[i];coat.userData.upright=!horizontal;
   g.add(coat);
- }else if(f==='top'||f==='bottom'){const y=f==='top'?b.y+b.h+.045:b.y-.045;g.add(cube(mat,b.x+mid,y,0,len,.10,platformDepth));}
- else {const x=f==='left'?b.x-.045:b.x+b.w+.045;g.add(cube(mat,x,b.y+mid,0,.10,len,trail?platformDepth*.22:platformDepth));}
  i=j;}}batch(g);
- if(square||rounded||g.userData.verticalOnly||!faces.some(face=>b.ink[face].some(Boolean)))return;
- const front=new T.Mesh(new T.PlaneGeometry(b.w,b.h),paintedFace(b,CELL,friendlyPalette,inkGlow));front.position.set(b.x+b.w/2,b.y+b.h/2,1.61);front.userData.inkFront=true;g.add(front);
 }
 const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
-// A room copied from an original level wears that level's scenery.
-const lookAlike=()=>square?roomSource(courseIndex)?.source??-1:-1;
-const courseTheme=()=>square&&lookAlike()<0?'spillway' as const:areaTheme(square?lookAlike():courseIndex);
-function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
+// The campaign rooms have painted scenery. The bonus level stands over open water.
+const scenic=()=>courseIndex<BONUS;
+const courseTheme=()=>scenic()?areaTheme(courseIndex):'spillway' as const;
+function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
   const geometry=new T.BoxGeometry(b.w,b.h,depth);
@@ -322,10 +315,10 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
   group.add(slab);
   return;
  }
- // The room's hidden floor comes first, so borrowed textures count from the platform after it.
- const panels=terrainMaterials(lookAlike()<0?index:index-1,b.w,b.h,depth,!b.paintable,square&&lookAlike()>=0?courseTheme():areaTheme(courseIndex),course().platforms[index][8]);
+ // A campaign room's hidden floor comes first, so its textures count from the platform after it.
+ const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(courseIndex),course().platforms[index][8]);
  // Only opaque terrain can reveal a hidden character or ledge.
- if(square)for(const material of panels.unique){
+ for(const material of panels.unique){
   material.stencilWrite=true;
   material.stencilRef=1;
   material.stencilZPass=T.ReplaceStencilOp;
@@ -334,24 +327,20 @@ function makeBlock(b:Block,index:number,z=0,depth=platformDepth,glass=false){
  slab.position.set(b.x+b.w/2,b.y+b.h/2,z);
  slab.userData.terrainMaterials=panels.unique;
  group.add(slab);
- const edging=[
+ const edges=new T.Group();
+ edges.add(
   cube(trim,b.x+b.w/2,b.y+b.h-.035,z+depth/2+.03,b.w,.075,.16),
-  cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16)];
- if(square){
-  const edges=new T.Group();
-  edges.add(...edging);
-  group.add(edges);
-  squarePanels.set(b,{slab,edges,materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
- }else group.add(...edging);
+  cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16));
+ group.add(edges);
+ squarePanels.set(b,{slab,edges,materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
  const paintGroup=new T.Group();
  paintGroup.position.z=z;paintGroup.userData.depth=depth;
- if(!square)paintGroup.scale.z=depth/platformDepth;
  paintGroups.set(b,paintGroup);group.add(paintGroup);drawInk(b);
 }
 const droneMat=droneArt();
 function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
- const spot=square?roomSpot(course(),spawn):{deck:-1,x:spawn.x,z:0},{x}=spot,range=patrolLimits(spawn);
+ const spot=roomSpot(course(),spawn),{x}=spot,range=patrolLimits(spawn);
  const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
  visual.body.position.z=0;
  const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,stats.height+.14,0);
@@ -388,18 +377,14 @@ function clearProjectiles(){
 }
 function rebuild(turning=false){
  if(!turning){
-  square=course().square?new SquareCourse(course()):undefined;
+  square=new SquareCourse(course());
   squareTurn=refusedTurn=lockLinger=unlockedFor=0;viewLock=undefined;
-  if(square){
-   square.z=square.start.z;
-   square.setSingleView(levelPivot());
-   setSquareView('side');
-  }
+  square.z=square.start.z;
+  square.setSingleView(levelPivot());
+  setSquareView('side');
   resize();
  }
- el('square-views').hidden=!square;
- el('tuning-cameraOrbit').closest('fieldset')!.hidden=!!square;
- hazard.visible=floorHaz.visible=!square||lookAlike()>=0;
+ hazard.visible=floorHaz.visible=scenic();
  chamber.root.visible=true;
  chamber.setTheme(courseTheme());
  launchPad?.dispose();launchPad=undefined;spawnPad?.dispose();spawnShield?.dispose();
@@ -421,37 +406,32 @@ function rebuild(turning=false){
  group.clear();squarePanels.clear();paintGroups.clear();bombMarkers.clear();
  // A turn or respawn redraws the same room: monsters, crates and targets keep their state.
  if(!turning)bombObjectives.clear();
- if(square){
-  square.syncInk();
-  updateSquareContacts(false);
-  roomBounds.makeEmpty();
-  square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
-   if(!ghost)makeBlock(block,index,z,depth,glass);
-   roomBounds.expandByPoint(new T.Vector3(block.x,block.y,z-depth/2));
-   roomBounds.expandByPoint(new T.Vector3(block.x+block.w,block.y+block.h,z+depth/2));
-  });
-  roomBounds.getCenter(roomCenter);
-  surveyWater.position.y=roomBounds.min.y-4.2;
-  const perpendicular=new T.Group();
-  perpendicular.rotation.y=Math.PI/2;
-  group.add(perpendicular);
-  for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
-   if(i===0||glass||course().platforms[i][8]?.layer||course().platforms[i][4]==='invisible')continue;
-   const paintGroup=new T.Group();
-   paintGroup.userData.verticalOnly=true;
-   paintGroup.position.z=z;
-   paintGroup.userData.depth=depth;
-   perpendicular.add(paintGroup);
-   paintGroups.set(block,paintGroup);
-   drawInk(block);
-  }
- }else{
-  bs=courseBlocks(course());
-  bs.forEach((block,index)=>makeBlock(block,index));
+ square.syncInk();
+ updateSquareContacts(false);
+ roomBounds.makeEmpty();
+ square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
+  if(!ghost)makeBlock(block,index,z,depth,glass);
+  roomBounds.expandByPoint(new T.Vector3(block.x,block.y,z-depth/2));
+  roomBounds.expandByPoint(new T.Vector3(block.x+block.w,block.y+block.h,z+depth/2));
+ });
+ roomBounds.getCenter(roomCenter);
+ surveyWater.position.y=roomBounds.min.y-4.2;
+ const perpendicular=new T.Group();
+ perpendicular.rotation.y=Math.PI/2;
+ group.add(perpendicular);
+ for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
+  if(i===0||glass||course().platforms[i][8]?.layer||course().platforms[i][4]==='invisible')continue;
+  const paintGroup=new T.Group();
+  paintGroup.userData.verticalOnly=true;
+  paintGroup.position.z=z;
+  paintGroup.userData.depth=depth;
+  perpendicular.add(paintGroup);
+  paintGroups.set(block,paintGroup);
+  drawInk(block);
  }
- if(turning)courseProps.reattach(group,square?.view);else courseProps=new CourseProps(course(),bs,group,modelLook);
+ if(turning)courseProps.reattach(group,square.view);else courseProps=new CourseProps(course(),bs,group,modelLook);
  updateSquareContacts();
- const start=square?.start??course().start;
+ const start=square.start;
  spawnPad=new CourseLaunchPad(start.x,start.y,false,modelLook);
  spawnShield=new SpawnShield(start.x,start.y,modelLook);
  spawnPad.group.position.z=spawnShield.group.position.z=goalDepth(start);
@@ -468,38 +448,37 @@ function rebuild(turning=false){
    beacon(stage.x,stage.y,goalDepth(stage));
   }
   if(stage.ink){
-   const b=square?square.surfaces[stage.ink.block].block:bs[stage.ink.block];
-   const mark=square?.puzzles[i].mark;
+   const b=square.surfaces[stage.ink.block].block;
+   const mark=square.puzzles[i].mark;
    bombMarker(i,b.x+(mark?.at??stage.ink.at),b.y+b.h,mark?.z);
    if(bombObjectives.has(i))showBombSecured(i);
   }
  });
- for(const {x,y} of course().eggs??[]){
+ for(const at of course().eggs??[]){
   const egg=goldenEgg(modelLook);
-  const spot=square?roomSpot(course(),{x,y}):{x,z:0},seen=quarterTurn(spot.x,spot.z,square?.view??0);
-  egg.position.set(seen.x,y,seen.z);
+  const spot=roomSpot(course(),at),seen=quarterTurn(spot.x,spot.z,square.view);
+  egg.position.set(seen.x,at.y,seen.z);
   group.add(egg);
  }
  if(turning)for(const e of enemies)group.add(e.mesh);else enemies=course().enemies.map(makeEnemy);
- if(!turning){for(const d of drains)d.dispose();drains=square?(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook)):[];turnedDrains=false;}
- for(const d of drains){d.turnTo(square!.view);group.add(d.group);}
+ if(!turning){for(const d of drains)d.dispose();drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));turnedDrains=false;}
+ for(const d of drains){d.turnTo(square.view);group.add(d.group);}
  batch(group);clearProjectiles();
  for(const s of particles)scene.remove(s.mesh);particles=[];
  mapSelect.value=String(courseIndex);
- (el('editor-link') as HTMLAnchorElement).href='/level-editor.html?map='+courseIndex;
- if(square)el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
+ (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+courseIndex;
+ el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
 }
 /** The monster keeps its place in the room while the view goes round it. */
 function turnEnemy(e:Enemy,dir:-1|1){
  ({x:e.x,z:e.z}=turnSpot(e,dir));
  e.home=turnSpot(e.home,dir);e.origin=e.home.x;
- e.patrol=patrolInView(e.range,square!.view);
+ e.patrol=patrolInView(e.range,square.view);
  e.attackTime=0;e.warning.visible=false;e.mesh.position.x=e.x;
 }
 const mostDrains=3,fallGravity=26;
 /** Once a turn has settled, the nearest drains on screen open. Each works once until the level restarts. */
 function updateDrains(dt:number){
- if(!square)return;
  if(turnedDrains){
   turnedDrains=false;
   if(!p.dead)for(const d of drainsInSight(drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:square.z}).slice(0,mostDrains))d.start();
@@ -510,12 +489,12 @@ function updateDrains(dt:number){
  }
 }
 function dropEnemy(d:SewerDrain,index:number){
- const {kind,y}=d.spawn,deck=square!.surfaces[d.deck].block,side=(index%2?-1:1)*Math.ceil(index/2)*.8;
+ const {kind,y}=d.spawn,deck=square.surfaces[d.deck].block,side=(index%2?-1:1)*Math.ceil(index/2)*.8;
  const margin=Math.min(deck.w/2,enemyStats[kind].width*.45);
  const x=T.MathUtils.clamp(d.x+side,deck.x+margin,deck.x+deck.w-margin);
  const e=makeEnemy({kind,x:0,y});
  const range=patrolLimits({kind,x,y});
- Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,square!.view),fall:0,direction:Math.sign(p.x-x)||1});
+ Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,square.view),fall:0,direction:Math.sign(p.x-x)||1});
  e.y=Math.max(y,d.mouth-enemyStats[kind].height*.6);
  e.mesh.position.set(x,e.y,0);
  enemies.push(e);
@@ -533,11 +512,10 @@ function fallEnemy(e:Enemy,dt:number){
  e.mesh.position.y=e.y;
 }
 /** The ledge a monster stands on. */
-function enemyDeck(e:Enemy){
- if(square)return square.surfaces[e.deck]?.block;
- return bs.find(b=>Math.abs(b.y+b.h-e.y)<.04&&e.origin>=b.x&&e.origin<=b.x+b.w&&!courseProps.isCrate(b));
+function enemyDeck(e:Enemy):Block|undefined{
+ return square.surfaces[e.deck]?.block;
 }
-/** Four Corners ink from a blast, on every face it can see. */
+/** Ink from a blast, on every face it can see. */
 function squareBlast(x:number,y:number,radius:number,owner:number,z:number){
  const solids=shotBlocks(z);
  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
@@ -547,28 +525,21 @@ function squareBlast(x:number,y:number,radius:number,owner:number,z:number){
   const distance=Math.hypot(x-point.x,y-point.y);
   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
   const span=Math.sqrt(radius**2-distance**2)*.83;
-  square!.splat(block,face,at,z,span,span*.78,owner);
-  const rim=square!.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
+  square.splat(block,face,at,z,span,span*.78,owner);
+  const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
 }
 /** Salmonids leave a strip of ink behind them. */
 function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
- if(square){squareTrail(e,deck,at,radius);return;}
- const before=deck.ink.top.join('');
- paint(deck,'top',at,radius,SALMON_INK_OWNER,bs);
- if(before===deck.ink.top.join(''))return;
- drawInk(deck);runoff.splash(deck,'top',e.x-deck.x,SALMON_INK_OWNER);
-}
-function squareTrail(e:Enemy,deck:Block,at:number,radius:number){
  const bare=deck.ink.top.some((owner,i)=>owner!==SALMON_INK_OWNER&&Math.abs(faceCellCenter(deck,'top',i)-at)<=radius);
  if(!bare)return;
- square!.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
+ square.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
  runoff.splash(deck,'top',at,SALMON_INK_OWNER);
 }
 function rotateSquare(dir:-1|1){
- if(!square||!active||launch||p.dead||squareTurn>0)return;
+ if(!active||launch||p.dead||squareTurn>0)return;
  if(viewLock||findTurnLock()){
   if(!refusedTurn){refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
   return;
@@ -580,6 +551,7 @@ function rotateSquare(dir:-1|1){
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
  squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
+ if(overShoulder())shoulderCamera.turned(before,centerFrom,dir);
  rebuild(true);
  cameraX=p.x;
  centerAimDirection=p.facing;
@@ -610,11 +582,11 @@ try{
  inkSelect.value=savedInkFinish(localStorage.getItem(inkKey));
 }catch{}
 const runnerColors=savedRunnerColors();
-setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);
+setInkFinish(inkSelect.value as InkFinish,runnerColors);
 const showRunnerColors=addColorPanel(el('physics-controls'),runnerColors,
  part=>part==='ink'?playerInk.top:runnerParts.find(p=>p.key===part)!.own,
- ()=>inkSelect.value!=='Glitter'&&!!signatureInks[inkSelect.value as InkFinish],
- ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value as InkFinish,runnerColors.ink);tintPlayerInk();},
+ ()=>ownStyle(inkSelect.value as InkFinish),
+ ()=>{saveRunnerColors(runnerColors);setInkFinish(inkSelect.value as InkFinish,runnerColors);tintPlayerInk();},
  ()=>{saveRunnerColors(runnerColors);selectInkFinish(savedInkFinish(null));toast('LOOK RESET');});
 /** Put everything the runner's ink touches in its current colour. */
 function tintPlayerInk(){
@@ -634,7 +606,7 @@ function tintPlayerInk(){
 }
 function selectInkFinish(mode:InkFinish){
  const previous=inkUniforms.inkFinish.value;
- setInkFinish(mode,runnerColors.ink);tintPlayerInk();
+ setInkFinish(mode,runnerColors);tintPlayerInk();
  inkSelect.value=mode;
  const next=inkUniforms.inkFinish.value;
  if((previous<0)!==(next<0)){
@@ -728,11 +700,9 @@ function loadCharacter(){
 }
 
 function exitReady(){
- const goal=exitGoal();
- return !!goal&&(!square||checkpoint>=goals().length-1)
-  &&(!course().gate||courseProps.gateOpen)
-  &&(goal.guard===undefined||enemies[goal.guard]?.hp===0)
-  &&(!goal.ink||bombObjectives.has(course().puzzles.length-1));
+ const guard=exitGoal()?.guard;
+ return exitOpen(goals(),{checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
+  guardHp:guard===undefined?undefined:enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
 }
 const jumpPadCue=el('jump-pad-cue');
 const jumpPadTitle=el('jump-pad-title');
@@ -751,7 +721,7 @@ function updateJumpPadCue(){
  screenCue.set(goal.x,goal.y+1.65,goalDepth(goal)).project(camera);
  const x=.5+screenCue.x*.5,y=.5-screenCue.y*.5;
  const offscreen=x<=.025||x>=.975||y<=.12||y>=.88;
- const show=active&&!launch&&!p.dead&&exitReady()&&(!offscreen||checkpoint>=course().puzzles.length-1);
+ const show=active&&!launch&&!p.dead&&exitReady();
  jumpPadCue.hidden=!show;
  if(!show)return;
  const charging=launchCharge>0;
@@ -762,7 +732,7 @@ function updateJumpPadCue(){
  jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
  jumpPadCue.style.setProperty('--pad-charge',String(launchCharge/launchChargeTime));
  jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
- const title=nextCampaignCourse(courses,courseIndex)<0?'SUPER JUMP TO FINISH':'SUPER JUMP TO NEXT LEVEL';
+ const next=nextCampaignCourse(courses,courseIndex),title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
  const control=jumpPadControl();
  const instruction=charging
   ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-launchCharge)*10)/10).toFixed(1)}s`
@@ -778,7 +748,8 @@ function startLaunch(){
  checkpoint=course().puzzles.length;
  clearInput();
  clearProjectiles();
- toast(square?'LAB CLEARED':nextCampaignCourse(courses,courseIndex)<0?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
+ const next=nextCampaignCourse(courses,courseIndex);
+ toast(courseIndex===BONUS?'BONUS LEVEL CLEARED':next<0||next===BONUS?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
 }
 function updateLaunch(dt:number){
  if(!launch)return;
@@ -798,10 +769,10 @@ function updateLaunch(dt:number){
  const next=nextCampaignCourse(courses,courseIndex);
  if(!launch.arriving&&next>=0){
   courseIndex=next;
-  const {x,y}=course().start;
-  launch={x,y,time:0,arriving:true};
   checkpoint=0;deaths=0;elapsed=0;launchCharge=0;
   rebuild();
+  const {x,y}=square.start;
+  launch={x,y,time:0,arriving:true};
   p=player(x-3.4,y+7.6);
   p.fluid=true;
   cameraX=p.x+.55;cameraY=p.y-.7;
@@ -814,7 +785,7 @@ function updateLaunch(dt:number){
   launch=null;
   invuln=.6;
   clearInput();
-  toast(course().name);
+  toast(courseIndex===BONUS?'BONUS LEVEL · '+course().name.replace(/^\d+ · /,''):course().name);
   return;
  }
  launch=null;
@@ -823,14 +794,14 @@ function updateLaunch(dt:number){
  complete=true;
  active=false;
  el('overlay').hidden=false;delete el('overlay').dataset.paused;
- el('overlay').querySelector('h1')!.innerHTML=square?'LAB <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
+ el('overlay').querySelector('h1')!.innerHTML=courseIndex===BONUS?'BONUS <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
  el('overlay').querySelector('p')!.textContent=course().name+' · '+elapsed.toFixed(1)+' seconds · '+deaths+' reconstitutions';
  el('start').textContent='PLAY AGAIN';
 }
 function respawn(atSpawner=false){
  launchCharge=0;
- const cp=atSpawner||checkpoint===0?(square?.start??course().start):goals()[checkpoint-1];
- if(square){squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);}
+ const cp=atSpawner||checkpoint===0?square.start:goals()[checkpoint-1];
+ squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);
  deathEffect.stop();
  p=player(cp.x,cp.y+.02);lastHostileOwner=0;leftSpawn=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}
@@ -839,11 +810,12 @@ function respawn(atSpawner=false){
 }
 function reset(){if(!characterReady)return;launch=null;el('launch-veil').style.opacity='0';checkpoint=0;deaths=0;elapsed=0;complete=false;rebuild();respawn();active=true;el('overlay').hidden=true;toast(course().name);}
 function nextCourse(){
- if(!square){const next=nextCampaignCourse(courses,courseIndex);courseIndex=next<0?courses.findIndex(course=>!course.square):next;}
+ // The last level leads back to the first.
+ courseIndex=0;
  reset();
 }
 mapSelect.addEventListener('change',()=>{courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):square&&squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);damageVeil.resize(w,h);viewH=closeView?(liveStyle?8.8:7.6):squareView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;viewW=viewH*w/h;sideCamera.left=-viewW/2;sideCamera.right=viewW/2;sideCamera.top=viewH/2;sideCamera.bottom=-viewH/2;sideCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();rebuild();respawn();
 function updateAim(){
  const directional=directionalInput();
@@ -887,7 +859,7 @@ function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=f
  if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,z,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
-function protectedBySpawn(){return !p.dead&&(!square||Math.abs(playDepth()-square.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
+function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-square.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
 function playerMuzzle(facing:number,preparing=false){
  const offset=actors.muzzle(facing,preparing,Math.abs(p.vx)>.3);
  // Bring the outlet under the grip for vertical fire so the 2D shot can hit
@@ -901,14 +873,12 @@ function playerShotDirection(origin:{x:number;y:number}){
  return direction.lengthSq()>.0001?direction.normalize():aim;
 }
 function updateSquareContacts(withProps=true){
- if(!square)return;
  const props=withProps?courseProps.bodies(square.z):[];
  bs=[...square.blocks(true,p),...props];
  squareShotCandidates=p.ground?[...square.blocks(true,p,false),...props]:bs;
  squareShotTargets.clear();
 }
 function shotBlocks(z=playDepth()){
- if(!square)return bs;
  let blocks=squareShotTargets.get(z);
  if(!blocks){
   blocks=square.inkTargets(squareShotCandidates,z);
@@ -924,18 +894,13 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   }
   return;
  }
- if(square){
-  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
-  square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
- }else{
-  const radius=enemy?.65:droplet?INK_DRIP_RADIUS:1.05;
-  if(paint(hit.b,hit.face,hit.at,radius,enemy?2:1,bs))drawInk(hit.b);
- }
+ const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
+ square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  if(!droplet){
-  burst(hit.x,hit.y,enemy,friendlyPalette,square?.faceDepth(hit.b,z)??z);
+  burst(hit.x,hit.y,enemy,friendlyPalette,square.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
-  const rim=square?.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
-  if(!square||rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim===undefined?undefined:rim+.09);
+  const rim=square.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
+  if(rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
  }
 }
 function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
@@ -960,7 +925,7 @@ function shedInk(s:Shot,nx:number,ny:number){
  }
  s.distance=end;
 }
-function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+(square?.12:2.3));m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
+function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+.12);m.rotation.z=rand(i+10)*6.28;scene.add(m);particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
 function damage(amount=25,palette:InkPalette=HOSTILE_INK){
  if(protectedBySpawn()){spawnShield.flash(p.x,p.y+.55);return false;}
  if(p.rollArmor>0||p.surgeArmor>0){burst(p.x,p.y+.35);return false;}
@@ -1029,15 +994,7 @@ function throwBomb(){
 }
 function explode(x:number,y:number,hostile=false,z=playDepth()){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
- if(square)squareBlast(x,y,radius,owner,z);
- else for(const block of paintBlast(bs,x,y,radius,owner)){
-  drawInk(block);
-  const top=T.MathUtils.clamp(x-block.x,0,block.w);
-  const side=T.MathUtils.clamp(y-block.y,0,block.h);
-  if(Math.hypot(x-block.x-top,y-block.y-block.h)<radius)runoff.splash(block,'top',top,owner);
-  if(Math.hypot(x-block.x,y-block.y-side)<radius)runoff.splash(block,'left',side,owner);
-  if(Math.hypot(x-block.x-block.w,y-block.y-side)<radius)runoff.splash(block,'right',side,owner);
- }
+ squareBlast(x,y,radius,owner,z);
  const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
  flash.position.set(x,y+.35,z+2.5);scene.add(flash);particles.push({mesh:flash,vx:0,vy:1,life:.27});
  for(let i=0;i<9;i++){
@@ -1049,9 +1006,9 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
  courseProps.blast(bs,x,y,BLAST_RADIUS,z);
  goals().forEach((goal,i)=>{
   if(!goal.ink)return;
-  const mark=square?.puzzles[i].mark;
-  if(mark&&square!.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
-const b=square?square.surfaces[goal.ink.block].block:bs[goal.ink.block];
+  const mark=square.puzzles[i].mark;
+  if(mark&&square.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
+  const b=square.surfaces[goal.ink.block].block;
   if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
  });
  for(const e of enemies)if(e.hp>0){
@@ -1067,13 +1024,13 @@ function removeBomb(b:(typeof bombs)[number]){
 }
 function updateBombs(dt:number){
  for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=advanceBomb(b,square?shotBlocks(b.z):bs,dt);
+  const b=bombs[i],expired=advanceBomb(b,shotBlocks(b.z),dt);
   if(b.model)b.model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
   else{
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
-  b.mesh.position.z=square&&squareView!=='side'?b.z:drawDepth();
+  b.mesh.position.z=squareView!=='side'?b.z:drawDepth();
   const trap=enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
@@ -1202,8 +1159,7 @@ function updateEnemies(dt:number){
    }
    if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
     const strikeX=e.x+e.direction*spec.reach*.66;
-    if(square)squareBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
-    else paintBlast(bs,strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER).forEach(drawInk);
+    squareBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
     burst(strikeX,e.y+.15,false,SALMON_INK);
     if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
    }
@@ -1278,10 +1234,10 @@ function updateEnemies(dt:number){
  }
 }
 function animateEnemies(dt:number){
- for(const d of drains)d.draw(elapsed,flatSide()?square!.foregroundDepth-.1:d.z);
+ for(const d of drains)d.draw(elapsed,flatSide()?square.foregroundDepth-.1:d.z);
  for(const e of enemies){
   // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
-  e.mesh.position.z=square?(flatSide()?square.foregroundDepth:e.z):0;
+  e.mesh.position.z=flatSide()?square.foregroundDepth:e.z;
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
   e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
@@ -1300,31 +1256,28 @@ function sim(dt:number){
  const wallControl=fluidHeld&&p.wall&&friendlyWallContact(p);
  const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
- const {move,trackMove}=square?{move:horizontal,trackMove:0}:travelCamera.movement(horizontal,wallControl?0:forward,physicsConsole.settings);
+ const fromShoulder=overShoulder(),move=fromShoulder?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
  const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
-  steadyWall:p.wall&&square?.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
- if(square){square.syncInk();updateSquareContacts();}
+  steadyWall:p.wall&&square.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
+ square.syncInk();updateSquareContacts();
  p.spawnInk=protectedBySpawn();
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
- if(square){
-  square.followSupport(p);
-  square.syncInk();
- }
- travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);
+ square.followSupport(p);
+ square.syncInk();
+ if(fromShoulder)travelCamera.track(dt,move,(p.x-beforeMoveX)/dt,physicsConsole.settings.cameraFlipDelay);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
   void surgeReadyCue.play().catch(()=>{});
   surgeFlash=1;
  }
- const wallNeighbors=square&&p.wall?square.physicalNeighbors(p.wall.b):bs;
+ const wallNeighbors=p.wall?square.physicalNeighbors(p.wall.b):bs;
  const newWallInk=input.up&&!input.down?advanceWallCoat(p,wallNeighbors):null;
  if(newWallInk){
-  if(square&&p.coatWall){
+  if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
    square.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
   }
-  if(!square)drawInk(newWallInk);
   burst(p.x,p.y+.32);
  }
  const shielded=protectedBySpawn();
@@ -1502,11 +1455,11 @@ function controlsHud(){
  connectButton.dataset.connected=String(padConnected);
  connectButton.title=(padConnected?padId+' · ':'')+'Click to initialize or reconnect a Switch 2 Pro Controller via USB.';
  const gp=inputMode==='gamepad',mobile=inputMode==='touch';
- controls.update({mode:inputMode,square:!!square,liveStyle,turnLocked:!!viewLock,bombReady:p.ink>=BOMB_COST,
+ controls.update({mode:inputMode,liveStyle,turnLocked:!!viewLock,bombReady:p.ink>=BOMB_COST,
   active:{move:gp?pad.move!==0||pad.up||pad.down:pressed('KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'),
    swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:active&&firing(),bomb:bombInput.held,turn:squareTurn>0},
   pad:{ZL:pad.fluid,ZR:pad.fire,R:pad.bomb,B:pad.jump,X:pad.swapWeapon,Y:pad.cameraReset,A:pad.faceRight,'+':pad.pause,'−':pad.checkpoint,
-   LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.cameraToggle||pad.directionalToggle||pad.cameraLeft||pad.cameraRight}});
+   LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.cameraToggle}});
  el('game').dataset.input=inputMode;touchControls.setVisible(active&&mobile);
  if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
  const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
@@ -1515,7 +1468,7 @@ function hud(){controlsHud();const stage=goals()[Math.min(checkpoint,goals().len
 function pollController(){
  let device:Gamepad|null=null;
  try{device=preferredGamepad(navigator.getGamepads?.()??[]);}catch{}
- const next=padTracker.update(device,performance.now(),!square);
+ const next=padTracker.update(device,performance.now());
  padConnected=next.connected;padId=device?.id||'';padMapping=isSwitch2ProRaw(device)?'standard':device?.mapping||'';
  if(next.changed&&!next.connected){bombInput.cancel('pad');if(!bombInput.held){bombPreview.cancel();bombAimDirection=null;}if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}}
  if(next.activity){if(!connectingController){controllerReadyUntil=0;el('pad-help').hidden=true;}if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='gamepad';}
@@ -1525,29 +1478,11 @@ function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
  if(!active){if(next.jumpPressed){if(complete)nextCourse();else{active=true;el('overlay').hidden=true;}}return;}
- if(!square&&next.swapWeaponPressed&&liveStyle){
-  setWeapon(gameWeapon==='blaster'?'rifle':'blaster');
-  toast(cuttleWeapons[gameWeapon].name);
- }
- if(square){
-  if(next.swapWeaponPressed)setSquareView(squareView==='side'?'top':squareView==='top'?'angle':'side');
-  const leftTurn=next.cameraResetPressed;
-  const rightTurn=next.faceRightPressed;
-  if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);
- }else{
-  if(next.directionalTogglePressed){
-   physicsConsole.toggleCamera('directionalCamera');
-   toast(physicsConsole.settings.directionalCamera?'DIRECTIONAL CAMERA ON':'DIRECTIONAL CAMERA OFF');
-  }
-  if(next.cameraResetPressed){
-   physicsConsole.setCameraView(DEFAULT_PHYSICS.cameraOrbit,DEFAULT_PHYSICS.cameraTilt);
-  }else if(next.cameraTogglePressed){
-   physicsConsole.toggleCamera('shoulderCamera');
-   toast(physicsConsole.settings.shoulderCamera?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
-  }else if(next.cameraLeftPressed!==next.cameraRightPressed){
-   physicsConsole.setCameraView(travelCamera.stepOrbit(next.cameraLeftPressed?-45:45,physicsConsole.settings));
-  }
- }
+ if(next.cameraTogglePressed)setShoulderView(!physicsConsole.settings.shoulderCamera||squareView!=='side');
+ if(next.swapWeaponPressed)setSquareView(squareView==='side'?'top':squareView==='top'?'angle':'side');
+ const leftTurn=next.cameraResetPressed;
+ const rightTurn=next.faceRightPressed;
+ if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.cycleInkPressed)cycleInkFinish();
  if(next.connected)bombInput.set('pad',next.bomb);
@@ -1563,6 +1498,12 @@ startButton.addEventListener('click',()=>{
   return;
  }
  if(complete){nextCourse();return}active=true;el('overlay').hidden=true;});el('pause').onclick=toggle;el('reset').onclick=reset;
+function setShoulderView(on:boolean){
+ if(!!physicsConsole.settings.shoulderCamera!==on)physicsConsole.toggleShoulder();
+ if(squareView!=='side')setSquareView('side');
+ toast(on?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
+}
+shoulderToggle.onchange=()=>{setShoulderView(shoulderToggle.checked);shoulderToggle.blur();};
 lockToggle.onchange=()=>{
  try{localStorage.setItem(lockKey,lockToggle.checked?'1':'0');}catch{}
  lockToggle.blur();
@@ -1575,7 +1516,7 @@ for(const view of ['side','top','angle'] as const)el('square-'+view).onclick=()=
 el('square-left').onclick=()=>rotateSquare(-1);
 el('square-right').onclick=()=>rotateSquare(1);
 window.addEventListener('keydown',e=>{
- if(square&&active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
+ if(active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
     !(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]'))){
   e.preventDefault();rotateSquare(e.code==='KeyQ'?-1:1);
  }
@@ -1665,8 +1606,7 @@ const roomSize=new T.Vector3();
 const roomFraming=new T.Vector2();
 const offLaneTint=new T.Color(0x567f9a);
 function updateSquareLaneTint(){
- if(!square)return;
- const depthView=squareView==='side'&&squareTurn===0;
+ const depthView=flatSide();
  for(const {block,z,depth,layer} of square.surfaces){
   const entry=squarePanels.get(block);
   if(!entry)continue;
@@ -1725,53 +1665,49 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const centering=centerFrom?T.MathUtils.smoothstep(squareTurn,squareTurnSeconds,squareTurnSeconds+centerSeconds):0;
  const renderX=T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering);
  const renderZ=T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering);
- const cx=launch?p.x+.55:square&&!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
+ const cx=launch?p.x+.55:!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
- else if(square&&!followToggle.checked)cameraX=p.x;
- const roomSide=!!square&&squareView==='side'&&levelPivot()&&!launch;
+ else if(!followToggle.checked)cameraX=p.x;
+ const fromShoulder=overShoulder();
+ if(shoulderToggle.checked!==!!physicsConsole.settings.shoulderCamera)shoulderToggle.checked=!shoulderToggle.checked;
+ const roomSide=squareView==='side'&&levelPivot()&&!launch&&!fromShoulder;
  const settings=physicsConsole.settings;
- const orbit=travelCamera.update(dt,settings);
- const tilt=T.MathUtils.degToRad(settings.cameraTilt);
- if(!square&&settings.shoulderCamera&&!launch){
-  camera=shoulderCamera.place(dt,p.x,p.y,travelCamera.direction,viewW/viewH,settings.cameraEaseTime,bs);
-  cameraOrbit=Math.atan2(camera.position.x-p.x,camera.position.z);
+ if(fromShoulder){
+  // Only what stands at the runner's depth can get between them and the camera.
+  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,settings.cameraEaseTime,square.blocks(),renderZ);
+  cameraOrbit=Math.atan2(camera.position.x-renderX,camera.position.z-renderZ);
  }else{
   shoulderCamera.disable();
   camera=sideCamera;
-  if(square){
-   const turn=T.MathUtils.smoothstep(squareTurn,0,squareTurnSeconds);
-   // A refused turn starts the right way, then rattles back into place.
-   const strain=refusedTurn/refusedTurnSeconds;
-   const spin=-turn*squareTurnDir*Math.PI/2+refusedTurnDir*.075*strain*Math.sin((1-strain)*Math.PI*5);
-   if(squareView==='side'){
-    cameraOrbit=spin;
-    if(roomSide){
-     camera=overviewCamera;
-     frameSquareOverview(cameraOrbit,0,{x:renderX,y:p.y,z:renderZ});
-    }else placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
-   }else{
+  const turn=T.MathUtils.smoothstep(squareTurn,0,squareTurnSeconds);
+  // A refused turn starts the right way, then rattles back into place.
+  const strain=refusedTurn/refusedTurnSeconds;
+  const spin=-turn*squareTurnDir*Math.PI/2+refusedTurnDir*.075*strain*Math.sin((1-strain)*Math.PI*5);
+  if(squareView==='side'){
+   cameraOrbit=spin;
+   if(roomSide){
     camera=overviewCamera;
-    cameraOrbit=spin+(squareView==='angle'?Math.PI/5:0);
-    const tilt=squareView==='top'?Math.PI/2:Math.PI*.31;
-    frameSquareOverview(cameraOrbit,tilt);
-   }
+    frameSquareOverview(cameraOrbit,0,{x:renderX,y:p.y,z:renderZ});
+   }else placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
   }else{
-   cameraOrbit=orbit;
-   placeOrbitCamera(sideCamera,cameraX,cameraY,26,orbit,tilt);
+   camera=overviewCamera;
+   cameraOrbit=spin+(squareView==='angle'?Math.PI/5:0);
+   const tilt=squareView==='top'?Math.PI/2:Math.PI*.31;
+   frameSquareOverview(cameraOrbit,tilt);
   }
  }
  updateTurnLock(dt);
  shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
- chamber.root.visible=!square||(squareView==='side'&&Math.abs(cameraOrbit)<.68);
- surveyWater.visible=!!square&&lookAlike()<0;
- hazard.visible=floorHaz.visible=!square||(lookAlike()>=0&&chamber.root.visible);
- // A borrowed backdrop lines up with its original: rooms count x from their centre.
- const backdropShift=square&&roomSource(courseIndex)?.shift||0;
- hazard.position.x=-backdropShift;
- chamber.update((roomSide?roomFraming.x:cameraX)+backdropShift,roomSide?roomFraming.y:cameraY);
- chamber.root.position.x=-backdropShift;
+ chamber.root.visible=squareView==='side'&&(fromShoulder?squareTurn===0:Math.abs(cameraOrbit)<.68);
+ surveyWater.visible=!scenic();
+ hazard.visible=floorHaz.visible=scenic()&&chamber.root.visible;
+ // Rooms count x from their middle, so the backdrop moves with them.
+ const shift=backdropShift(courseIndex);
+ hazard.position.x=-shift;
+ chamber.update((roomSide?roomFraming.x:cameraX)+shift,roomSide?roomFraming.y:cameraY);
+ chamber.root.position.x=-shift;
  updateAim();
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const weaponPose=firing()||muzzleFlash>0;
@@ -1811,7 +1747,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  actors.group.position.x=renderX;
  actors.group.position.z=renderZ;
- silhouette.update(squareView==='side'&&squareTurn===0?square:undefined,p,actors.group);
+ silhouette.update(flatSide()?square:undefined,p,actors.group);
  if(!p.fluid&&(directionalInput()||centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
@@ -1827,7 +1763,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  reticle.scale.setScalar(scale);
  reticle.position.z+=drawDepth();
  reticle.quaternion.copy(camera.quaternion);
- reticle.visible=active&&!launch&&!p.dead&&!p.fluid&&squareTurn===0&&(!square||squareView==='side');
+ reticle.visible=active&&!launch&&!p.dead&&!p.fluid&&squareTurn===0&&squareView==='side';
  launchPad?.update(exitReady(),now,friendlyPalette,launchCharge/launchChargeTime);
  updateJumpPadCue();
  spawnPad?.update(true,now,friendlyPalette);
@@ -1842,9 +1778,9 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:muzzleFlash/.07}:null;
  updateSquareLaneTint();
- squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45;
+ squareInk.rims.visible=squareView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
  squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:cameraX,roomSide?roomFraming.y:cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:cameraX,roomSide?roomFraming.y:cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
   toast('RESPAWNED AT SPAWNER');

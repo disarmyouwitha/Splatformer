@@ -1,12 +1,11 @@
 import {courseBlocks,type Course,type Platform,type PlatformFace} from './maps.ts';
+import {InkBurial} from './ink-burial.ts';
 import {HALF,HEIGHT,SWIM_HEIGHT,canPaintFace,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
 // Which physical face becomes the left side after each quarter turn.
 const wallFaces:readonly PlatformFace[]=['left','front','right','back'];
-export const squareGridSize=4;
-export const snapSquareTrack=(n:number)=>Math.round(n/squareGridSize)*squareGridSize;
 
 // How far in from an edge the runner is placed when the game has to choose a
 // depth. Blocks up to twice this deep centre the runner.
@@ -29,7 +28,10 @@ export type SquareSplat={id:number;view:number;platform:number;face:Face;x:numbe
  radius:number;width:number;owner:number;trail:boolean};
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
+/** The most strokes a room keeps. Buried ones are dropped long before this. */
+export const MOST_SPLATS=640;
 type Newest=Partial<Record<Face,number[]>>;
+type RimBlock=Block&{newest:Newest};
 
 export function quarterTurn(x:number,z:number,turn:number){
  switch((turn%4+4)%4){
@@ -40,7 +42,7 @@ export function quarterTurn(x:number,z:number,turn:number){
  }
 }
 
-// Shared by the four game views and the orbiting level editor.
+// Shared by the four game views and the level editor.
 export function squarePlatform(course:Course,index:number){
  const [left,top,width,height,coat,lane,z,depth]=course.platforms[index];
  const deckWidth=course.platforms[0][7]??course.platforms[0][2];
@@ -49,22 +51,7 @@ export function squarePlatform(course:Course,index:number){
   width,height,depth:span,coat};
 }
 
-// Recess a small playable step into the clicked facade. All dimensions
-// stay inside the host, even at its corners or on a narrow wall.
-export function insetLedge(course:Course,index:number,face:PlatformFace,point:{x:number;y:number;z:number}):Platform{
- const host=squarePlatform(course,index);
- const width=Math.min(2,host.width),depth=Math.min(2,host.depth),height=Math.min(1,host.height);
- const inside=(value:number,center:number,span:number,size:number)=>{
-  const half=(span-size)/2;
-  return Math.max(center-half,Math.min(center+half,Math.round(value*2)/2));
- };
- const x=inside(face==='left'?host.x-host.width/2:face==='right'?host.x+host.width/2:point.x,host.x,host.width,width);
- const z=inside(face==='front'?host.z+host.depth/2:face==='back'?host.z-host.depth/2:point.z,host.z,host.depth,depth);
- const y=inside(point.y-height/2,host.y,host.height,height);
- return [x-width/2,y+height/2,width,height,null,null,z,depth];
-}
-
-export function squareSpawnDepth(course:Course){
+function squareSpawnDepth(course:Course){
  const deck=squarePlatform(course,0);
  return deck.z+(deck.depth-cornerWidth)/2;
 }
@@ -78,7 +65,7 @@ export function squareDeckAt(course:Course,x:number,y:number,z?:number){
  });
 }
 
-export function resolveSquareSpawn(course:Course){
+function resolveSquareSpawn(course:Course){
  const {x,y}=course.start;
  const index=squareDeckAt(course,x,y,course.start.z);
  const pad=index<0?undefined:squarePlatform(course,index);
@@ -126,6 +113,10 @@ export class SquareCourse{
  private singleView=false;
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
+ private readonly burial=new InkBurial();
+ // Kept up to date stroke by stroke, and only sampled afresh when the view changes.
+ private rims:RimBlock[]|undefined;
+ private facing:Map<string,number[]>|undefined;
  private sampledDepth=NaN;
  inkRevision=0;
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
@@ -191,7 +182,7 @@ export class SquareCourse{
    s.block.passThroughFaces=s.layer?s.fixedFaces:enabled&&(s.legacyFixed||s.glass)
     ?[...s.fixedFaces,...s.inheritedFaces]:s.fixedFaces;
   }
-  this.sampledDepth=NaN;
+  this.forgetInk();
   this.syncInk();
  }
 
@@ -398,14 +389,23 @@ export class SquareCourse{
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
-  if(this.splats.length>=640){
-   this.splats.shift();
-   this.sampledDepth=NaN;
-  }
   this.splats.push(mark);
+  const {block:box,z:middle,depth:deep,legacyFixed}=this.views[0].surfaces[platform];
+  for(const id of this.burial.add(mark,{x:box.x,w:box.w,y:box.y,h:box.h,z:middle,depth:deep,exact:legacyFixed}))this.drop(id);
+  if(this.splats.length>MOST_SPLATS){
+   const faintest=this.burial.faintest(),gone=this.splats.find(s=>s.id===faintest)??this.splats[0];
+   this.burial.remove(gone);this.drop(gone.id);
+   // Its cells were not all claimed by newer ink, so the room has to be sampled without it.
+   if(gone.id!==faintest)this.forgetInk();
+  }
+  if(this.rims)this.sampleSplat(mark,this.rims);
+  if(this.facing)this.addFacing(this.facing,mark);
   if(this.sampledDepth!==this.z)this.syncInk();
   else{this.sampleSplat(mark);this.inkRevision++;}
  }
+
+ private drop(id:number){this.splats.splice(this.splats.findIndex(s=>s.id===id),1);}
+ private forgetInk(){this.sampledDepth=NaN;this.rims=this.facing=undefined;}
 
  syncInk(){
   if(this.sampledDepth===this.z)return;
@@ -421,23 +421,28 @@ export class SquareCourse{
  // Side-view paint is a property of the surface, independent of the
  // depth slice used for swimming and wall contact.
  rimInk(){
-  const blocks:(Block&{newest:Newest})[]=this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{}}));
-  for(const mark of this.splats)this.sampleSplat(mark,blocks);
-  return blocks;
+  if(!this.rims){
+   this.rims=this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{}}));
+   for(const mark of this.splats)this.sampleSplat(mark,this.rims);
+  }
+  return this.rims;
  }
 
  /** The newest stroke of each owner along a wall that faces the camera, by height. */
  facingInk(){
-  const walls=new Map<string,number[]>();
-  for(const mark of this.splats){
-   const key=this.facingWall(mark);
-   if(!key)continue;
-   const {block}=this.surfaces[mark.platform],count=block.ink.left.length;
-   let newest=walls.get(key);
-   if(!newest)walls.set(key,newest=Array(count*INK_OWNERS).fill(-1));
-   for(let i=0;i<count;i++)if(Math.abs(block.y+faceCellCenter(block,'left',i)-mark.y)<=mark.radius)newest[i*INK_OWNERS+mark.owner]=mark.id;
+  if(!this.facing){
+   this.facing=new Map();
+   for(const mark of this.splats)this.addFacing(this.facing,mark);
   }
-  return walls;
+  return this.facing;
+ }
+ private addFacing(walls:Map<string,number[]>,mark:SquareSplat){
+  const key=this.facingWall(mark);
+  if(!key)return;
+  const {block}=this.surfaces[mark.platform],count=block.ink.left.length;
+  let newest=walls.get(key);
+  if(!newest)walls.set(key,newest=Array(count*INK_OWNERS).fill(-1));
+  for(let i=0;i<count;i++)if(Math.abs(block.y+faceCellCenter(block,'left',i)-mark.y)<=mark.radius)newest[i*INK_OWNERS+mark.owner]=mark.id;
  }
  /** Names the wall a stroke is on, if this view sees that wall face on. */
  facingWall(mark:SquareSplat){
@@ -446,7 +451,7 @@ export class SquareCourse{
   return mark.platform+':'+quarterTurn(mark.face==='left'?-1:1,0,turn).z;
  }
 
- private sampleSplat(mark:SquareSplat,rims?:(Block&{newest:Newest})[]){
+ private sampleSplat(mark:SquareSplat,rims?:RimBlock[]){
   const b=rims?.[mark.platform]??this.surfaces[mark.platform].block;
   const delta=this.view-mark.view;
   const horizontal=mark.face==='top'||mark.face==='bottom';
@@ -481,7 +486,7 @@ export class SquareCourse{
     }
     cells[i]=mark.owner;
     if(rims){
-     const newest=(target as Block&{newest:Newest}).newest;
+     const newest=(target as RimBlock).newest;
      (newest[face]??=Array(cells.length*INK_OWNERS).fill(-1))[i*INK_OWNERS+mark.owner]=mark.id;
     }
     if(mark.trail)((target.trail??={})[face]??=new Set()).add(i);
@@ -510,7 +515,7 @@ export class SquareCourse{
   const ground=previous.findIndex(({block})=>block===player.ground);
   const point=this.turnLanding(player,dir,ground);
   this.index=(this.index+dir+4)%4;
-  this.sampledDepth=NaN;
+  this.forgetInk();
   this.z=point.z;
   player.x=point.x;
   player.vx=0;

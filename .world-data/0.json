@@ -1,95 +1,135 @@
 {
   "name": "01 · Spiral Test Chamber",
+  "square": true,
+  "ghostFloor": true,
   "start": {
-    "x": 1,
-    "y": 0
+    "x": -14,
+    "y": 0,
+    "z": 0
   },
   "platforms": [
     [
-      -4,
+      -12,
       0,
-      20,
-      2
+      24,
+      1.4
     ],
     [
-      21,
+      -19,
+      0,
+      20,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      6,
       0,
       12,
       2,
-      "friendly"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      33,
+      18,
       7,
       5,
       9,
-      "wall"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      22,
+      7,
       7.6,
       8,
       1,
-      "friendly"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      12.8,
+      -2.2,
       9.6,
       6,
       1,
-      "friendly"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      6,
+      -9,
       13,
       4.5,
       4.2,
-      "friendly"
+      "hostile",
+      null,
+      0,
+      6
     ],
     [
-      -1.2,
+      -16.2,
       15,
       4.7,
       1.8,
-      "friendly"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      -7.2,
+      -22.2,
       16.8,
       4,
       1,
-      "friendly"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      -0.4,
+      -15.4,
       19,
       4.4,
       1,
-      "friendly"
+      null,
+      null,
+      0,
+      6
     ],
     [
-      9,
+      -6,
       19,
       23,
       3.4,
-      "friendly"
+      "hostile",
+      null,
+      0,
+      6
     ]
   ],
   "puzzles": [
     {
-      "x": 35,
+      "x": 20,
       "y": 7,
       "name": "01 / PAINT THE TOWER",
       "tip": "Cross the runway, paint the tower face and swim up."
     },
     {
-      "x": 1.2171428571428577,
+      "x": -13.782857,
       "y": 15,
       "name": "02 / ASCENDING SWITCHBACK",
       "tip": "Reverse course across the rising ledges. Each landing gets narrower."
     },
     {
-      "x": 20,
+      "x": 5,
       "y": 19,
       "name": "03 / REFINERY GUARDIAN",
       "tip": "Climb the last two small ledges, then defeat the guardian.",
@@ -99,23 +139,23 @@
   "enemies": [
     {
       "kind": "lobber",
-      "x": 8,
+      "x": -7,
       "y": 13
     },
     {
       "kind": "boss",
-      "x": 26,
+      "x": 11,
       "y": 19,
       "range": 4
     },
     {
       "kind": "smallfry",
-      "x": 13.6,
+      "x": -1.4,
       "y": 0
     },
     {
       "kind": "chum",
-      "x": 27.2,
+      "x": 12.2,
       "y": 0
     }
   ]

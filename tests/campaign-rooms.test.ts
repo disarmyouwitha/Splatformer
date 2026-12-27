@@ -1,37 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group} from 'three';
-import {courses,roomSource,type Course} from '../src/maps.ts';
+import {BONUS,backdropShift,courses,type Course} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
 import {LIMIT,CELL_WIDE,fromCourse,keptProps,spotKey,spotOf,toCourse} from '../src/corner-blocks.ts';
 import {SquareCourse} from '../src/square-course.ts';
 import {CourseProps} from '../src/course-props.ts';
 import {hitBlock,player,step} from '../src/physics.ts';
 
-const originals=courses.filter(course=>!course.square);
-const copies=courses.flatMap((course,index)=>index>9&&roomSource(index)?[{course,index,...roomSource(index)!}]:[]);
+const rooms=courses.slice(0,BONUS);
 const near=(a:number,b:number,what:string)=>assert.ok(Math.abs(a-b)<1e-6,`${what}: ${a} is not ${b}`);
-/** The bare distance between every pair of platforms, end to end. */
-const gaps=(platforms:Course['platforms'])=>platforms.flatMap((a,i)=>platforms.slice(i+1).map(b=>Math.max(b[0]-a[0]-a[2],a[0]-b[0]-b[2])));
 
-test('every original level has one copy in Four Corners',()=>{
- assert.deepEqual([roomSource(9)!.source,...copies.map(copy=>copy.source)],originals.map((_,i)=>i));
- for(const {course,index} of copies)assert.ok(course.name.startsWith(index+1+' · '),course.name);
- assert.equal(new Set(courses.map(course=>course.name)).size,courses.length);
+test('every campaign room stands centred, with its backdrop moved along',()=>{
+ for(const [index,room] of rooms.entries()){
+  const platforms=room.platforms.slice(1),left=Math.min(...platforms.map(p=>p[0])),right=Math.max(...platforms.map(p=>p[0]+p[2]));
+  assert.ok(Math.abs(left+right)<=3,`${room.name} runs from ${left} to ${right}`);
+  assert.ok(Number.isInteger(backdropShift(index)));
+ }
+ assert.equal(backdropShift(BONUS),0);
 });
 
-for(const {course,index,source,shift} of copies)test(course.name+' matches its original and survives the block editor',()=>{
- const original=courses[source],room=course.platforms.slice(1);
- assert.equal(room.length,original.platforms.length);
- for(const [i,[x,top,width,height,coat]] of original.platforms.entries()){
-  near(room[i][0]+shift,x,'left edge');near(room[i][1],top,'top');near(room[i][2],width,'length');near(room[i][3],height,'height');
-  assert.equal(room[i][4]??null,coat??null);
- }
- gaps(original.platforms).forEach((gap,i)=>near(gaps(room)[i],gap,'gap'));
- for(const list of ['puzzles','enemies','crates'] as const){
-  assert.equal(course[list]?.length,original[list]?.length);
-  for(const [i,spot] of (original[list]??[]).entries()){near(course[list]![i].x+shift,spot.x,list);assert.equal(course[list]![i].y,spot.y);}
- }
+for(const course of rooms)test(course.name+' survives the block editor',()=>{
+ const room=course.platforms.slice(1);
  assert.equal(validCourse(course),true);
  assert.equal(courseProblem(course),null);
  // Opening and saving it in the block editor changes nothing the game can see.
@@ -49,11 +39,10 @@ for(const {course,index,source,shift} of copies)test(course.name+' matches its o
   assert.equal(!!kept,!!ink);
   if(ink)near(saved.platforms[kept!.block][0]+kept!.at,course.platforms[ink.block][0]+ink.at,'bomb target');
  }
- assert.ok(index>9);
 });
 
 test('a bomb target stays on its spot of the deck from every side',()=>{
- for(const {course} of copies)for(const [i,goal] of course.puzzles.entries()){
+ for(const course of rooms)for(const [i,goal] of course.puzzles.entries()){
   if(!goal.ink)continue;
   const room=new SquareCourse(course),runner=player(0,0),x=course.platforms[goal.ink.block][0]+goal.ink.at;
   for(const [seenX,seenZ] of [[x,0],[0,x],[-x,0],[0,-x]]){
@@ -65,7 +54,7 @@ test('a bomb target stays on its spot of the deck from every side',()=>{
 });
 
 test('crates and the locked door turn with the room and only block a runner at their depth',()=>{
- const course=copies.find(({course})=>course.crates)!.course;
+ const course=rooms.find(course=>course.crates)!;
  const props=new CourseProps(course,[],new Group()),crates=course.crates!;
  assert.equal(props.bodies(3).length,crates.length+1,'seen from the front, depth does not matter');
  props.reattach(new Group(),1);
@@ -87,8 +76,8 @@ test('crates and the locked door turn with the room and only block a runner at t
  assert.equal(props.bodies(0).length,crates.length-1);
 });
 
-test('the low tunnel still stops a runner and admits a swimmer in the copy',()=>{
- const course=copies.find(({course})=>course.crates)!.course,x=course.platforms[5][0];
+test('the low tunnel still stops a runner and admits a swimmer',()=>{
+ const course=rooms.find(course=>course.crates)!,x=course.platforms[5][0];
  for(const fluid of [false,true]){
   const room=new SquareCourse(course),props=new CourseProps(course,[],new Group());
   room.moveTo(room.start.z);
@@ -102,7 +91,7 @@ test('the low tunnel still stops a runner and admits a swimmer in the copy',()=>
 });
 
 test('erasing the key crate takes the locked door with it',()=>{
- const course=copies.find(({course})=>course.crates)!.course,drawing=fromCourse(course)!;
+ const course=rooms.find(course=>course.crates)!,drawing=fromCourse(course)!;
  drawing.keep!.crates=drawing.keep!.crates!.filter(crate=>!crate.key);
  assert.equal(keptProps(drawing).gate,undefined);
  assert.equal(courseProblem(toCourse(drawing)),null);

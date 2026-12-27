@@ -1,9 +1,9 @@
 // The Render Lab's ink viewer: every style on a ball and a block, starting from the one picked in the game.
 import * as T from 'three';
-import {inkFinishes,inkFor,savedInkFinish,type InkFinish} from './ink-finish';
-import {inkSurfaceMaterial,labInkFinishes,matchColorsMode,signatureInks} from './ink-material';
+import {ownStyle,inkFinishes,inkFor,savedInkFinish,type InkFinish} from './ink-finish';
+import {inkSurfaceMaterial,labInkFinishes,matchColorsMode} from './ink-material';
 import {FRIENDLY_INK} from './ink-palette';
-import {savedRunnerColors} from './runner-colors';
+import {pickColor,savedRunnerColors,type RunnerColors} from './runner-colors';
 
 const inkKey='splatformer.ink-finish';
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
@@ -19,7 +19,7 @@ export class InkGallery{
  private shown:InkFinish='Match colors';
  private all=false;
  private active=false;
- private color:string|undefined;
+ private colors:RunnerColors={};
  private time=0;
  private yaw=-.45;
  private pitch=.34;
@@ -45,7 +45,7 @@ export class InkGallery{
    pick.prepend(swatch);this.labels.append(label);$('galleryInks').append(pick);
    this.samples.push({finish,group,solid,surface,flat,label,pick,swatch});
   }
-  $<HTMLInputElement>('galleryColor').oninput=event=>{this.color=(event.target as HTMLInputElement).value;this.paint();};
+  $<HTMLInputElement>('galleryColor').oninput=event=>{pickColor(this.colors,(event.target as HTMLInputElement).value,this.all?undefined:ownStyle(this.shown));this.paint();};
   $('galleryCurrent').onclick=()=>this.showCurrent();
   $('galleryAll').onclick=()=>{this.all=!this.all;this.paint();};
   // Follow the game while it is open in another tab.
@@ -62,21 +62,18 @@ export class InkGallery{
  private saved():InkFinish{
   try{return savedInkFinish(localStorage.getItem(inkKey));}catch{return 'Match colors';}
  }
- private showCurrent(){this.color=savedRunnerColors().ink;this.open(this.saved());}
+ private showCurrent(){this.colors=savedRunnerColors();this.open(this.saved());}
  private open(finish:InkFinish){this.shown=finish;this.all=false;this.paint();}
  private paint(){
   const current=this.saved();
   for(const {finish,surface,flat,label,pick,swatch} of this.samples){
-   const ink=inkFor(finish,this.color).top;
+   const ink=inkFor(finish,this.colors).top;
    (surface?.uniforms.ink.value as T.Color|undefined??flat!.color).set(ink);
    swatch.style.background=ink;
    for(const button of [label,pick])button.classList.toggle('in-game',finish===current);
    pick.setAttribute('aria-pressed',String(!this.all&&finish===this.shown));
   }
-  const own=!this.all&&!!signatureInks[this.shown]&&this.shown!=='Glitter';
-  $<HTMLInputElement>('galleryColor').value=inkFor(this.all?'Match colors':this.shown,this.color).top;
-  $<HTMLInputElement>('galleryColor').disabled=own;
-  $('galleryNote').textContent=own?this.shown+' has its own colors.':'';
+  $<HTMLInputElement>('galleryColor').value=inkFor(this.all?'Match colors':this.shown,this.colors).top;
   $('galleryAll').setAttribute('aria-pressed',String(this.all));
   $('galleryAll').textContent=this.all?'Show one':'Show all';
   $('styleTitle').textContent=this.all?'All inks':this.shown;

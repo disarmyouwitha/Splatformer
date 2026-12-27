@@ -1,5 +1,7 @@
 {
-  "name": "12 · Undercover Foundry (Four Corners)",
+  "name": "03 · Undercover Foundry",
+  "square": true,
+  "ghostFloor": true,
   "start": {
     "x": -33,
     "y": 0,
@@ -13,21 +15,31 @@
       1.4
     ],
     [
-      -38,
+      -19,
       0,
-      15,
+      20,
       2,
+      "hostile",
+      null,
+      0,
+      6
+    ],
+    [
+      -17,
+      9,
+      4,
+      1,
       null,
       null,
       0,
       6
     ],
     [
-      -19,
+      -38,
       0,
-      20,
+      15,
       2,
-      "hostile",
+      null,
       null,
       0,
       6
@@ -46,16 +58,6 @@
       -8,
       7,
       5,
-      1,
-      null,
-      null,
-      0,
-      6
-    ],
-    [
-      -17,
-      9,
-      4,
       1,
       null,
       null,
@@ -112,15 +114,10 @@
       "y": 12,
       "name": "03 / ARTILLERY NEST",
       "tip": "Cross the upper gaps and disable the bombardier.",
-      "guard": 2
+      "guard": 1
     }
   ],
   "enemies": [
-    {
-      "kind": "sentry",
-      "x": -2,
-      "y": 0
-    },
     {
       "kind": "rival",
       "x": 9,
@@ -137,7 +134,5 @@
       "x": -12,
       "y": 0
     }
-  ],
-  "square": true,
-  "ghostFloor": true
+  ]
 }

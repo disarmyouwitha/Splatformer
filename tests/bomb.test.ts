@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bombSupport,flatBombAngle} from '../src/bomb-shape.ts';
-import {block,sample} from '../src/physics.ts';
-import {advanceBomb,blastDamage,launchBomb,paintBlast,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS} from '../src/bomb.ts';
+import {block} from '../src/physics.ts';
+import {advanceBomb,blastDamage,launchBomb,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS} from '../src/bomb.ts';
 import {courses,courseBlocks} from '../src/maps.ts';
 import {decodePad,PadTracker,type PadLike} from '../src/gamepad.ts';
 
@@ -38,17 +38,11 @@ test('a hard landing rebounds, tumbles and settles onto the deck',()=>{
  assert.equal(bomb.roll,flatBombAngle(bomb.roll));
  assert.notEqual(bombSupport(0).height,bombSupport(Math.PI).height);
 });
-test('blast kills ordinary enemies at its center, damages those near the edge, paints nearby faces',()=>{
+test('blast kills ordinary enemies at its center and damages those near the edge',()=>{
  assert.equal(blastDamage(0,8),8);
  assert.equal(blastDamage(0,42,true),9);
  assert.ok(blastDamage(LETHAL_RADIUS+.1,8)>0&&blastDamage(LETHAL_RADIUS+.1,8)<8);
  assert.equal(blastDamage(BLAST_RADIUS+.1,8),0);
- const platform=block(0,-2,10,2),wall=block(7,0,2,7);
- const changed=paintBlast([platform,wall],6,0);
- assert.equal(changed.length,2);
- assert.equal(sample(platform,'top',6),1);
- assert.equal(sample(platform,'top',0),0);
- assert.equal(sample(wall,'left',1),1);
 });
 test('R shoulder is independent of ZR and generates one bomb press per hold',()=>{
  const pad=(raw:boolean,held:boolean):PadLike=>({index:0,id:raw?'Vendor: 057e Product: 2069':'Standard',mapping:raw?'':'standard',connected:true,axes:[0,0,0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:held&&i===(raw?4:5),value:held&&i===(raw?4:5)?1:0}))});
@@ -62,10 +56,9 @@ test('R shoulder is independent of ZR and generates one bomb press per hold',()=
  }
 });
 test('campaign courses have three grounded checkpoints and valid enemy objectives',()=>{
- assert.equal(courses.filter(course=>!course.square).length,8);
  for(const course of courses){
   const blocks=courseBlocks(course);
-  if(!course.square)assert.equal(course.puzzles.length,3);
+  assert.equal(course.puzzles.length,3);
   for(const goal of [course.start,...course.puzzles]){
    assert.ok(blocks.some(b=>goal.x>b.x&&goal.x<b.x+b.w&&goal.y===b.y+b.h),course.name+' checkpoint '+goal.x);
   }
@@ -130,25 +123,3 @@ test('a zero-length fuse waits for ground contact before detonation',()=>{
  assert.ok(detonated&&bomb.landed);
 });
 
-test('both ink colors paint the exposed deck but never the underside or a seam through solid floor',()=>{
- for(const owner of [1,2]){
-  const a=block(0,-2,4,2),b=block(4,-2,4,2);
-  const changed=paintBlast([a,b],4,0,3.3,owner);
-  assert.equal(changed.length,2);
-  assert.equal(sample(a,'top',3),owner);assert.equal(sample(b,'top',1),owner);
-  assert.ok(a.ink.bottom.every(c=>c===0)&&b.ink.bottom.every(c=>c===0));
-  assert.ok(a.ink.right.every(c=>c===0)&&b.ink.left.every(c=>c===0));
-  assert.ok(!blastReachesDeckMark(a,2,2,-2.1,3.3,[a,b]));
- }
-});
-
-test('a solid wall blocks blast paint on the far side, but its own exposed face and an exposed underside can be painted',()=>{
- const wall=block(4,0,1,4),deck=block(5,-1,4,1);
- paintBlast([wall,deck],3,1,3.3,2);
- assert.equal(sample(wall,'left',1),2);
- assert.ok(deck.ink.top.every(c=>c===0));
- const floating=block(0,3,8,2);
- paintBlast([floating],4,2.5,3.3,1);
- assert.equal(sample(floating,'bottom',4),1);
- assert.ok(floating.ink.top.every(c=>c===0));
-});

@@ -27,9 +27,8 @@ function keyIcon(){
  return icon;
 }
 export class CourseProps{
- // In a turnable room, each prop's place in the first view.
+ // Each prop's place in the first view.
  private readonly homes=new Map<Block,RoomSpot>();
- private readonly square:boolean;
  private view=0;
  private readonly crates=new Map<Block,WoodCrate>();
  private readonly debris=new CrateBreakup();
@@ -42,19 +41,18 @@ export class CourseProps{
  gateOpen=false;
  constructor(course:Course,privateBlocks:Block[],parent:T.Group,look?:ModelLook){
   this.look=look;
-  this.square=!!course.square;
   parent.add(this.root);
   for(const spawn of course.crates??[]){
-   const crate=woodenCrate(spawn,this.square);
+   const crate=woodenCrate(spawn);
    if(crate.key){
-    for(let turn=0;turn<(this.square?4:1);turn++){
+    for(let turn=0;turn<4;turn++){
      const badge=keyIcon(),side=new T.Group();
      badge.position.set(0,.61,crate.face+.045);badge.scale.setScalar(.75);
      side.rotation.y=turn*Math.PI/2;side.add(badge);crate.group.add(side);
     }
    }
    this.crates.set(crate.body,crate);
-   if(this.square)this.homes.set(crate.body,roomSpot(course,spawn));
+   this.homes.set(crate.body,roomSpot(course,spawn));
    privateBlocks.push(crate.body);
    this.root.add(crate.group);
   }
@@ -63,7 +61,7 @@ export class CourseProps{
    const group=new T.Group();
    group.position.set(x,y,0);
    piece(group,metal,0,height/2,0,gateWidth,height,2.8);
-   for(const front of this.square?[1,-1]:[1]){
+   for(const front of [1,-1]){
     for(let offset=.35;offset<height;offset+=.54)piece(group,locked,0,offset,1.43*front,.64,.15,.055);
     const badge=keyIcon();badge.position.set(0,1.15,1.54*front);
     group.add(badge);
@@ -72,7 +70,7 @@ export class CourseProps{
    privateBlocks.push(body);
    this.root.add(group);
    this.gate={body,group};
-   if(this.square)this.homes.set(body,roomSpot(course,course.gate));
+   this.homes.set(body,roomSpot(course,course.gate));
   }
   this.place();
   this.look?.attach(this.root);
@@ -92,11 +90,9 @@ export class CourseProps{
  /** How deep a prop is in the current view. */
  private span(body:Block){return body===this.gate?.body?gateWidth:body.w;}
  private reaches(body:Block,z:number,reach:number){
-  const home=this.homes.get(body);
-  return !home||this.view%2===0||Math.abs(this.spot(home).z-z)<reach;
+  return this.view%2===0||Math.abs(this.spot(this.homes.get(body)!).z-z)<reach;
  }
  private place(){
-  if(!this.square)return;
   for(const {body,group} of this.crates.values()){
    const {x,z}=this.spot(this.homes.get(body)!);
    body.x=x-body.w/2;group.position.x=x;group.position.z=z;
