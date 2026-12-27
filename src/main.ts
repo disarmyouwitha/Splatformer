@@ -98,6 +98,16 @@ let square:SquareCourse|undefined;
 let squareShotTargets:Block[]=[];
 const followToggle=el('square-follow') as HTMLInputElement;
 try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
+const pivotSelect=el('square-turn-pivot') as HTMLSelectElement;
+const pivotKey='splatformer.four-corners.turn-pivot';
+try{pivotSelect.value=localStorage.getItem(pivotKey)==='level'?'level':'runner';}catch{}
+const levelPivot=()=>pivotSelect.value==='level';
+followToggle.disabled=levelPivot();
+pivotSelect.onchange=()=>{
+ followToggle.disabled=levelPivot();
+ try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
+ pivotSelect.blur();
+};
 type SquareView='side'|'top'|'angle';
 let squareView:SquareView='side';
 function setSquareView(view:SquareView){
@@ -395,7 +405,7 @@ function rebuild(turning=false){
 function rotateSquare(dir:-1|1){
  if(!square||!active||launch||p.dead||squareTurn>0)return;
  const before={x:p.x,z:square.z};
- square.rotate(p,dir);
+ square.rotate(p,dir,!levelPivot());
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-square.z)>.01;
  squareTurnDir=dir;squareTurn=squareTurnSeconds+(center?centerSeconds:0);
@@ -1103,7 +1113,7 @@ function sim(dt:number){
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
  if(square){
-  square.followSupport(p);
+  square.followSupport(p,!levelPivot());
   square.syncInk();
  }
  travelCamera.track(dt,trackMove,(p.x-beforeMoveX)/dt,physicsConsole.settings);
@@ -1459,17 +1469,20 @@ function updateSquareLaneTint(){
   }
  }
 }
-function frameSquareOverview(yaw:number,tilt:number){
+function frameSquareOverview(yaw:number,tilt:number,fitLevelSide=false){
  roomBounds.getSize(roomSize);
  const sin=Math.abs(Math.sin(yaw)),cos=Math.abs(Math.cos(yaw));
- const width=cos*roomSize.x+sin*roomSize.z;
+ const diameter=Math.hypot(roomSize.x,roomSize.z);
+ const width=fitLevelSide?diameter:cos*roomSize.x+sin*roomSize.z;
  const height=Math.sin(tilt)*(sin*roomSize.x+cos*roomSize.z)+Math.cos(tilt)*roomSize.y;
  const aspect=viewW/viewH;
  const halfHeight=.56*Math.max(height,width/aspect);
  overviewCamera.left=-halfHeight*aspect;overviewCamera.right=halfHeight*aspect;
  overviewCamera.top=halfHeight;overviewCamera.bottom=-halfHeight;
+ const distance=fitLevelSide?Math.max(46,diameter/2+16):46;
+ overviewCamera.far=fitLevelSide?distance+diameter:140;
  overviewCamera.updateProjectionMatrix();
- placeOrbitCamera(overviewCamera,roomCenter.x,roomCenter.y,46,yaw,tilt,roomCenter.z);
+ placeOrbitCamera(overviewCamera,roomCenter.x,roomCenter.y,distance,yaw,tilt,roomCenter.z);
 }
 function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&active)touchControls.update(now);if(launch){acc=0;updateLaunch(dt);}else if(squareTurn>0){acc=0;squareTurn=Math.max(0,squareTurn-dt);}else if(active&&!p.dead){acc+=dt;while(acc>=1/120&&active&&!launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
 
@@ -1482,6 +1495,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  const cx=launch?p.x+.55:square&&!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=launch?p.y-.7:p.y+2.25;cameraX+=(cx-cameraX)*Math.min(1,dt*5);cameraY+=(cy-cameraY)*Math.min(1,dt*5);
  if(inFlight){cameraX=cx;cameraY=cy;}
  else if(square&&!followToggle.checked)cameraX=p.x;
+ const roomSide=!!square&&squareView==='side'&&levelPivot()&&!launch;
  const settings=physicsConsole.settings;
  const orbit=travelCamera.update(dt,settings);
  const tilt=T.MathUtils.degToRad(settings.cameraTilt);
@@ -1496,7 +1510,10 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
    const spin=-turn*squareTurnDir*Math.PI/2;
    if(squareView==='side'){
     cameraOrbit=spin;
-    placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
+    if(roomSide){
+     camera=overviewCamera;
+     frameSquareOverview(cameraOrbit,0,true);
+    }else placeOrbitCamera(sideCamera,cameraX+renderX-p.x,cameraY,34,cameraOrbit,0,renderZ);
    }else{
     camera=overviewCamera;
     cameraOrbit=spin+(squareView==='angle'?Math.PI/5:0);
@@ -1511,7 +1528,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  camera.getWorldDirection(cameraForward);
  chamber.root.visible=!square||(squareView==='side'&&Math.abs(cameraOrbit)<.68);
  surveyWater.visible=!!square;
- chamber.update(cameraX,cameraY);
+ chamber.update(roomSide?roomCenter.x:cameraX,roomSide?roomCenter.y:cameraY);
  updateAim();
  const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&pointerAiming&&centerAimDirection===null));
  const weaponPose=firing()||muzzleFlash>0;
@@ -1534,7 +1551,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
    if(overhang>0)ledgeEdge=edge;
   }
  }
- actors.setCharacterAngle(camera===sideCamera?settings.characterAngle:90,settings.squidTilt);
+ actors.setCharacterAngle(camera===sideCamera||roomSide?settings.characterAngle:90,settings.squidTilt);
  const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));actors.group.position.set(p.x,p.y,0);actors.group.visible=!p.dead&&(!!launch||invuln<=0||Math.floor(now/80)%2===0);actors.runner.visible=!p.fluid;actors.fluid.visible=p.fluid;actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,grounded:!!p.ground||!!onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:muzzleFlash/.07,launching:inFlight,landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown,visible:!p.fluid,rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});actors.fluid.scale.x=wallPose?1:p.facing;actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;if(launch||p.rollTime>0){
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
@@ -1560,7 +1577,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
   reticle.position.set(pointer.x,pointer.y,0).unproject(camera);
  }else{
   reticle.position.copy(target);
-  if(camera===sideCamera)reticle.position.addScaledVector(cameraForward,-3);
+  if(camera===sideCamera||roomSide)reticle.position.addScaledVector(cameraForward,-3);
  }
  const scale=camera instanceof T.PerspectiveCamera?
   reticle.position.distanceTo(camera.position)*.105:1;
@@ -1584,7 +1601,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateSquareLaneTint();
  squareInk.rims.visible=!!square&&squareView==='side'&&Math.abs(cameraOrbit)<.45;
  squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),cameraX,cameraY,viewW,viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
+ inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(!square||Math.abs(s.z-playDepth())<.12)),roomSide?roomCenter.x:cameraX,roomSide?roomCenter.y:cameraY,roomSide?overviewCamera.right*2:viewW,roomSide?overviewCamera.top*2:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(active?dt:0,cameraX,cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);
   toast('RESPAWNED AT SPAWNER');

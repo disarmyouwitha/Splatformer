@@ -507,3 +507,17 @@ test('a projected ledge behind a fixed tower accepts shots and holds a squid sur
  assert.ok(p.vy>10);
  assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });
+
+test('level-center turns keep the grounded runner at the same world point',()=>{
+ const room=new SquareCourse(course);
+ const p=player(2.7,0);
+ room.z=3.1;
+ p.ground=room.surfaces[0].block;
+ const world={x:p.x,z:room.z};
+ for(let i=0;i<4;i++){
+  room.rotate(p,1,false);
+  room.followSupport(p,false);
+  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),world);
+  assert.equal(p.ground,room.surfaces[0].block);
+ }
+});
