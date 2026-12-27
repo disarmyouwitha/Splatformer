@@ -1,17 +1,23 @@
 import * as T from 'three';
 import {inkSurfaceMaterial,inkToonMaterial,setInkToonColor} from './ink-material';
-import {inkUniforms} from './ink-finish';
+import {inkUniforms,rivalFinish} from './ink-finish';
 import type {Face} from './physics';
 
 export const platformDepth=2.9;
 const grain=(n:number)=>T.MathUtils.euclideanModulo(Math.sin(n*78.233)*43758.5453,1);
 
-export function inkCoatMaterials(color:string){
+export function inkCoatMaterials(color:string,runner=false){
  const surface=inkSurfaceMaterial(color);
- surface.uniforms.finish=inkUniforms.inkFinish;
+ surface.uniforms.finish=runner?inkUniforms.inkFinish:rivalFinish;
+ // Patterns belong to the room, so they stay put while a run of paint grows.
+ surface.vertexShader=surface.vertexShader.replace('P=position;','P=(modelMatrix*vec4(position,1.)).xyz;');
  const toon=inkToonMaterial();
  setInkToonColor(toon,surface.uniforms.ink.value);
  return {surface,toon};
+}
+/** Recolour a coat already on the walls. */
+export function tintInkCoat({surface,toon}:ReturnType<typeof inkCoatMaterials>,color:string){
+ setInkToonColor(toon,surface.uniforms.ink.value.set(color));
 }
 export function activeInkMaterial(materials:ReturnType<typeof inkCoatMaterials>){
  return inkUniforms.inkFinish.value===1?materials.toon:materials.surface;

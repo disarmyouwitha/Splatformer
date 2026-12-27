@@ -193,6 +193,11 @@ function effectTexture(p:InkPalette,kind:InkEffectKind){
  return texture(c);
 }
 const effects=new Map<InkPalette,Partial<Record<InkEffectKind,T.Texture>>>();
+/** Forget sprites drawn in a colour that has changed. */
+export function refreshInkEffects(palette:InkPalette){
+ for(const map of Object.values(effects.get(palette)??{}))map.dispose();
+ effects.delete(palette);
+}
 export function inkEffectMap(palette:InkPalette,kind:InkEffectKind){
  let maps=effects.get(palette);
  if(!maps){maps={};effects.set(palette,maps);}

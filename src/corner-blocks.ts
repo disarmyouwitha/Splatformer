@@ -3,7 +3,7 @@ import type {Course,Platform,Puzzle} from './maps.ts';
 
 /** A cell is 2 m wide and deep, 1 m tall. Cell (i,j,k) is centred on x=2i, z=2k with its top at y=j+1. */
 export const CELL_WIDE=2;
-export const LIMIT={side:30,low:-6,high:40,platforms:120};
+export const LIMIT={side:40,low:-6,high:40,platforms:120};
 export const BLOCKS={
  stone:{label:'Stone',coat:null,thin:0,color:'#8d99a8',help:'blank, takes ink'},
  floor:{label:'Inked floor',coat:'friendly',thin:0,color:'#5f7d8c',help:'starts with your ink on top'},
@@ -21,7 +21,10 @@ export interface Drawing{cells:Record<string,Block>;spawn:Spot;checkpoints:Spot[
 /** What a course holds besides blocks. The editor shows or ignores it, and saves it back. */
 export interface Kept{name:string;floor?:Platform;
  /** Platforms that are off the block grid. They are kept exactly, and only removed whole. */
- fixed?:Platform[];start:Course['start'];puzzles:Puzzle[];enemies:Course['enemies']}
+ fixed?:Platform[];start:Course['start'];puzzles:Puzzle[];enemies:Course['enemies'];
+ eggs?:Course['eggs'];crates?:Course['crates'];gate?:Course['gate'];
+ /** Where each checkpoint's bomb target is painted, by checkpoint. */
+ targets?:({x:number;y:number}|null)[]}
 
 export const spotKey=(s:Spot)=>s.join();
 export const spotOf=(key:string)=>key.split(',').map(Number) as Spot;
@@ -60,23 +63,39 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
  const [si,sj,sk]=drawing.spawn;
  // A marker keeps its exact place while it is still on the block it was read from.
  const exact=(x:number,y:number,old?:{x:number;y:number})=>old&&old.y===y&&Math.abs(old.x-x)<=1?old.x:x;
- const enemies=keptEnemies(drawing);
+ const enemies=keptEnemies(drawing),props=keptProps(drawing);
+ const target=(n:number):Pick<Puzzle,'ink'>=>{
+  const at=kept?.targets?.[n];
+  if(!at)return {};
+  const block=platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&kept?.floor)&&coat!=='glass'&&
+   Math.abs(top-at.y)<1e-6&&at.x>=left&&at.x<=left+width);
+  return block<0?{}:{ink:{block,at:Math.round((at.x-platforms[block][0])*1e6)/1e6}};
+ };
  return {name:kept?.name??name,square:true,...(kept?.floor?{ghostFloor:true as const}:{}),
   start:{x:exact(CELL_WIDE*si,height(sj),kept?.start),y:height(sj),z:CELL_WIDE*sk},platforms,
   puzzles:drawing.checkpoints.map(([i,j],n)=>{
    const old=kept?.puzzles[n],guard=old?.guard===undefined?-1:enemies.indexOf(kept!.enemies[old.guard]);
    return {x:exact(CELL_WIDE*i,height(j),old),y:height(j),
     name:old?.name??`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]}`,
-    tip:old?.tip??'Paint a way up, and turn the room to find it.',...(guard<0?{}:{guard})};
+    tip:old?.tip??'Paint a way up, and turn the room to find it.',...(old?.stealth?{stealth:true}:{}),...(guard<0?{}:{guard}),...target(n)};
   }),
-  enemies};
+  enemies,...props};
 }
 
 /** The course's monsters that still have a block to stand on. */
 export function keptEnemies(drawing:Drawing){
- return (drawing.keep?.enemies??[]).filter(({x,y})=>pieceUnder(drawing,x,y)||Object.keys(drawing.cells).some(key=>{
-  const [i,j]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1;
- }));
+ return (drawing.keep?.enemies??[]).filter(spot=>standing(drawing,spot));
+}
+const standing=(drawing:Drawing,{x,y}:{x:number;y:number})=>pieceUnder(drawing,x,y)||Object.keys(drawing.cells).some(key=>{
+ const [i,j]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1;
+});
+/** The eggs, crates and locked door that still have a block. A door goes when its key does. */
+export function keptProps(drawing:Drawing):Pick<Course,'eggs'|'crates'|'gate'>{
+ const {eggs,crates,gate}=drawing.keep??{};
+ const left=<P extends {x:number;y:number}>(spots?:P[])=>spots?.filter(spot=>standing(drawing,spot))??[];
+ const boxes=left(crates),shells=left(eggs);
+ return {...(shells.length?{eggs:shells}:{}),...(boxes.length?{crates:boxes}:{}),
+  ...(gate&&standing(drawing,gate)&&boxes.some(crate=>crate.key)?{gate}:{})};
 }
 
 // The top of a marker's block, without the rounding error of adding one back.
@@ -119,8 +138,13 @@ export function fromCourse(course:Course):Drawing|undefined{
   const spot=under(puzzle,deck[6]??0);
   if(spot)checkpoints.push(spot);
  }
- const {name,start,puzzles,enemies}=course;
- return {cells,spawn,checkpoints,keep:{name,floor,fixed,start,puzzles,enemies}};
+ const {name,start,puzzles,enemies,eggs,crates,gate}=course;
+ const targets=puzzles.map(({ink})=>{
+  const deck=ink&&course.platforms[ink.block];
+  return deck?{x:deck[0]+ink.at,y:deck[1]}:null;
+ });
+ return {cells,spawn,checkpoints,keep:{name,floor,fixed,start,puzzles,enemies,
+  ...(eggs&&{eggs}),...(crates&&{crates}),...(gate&&{gate}),...(targets.some(Boolean)&&{targets})}};
 }
 
 /** Four Corners rebuilt in blocks. Tower centres are 12 m out (i or k of -6 or 6). */

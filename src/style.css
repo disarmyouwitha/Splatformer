@@ -154,3 +154,89 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 .square-camera-views{display:flex;grid-column:1/-1;gap:5px}
 .square-camera-views button{flex:1}
 #physics-console .square-camera-views button[aria-pressed=true]{background:#62d8c5;color:#132b38}
+
+/* Controls: what the runner can do now, along the bottom of the screen. */
+.bottom{align-items:flex-end;padding:14px 20px 14px}
+#controls-dock{display:flex;align-items:flex-end;gap:6px;min-width:0}
+#controls-dock[hidden]{display:none}
+.control{position:relative;display:grid;justify-items:center;width:62px;transition:opacity .15s}
+.control-blob{display:grid;place-items:center;width:42px;height:42px;background:#17394aeb;border:2px solid #f0d49a;border-radius:58% 42% 55% 45%/47% 57% 43% 53%;box-shadow:2px 3px 0 #0b1c28;transition:background .12s,transform .12s,border-radius .25s}
+.control:nth-child(even) .control-blob{border-radius:44% 56% 46% 54%/56% 45% 55% 44%}
+.control-blob svg{width:23px;height:23px;fill:none;stroke:#fff3da;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.control-blob .solid{fill:#fff3da;stroke-width:1.2}
+.control-blob .eyes{stroke:#17394a;stroke-width:3}
+.control-keys{display:flex;justify-content:center;gap:2px;margin-top:-9px;z-index:1}
+#controls-dock kbd,.key-chart kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;margin:0;padding:0 5px;background:#fff3da;color:#17303e;border:0;border-radius:5px;box-shadow:0 2px 0 #b98f55;font-size:10px;font-weight:900;line-height:1}
+#controls-dock kbd.stick{border-radius:50%;min-width:18px;padding:0}
+.mouse{width:10px;height:14px;fill:none;stroke:#17303e;stroke-width:2}
+.mouse .held{fill:#ff8534;stroke-width:1.5}
+.control-name{margin-top:5px;color:#fff3da;font-size:11px;font-weight:800;text-shadow:0 1px 3px #06121b,0 0 6px #06121b;white-space:nowrap}
+.control[data-active=true] .control-blob{background:var(--runner-ink,#ff8534);border-radius:50%;transform:scale(1.13)}
+.control[data-off=true] .control-blob{background:#2b3740;border-color:#7d8a8c}
+.control[data-off=true]{opacity:.62}
+.control-more{pointer-events:auto;display:flex;align-items:center;gap:7px;margin:0 0 3px 8px;padding:7px 10px;background:#17394aeb;color:#fff3da;border:0;border-radius:9px;font:800 11px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer}
+.control-more:hover{background:#225267}
+.control-more:focus-visible{outline:2px solid #d6fa57}
+#sprite-credit{bottom:58px;right:20px}
+#chargebox{bottom:112px}
+#pad-help{bottom:104px}
+
+/* The pause screen shows every control. */
+#controls-chart{display:none}
+.overlay[data-paused=true] .instructions{display:none}
+.overlay[data-paused=true] #controls-chart:not([hidden]){display:block;margin:18px 0 22px}
+.overlay[data-paused=true] .panel{width:min(780px,100%);padding:26px 34px}
+.key-chart{display:grid;grid-template-columns:1fr 1fr;gap:18px 34px}
+.key-chart h3{margin:0 0 9px;color:#f3c76b;font-size:15px;font-weight:900}
+.key-chart dl,.key-chart dd{margin:0}
+.key-chart dl>div{display:grid;grid-template-columns:128px 1fr;align-items:center;gap:10px;min-height:27px;font-size:13px;color:#eaf1ee}
+.key-chart dt{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.key-chart i{font-style:normal;font-size:11px;color:#9fb8b8;padding:0 2px}
+.pad-chart{display:block;width:100%;height:auto}
+.pad-chart text{fill:#eaf1ee;font-size:13px;font-weight:700}
+.pad-shell path{fill:none;stroke:#f0d49a;stroke-width:3;stroke-linecap:round}
+.pad-shell .body{fill:#1d4557}
+.pad-button :is(circle,rect),.dpad{fill:#fff3da;stroke:#0f2a38;stroke-width:2}
+.pad-spare{fill:#fff3da}
+.pad-button .cap{fill:#f0d49a}
+.pad-button text{fill:#17303e;font-size:11px;font-weight:900;text-anchor:middle}
+.dpad[data-off=true],.pad-spare{opacity:.35}
+.pad-label path{fill:none;stroke:#7fbeba;stroke-width:1.5}
+.pad-button[data-active=true] :is(circle,rect){fill:#ff8534}
+.pad-label[data-active=true] path{stroke:#ff8534;stroke-width:3}
+.pad-label[data-active=true] text{fill:#ffb27d}
+
+/* Monsters hold the view still. */
+#turn-lock{position:absolute;top:96px;left:50%;translate:-50% 0;z-index:2;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 11px;background:#5a2148f2;color:#fff3da;border:2px solid #ff9ac0;border-radius:14px;box-shadow:3px 4px 0 #1f1024;pointer-events:none;white-space:nowrap}
+#turn-lock[hidden]{display:none}
+#turn-lock svg{width:27px;height:27px;fill:none;stroke:#ffd1e2;stroke-width:2.2;stroke-linecap:round}
+#turn-lock rect{fill:#ff9ac0;stroke:none}
+#turn-lock .keyhole{stroke:#5a2148}
+#turn-lock .shackle{transition:transform .2s;transform-origin:16.5px 11px}
+#turn-lock b{display:block;font-size:14px;font-weight:1000;letter-spacing:.5px}
+#turn-lock span{font-size:12px;font-weight:700}
+#turn-lock[data-state=open]{background:#15493fef;border-color:#7ee5c7}
+#turn-lock[data-state=open] rect{fill:#7ee5c7}
+#turn-lock[data-state=open] svg{stroke:#c9f8ea}
+#turn-lock[data-state=open] .shackle{transform:rotate(28deg)}
+#turn-lock[data-refused=true]{animation:refuse .45s;background:#a32345f7;border-color:#fff3da}
+@keyframes refuse{15%{transform:translateX(9px)}35%{transform:translateX(-8px)}55%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+@media(min-width:901px) and (max-width:1350px){#turn-lock{top:auto;bottom:112px}#chargebox{bottom:172px}}
+@media(max-width:900px){
+ #turn-lock{top:auto;bottom:108px}
+ #game[data-input="touch"] #turn-lock{top:60px;bottom:auto}
+ .control{width:50px}
+ .control-more span{display:none}
+ .key-chart{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){#turn-lock[data-refused=true]{animation:none}}
+
+.runner-colors{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
+.runner-color{display:flex;align-items:center;gap:8px;min-width:0}
+.runner-color label{flex:1;min-width:0;margin:0;font-size:12px;letter-spacing:0;color:#f3e8d4}
+.runner-color input{flex:none;width:30px;height:30px;padding:0;border:2px solid #d5b876;border-radius:50%;background:none;cursor:pointer;overflow:hidden}
+.runner-color input::-webkit-color-swatch-wrapper{padding:0}
+.runner-color input::-webkit-color-swatch{border:0}
+#physics-console .runner-color button{padding:2px 6px;font-size:13px}
+#physics-console .runner-color button:disabled{visibility:hidden}
+#runner-colors small{display:block;margin-top:9px;font-size:11px;line-height:1.4;color:#b7c8c6}

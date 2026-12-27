@@ -30,6 +30,7 @@ export class InklingTransform{
   });
   this.group.add(...this.drops);
  }
+ setInk(color:string){this.dropInk.color.set(color);}
  show(progress:number,entering:boolean,facing:number,angle:number,scale:number,withBlob:boolean){
   const hybridEnd=withBlob?.42:.32;
   const blobEnd=withBlob?.72:hybridEnd;

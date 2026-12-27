@@ -2,7 +2,8 @@ import * as T from 'three';
 import {DEFAULT_PHYSICS} from './physics-tuning.ts';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
-import {characterInk} from './ink-palette.ts';
+import {characterInk,type InkPalette} from './ink-palette.ts';
+import type {RunnerColors,RunnerPart} from './runner-colors.ts';
 import {fetchCharacterAsset} from './character-assets.ts';
 import {InklingTransform} from './inkling-transform.ts';
 import {CuttleMorph} from './cuttle-morph.ts';
@@ -47,6 +48,27 @@ const inklingWeaponColors:Record<string,T.Color>={
  'Rifle rose cell':new T.Color('#ff922e')
 };
 
+// Which picked colour each surface of the Inkling takes. 'ink' repaints its bright
+// texels, 'cloth' its plain ones, 'skin' all of them, and 'flat' has no texture.
+type Dye={part:RunnerPart;kind:'ink'|'cloth'|'skin'|'flat';own?:string};
+const dyes:Record<string,Dye>={
+ 'Orange tentacles':{part:'hair',kind:'ink'},'Orange brows':{part:'hair',kind:'flat'},
+ 'Amber eyes':{part:'eyes',kind:'ink'},'Tank ink':{part:'tank',kind:'flat'},
+ 'Orange ink':{part:'squid',kind:'ink'},Ink:{part:'squid',kind:'flat'},
+ Body:{part:'skin',kind:'skin',own:'#e6a588'},Face:{part:'skin',kind:'skin',own:'#e6a588'},'Face.001':{part:'skin',kind:'skin',own:'#e6a588'},
+ Shirt:{part:'shirt',kind:'cloth',own:'#c5bdb0'},Shorts:{part:'shorts',kind:'cloth',own:'#1c1c1c'},
+ Sneaker:{part:'shoes',kind:'ink'},'Sneaker.001':{part:'shoes',kind:'ink'}
+};
+const dyeKinds={ink:1,cloth:2,skin:3,flat:0};
+const dyeColor=`
+ if(dyed>.5){
+  vec3 own=diffuseColor.rgb;
+  float most=max(own.r,max(own.g,own.b)),least=min(own.r,min(own.g,own.b));
+  float vivid=smoothstep(.35,.60,(most-least)/max(.001,most));
+  if(dyed<1.5)diffuseColor.rgb=mix(own,dye*(most*.85+own.g*.9),vivid);
+  else diffuseColor.rgb=mix(own,own*dye/dyeOwn,dyed<2.5?1.-vivid:1.);
+ }
+`;
 const softColor=`
   vec3 n=normalize(normal);
   vec3 light=normalize(cuttleKey);
@@ -91,6 +113,9 @@ export class LiveCuttle{
  private readonly monochrome={value:0};
  private readonly effects={value:new T.Vector4()};
  private readonly accent={value:orangeAccent.clone()};
+ private readonly coatInk={value:new T.Color(1,.19,.018)};
+ private readonly dyed:{dye:Dye;material:MToonMaterial;original:T.Color;amount:{value:number};color:{value:T.Color}}[]=[];
+ private colors?:{ink:InkPalette;parts:RunnerColors};
  private readonly weapons:Record<CuttleWeapon,WeaponModel>;
  private weapon:CuttleWeapon='blaster';
  private presentationScale=1;
@@ -190,17 +215,27 @@ export class LiveCuttle{
      );
     }
     if(inkling){
-     Object.assign(material.uniforms,{inkCoat:this.coat});
+     const dye=dyes[source.name];
+     if(dye){
+      const amount={value:0},color={value:new T.Color()};
+      this.dyed.push({dye,material,original:material.color.clone(),amount,color});
+      if(dye.kind!=='flat'){
+       Object.assign(material.uniforms,{dyed:amount,dye:color,dyeOwn:{value:new T.Color(dye.own)}});
+       material.fragmentShader='uniform float dyed;\nuniform vec3 dye,dyeOwn;\n'+material.fragmentShader.replace(
+        '#include <color_fragment>','#include <color_fragment>\n'+dyeColor);
+      }
+     }
+     Object.assign(material.uniforms,{inkCoat:this.coat,coatInk:this.coatInk});
      material.vertexShader='varying vec3 inkPosition;\n'+material.vertexShader.replace(
       '#include <project_vertex>','inkPosition=transformed;\n  #include <project_vertex>'
      );
-     material.fragmentShader='varying vec3 inkPosition;\nuniform float inkCoat;\n'+material.fragmentShader.replace(
+     material.fragmentShader='varying vec3 inkPosition;\nuniform float inkCoat;\nuniform vec3 coatInk;\n'+material.fragmentShader.replace(
       '  #if defined( OUTLINE )\n    col',
       `  if(inkCoat>0.){
           float wave=sin(inkPosition.x*30.+inkPosition.y*14.)*.07;
           float wet=smoothstep(0.,.16,inkCoat*1.65-.22-inkPosition.y+wave);
           float gleam=pow(max(0.,dot(normalize(normal),normalize(vec3(-.22,.48,1.)))),24.);
-          col=mix(col,vec3(1.,.19,.018)*(.86+.3*normal.y)+gleam*.52,wet);
+          col=mix(col,coatInk*(.86+.3*normal.y)+gleam*.52,wet);
         }
         #if defined( OUTLINE )
     col`
@@ -286,6 +321,7 @@ export class LiveCuttle{
    }
    this.inkling=rig;
    this.applyInkPalette();
+   if(this.colors)this.setColors(this.colors.ink,this.colors.parts);
   }).catch(error=>{this.inklingLoad=undefined;throw error;});
   return this.inklingLoad;
  }
@@ -312,6 +348,23 @@ export class LiveCuttle{
    if(source.name==='Squid orange')material.color.set(palette.top);
    else if(source.name==='Squid dark ink')material.color.set(palette.dark);
    else if(inklingWeaponColors[source.name])material.color.copy(inklingWeaponColors[source.name]);
+  }
+ }
+ /** Paint the Inkling and everything she carries. Parts left out go back to their own look. */
+ setColors(ink:InkPalette,parts:RunnerColors){
+  this.colors={ink:{...ink},parts};
+  for(const {dye,material,original,amount,color} of this.dyed){
+   const picked=parts[dye.part];
+   if(dye.kind==='flat')picked?material.color.set(picked):material.color.copy(original);
+   else{amount.value=picked?dyeKinds[dye.kind]:0;if(picked)color.value.set(picked);}
+  }
+  if(parts.squid)this.coatInk.value.set(parts.squid);else this.coatInk.value.setRGB(1,.19,.018);
+  this.transform?.setInk(parts.squid??'#ff7224');
+  if(parts.hair)this.accent.value.set(parts.hair).multiplyScalar(.5);else this.accent.value.copy(orangeAccent);
+  this.heldBomb.setPalette(this.colors.ink);
+  this.morph.setPalette(this.colors.ink);
+  for(const [source,material] of this.materials)if(source.name==='Rifle rose cell'||source.name==='Sprayer rose reservoir'){
+   if(parts.tank)material.color.set(parts.tank);else material.color.copy(inklingWeaponColors[source.name]);
   }
  }
  setLook(look:CuttleLook,wireframe=false){

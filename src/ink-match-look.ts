@@ -9,7 +9,9 @@ export const inkMatchUniforms={
  cuttleAccent:{value:new T.Color('#ff8534')},
  inklingDitherStrength:{value:0},
  modelMonochrome:{value:0},
- inkMatchOutline:{value:0}
+ inkMatchOutline:{value:0},
+ /** Seconds, for finishes that move. */
+ inkTime:{value:0}
 };
 const up=new T.Vector3(0,1,0);
 

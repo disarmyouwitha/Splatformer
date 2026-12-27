@@ -131,6 +131,35 @@ export const courses:Course[]=[
   ],
   enemies:[{kind:'lobber',x:-7,y:13},{kind:'boss',x:11,y:19,range:4},{kind:'smallfry',x:-1.4,y:0},{kind:'chum',x:12.2,y:0}]}
 ];
+type RoomSource={source:number;shift:number};
+const roomSources=new Map<number,RoomSource>([[9,{source:0,shift:15}]]);
+/** The original level a Four Corners room was copied from, and how far left it moved. Rooms count x from their middle. */
+export const roomSource=(index:number)=>roomSources.get(index);
+/** Stand a side-scrolling level in a turnable room. Only x moves, and all of it equally, so every length and gap stays. */
+export function roomCopy(course:Course,name:string):{course:Course;shift:number}{
+ const middle=(Math.min(...course.platforms.map(p=>p[0]))+Math.max(...course.platforms.map(p=>p[0]+p[2])))/2;
+ // Of the whole metres nearest the middle, take the one that puts most platforms on the block editor's 2 m grid.
+ const onGrid=(shift:number)=>course.platforms.filter(([x,top,width,height])=>
+  Math.abs(x-shift)%2===1&&width%2===0&&top%1===0&&height%1===0).length;
+ const near=Math.round(middle),shift=onGrid(near+1)>onGrid(near)?near+1:near;
+ const place=<P extends {x:number}>(point:P):P=>({...point,x:Math.round((point.x-shift)*1e6)/1e6});
+ return {shift,course:{...course,name,square:true,ghostFloor:true,start:{...place(course.start),z:0},
+  platforms:[[-12,0,24,1.4],...course.platforms.map(([x,top,width,height,coat]):Platform=>
+   [place({x}).x,top,width,height,coat??null,null,0,6])],
+  // The hidden floor comes first, so bomb targets count one further.
+  puzzles:course.puzzles.map(goal=>({...place(goal),...(goal.ink?{ink:{...goal.ink,block:goal.ink.block+1}}:{})})),
+  enemies:course.enemies.map(place),
+  ...(course.eggs?{eggs:course.eggs.map(place)}:{}),
+  ...(course.crates?{crates:course.crates.map(place)}:{}),
+  ...(course.gate?{gate:place(course.gate)}:{})}};
+}
+// Four Corners 2 is already the copy of the first level.
+for(const [source,original] of courses.slice(1,8).entries()){
+ const title=original.name.replace(/^\d+ · /,''),index=courses.length;
+ const {course,shift}=roomCopy(original,`${index+1} · ${title} (Four Corners)`);
+ roomSources.set(index,{source:source+1,shift});
+ courses.push(course);
+}
 export function nextCampaignCourse(levels:readonly Course[],index:number){
  return levels[index]?.square?-1:levels.findIndex((course,i)=>i>index&&!course.square);
 }

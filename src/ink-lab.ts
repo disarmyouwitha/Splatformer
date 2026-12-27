@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 
-import {inkSurfaceMaterial,inkToonMaterial,labInkFinishes,setInkToonColor} from './ink-material';
+import {inkSurfaceMaterial,inkToonMaterial,labInkFinishes,setInkToonColor,signatureInks} from './ink-material';
 import {advanceInk,INK_SPEED,type InkFlight} from './ink-flight';
 import {cuttleWeapons} from './cuttle-weapons';
 
@@ -84,7 +84,11 @@ export class InkLab{
    setInkToonColor(this.toon,color);
    this.field.material=index===1?this.toon:this.material;
   };
-  read('inkColor').oninput=read('inkFinish').onchange=finish;
+  read('inkColor').oninput=finish;
+  read('inkFinish').onchange=()=>{
+   read('inkColor').value=signatureInks[labInkFinishes[finishSelect.selectedIndex]]?.top??'#ff791a';
+   finish();
+  };
   read('inkSurface').onchange=read('inkAction').onchange=()=>this.launch();
   const view=(side:boolean,close=false)=>{
    this.side=side;
@@ -302,6 +306,7 @@ export class InkLab{
   this.field.update();this.dirty=false;
  }
  render(renderer:T.WebGLRenderer,dt:number,aspect:number,yaw:number,tilt:number){
+  this.material.uniforms.inkTime.value=performance.now()/1000;
   if(this.side){yaw=0;tilt=-.42;}
   else if(this.close){yaw=-1.15;tilt=-.18;}
   else if(this.ledge.visible)yaw+=Math.PI/2;

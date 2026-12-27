@@ -29,3 +29,18 @@
 .lab-tabs{margin-bottom:18px}
 
 #cameraControls[hidden]{display:none}.camera-sliders{display:grid;gap:12px}#cameraReadout{color:#d6fa57;font-variant-numeric:tabular-nums}
+
+#galleryControls[hidden],.ink-labels[hidden]{display:none}
+#galleryInks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#galleryInks button{display:flex;align-items:center;gap:9px;padding:8px 10px;font-size:13px;font-weight:700;text-align:left;color:#fff5df;background:#30263c;border:1px solid #756183;cursor:pointer}
+#galleryInks button:hover{border-color:#d6fa57}
+#galleryInks button[aria-pressed=true]{border-color:#d6fa57;background:#3b3b3d}
+#galleryInks i{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid #fff5df66}
+#galleryInks .in-game::after{content:'';margin-left:auto;width:8px;height:8px;border-radius:50%;background:#d6fa57}
+#galleryControls input[type=color]{width:82px;height:34px;background:#33283e;border:1px solid #766183}
+#galleryControls input:disabled{opacity:.4}
+#galleryNote{color:#d1bdd1;font-size:12px}#galleryNote:empty{display:none}
+.ink-labels{position:absolute;inset:0;pointer-events:none}
+.ink-labels button{position:absolute;transform:translate(-50%,-50%);padding:3px 9px;font-size:12px;font-weight:800;white-space:nowrap;color:#fff5df;background:#1b1625cc;border:1px solid transparent;border-radius:20px;pointer-events:auto;cursor:pointer}
+.ink-labels button[hidden]{display:none}
+.ink-labels button:hover,.ink-labels .in-game{border-color:#d6fa57}

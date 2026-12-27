@@ -109,7 +109,7 @@ export class SquareCourse{
  readonly splats:SquareSplat[]=[];
  private sampledDepth=NaN;
  inkRevision=0;
- private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point)[]}[];
+ private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  z=0;
 
  constructor(course:Course){
@@ -149,7 +149,13 @@ export class SquareCourse{
     const z=index>0?solids[index].z:deck.z;
     return {...project(x,z),y};
    };
-   return {surfaces,start:{...project(spawn.x,spawn.z),y:spawn.y},puzzles:course.puzzles.map(goal=>({...goal,...point(goal)}))};
+   return {surfaces,start:{...project(spawn.x,spawn.z),y:spawn.y},puzzles:course.puzzles.map(goal=>{
+    if(!goal.ink)return {...goal,...point(goal)};
+    // The bomb target, measured along its deck as this view shows it.
+    const {block:index,at}=goal.ink,solid=solids[index];
+    const spot=project(solid.x-solid.width/2+at,solid.z);
+    return {...goal,...point(goal),mark:{at:spot.x-surfaces[index].block.x,z:spot.z}};
+   })};
   });
  }
 

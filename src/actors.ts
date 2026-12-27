@@ -4,6 +4,8 @@ import {InklingAtlas,INKLING_UNIT} from './inkling-atlas';
 import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
 import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
 import type {SavedLook} from './render-looks';
+import type {InkPalette} from './ink-palette';
+import type {RunnerColors} from './runner-colors';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
 import {FriendAliasRoll} from './friendalias-roll';
@@ -41,6 +43,7 @@ export function avatar(centered=false){
  let bombAimTime=0,bombAnimTime=0;
  let baseScale=1;
 
+ let colors:[ink:InkPalette,parts:RunnerColors]|undefined;
  return {
   group,runner,fluid,
   async loadLive(){
@@ -51,6 +54,7 @@ export function avatar(centered=false){
   attachLive(model:LiveCuttle,scale=1){
    baseScale=scale;
    live=model;model.setScale(scale);
+   if(colors)model.setColors(...colors);
    if(centered){
     model.group.position.z=0;
     model.fluidGroup.position.z=0;
@@ -63,6 +67,7 @@ export function avatar(centered=false){
    live?.setScale(baseScale*.92);
   },
   setCharacterAngle(degrees:number,squidTilt:number){live?.setCharacterAngle(degrees,squidTilt);},
+  setColors(...picked:[ink:InkPalette,parts:RunnerColors]){colors=picked;live?.setColors(...picked);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
   setLiveStyle(enabled:boolean){

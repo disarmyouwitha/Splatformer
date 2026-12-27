@@ -23,6 +23,7 @@ export class SupportSilhouette{
  private lastSupport:State['ground']=null;
  private revision=-1;
 
+ recolor(color:string){this.ink[1].color.set(color);}
  constructor(){
   this.group.add(this.actor,this.deck);
  }

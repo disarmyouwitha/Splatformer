@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
 import {SquareCourse} from '../src/square-course.ts';
-import {patrolInView,roomSpot,turnSpot} from '../src/square-actors.ts';
+import {patrolInView,roomSpot,turnLock,turnSpot} from '../src/square-actors.ts';
 
 const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzles:[],enemies:[],
  platforms:[[-12,0,24,1.4],[-9,0,6,1,null,null,0,6],[5,4,8,1,null,null,3,6]]};
@@ -27,4 +27,16 @@ test('patrols mirror from behind and stop when seen end on',()=>{
  assert.deepEqual(patrolInView(patrol,0),patrol);
  assert.deepEqual(patrolInView(patrol,1),{left:0,right:0});
  assert.deepEqual(patrolInView(patrol,2),{left:3,right:1});
+});
+
+test('monsters on screen, or beside the runner after a turn, hold the view',()=>{
+ const monster=(x:number,y:number,z:number)=>({x,y,z,width:1.4,height:1.6});
+ const here={x:0,y:2,width:16,height:10},turned={x:0,y:2,width:16,height:10};
+ assert.equal(turnLock([],here,turned),undefined);
+ assert.equal(turnLock([monster(5,0,20)],here,turned),'here');
+ assert.equal(turnLock([monster(8.5,0,20)],here,turned),'here','a monster partly on screen counts');
+ // Far along the path, but at the runner's depth: a turn would drop them side by side.
+ assert.equal(turnLock([monster(30,0,0)],here,turned),'around');
+ assert.equal(turnLock([monster(30,0,20)],here,turned),undefined);
+ assert.equal(turnLock([monster(0,9,0)],here,turned),undefined,'a monster on a floor above is out of view');
 });

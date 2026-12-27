@@ -1,13 +1,13 @@
 // Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
 import * as T from 'three';
 import './corner-editor.css';
-import {courses,type Course} from './maps.ts';
+import {courses,crateSize,gateWidth,type Course} from './maps.ts';
 import {cloneCourse,courseProblem,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse} from './world.ts';
 import {quarterTurn} from './square-course.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptEnemies,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
+import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptEnemies,keptProps,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
 const LEVELS=courses.flatMap((course,index)=>course.square?[index]:[]);
@@ -34,7 +34,7 @@ const sun=new T.DirectionalLight('#ffe9cc',1.8);sun.position.set(12,30,18);
 const blocks=new T.Group(),marks=new T.Group();
 scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks);
 // Grid lines every 4 m, for judging distance.
-const grid=new T.GridHelper(96,24,'#5d8b90','#4a7480');scene.add(grid);
+const grid=new T.GridHelper(160,40,'#5d8b90','#4a7480');scene.add(grid);
 const orbit=new T.PerspectiveCamera(40,1,.1,900),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,900);
 const target=new T.Vector3(0,4,0);
 let yaw=.65,pitch=.6,distance=62,zoom=30;
@@ -82,6 +82,15 @@ function build(){
   const m=new T.Mesh(new T.OctahedronGeometry(.8),new T.MeshBasicMaterial({color:'#b26cff'}));
   m.position.set(x,y+.9,0);marks.add(m);
  }
+ // So are crates, the locked door, eggs and bomb targets.
+ const {crates=[],gate,eggs=[]}=keptProps(drawing);
+ const prop=(x:number,y:number,color:string,w:number,h:number,d:number)=>{
+  const m=new T.Mesh(cube,new T.MeshBasicMaterial({color}));m.position.set(x,y+h/2,0);m.scale.set(w,h,d);marks.add(m);
+ };
+ for(const {x,y,key} of crates)prop(x,y,key?'#ffd478':'#c98343',crateSize,crateSize,crateSize);
+ for(const {x,y} of eggs)prop(x,y,'#ffc12e',.6,.7,.6);
+ if(gate)prop(gate.x,gate.y,'#d98c45',gateWidth,gate.height,2.8);
+ for(const at of drawing.keep?.targets??[])if(at)prop(at.x,at.y,'#ffc957',2,.15,6.2);
  grid.visible=!flat;
 }
 
@@ -126,14 +135,17 @@ function problem(course:Course){
  if(course.platforms.length>LIMIT.platforms)return `Too many separate shapes (${course.platforms.length} of ${LIMIT.platforms}). Join blocks of the same kind.`;
  return courseProblem(course);
 }
-function lostMonsters(){
- const lost=(drawing.keep?.enemies.length??0)-keptEnemies(drawing).length;
- return lost?` · ${lost} monster${lost>1?'s have':' has'} no block and will be removed on save`:'';
+function lostMarkers(){
+ const {keep}=drawing,{eggs=[],crates=[],gate}=keptProps(drawing);
+ const monsters=(keep?.enemies.length??0)-keptEnemies(drawing).length;
+ const props=(keep?.eggs?.length??0)+(keep?.crates?.length??0)+(keep?.gate?1:0)-eggs.length-crates.length-(gate?1:0);
+ const lost=[monsters&&`${monsters} monster${monsters>1?'s':''}`,props&&`${props} prop${props>1?'s':''}`].filter(Boolean).join(' and ');
+ return lost?` · ${lost} without a block will be removed on save`:'';
 }
 function refresh(){
  build();previews();
  const course=toCourse(drawing),wrong=problem(course);
- $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMonsters();
+ $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
  $('report').classList.toggle('bad',!!wrong);
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
@@ -425,6 +437,9 @@ async function load(){
  try{const text=localStorage.getItem(DRAFT);if(text)draft=JSON.parse(text);}catch{/* start from the saved course */}
  const built=saved&&fromCourse(saved);
  drawing=draft??built??starterDrawing();
+ // Step back far enough to see a long level.
+ const reach=Math.max(16,...toCourse(drawing).platforms.flatMap(([left,,width])=>[Math.abs(left),Math.abs(left+width)]));
+ distance=Math.min(260,Math.max(62,reach*2.4));
  if(draft)$('status').textContent='Restored your unsaved drawing.';
  else if(saved&&!built)$('status').textContent='The old '+TITLE+' is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
  refresh();

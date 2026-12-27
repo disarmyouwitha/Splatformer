@@ -1,18 +1,39 @@
 import * as T from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
+import type {InkPalette} from './ink-palette';
 import {inkMatchLighting,inkMatchUniforms} from './ink-match-look';
 
-export const labInkFinishes=['Wet gloss','MToon','Liquid metal','Metallic flecks','Opal','Neon gel'] as const;
+export const labInkFinishes=['Wet gloss','MToon','Liquid metal','Metallic flecks','Opal','Neon gel','Glitter','Molten rock','Holo foil','Rose gold','Deep space','Plasma storm','Toxic slime'] as const;
 export const inkFinishes=['Match colors','Original',...labInkFinishes] as const;
 export type InkFinish=typeof inkFinishes[number];
+/** Styles with their own colour. Rival ink keeps its usual look beside them, so sides stay easy to tell apart. */
+export const signatureInks:Partial<Record<InkFinish,InkPalette>>={
+ 'Glitter':{top:'#6db5ff',body:'#558dfd',dark:'#1d57bc',light:'#ecffff'},
+ 'Molten rock':{top:'#ff4a1c',body:'#c41f0e',dark:'#2a0b0a',light:'#ffd36b'},
+ 'Holo foil':{top:'#e3ecf7',body:'#a9b9d6',dark:'#56618a',light:'#ffffff'},
+ 'Rose gold':{top:'#f0a58f',body:'#c9796a',dark:'#5f2a26',light:'#ffe9dc'},
+ 'Deep space':{top:'#5b3df5',body:'#3a1fb8',dark:'#0b0726',light:'#ffd9fb'},
+ 'Plasma storm':{top:'#4f7dff',body:'#3a35c9',dark:'#0c0820',light:'#d6fbff'},
+ 'Toxic slime':{top:'#39ff14',body:'#17b80f',dark:'#063d0c',light:'#eaffb0'}
+};
 export const matchColorsMode=labInkFinishes.length;
 
 export const liquidLighting=`
+   uniform float inkTime;
    ${inkMatchLighting}
    float hash(vec3 p){
     p=fract(p*.1031);
     p+=dot(p,p.yzx+33.33);
     return fract((p.x+p.y)*p.z);
+   }
+
+   float softNoise(vec3 p){
+    vec3 cell=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    vec2 e=vec2(0.,1.);
+    return mix(
+     mix(mix(hash(cell),hash(cell+e.yxx),f.x),mix(hash(cell+e.xyx),hash(cell+e.yyx),f.x),f.y),
+     mix(mix(hash(cell+e.xxy),hash(cell+e.yxy),f.x),mix(hash(cell+e.xyy),hash(cell+1.),f.x),f.y),f.z);
    }
 
 vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
@@ -41,6 +62,137 @@ vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
      col=ink*(.48+diffuse*.77)+pearl*(.14+.82*rim)+stripe*.76+glint;
     }else if(mode==5){
      col=ink*(.55+diffuse*1.1)+rim*vec3(.4,1.,.96)+vec3(1.)*smoothstep(.97,.995,glint+stripe);
+    }else if(mode==6){
+     // Bright, almost unlit ink. Thin banks go deep, wet ripples catch the sun,
+     // and fine glitter is scattered through the film.
+     // Tuned on blue. Other colours get the same steps from their own strongest channel.
+     float blue=1.-smoothstep(.01,.06,distance(ink,vec3(.153,.462,1.)));
+     vec3 k=clamp(ink/max(.001,max(ink.r,max(ink.g,ink.b))),0.,1.);
+     vec3 shade=ink*mix(mix(vec3(.59),vec3(.98),smoothstep(.5,1.,k)),vec3(.60,.576,.98),blue);
+     vec3 deep=ink*mix(mix(vec3(.11),vec3(.60),k*k),vec3(.11,.20,.60),blue);
+     vec3 sheen=mix(pow(k,vec3(.46)),vec3(.42,.86,1.),blue);
+     vec3 spark=mix(mix(sheen,vec3(1.),.45),vec3(.62,.95,1.),blue);
+     // Bend the pattern so nothing lines up with the grid it is built on.
+     vec3 bend=P+.42*(vec3(softNoise(P*1.9+61.),softNoise(P*1.9+73.),softNoise(P*1.9+87.))-.5);
+     float broad=softNoise(bend*.62+3.);
+     float light=smoothstep(.62,.98,diffuse+(broad-.5)*.85);
+     col=mix(shade,ink,light);
+     float bank=smoothstep(.62,.08,dot(n,v))*.62+smoothstep(.60,.92,softNoise(bend*1.3+21.)*.7+softNoise(bend*3.4+5.)*.3)*.6;
+     col=mix(col,deep,min(bank,.85));
+     vec3 film=bend*vec3(2.5,3.6,3.6);
+     vec3 wave=vec3(softNoise(film),softNoise(film+17.),softNoise(film+41.))-.5;
+     vec3 wet=reflect(-v,normalize(n+wave*1.05));
+     float sun=dot(wet,normalize(vec3(-.3,.62,.72)));
+     col=mix(col,sheen,smoothstep(.955,.985,sun)*.55);
+     col=mix(col,mix(vec3(1.),vec3(.93,1.,1.),blue),smoothstep(.985,.993,sun));
+     // Curved wisps where one coat of ink has dried over another.
+     float wisp=1.-smoothstep(.006,.03,abs(softNoise(bend*2.7+9.)-.5));
+     col=mix(col,mix(sheen,vec3(.45,.92,1.),blue),wisp*smoothstep(.60,.78,softNoise(bend*1.6+30.))*.8);
+     for(int size=0;size<2;size++){
+      vec3 grid=bend*(size==0?47.:24.);
+      vec3 id=floor(grid);
+      float speck=1.-smoothstep(size==0?.40:.16,size==0?.66:.40,length(fract(grid)-.5));
+      float twinkle=.25+.75*pow(.5+.5*sin(inkTime*(.8+hash(id+7.)*2.6)+hash(id+3.)*6.283),1.5);
+      col=mix(col,spark,step(size==0?.955:.975,hash(id))*speck*twinkle);
+     }
+    }else if(mode==7){
+     // Black crust, split by seams that glow and breathe.
+     vec3 q=P*1.5+.7*(vec3(softNoise(P*2.3+61.),softNoise(P*2.3+73.),softNoise(P*2.3+87.))-.5)+vec3(0.,inkTime*.035,0.);
+     float body=softNoise(q)*.68+softNoise(q*2.7+5.)*.32;
+     float seam=abs(body-.5);
+     float breath=.78+.22*sin(inkTime*1.7+softNoise(P*.8)*12.);
+     float grit=softNoise(P*21.);
+     col=vec3(.026,.015,.017)*(.5+grit)*(.5+diffuse*1.3);
+     col+=ink*pow(1.-smoothstep(0.,.17,seam),2.)*1.1*breath;
+     col=mix(col,vec3(1.,.36,.035),(1.-smoothstep(.018,.05,seam))*breath);
+     col=mix(col,vec3(1.,.86,.42),(1.-smoothstep(.004,.022,seam))*breath);
+     col+=ink*rim*.55+vec3(.5,.4,.38)*stripe*.22;
+     vec3 id=floor(P*17.);
+     col+=vec3(1.,.42,.08)*step(.985,hash(id))*(1.-smoothstep(.1,.42,length(fract(P*17.)-.5)))*(.5+.5*sin(inkTime*3.+hash(id+2.)*6.283));
+    }else if(mode==8){
+     // Crumpled foil: every shard tips its own way and throws its own colour.
+     vec3 q=vec3(dot(P,vec3(.79,.53,.31)),dot(P,vec3(-.56,.74,.37)),dot(P,vec3(.23,-.41,.88)))*4.6;
+     vec3 id=floor(q);
+     vec3 tip=vec3(hash(id),hash(id+11.),hash(id+23.))-.5;
+     vec3 facet=normalize(n+tip*.95);
+     float hue=dot(facet,v)*1.7+dot(P,vec3(.17,.31,.13))+hash(id+5.)*.35+inkTime*.045;
+     vec3 rainbow=.5+.5*cos(6.283*(hue+vec3(0.,.33,.67)));
+     float lit=dot(facet,normalize(vec3(-.45,.8,.6)))*.5+.5;
+     col=ink*mix(vec3(.62),rainbow*1.25+.08,.72)*(.32+lit*.92);
+     float flash=pow(max(0.,dot(reflect(-v,facet),normalize(vec3(-.35,.7,.62)))),22.);
+     col+=vec3(1.)*flash*(.8+.4*sin(inkTime*2.+hash(id+31.)*6.283));
+     col+=rainbow.gbr*rim*.4;
+    }else if(mode==9){
+     // A liquid mirror: dark floor, white-hot horizon and copper sky, all bent by the surface.
+     vec3 bend=P*1.5+.6*(vec3(softNoise(P*2.1+61.),softNoise(P*2.1+73.),softNoise(P*2.1+87.))-.5);
+     vec3 wave=vec3(softNoise(bend+vec3(0.,inkTime*.09,0.)),softNoise(bend+vec3(19.,inkTime*.07,0.)),softNoise(bend+37.))-.5;
+     vec3 mirror=reflect(-v,normalize(n+wave*1.15));
+     float y=mirror.y+.10*sin(mirror.x*5.);
+     col=mix(ink*.045,ink*.5,smoothstep(-.75,-.12,y));
+     col=mix(col,ink*vec3(1.,.62,.5)*.22,smoothstep(-.16,-.10,y)*(1.-smoothstep(-.05,.01,y)));
+     col=mix(col,ink*1.12+vec3(.02),smoothstep(-.02,.05,y));
+     col=mix(col,vec3(1.,.93,.86),smoothstep(.17,.23,y)*(1.-smoothstep(.30,.44,y))*.95);
+     col=mix(col,ink*.62+vec3(.06,.02,.01),smoothstep(.55,.95,y));
+     col+=vec3(1.)*smoothstep(.965,.985,dot(mirror,normalize(vec3(-.4,.6,.7))));
+    }else if(mode==10){
+     // A window onto space: clouds drift just below the surface, stars sit far behind it.
+     vec3 q=P*.75-v*.5;
+     vec3 bend=1.4*(vec3(softNoise(q*1.3+vec3(11.,inkTime*.05,0.)),softNoise(q*1.3+vec3(29.,0.,inkTime*.04)),softNoise(q*1.3+47.))-.5);
+     float cloud=softNoise(q*1.7+bend)*.62+softNoise(q*4.1+bend*2.)*.28+softNoise(q*9.+bend)*.10;
+     float vein=softNoise(q*1.5-bend*1.3+80.);
+     col=vec3(.006,.004,.022);
+     col+=vec3(.30,.025,.55)*smoothstep(.40,.74,cloud);
+     col+=vec3(1.,.09,.42)*pow(smoothstep(.50,.82,cloud),2.)*.95;
+     col+=vec3(.02,.42,.80)*smoothstep(.54,.80,vein)*smoothstep(.34,.62,cloud)*.8;
+     for(int layer=0;layer<3;layer++){
+      float size=layer==0?5.:layer==1?10.:19.;
+      vec3 grid=(P-v*(layer==0?.5:layer==1?1.1:1.9))*size;
+      vec3 id=floor(grid);
+      vec3 place=fract(grid)-.5-.4*(vec3(hash(id+3.),hash(id+5.),hash(id+9.))-.5);
+      float twinkle=.56+.44*sin(inkTime*(1.+hash(id+7.)*3.)+hash(id+13.)*6.283);
+      float near=length(place);
+      float star=(1.-smoothstep(.05,.25,near))+(layer==0?.35*(1.-smoothstep(0.,.42,near)):0.);
+      col+=mix(vec3(.65,.85,1.),vec3(1.,.82,.62),hash(id+19.))*step(layer==0?.84:.86,hash(id))*star*twinkle*2.;
+     }
+     col+=vec3(.35,.12,.95)*rim*.6+vec3(.8,.85,1.)*stripe*.16;
+    }else if(mode==11){
+     // Storm-dark ink. Bolts crawl through it, and each one flickers on its own beat.
+     vec3 q=P*1.15;
+     float murk=softNoise(q*1.6+vec3(0.,inkTime*.12,0.));
+     col=mix(vec3(.010,.006,.030),vec3(.075,.025,.21),murk*murk)*(.55+diffuse*.8);
+     for(int bolt=0;bolt<3;bolt++){
+      float seed=float(bolt)*37.;
+      vec3 path=q*(1.+float(bolt)*.55)+seed;
+      path+=.85*(vec3(softNoise(path*2.2+vec3(0.,inkTime*.55,0.)),softNoise(path*2.2+vec3(31.,0.,inkTime*.5)),softNoise(path*2.2+57.))-.5);
+      path+=.16*(vec3(softNoise(path*9.+inkTime*2.),softNoise(path*9.+19.),softNoise(path*9.+43.))-.5);
+      float line=abs(softNoise(path)-.5);
+      float beat=floor(inkTime*(5.+float(bolt)*1.7)+hash(floor(q*.7)+seed)*9.);
+      float power=.30+.95*step(.52,hash(vec3(beat,seed,1.)))+.35*sin(inkTime*23.+seed);
+      power=max(.12,power)*smoothstep(.34,.60,softNoise(q*.9+seed+vec3(inkTime*.25,0.,0.)));
+      col+=vec3(.20,.10,1.)*(1.-smoothstep(0.,.15,line))*power*.5;
+      col+=vec3(.18,.62,1.)*(1.-smoothstep(0.,.045,line))*power;
+      col+=vec3(.95,1.,1.)*(1.-smoothstep(.002,.014,line))*power*1.5;
+     }
+     col+=vec3(.25,.32,1.)*rim*.8+vec3(.7,.8,1.)*(stripe*.3+glint*.3);
+    }else if(mode==12){
+     // Slime lit from inside, with bubbles that swell as they rise.
+     vec3 ooze=P*1.3+.5*vec3(softNoise(P*1.7+vec3(0.,inkTime*.22,0.)),softNoise(P*1.7+21.),softNoise(P*1.7+vec3(51.,-inkTime*.18,0.)));
+     float glow=softNoise(ooze)*.65+softNoise(ooze*2.4+7.)*.35;
+     col=mix(ink*vec3(.05,.10,.05),ink*.85,smoothstep(.26,.66,glow));
+     col=mix(col,vec3(.62,1.,.06),smoothstep(.58,.80,glow)*(.72+.28*sin(inkTime*1.4+glow*9.)));
+     for(int size=0;size<2;size++){
+      float scale=size==0?2.6:5.2;
+      vec3 grid=P*scale-vec3(0.,inkTime*(size==0?.42:.75),0.);
+      grid.x+=.12*sin(inkTime*1.6+P.y*4.);
+      vec3 id=floor(grid);
+      vec3 place=fract(grid)-.5-.3*(vec3(hash(id+3.),hash(id+5.),hash(id+9.))-.5);
+      float radius=.14+.17*hash(id+17.),away=length(place)/radius;
+      float real=step(.52,hash(id));
+      col=mix(col,col*.62+ink*.12,real*(1.-smoothstep(.80,.92,away)));
+      col+=vec3(.70,1.,.30)*real*smoothstep(.72,.92,away)*(1.-smoothstep(.96,1.08,away))*.85;
+      col+=vec3(1.)*real*(1.-smoothstep(.10,.24,length(place/radius-vec3(-.36,.40,.36))));
+     }
+     col+=vec3(.55,1.,.25)*rim*.75+vec3(.95,1.,.8)*(stripe*.7+glint*.5);
     }
 
     if(mode==${matchColorsMode})return shadeMatchingInk(vec4(ink,1.),n,v);
