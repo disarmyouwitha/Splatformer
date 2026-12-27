@@ -658,7 +658,7 @@ function updateLaunch(dt:number){
 function respawn(atSpawner=false){
  launchCharge=0;
  const cp=atSpawner||checkpoint===0?(square?.start??course().start):goals()[checkpoint-1];
- if(square){squareTurn=0;square.z=goalDepth(cp);rebuild(true);}
+ if(square){squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);}
  deathEffect.stop();
  p=player(cp.x,cp.y+.02);lastHostileOwner=0;leftSpawn=false;damageVeil.reset();centerAimDirection=null;waitForStickNeutral=false;pointerAiming=false;invuln=1.2;cooldown=0;muzzleFlash=0;
  for(const e of enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}

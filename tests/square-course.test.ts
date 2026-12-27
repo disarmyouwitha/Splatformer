@@ -328,7 +328,7 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
  }
 });
 
-test('grounded turns center the new track and keep the player outside a central tower',()=>{
+test('grounded turns keep the exact spot and keep the player outside a central tower',()=>{
  const draft=cloneCourse(courses.at(-1)!);
  draft.platforms.push([-5,0,10,1,null,null,0,10]);
  const room=new SquareCourse(draft);
@@ -336,18 +336,17 @@ test('grounded turns center the new track and keep the player outside a central 
  p.ground=room.surfaces[2].block;
  room.z=2;
  room.followSupport(p);
- assert.equal(Math.abs(room.z),0);
+ assert.equal(room.z,2);
  assert.equal(p.x,3);
  room.rotate(p,1);
- assert.ok(p.x===0);
- assert.equal(room.z,4);
+ assert.deepEqual({x:p.x,z:room.z},quarterTurn(3,2,1));
  draft.platforms.push([-2,8,4,8,null,null,0,4,{fixedDepth:true}]);
  const blocked=new SquareCourse(draft);
  p.ground=blocked.surfaces[2].block;
  p.x=3;
  blocked.rotate(p,-1);
- assert.equal(blocked.z,-4);
- assert.ok(p.x===0);
+ // The spot itself is inside the tower in this view, so it moves just clear.
+ assert.ok(Math.abs(p.x)>=2+.3||Math.abs(blocked.z)>=2+.3,`inside the tower at ${p.x},${blocked.z}`);
 });
 
 test('level center keeps the purple deck underfoot across a projected white ledge',()=>{
@@ -548,7 +547,7 @@ test('a projected ledge behind a fixed tower accepts shots and holds a squid sur
  assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });
 
-test('level-center turns snap to the same grid intersection in all four views',()=>{
+test('level-center turns keep the same spot in all four views',()=>{
  const room=new SquareCourse(course);
  room.setSingleView(true);
  const p=player(2.7,0);
@@ -557,7 +556,7 @@ test('level-center turns snap to the same grid intersection in all four views',(
  for(let i=0;i<4;i++){
   room.rotate(p,1);
   room.followSupport(p);
-  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:4,z:4});
+  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:2.7,z:3.1});
   assert.equal(p.ground,room.surfaces[0].block);
  }
 });

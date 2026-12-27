@@ -8,12 +8,20 @@ const wallFaces:readonly PlatformFace[]=['left','front','right','back'];
 export const squareGridSize=4;
 export const snapSquareTrack=(n:number)=>Math.round(n/squareGridSize)*squareGridSize;
 
-function trackPositions(center:number,width:number){
- const half=width/2-HALF;
- const first=Math.ceil((center-half)/squareGridSize);
- const last=Math.floor((center+half)/squareGridSize);
- if(width<=squareGridSize||last<first)return [center];
- return Array.from({length:last-first+1},(_,i)=>(first+i)*squareGridSize);
+// How far in from an edge the runner is placed when the game has to choose a
+// depth. Blocks up to twice this deep centre the runner.
+const standingInset=3;
+const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
+type Span={lo:number;hi:number};
+/** Touching or overlapping depth ranges, joined, so ground built from several boxes counts as one. */
+function joinSpans(spans:Span[]){
+ const joined:Span[]=[];
+ for(const {lo,hi} of spans.slice().sort((a,b)=>a.lo-b.lo)){
+  const last=joined[joined.length-1];
+  if(last&&lo<=last.hi+.001)last.hi=Math.max(last.hi,hi);
+  else joined.push({lo,hi});
+ }
+ return joined;
 }
 type Point={x:number;y:number;z:number};
 type Surface={layer?:'background'|'foreground';legacyFixed:boolean;fixedFaces:Face[];inheritedFaces:Face[];invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;fixedDepth:boolean;initial:Block['ink']};
@@ -93,6 +101,7 @@ export function resolveSquareSpawn(course:Course){
 
 export class SquareCourse{
  private index=0;
+ private level:number|undefined;
  private singleView=false;
  private nextSplat=0;
  readonly splats:SquareSplat[]=[];
@@ -216,13 +225,40 @@ export class SquareCourse{
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }
 
+ /** Put the runner on a lane outright, as on respawn. */
+ moveTo(z:number){this.z=z;this.level=undefined;}
+
  followSupport(player:State){
   const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
   if(!surface)return;
-  const lanes=trackPositions(surface.z,surface.depth).sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z));
-  const z=lanes.find(z=>this.clearTrack(player,surface,player.x,z));
-  if(z!==undefined)this.z=z;
+  const top=surface.block.y+surface.block.h,previous=this.level;
+  this.level=top;
+  // Arriving at a new height moves to the ground nearest the camera, so a
+  // visit to a tower does not leave the runner stranded at its depth.
+  const landed=previous!==undefined&&Math.abs(previous-top)>.01;
+  const under=this.surfaces.filter(s=>s===surface||!s.ghost&&s.block.passThroughFaces?.length!==4&&
+   Math.abs(s.block.y+s.block.h-top)<.01&&player.x>=s.block.x-HALF&&player.x<=s.block.x+s.block.w+HALF);
+  const spans=joinSpans(under.map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
+  const off=({lo,hi}:Span)=>Math.max(lo-this.z,this.z-hi,0);
+  // Walking follows the ground the physics is standing on; landing may pick
+  // any ground at this height, front first.
+  const choices=landed?spans.sort((a,b)=>b.hi-a.hi):spans.filter(s=>surface.z>=s.lo&&surface.z<=s.hi);
+  for(const span of choices){
+   const inset=Math.min(standingInset,(span.hi-span.lo)/2);
+   // Otherwise the depth only changes if the ground does not reach it.
+   const wanted=landed?span.hi-inset:off(span)===0?this.z:clamp(this.z,span.lo+inset,span.hi-inset);
+   const inside=under.filter(s=>s.z-s.depth/2<=span.hi&&s.z+s.depth/2>=span.lo);
+   const edges=this.surfaces.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]).concat(span.lo+HALF,span.hi-HALF)
+    .filter(z=>z>=span.lo&&z<=span.hi).sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted));
+   for(const z of [wanted,...edges]){
+    const ground=inside.find(s=>Math.abs(z-s.z)<=s.depth/2+.001);
+    if(!ground||!this.clearTrack(player,ground,player.x,z))continue;
+    this.z=z;
+    if(landed)player.ground=ground.block;
+    return;
+   }
+  }
  }
 
  private clearTrack(player:State,track:Surface,x:number,z:number,surfaces=this.surfaces){
@@ -230,14 +266,19 @@ export class SquareCourse{
  }
 
  private turnLanding(player:State,dir:-1|1,ground:number){
+  // Turning keeps the runner's exact place in the room. It only moves them
+  // if the new view would put them inside a solid.
   const point=quarterTurn(player.x,this.z,dir);
   const surfaces=this.views[(this.index+dir+4)%4].surfaces;
   const track=surfaces[ground];
-  if(!track)return this.singleView?{x:snapSquareTrack(point.x),z:snapSquareTrack(point.z)}:point;
-  const {block:b,z}=track;
-  const rows=trackPositions(b.x+b.w/2,b.w),lanes=trackPositions(z,track.depth);
-  const candidates=rows.flatMap(x=>lanes.map(z=>({x,z})));
-  return candidates.sort((a,b)=>Math.hypot(a.x-point.x,a.z-point.z)-Math.hypot(b.x-point.x,b.z-point.z))
+  if(!track||this.clearTrack(player,track,point.x,point.z,surfaces))return point;
+  const {block:b,z,depth}=track;
+  const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges.map(n=>clamp(n,lo,hi)),lo,hi];
+  const blockers=this.blockers(player,track,point.z,surfaces);
+  const xs=near(point.x,b.x,b.x+b.w,blockers.flatMap(s=>[s.block.x-HALF,s.block.x+s.block.w+HALF]));
+  const zs=near(point.z,z-depth/2,z+depth/2,blockers.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]));
+  return xs.flatMap(x=>zs.map(z=>({x,z})))
+   .sort((a,b)=>Math.hypot(a.x-point.x,a.z-point.z)-Math.hypot(b.x-point.x,b.z-point.z))
    .find(({x,z})=>this.clearTrack(player,track,x,z,surfaces))??point;
  }
 

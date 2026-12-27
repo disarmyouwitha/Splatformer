@@ -1,0 +1,403 @@
+// Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
+import * as T from 'three';
+import './corner-editor.css';
+import {courses,type Course} from './maps.ts';
+import {cloneCourse,courseProblem,validCourse} from './level-data.ts';
+import {previewCourse,publishCourse} from './world.ts';
+import {quarterTurn} from './square-course.ts';
+import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
+import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';
+import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,spotKey,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
+
+const MAP=courses.findIndex(course=>course.name.endsWith('Four Corners'));
+const DRAFT='splatformer.corner-editor.draft.v1';
+const SIDES=['South','East','North','West'];
+type Tool=Block|'spawn'|'checkpoint'|'erase';
+const TOOLS:Tool[]=[...Object.keys(BLOCKS) as Block[],'spawn','checkpoint','erase'];
+const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
+
+let drawing:Drawing=starterDrawing();
+let published='';
+let tool:Tool='stone',flat=false,view=0,slice=0,cut=99;
+const undo:string[]=[],redo:string[]=[];
+
+// ---- scene ----
+const canvas=$<HTMLCanvasElement>('screen');
+const renderer=new T.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+const scene=new T.Scene();scene.background=new T.Color('#1b2c38');
+const sun=new T.DirectionalLight('#ffe9cc',1.8);sun.position.set(12,30,18);
+const blocks=new T.Group(),marks=new T.Group();
+scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks);
+// Grid lines every 4 m, for judging distance.
+const grid=new T.GridHelper(96,24,'#5d8b90','#4a7480');scene.add(grid);
+const orbit=new T.PerspectiveCamera(40,1,.1,900),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,900);
+const target=new T.Vector3(0,4,0);
+let yaw=.65,pitch=.6,distance=62,zoom=30;
+const cube=new T.BoxGeometry(1,1,1),edgeGeometry=new T.EdgesGeometry(cube);
+const edgeLook=new T.LineBasicMaterial({color:'#101820',transparent:true,opacity:.4});
+const solid=(color:T.ColorRepresentation,opacity=1)=>new T.MeshStandardMaterial({color,roughness:.9,transparent:opacity<1,opacity,depthWrite:opacity===1});
+const looks=Object.fromEntries((Object.keys(BLOCKS) as Block[]).map(t=>[t,solid(BLOCKS[t].color,t==='glass'?.3:t==='ghost'?.25:1)])) as unknown as Record<Block,T.Material>;
+const friendly=solid(FRIENDLY_INK.top),hostile=solid(HOSTILE_INK.top);
+const cursor=new T.LineSegments(edgeGeometry,new T.LineBasicMaterial({color:'#ffffff',depthTest:false}));
+cursor.renderOrder=5;cursor.visible=false;scene.add(cursor);
+
+const size=(t:Block)=>BLOCKS[t].thin||1;
+const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-size(t)/2,CELL_WIDE*k);
+let picks:T.Mesh[]=[];
+function build(){
+ blocks.clear();marks.clear();picks=[];
+ for(const [key,type] of Object.entries(drawing.cells)){
+  const spot=spotOf(key);
+  if(spot[1]>cut&&!flat)continue;
+  const mesh=new T.Mesh(cube,looks[type]);mesh.position.copy(centre(spot,type));mesh.scale.set(CELL_WIDE,size(type),CELL_WIDE);
+  mesh.userData.spot=spot;mesh.add(new T.LineSegments(edgeGeometry,edgeLook));
+  // In a flat view, shrink everything off the depth being edited.
+  if(flat&&depthOf(spot)!==slice)mesh.scale.multiply(new T.Vector3(.7,.7,.7));
+  blocks.add(mesh);picks.push(mesh);mesh.updateMatrixWorld();
+  const [i,j,k]=spot,ink=type==='hostile'?hostile:friendly;
+  const strip=(x:number,y:number,z:number,w:number,h:number,d:number)=>{const m=new T.Mesh(cube,ink);m.position.set(x,y,z);m.scale.set(w,h,d);blocks.add(m);};
+  if((type==='floor'||type==='hostile'||type==='wall')&&!drawing.cells[spotKey([i,j+1,k])])strip(CELL_WIDE*i,j+1.02,CELL_WIDE*k,CELL_WIDE*.98,.08,CELL_WIDE*.98);
+  if(type==='wall')for(const [di,dk] of[[1,0],[-1,0],[0,1],[0,-1]])
+   if(!drawing.cells[spotKey([i+di,j,k+dk])])strip(CELL_WIDE*i+di*1.02,j+.5,CELL_WIDE*k+dk*1.02,di?.08:CELL_WIDE*.9,.98,dk?.08:CELL_WIDE*.9);
+ }
+ const flag=(spot:Spot,color:string,height:number)=>{
+  const m=new T.Mesh(new T.ConeGeometry(.55,height,5),new T.MeshBasicMaterial({color}));
+  m.position.set(CELL_WIDE*spot[0],spot[1]+1+height/2,CELL_WIDE*spot[2]);marks.add(m);
+ };
+ if(drawing.cells[spotKey(drawing.spawn)])flag(drawing.spawn,'#62ead3',1.3);
+ drawing.checkpoints.forEach((spot,n)=>flag(spot,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77',1.7));
+ grid.visible=!flat;
+}
+
+// ---- previews: the flattened picture each quarter turn gives the player ----
+function previews(){
+ const cells=Object.entries(drawing.cells).map(([key,type])=>({spot:spotOf(key),type}));
+ const reach=Math.max(8,...cells.flatMap(c=>[Math.abs(c.spot[0]),Math.abs(c.spot[2])]))*CELL_WIDE+2;
+ const low=Math.min(-1,...cells.map(c=>c.spot[1])),high=Math.max(10,...cells.map(c=>c.spot[1]+3));
+ for(let v=0;v<4;v++){
+  const out=$<HTMLCanvasElement>('preview'+v),g=out.getContext('2d')!;
+  const scale=Math.min(out.width/(reach*2),out.height/(high-low));
+  const sx=(u:number)=>out.width/2+u*scale,sy=(y:number)=>out.height/2-(y-(low+high)/2)*scale;
+  g.fillStyle='#243a48';g.fillRect(0,0,out.width,out.height);
+  const flatten=([i,,k]:Spot)=>quarterTurn(CELL_WIDE*i,CELL_WIDE*k,v);
+  for(const {spot,type} of [...cells].sort((a,b)=>flatten(a.spot).z-flatten(b.spot).z)){
+   const [i,j,k]=spot,u=flatten(spot).x,top=sy(j+1),left=sx(u-1),w=CELL_WIDE*scale;
+   g.globalAlpha=type==='glass'?.35:type==='ghost'?.45:1;
+   g.fillStyle=BLOCKS[type].color;g.fillRect(left,top,w+.5,size(type)*scale+.5);
+   g.fillStyle=type==='hostile'?HOSTILE_INK.top:FRIENDLY_INK.top;
+   if((type==='floor'||type==='hostile'||type==='wall')&&!drawing.cells[spotKey([i,j+1,k])])g.fillRect(left,top,w,Math.max(2,scale*.2));
+   if(type==='wall'){g.fillRect(left,top,Math.max(2,scale*.2),scale);g.fillRect(left+w-Math.max(2,scale*.2),top,Math.max(2,scale*.2),scale);}
+   g.globalAlpha=1;
+  }
+  const dot=(spot:Spot,color:string)=>{g.fillStyle=color;g.beginPath();g.arc(sx(flatten(spot).x),sy(spot[1]+1.8),4,0,7);g.fill();};
+  if(drawing.cells[spotKey(drawing.spawn)])dot(drawing.spawn,'#62ead3');
+  drawing.checkpoints.forEach((s,n)=>dot(s,n===drawing.checkpoints.length-1?'#ff6f91':'#ffce77'));
+  out.classList.toggle('on',flat&&v===view);
+ }
+}
+
+// ---- course ----
+function problem(course:Course){
+ if(!drawing.cells[spotKey(drawing.spawn)])return 'Place the spawn on a block.';
+ if(drawing.checkpoints.some(spot=>!drawing.cells[spotKey(spot)]))return 'A checkpoint has lost its block.';
+ if(course.platforms.length>LIMIT.platforms)return `Too many separate shapes (${course.platforms.length} of ${LIMIT.platforms}). Join blocks of the same kind.`;
+ return courseProblem(course);
+}
+function refresh(){
+ build();previews();
+ const course=toCourse(drawing),wrong=problem(course);
+ $('report').textContent=wrong??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`;
+ $('report').classList.toggle('bad',!!wrong);
+ $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
+ $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
+ for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===tool);
+}
+const keep=()=>{try{localStorage.setItem(DRAFT,JSON.stringify(drawing));}catch{/* export still works */}};
+function remember(){undo.push(JSON.stringify(drawing));if(undo.length>200)undo.shift();redo.length=0;}
+function step(from:string[],to:string[]){
+ const text=from.pop();if(!text)return;
+ to.push(JSON.stringify(drawing));drawing=JSON.parse(text);keep();refresh();
+}
+
+// ---- editing ----
+function depthOf([i,,k]:Spot){return Math.round(quarterTurn(i,k,view).z);}
+/** The spot at column u (in cells) of the current depth slice. */
+function sliceSpot(u:number,j:number):Spot{
+ const p=quarterTurn(u,slice,(4-view)%4);return [p.x+0,j,p.z+0];
+}
+function apply(spot:Spot,erase:boolean){
+ const [i,j,k]=spot,key=spotKey(spot);
+ if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high)return;
+ if(erase){delete drawing.cells[key];return;}
+ if(tool==='spawn'){if(drawing.cells[key])drawing.spawn=spot;return;}
+ if(tool==='checkpoint'){
+  if(!drawing.cells[key])return;
+  const at=drawing.checkpoints.findIndex(s=>spotKey(s)===key);
+  if(at>=0)drawing.checkpoints.splice(at,1);
+  else{drawing.checkpoints.push(spot);if(drawing.checkpoints.length>3)drawing.checkpoints.shift();}
+  return;
+ }
+ if(tool==='erase')return;
+ drawing.cells[key]=tool;
+ // The first block placed takes the spawn, so an empty drawing is playable at once.
+ if(!drawing.cells[spotKey(drawing.spawn)])drawing.spawn=spot;
+}
+
+const ray=new T.Raycaster();
+function aim(x:number,y:number){
+ const r=canvas.getBoundingClientRect();
+ ray.setFromCamera(new T.Vector2((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2),flat?ortho:orbit);
+}
+type Found={spot:Spot;plane:T.Plane};
+function pick(x:number,y:number,onto:boolean):Found|undefined{
+ aim(x,y);
+ if(flat){
+  const o=ray.ray.origin,u=Math.round(quarterTurn(o.x,o.z,view).x/CELL_WIDE);
+  return {spot:sliceSpot(u,Math.floor(o.y)),plane:new T.Plane()};
+ }
+ const hit=ray.intersectObjects(picks,false)[0];
+ if(hit){
+  const [i,j,k]=hit.object.userData.spot as Spot,n=hit.face!.normal;
+  const spot:Spot=onto?[i,j,k]:[i+n.x,j+n.y,k+n.z];
+  // A drag keeps painting on the layer of the face that was clicked.
+  const axis=new T.Vector3(Math.abs(n.x),Math.abs(n.y),Math.abs(n.z));
+  return {spot,plane:new T.Plane().setFromNormalAndCoplanarPoint(axis,new T.Vector3(CELL_WIDE*spot[0],spot[1]+.5,CELL_WIDE*spot[2]))};
+ }
+ const at=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
+ // On bare grid the block sits under it, so its top is the game's ground height.
+ if(at&&!onto)return {spot:[Math.round(at.x/CELL_WIDE),-1,Math.round(at.z/CELL_WIDE)],plane:new T.Plane(new T.Vector3(0,1,0),.5)};
+}
+const onto=(erase:boolean)=>erase||tool==='spawn'||tool==='checkpoint';
+
+let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolean;from?:Spot;to?:Spot;plane?:T.Plane;done:Set<string>}|undefined;
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{
+ canvas.setPointerCapture(e.pointerId);
+ const erase=e.button===2||tool==='erase';
+ drag={button:e.button,x:e.clientX,y:e.clientY,moved:false,erase,box:e.shiftKey,done:new Set()};
+ if(e.button!==0)return;
+ const found=pick(e.clientX,e.clientY,onto(erase));
+ if(!found){drag=undefined;return;}
+ if(e.altKey){
+  const type=drawing.cells[spotKey(found.spot)]??(flat?undefined:drawing.cells[spotKey(pick(e.clientX,e.clientY,true)!.spot)]);
+  if(type)tool=type;
+  drag=undefined;refresh();return;
+ }
+ remember();
+ drag.from=drag.to=found.spot;drag.plane=found.plane;
+ if(!drag.box){apply(found.spot,erase);drag.done.add(spotKey(found.spot));keep();refresh();}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!drag){
+  const found=pick(e.clientX,e.clientY,onto(tool==='erase'));
+  cursor.visible=!!found;
+  if(found){cursor.position.set(CELL_WIDE*found.spot[0],found.spot[1]+.5,CELL_WIDE*found.spot[2]);cursor.scale.set(CELL_WIDE,1,CELL_WIDE);}
+  return;
+ }
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(drag.button===0){
+  if(tool==='spawn'||tool==='checkpoint'||!drag.from)return;
+  let spot:Spot|undefined;
+  if(flat)spot=pick(e.clientX,e.clientY,false)?.spot;
+  else{
+   aim(e.clientX,e.clientY);
+   const at=ray.ray.intersectPlane(drag.plane!,new T.Vector3());
+   if(at)spot=[Math.round(at.x/CELL_WIDE),Math.floor(at.y+1e-4),Math.round(at.z/CELL_WIDE)];
+  }
+  if(!spot)return;
+  drag.to=spot;
+  if(drag.box){
+   const a=drag.from;
+   cursor.visible=true;cursor.position.set((a[0]+spot[0])*CELL_WIDE/2,(a[1]+spot[1])/2+.5,(a[2]+spot[2])*CELL_WIDE/2);
+   cursor.scale.set((Math.abs(a[0]-spot[0])+1)*CELL_WIDE,Math.abs(a[1]-spot[1])+1,(Math.abs(a[2]-spot[2])+1)*CELL_WIDE);
+  }else if(!drag.done.has(spotKey(spot))){drag.done.add(spotKey(spot));apply(spot,drag.erase);keep();refresh();}
+  return;
+ }
+ if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+ drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;
+ if(drag.button===2&&!flat){yaw-=dx*.008;pitch=Math.max(-.1,Math.min(1.5,pitch+dy*.008));}
+ else{
+  const per=(flat?zoom:distance*.73)/canvas.clientHeight,angle=flat?view*Math.PI/2:yaw;
+  target.x-=Math.cos(angle)*dx*per;target.z+=Math.sin(angle)*dx*per;target.y+=dy*per;
+ }
+});
+canvas.addEventListener('pointerup',e=>{
+ const d=drag;drag=undefined;
+ if(!d)return;
+ if(d.button===0&&d.box&&d.from&&d.to){
+  const [a,b]=[d.from,d.to];
+  for(let i=Math.min(a[0],b[0]);i<=Math.max(a[0],b[0]);i++)
+   for(let j=Math.min(a[1],b[1]);j<=Math.max(a[1],b[1]);j++)
+    for(let k=Math.min(a[2],b[2]);k<=Math.max(a[2],b[2]);k++)apply([i,j,k],d.erase);
+  keep();refresh();
+ }else if(d.button===2&&!d.moved){
+  const found=pick(e.clientX,e.clientY,true);
+  if(found&&drawing.cells[spotKey(found.spot)]){remember();apply(found.spot,true);keep();refresh();}
+ }
+});
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();
+ const f=e.deltaY>0?1.1:1/1.1;
+ if(flat)zoom=Math.max(8,Math.min(140,zoom*f));else distance=Math.max(10,Math.min(260,distance*f));
+},{passive:false});
+
+function setFlat(v:number){
+ flat=true;view=v;
+ // Start on the depth that holds the most blocks above the floor.
+ const count=new Map<number,number>();
+ for(const key of Object.keys(drawing.cells)){const s=spotOf(key);if(s[1]>=0)count.set(depthOf(s),(count.get(depthOf(s))??0)+1);}
+ slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
+ refresh();
+}
+
+addEventListener('keydown',e=>{
+ if(e.target instanceof HTMLInputElement&&e.target.type!=='range')return;
+ if((e.ctrlKey||e.metaKey)&&(e.code==='KeyZ'||e.code==='KeyY')){
+  e.preventDefault();
+  if(e.code==='KeyY'||e.shiftKey)step(redo,undo);else step(undo,redo);
+  return;
+ }
+ if(e.ctrlKey||e.metaKey)return;
+ if(MOVES.includes(e.code)){
+  e.preventDefault();
+  // Flat views only turn in quarters; in 3D the held key is read every frame.
+  if(flat&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){if(!e.repeat)setFlat((view+(e.code==='ArrowLeft'?3:1))%4);}
+  else held.add(e.code);
+  return;
+ }
+ const digit=/^Digit([1-9])$/.exec(e.code);
+ if(digit)tool=TOOLS[Number(digit[1])-1];
+ else if(e.code==='KeyX')tool='erase';
+ else if(e.code==='KeyF'){if(!flat)return setFlat(view);flat=false;}
+ else if(e.code==='KeyQ'||e.code==='KeyE'){const d=e.code==='KeyQ'?-1:1;if(flat)return setFlat((view+d+4)%4);yaw+=d*Math.PI/2;return;}
+ else if(e.code==='BracketLeft')slice--;
+ else if(e.code==='BracketRight')slice++;
+ else return;
+ refresh();
+});
+
+// ---- camera: arrows or right stick turn, WASD or left stick pan, triggers zoom ----
+const MOVES=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+const held=new Set<string>();
+addEventListener('keyup',e=>held.delete(e.code));
+addEventListener('blur',()=>held.clear());
+let lastPad:PadInput|undefined;
+function moveCamera(dt:number){
+ let pad:PadInput|undefined;
+ try{if(document.hasFocus()&&$('playtest').hidden)pad=decodePad(preferredGamepad(navigator.getGamepads?.()??[]));}catch{/* no controller */}
+ const key=(code:string)=>held.has(code)?1:0;
+ const turn=key('ArrowRight')-key('ArrowLeft')+(pad?.aimX??0),tilt=key('ArrowUp')-key('ArrowDown')+(pad?.aimY??0);
+ const right=key('KeyD')-key('KeyA')+(pad?.move??0),up=key('KeyW')-key('KeyS')+(pad?.forward??0);
+ if(flat){
+  // A right-stick flick steps to the next side.
+  const flick=(x:number)=>Math.abs(x)>.6?Math.sign(x):0;
+  const now=flick(pad?.aimX??0);
+  if(now&&!flick(lastPad?.aimX??0))setFlat((view+now+4)%4);
+  const speed=zoom*.8*dt,angle=view*Math.PI/2;
+  target.x+=Math.cos(angle)*right*speed;target.z-=Math.sin(angle)*right*speed;target.y+=up*speed;
+ }else{
+  yaw+=turn*1.8*dt;pitch=Math.max(-.1,Math.min(1.5,pitch+tilt*1.4*dt));
+  const speed=distance*.6*dt;
+  target.x+=(Math.cos(yaw)*right-Math.sin(yaw)*up)*speed;
+  target.z+=(-Math.sin(yaw)*right-Math.cos(yaw)*up)*speed;
+ }
+ const out=(pad?.fluid?1:0)-(pad?.fire?1:0);
+ if(out){const f=Math.pow(2.5,out*dt);if(flat)zoom=Math.max(8,Math.min(140,zoom*f));else distance=Math.max(10,Math.min(260,distance*f));}
+ lastPad=pad;
+}
+
+// ---- panel ----
+for(const [n,t] of TOOLS.entries()){
+ const b=document.createElement('button');b.dataset.tool=t;
+ const block=t in BLOCKS?BLOCKS[t as Block]:undefined;
+ b.textContent=(n<9?n+1+' ':'')+(block?.label??(t==='spawn'?'Spawn':t==='checkpoint'?'Checkpoint':'Erase'));
+ b.title=block?.help??'';
+ if(block)b.style.setProperty('--swatch',block.color);
+ b.onclick=()=>{tool=t;refresh();};$('tools').append(b);
+}
+for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
+$('free').onclick=()=>{flat=false;refresh();};
+$('undo').onclick=()=>step(undo,redo);
+$('redo').onclick=()=>step(redo,undo);
+$<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElement).value);cut=v>=16?99:v;build();};
+$('clear').onclick=()=>{
+ if(!confirm('Remove every block? Undo brings them back until you reload.'))return;
+ remember();drawing={cells:{},spawn:[0,-1,0],checkpoints:[]};keep();refresh();
+};
+$('fresh').onclick=()=>{
+ if(!confirm('Replace the drawing with the starter towers? Undo brings it back until you reload.'))return;
+ remember();drawing=starterDrawing();keep();refresh();
+};
+$('export').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(toCourse(drawing),null,2)],{type:'application/json'}));
+ Object.assign(document.createElement('a'),{href:url,download:'four-corners.json'}).click();URL.revokeObjectURL(url);
+};
+$<HTMLInputElement>('import').onchange=async e=>{
+ const input=e.target as HTMLInputElement,file=input.files?.[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  const next=validCourse(data)?fromCourse(data):undefined;
+  if(!next)throw new Error('That file was not built with this editor.');
+  remember();drawing=next;keep();refresh();
+ }catch(error){alert('Could not import: '+(error as Error).message);}
+ input.value='';
+};
+
+const stopPlaying=()=>{$('playtest').hidden=true;$<HTMLIFrameElement>('game').src='about:blank';};
+$('play').onclick=()=>{
+ const game=$<HTMLIFrameElement>('game');
+ $('playtest').hidden=false;game.src=previewCourse(MAP,toCourse(drawing));
+ game.onload=()=>game.contentWindow?.focus();
+};
+$('stop').onclick=stopPlaying;
+
+async function fetchPublished(){
+ const response=await fetch(`/world/${MAP}.json`,{cache:'no-store'});
+ const course=await response.json();
+ if(!response.ok||!validCourse(course))throw new Error('Could not read the saved Four Corners.');
+ return cloneCourse(course);
+}
+$('save').onclick=async()=>{
+ const course=toCourse(drawing);
+ try{
+  await publishCourse(MAP,course,published);
+  published=JSON.stringify(cloneCourse(course));
+  $('status').textContent='Saved. Four Corners in the game now uses this layout.';
+ }catch(error){$('status').textContent=(error as Error).message;}
+};
+
+async function load(){
+ let saved:Course|undefined;
+ try{saved=await fetchPublished();published=JSON.stringify(saved);}
+ catch(error){$('status').textContent=(error as Error).message;}
+ let draft:Drawing|undefined;
+ try{const text=localStorage.getItem(DRAFT);if(text)draft=JSON.parse(text);}catch{/* start from the saved course */}
+ const built=saved&&fromCourse(saved);
+ drawing=draft??built??starterDrawing();
+ if(draft)$('status').textContent='Restored your unsaved drawing.';
+ else if(saved&&!built)$('status').textContent='The old Four Corners is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
+ refresh();
+}
+
+let before=performance.now();
+function frame(now:number){
+ moveCamera(Math.min(.05,(now-before)/1000));before=now;
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(w&&h){
+  if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
+  if(flat){
+   const angle=view*Math.PI/2;
+   ortho.top=zoom/2;ortho.bottom=-zoom/2;ortho.left=-zoom*w/h/2;ortho.right=zoom*w/h/2;ortho.updateProjectionMatrix();
+   ortho.position.set(target.x+Math.sin(angle)*300,target.y,target.z+Math.cos(angle)*300);ortho.lookAt(target);
+   renderer.render(scene,ortho);
+  }else{
+   orbit.aspect=w/h;orbit.updateProjectionMatrix();
+   orbit.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(distance).add(target);
+   orbit.lookAt(target);renderer.render(scene,orbit);
+  }
+ }
+ requestAnimationFrame(frame);
+}
+void load();
+requestAnimationFrame(frame);
