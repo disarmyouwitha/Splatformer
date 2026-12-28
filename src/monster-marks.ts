@@ -10,11 +10,14 @@ import type {EnemyKind,EnemySpawn} from './maps';
 export const patrolMargin=(kind:EnemyKind)=>isSalmon(kind)?enemyStats[kind].width*.38:kind==='scrapper'?.82:kind==='maws'?.15:0;
 export type MonsterHit={index:number;side?:'left'|'right';distance:number};
 type Shown={enemy:EnemySpawn;held:boolean;z:number;span:{left:number;right:number};chosen:boolean};
-type Mark={kind:EnemyKind;group:T.Group;visual:ReturnType<typeof createEnemyVisual>;body:T.Mesh;bar:T.Mesh;halo:T.Mesh;arrows:Record<'left'|'right',T.Group>;turns:boolean};
+type Mark={kind:EnemyKind;group:T.Group;visual:ReturnType<typeof createEnemyVisual>;body:T.Mesh;bar:T.Mesh;halo:T.Mesh;
+ arrows:Record<'left'|'right',T.Group>;turns:boolean};
 
-const plain=(color:string,opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false});
+const plain=(color:string,
+ opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false});
 const quiet=plain('#b26cff',.45),bright=plain('#ffd65c'),lost=plain('#ff5a4d',.8),hidden=new T.MeshBasicMaterial();
-const cube=new T.BoxGeometry(1,1,1),cone=new T.ConeGeometry(.5,1,16),grip=new T.SphereGeometry(1.1,10,8),ring=new T.TorusGeometry(1,.07,8,32);
+const cube=new T.BoxGeometry(1,1,1),cone=new T.ConeGeometry(.5,1,16),grip=new T.SphereGeometry(1.1,10,8),
+ ring=new T.TorusGeometry(1,.07,8,32);
 
 export class MonsterMarks{
  readonly group=new T.Group();
@@ -73,7 +76,8 @@ export class MonsterMarks{
  }
  animate(time:number,yaw:number,reach:number){
   for(const {visual,arrows,turns,kind} of this.marks){
-   visual.update({time,cameraYaw:yaw,moving:false,aim:0,direction:-1,attackTime:0,attackSlot:0,hitTime:0,hp:enemyStats[kind].hp,deathTime:0,exposed:1,rise:1} as Parameters<typeof visual.update>[0]);
+   visual.update({time,cameraYaw:yaw,moving:false,aim:0,direction:-1,attackTime:0,attackSlot:0,hitTime:0,hp:enemyStats[kind].hp,deathTime:0,
+    exposed:1,rise:1} as Parameters<typeof visual.update>[0]);
    // Flat sprites turn to the camera.
    if(turns)visual.body.rotation.y=yaw;
    for(const side of [arrows.left,arrows.right])side.scale.setScalar(T.MathUtils.clamp(reach,.7,2.2));

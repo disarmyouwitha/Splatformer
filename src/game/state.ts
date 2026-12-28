@@ -18,8 +18,12 @@ export let p:State=player();
 /** The player is replaced, not reset, at every respawn. */
 export function setPlayer(next:State){p=next;}
 export type CameraView='side'|'top'|'angle';
-export type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
-export type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
+export type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:EnemyKind;x:number;y:number;origin:number;patrol:PatrolLimits;
+ hp:number;mesh:T.Group;visual:ReturnType<typeof createEnemyVisual>;timer:number;attention:EnemyAttention;warning:T.Line;bar:T.Mesh;
+ direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;
+ speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
+export type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;
+ deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 export const keys=new Set<string>();
 
 export const game={

@@ -48,7 +48,8 @@ async function withTimeout<T>(operation:Promise<T>,message:string):Promise<T>{
 
 /** Send commands only to the vendor interface, leaving HID input to macOS. */
 export async function initialiseSwitch2Usb(device:Switch2UsbDevice){
- if(device.vendorId!==SWITCH2_USB_FILTER.vendorId||device.productId!==SWITCH2_USB_FILTER.productId)throw new Error('Select a Switch 2 Pro Controller.');
+ if(device.vendorId!==SWITCH2_USB_FILTER.vendorId
+  ||device.productId!==SWITCH2_USB_FILTER.productId)throw new Error('Select a Switch 2 Pro Controller.');
  let claimed=false;
  try{
   await withTimeout(device.open(),'USB open timed out. Unplug and reconnect the controller.');
@@ -61,7 +62,8 @@ export async function initialiseSwitch2Usb(device:Switch2UsbDevice){
    // The last LED command has no reply. Earlier commands acknowledge on bulk IN.
    if(index===commands.length-1)break;
    const reply=await withTimeout(device.transferIn(2,64),'Controller did not respond. Reconnect USB and try again.');
-   if(reply.status!=='ok'||!reply.data||reply.data.byteLength<4||reply.data.getUint8(0)!==packet[0]||reply.data.getUint8(3)!==packet[3])throw new Error('Unexpected controller response.');
+   if(reply.status!=='ok'||!reply.data||reply.data.byteLength<4||reply.data.getUint8(0)!==packet[0]
+    ||reply.data.getUint8(3)!==packet[3])throw new Error('Unexpected controller response.');
   }
  }finally{
   if(claimed)await withTimeout(device.releaseInterface(1),'USB release timed out').catch(()=>{});

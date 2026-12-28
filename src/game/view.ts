@@ -76,7 +76,8 @@ function findTurnLock():TurnLock{
 export function sideSight(){
  const height=game.closeView?(liveStyle?8.8:7.6):10.8,width=height*viewW/viewH;
  const wholeRoom=cameraView==='side'&&levelPivot();
- const here=wholeRoom?{x:roomFraming.x,y:roomFraming.y,width:(overviewCamera.right-overviewCamera.left)*zoom.side,height:(overviewCamera.top-overviewCamera.bottom)*zoom.side}:
+ const here=wholeRoom?{x:roomFraming.x,y:roomFraming.y,width:(overviewCamera.right-overviewCamera.left)*zoom.side,
+  height:(overviewCamera.top-overviewCamera.bottom)*zoom.side}:
   {x:game.cameraX,y:game.cameraY+2.25-lookAbove(),width,height};
  return {here,width,height};
 }
@@ -94,7 +95,8 @@ export function updateTurnLock(dt:number){
  badge.dataset.refused=String(game.refusedTurn>0);
  const title=game.viewLock?'VIEW LOCKED':'VIEW UNLOCKED';
  if(el('turn-lock-title').textContent!==title)el('turn-lock-title').textContent=title;
- const reason=game.viewLock==='here'?'Beat the monsters on screen to turn':game.viewLock?'Monsters are waiting around the corner':'Free to turn';
+ const reason=game.viewLock==='here'?'Beat the monsters on screen to turn'
+  :game.viewLock?'Monsters are waiting around the corner':'Free to turn';
  if(el('turn-lock-reason').textContent!==reason)el('turn-lock-reason').textContent=reason;
  for(const id of ['view-left','view-right'])el(id).setAttribute('aria-disabled',String(!!game.viewLock));
 }
@@ -219,7 +221,9 @@ function frameOverview(yaw:number,tilt:number,runner:{x:number;y:number;z:number
 export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boolean){
  const zoomBy=Number(pad.zoomIn)-Number(pad.zoomOut);
  if(zoomBy&&game.active&&!game.launch&&!overShoulder())zoomView(zoomBy,dt);
- const cx=game.launch?p.x+.55:!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=game.launch?p.y-.7:p.y+lookAbove();game.cameraX+=(cx-game.cameraX)*Math.min(1,dt*5);game.cameraY+=(cy-game.cameraY)*Math.min(1,dt*5);
+ const cx=game.launch?p.x+.55:!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=game.launch?p.y-.7:p.y+lookAbove();
+ game.cameraX+=(cx-game.cameraX)*Math.min(1,dt*5);
+ game.cameraY+=(cy-game.cameraY)*Math.min(1,dt*5);
  if(inFlight){game.cameraX=cx;game.cameraY=cy;}
  else if(!followToggle.checked)game.cameraX=p.x;
  const fromShoulder=overShoulder();
@@ -227,7 +231,8 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
  const roomSide=cameraView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;
  if(fromShoulder){
   // Only what stands at the runner's depth can get between them and the camera.
-  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,physicsConsole.settings.cameraEaseTime,room.blocks(),renderZ);
+  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,physicsConsole.settings.cameraEaseTime,room.blocks(),
+   renderZ);
   cameraOrbit=Math.atan2(camera.position.x-renderX,camera.position.z-renderZ);
  }else{
   shoulderCamera.disable();

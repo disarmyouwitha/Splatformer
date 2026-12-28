@@ -1,4 +1,5 @@
-import {DEFAULT_PHYSICS,migrateRollHeight,physicsSections,validatePhysics,migratePhysicsDefaults,type PhysicsTuning} from './physics-tuning';
+import {DEFAULT_PHYSICS,migrateRollHeight,physicsSections,validatePhysics,migratePhysicsDefaults,
+ type PhysicsTuning} from './physics-tuning';
 
 const STORAGE_KEY='splatformer.physics.v5';
 const PREVIOUS_STORAGE_KEY='splatformer.physics.v2';

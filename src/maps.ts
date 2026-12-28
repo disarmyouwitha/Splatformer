@@ -14,12 +14,14 @@ export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'
 export type EnemySpawn={kind:EnemyKind;x:number;y:number;z?:number;range?:number;patrol?:PatrolLimits};
 export type PatrolLimits={left:number;right:number};
 export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
- const salmon=enemy.kind==='smallfry'||enemy.kind==='chum'||enemy.kind==='cohock'||enemy.kind==='goldie'||enemy.kind==='maws'||enemy.kind==='scrapper';
+ const salmon=enemy.kind==='smallfry'||enemy.kind==='chum'||enemy.kind==='cohock'||enemy.kind==='goldie'||enemy.kind==='maws'
+  ||enemy.kind==='scrapper';
  const range=enemy.range??(salmon?2.5:0);
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null, lane?:-1|1|null,z?:number|null,depth?:number|null];
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null,
+ lane?:-1|1|null,z?:number|null,depth?:number|null];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};
@@ -27,7 +29,8 @@ export type GateSpawn={x:number;y:number;z?:number;height:number};
 export const drainKinds=['smallfry','chum','cohock','goldie','scrapper','rival'] as const satisfies readonly EnemyKind[];
 /** A sewer drain over the platform at this spot. It drops its monsters after a turn. */
 export type DrainSpawn={x:number;y:number;z:number;kind:typeof drainKinds[number];count:number};
-export type Course={square:true;ghostFloor?:true;name:string;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
+export type Course={square:true;ghostFloor?:true;name:string;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];
+ enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
 /** The campaign, then the bonus level, from the files in `levels`. Rooms count x from their middle, and a hidden floor comes first in their platforms.
  * Save to World on this computer writes those same files. */
 export const courses=[level0,level1,level2,level3,level4,level5,level6,level7,level8] as unknown as Course[];
@@ -48,7 +51,8 @@ export function courseBlocks(course:Course):Block[]{
   const coat=platform[4],b=blocks[index];
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
-  const neighbors=lane?blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
+  const neighbors=lane?blocks.filter((_,
+   i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
   if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
   // Prepainted areas also respect the surrounding geometry.
   for(const face of Object.keys(b.ink) as Face[]){

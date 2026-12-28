@@ -27,12 +27,17 @@ const droneMat=droneArt();
 export function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{
  const {y,kind}=spawn,stats=enemyStats[kind],e=new T.Group();
  const spot=roomSpot(course(),spawn),{x}=spot,range=patrolLimits(spawn);
- const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),modelLook);
+ const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),
+  modelLook);
  visual.body.position.z=0;
- const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,stats.height+.14,0);
- const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
+ const bar=mesh(new T.PlaneGeometry(stats.width*.8,.09),isSalmon(kind)||kind==='maws'||kind==='scrapper'?salmonInkMat:hostileInkMat,0,
+  stats.height+.14,0);
+ const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),
+  new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
  warning.visible=false;bar.visible=kind!=='maws';e.add(visual.body,bar,warning);e.position.set(x,y,0);group.add(e);
- return {z:spot.z,deck:spot.deck,home:{x:spot.x,z:spot.z},range,kind,x,y,origin:x,patrol:{...range},hp:stats.hp,mesh:e,visual,timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0};
+ return {z:spot.z,deck:spot.deck,home:{x:spot.x,z:spot.z},range,kind,x,y,origin:x,patrol:{...range},hp:stats.hp,mesh:e,visual,
+  timer:1+rand(x),attention:enemyAttention(),warning,bar,direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,hitTime:0,
+  deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0};
 }
 /** The monster keeps its place in the room while the view goes round it. */
 export function turnEnemy(e:Enemy,dir:-1|1){
@@ -46,7 +51,8 @@ const mostDrains=3,fallGravity=26;
 export function updateDrains(dt:number){
  if(game.turnedDrains){
   game.turnedDrains=false;
-  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:room.z}).slice(0,mostDrains))d.start();
+  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:room.z}).slice(0,
+   mostDrains))d.start();
  }
  for(const d of game.drains){
   const next=d.advance(dt);
@@ -59,7 +65,8 @@ function dropEnemy(d:SewerDrain,index:number){
  const x=T.MathUtils.clamp(d.x+side,deck.x+margin,deck.x+deck.w-margin);
  const e=makeEnemy({kind,x:0,y});
  const range=patrolLimits({kind,x,y});
- Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,room.view),fall:0,direction:Math.sign(p.x-x)||1});
+ Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,room.view),fall:0,
+  direction:Math.sign(p.x-x)||1});
  e.y=Math.max(y,d.mouth-enemyStats[kind].height*.6);
  e.mesh.position.set(x,e.y,0);
  game.enemies.push(e);
@@ -266,7 +273,11 @@ export function updateEnemies(dt:number){
   e.aimAngle=Math.atan2(aimY,Math.abs(aimX));
   if(e.kind==='sentry'&&e.timer<.65&&e.timer>0){
    e.warning.visible=true;
-   const pos=e.warning.geometry.attributes.position;pos.setXYZ(0,origin.x,origin.y,0);pos.setXYZ(1,target.x-e.x,target.y-e.mesh.position.y,0);pos.needsUpdate=true;e.warning.geometry.computeBoundingSphere();
+   const pos=e.warning.geometry.attributes.position;
+   pos.setXYZ(0,origin.x,origin.y,0);
+   pos.setXYZ(1,target.x-e.x,target.y-e.mesh.position.y,0);
+   pos.needsUpdate=true;
+   e.warning.geometry.computeBoundingSphere();
   }
   if(e.timer>0)continue;
   e.attackTime=.24;e.attackSlot=slot;e.attackCount++;
@@ -290,6 +301,8 @@ export function animateEnemies(dt:number){
   // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
   e.mesh.position.z=flatSide()?room.foregroundDepth:e.z;
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
-  e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:game.elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
+  e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,
+   time:game.elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,
+   hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }
 }

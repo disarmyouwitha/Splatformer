@@ -29,7 +29,8 @@ export const inkUniforms={...inkMatchUniforms,...tuneUniforms(),inkFinish:{value
 /** The style of every ink but the runner's: the same one, unless it belongs to the runner's colour. */
 export const rivalFinish={value:Number(matchLookMode)};
 const legacy:Record<string,InkFinish>={
- 'Match colors':'Match look','Liquid glass':'Wet gloss',Pearlescent:'Opal',Neon:'Neon gel','Blue glitter':'Glitter','Pink chrome':'Rose gold'
+ 'Match colors':'Match look','Liquid glass':'Wet gloss',Pearlescent:'Opal',Neon:'Neon gel','Blue glitter':'Glitter',
+  'Pink chrome':'Rose gold'
 };
 export function savedInkFinish(stored:string|null):string{
  return inkChoices().find(choice=>choice===stored)??(stored&&Object.hasOwn(legacy,stored)?legacy[stored]:'Match look');

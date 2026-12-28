@@ -37,7 +37,8 @@ function dockMarkup({mode}:ControlsState){
 }
 
 function keyboardChart({liveStyle}:ControlsState){
- const group=(title:string,rows:[string,string][])=>`<section><h3>${title}</h3><dl>${rows.map(([key,does])=>`<div><dt>${key}</dt><dd>${does}</dd></div>`).join('')}</dl></section>`;
+ const group=(title:string,
+  rows:[string,string][])=>`<section><h3>${title}</h3><dl>${rows.map(([key,does])=>`<div><dt>${key}</dt><dd>${does}</dd></div>`).join('')}</dl></section>`;
  const or='<i>or</i>';
  return '<div class="key-chart">'+
   group('Move',[
@@ -59,7 +60,8 @@ function keyboardChart({liveStyle}:ControlsState){
 
 /** A Pro Controller with each button named. Held buttons light up. */
 function padChart({liveStyle}:ControlsState){
- const button=(id:string,x:number,y:number,r=12)=>`<g class="pad-button" data-pad="${id}"><circle cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y+4}">${id}</text></g>`;
+ const button=(id:string,x:number,y:number,
+  r=12)=>`<g class="pad-button" data-pad="${id}"><circle cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y+4}">${id}</text></g>`;
  const label=(id:string,does:string,side:'left'|'right',y:number,line:string)=>{
   const right=side==='right',x=right?590:130;
   return `<g class="pad-label" data-pad="${id}"><path d="${line}"/><text x="${x}" y="${y}" text-anchor="${right?'start':'end'}">${does}</text></g>`;

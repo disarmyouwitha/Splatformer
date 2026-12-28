@@ -37,7 +37,25 @@ export const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mes
 export const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
 
-function textSprite(text:string,color='#fff7df',size=1.25){const c=document.createElement('canvas');c.width=768;c.height=128;const ctx=c.getContext('2d')!;ctx.font='italic 1000 53px Arial';ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#38263f';ctx.lineWidth=9;ctx.strokeText(text,384,64);ctx.fillText(text,384,64);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));spr.scale.set(size*6,size,1);return spr;}
+function textSprite(text:string,color='#fff7df',size=1.25){
+ const c=document.createElement('canvas');
+ c.width=768;
+ c.height=128;
+ const ctx=c.getContext('2d')!;
+ ctx.font='italic 1000 53px Arial';
+ ctx.fillStyle=color;
+ ctx.textAlign='center';
+ ctx.textBaseline='middle';
+ ctx.strokeStyle='#38263f';
+ ctx.lineWidth=9;
+ ctx.strokeText(text,384,64);
+ ctx.fillText(text,384,64);
+ const tex=new T.CanvasTexture(c);
+ tex.colorSpace=T.SRGBColorSpace;
+ const spr=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ spr.scale.set(size*6,size,1);
+ return spr;
+}
 function sign(label:string,x:number,y:number,z=0){
  // Edited ledges can cross the label. Keep it above the highest obstruction
  // in its path without moving the checkpoint or changing the collision map.
@@ -48,9 +66,30 @@ function sign(label:string,x:number,y:number,z=0){
    y=b.y+b.h+halfHeight+clearance;
  }
  const c=document.createElement('canvas');c.width=640;c.height=160;const g=c.getContext('2d')!;
- g.fillStyle='#142b38';g.beginPath();g.moveTo(10,10);g.lineTo(630,10);g.lineTo(600,150);g.lineTo(10,150);g.closePath();g.fill();g.strokeStyle='#e9bd65';g.lineWidth=6;g.stroke();
- g.fillStyle='#35d8ba';g.fillRect(22,28,12,104);g.fillStyle='#f4e6c5';g.font='900 44px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(label,320,80,540);
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,z-1.45);sign.userData.checkpointSign=true;group.add(sign);
+ g.fillStyle='#142b38';
+ g.beginPath();
+ g.moveTo(10,10);
+ g.lineTo(630,10);
+ g.lineTo(600,150);
+ g.lineTo(10,150);
+ g.closePath();
+ g.fill();
+ g.strokeStyle='#e9bd65';
+ g.lineWidth=6;
+ g.stroke();
+ g.fillStyle='#35d8ba';
+ g.fillRect(22,28,12,104);
+ g.fillStyle='#f4e6c5';
+ g.font='900 44px system-ui';
+ g.textAlign='center';
+ g.textBaseline='middle';
+ g.fillText(label,320,80,540);
+ const tex=new T.CanvasTexture(c);
+ tex.colorSpace=T.SRGBColorSpace;
+ const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});
+ const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,z-1.45);
+ sign.userData.checkpointSign=true;
+ group.add(sign);
 }
 export const blockPanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
 function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
@@ -90,7 +129,12 @@ function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
  paintGroup.position.z=z;paintGroup.userData.depth=depth;
  paintGroups.set(b,paintGroup);group.add(paintGroup);drawInk(b);
 }
-function beacon(x:number,y:number,z=0){group.add(cube(trim,x,y+.08,z,1.4,.16,1.4),cube(teal,x,y+1,z,.13,2,.13));const ring=mesh(new T.TorusGeometry(.5,.055,10,32),teal,x,y+1.65,z);ring.userData.checkpointRing=true;group.add(ring);}
+function beacon(x:number,y:number,z=0){
+ group.add(cube(trim,x,y+.08,z,1.4,.16,1.4),cube(teal,x,y+1,z,.13,2,.13));
+ const ring=mesh(new T.TorusGeometry(.5,.055,10,32),teal,x,y+1.65,z);
+ ring.userData.checkpointRing=true;
+ group.add(ring);
+}
 function bombMarker(index:number,x:number,y:number,z=0){
  const marker=new T.Group();
  marker.position.z=z;
@@ -199,7 +243,11 @@ export function rebuild(turning=false){
   group.add(egg);
  }
  if(turning)for(const e of game.enemies)group.add(e.mesh);else game.enemies=course().enemies.map(makeEnemy);
- if(!turning){for(const d of game.drains)d.dispose();game.drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));game.turnedDrains=false;}
+ if(!turning){
+  for(const d of game.drains)d.dispose();
+  game.drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));
+  game.turnedDrains=false;
+ }
  for(const d of game.drains){d.turnTo(room.view);group.add(d.group);}
  batch(group);clearProjectiles();
  for(const s of game.particles)scene.remove(s.mesh);game.particles=[];

@@ -88,7 +88,8 @@ export function migratePhysicsDefaults(value:unknown):PhysicsTuning{
  const result=migrateRollHeight(value);
  if(!value||typeof value!=='object')return result;
  const legacy=value as Partial<PhysicsTuning>;
- const oldDefaults={bombThrowSpeed:11,airAcceleration:9,swimMomentumLift:.24,jumpHeight:10.1**2/(2*22),swimJumpHeight:9.8**2/(2*22),wallRollVelocity:10};
+ const oldDefaults={bombThrowSpeed:11,airAcceleration:9,swimMomentumLift:.24,jumpHeight:10.1**2/(2*22),swimJumpHeight:9.8**2/(2*22),
+  wallRollVelocity:10};
  for(const key of Object.keys(oldDefaults) as (keyof typeof oldDefaults)[]){
   if(legacy[key]===oldDefaults[key])result[key]=DEFAULT_PHYSICS[key];
  }

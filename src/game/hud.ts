@@ -47,17 +47,50 @@ function controlsHud(){
  }
  setupButton.hidden=padConnected||inputMode==='touch';
  setupButton.textContent=connectingController?'INITIALIZING USB…':ready?'USB READY · PRESS B':'CONNECT SWITCH 2 PRO · USB';
- connectButton.textContent=connectingController?'INITIALIZING USB…':padConnected?(padMapping==='standard'?'CONTROLLER CONNECTED':'CONTROLLER • CHECK MAPPING'):ready?'USB READY • PRESS B':'CONNECT CONTROLLER';
+ connectButton.textContent=connectingController?'INITIALIZING USB…'
+  :padConnected?(padMapping==='standard'?'CONTROLLER CONNECTED':'CONTROLLER • CHECK MAPPING'):ready?'USB READY • PRESS B'
+  :'CONNECT CONTROLLER';
  connectButton.dataset.connected=String(padConnected);
  connectButton.title=(padConnected?padId+' · ':'')+'Click to initialize or reconnect a Switch 2 Pro Controller via USB.';
  const gp=inputMode==='gamepad',mobile=inputMode==='touch';
  controls.update({mode:inputMode,liveStyle,turnLocked:!!game.viewLock,bombReady:p.ink>=BOMB_COST,
   active:{move:gp?pad.move!==0||pad.up||pad.down:pressed('KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'),
-   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,turn:game.viewTurn>0},
+   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,
+    turn:game.viewTurn>0},
   pad:{ZL:pad.fluid,ZR:pad.fire,R:pad.bomb,B:pad.jump,X:pad.swapWeapon,Y:pad.cameraReset,A:pad.faceRight,'+':pad.pause,'−':pad.checkpoint,
    LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.zoomIn||pad.zoomOut}});
  el('game').dataset.input=inputMode;touchControls.setVisible(game.active&&mobile);
- if(lastHelpMode!==inputMode){const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;instructions.forEach((item,i)=>item.textContent=help[i]);lastHelpMode=inputMode;}
- const subtitle=el('controls-note');subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires':padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
+ if(lastHelpMode!==inputMode){
+  const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;
+  instructions.forEach((item,i)=>item.textContent=help[i]);
+  lastHelpMode=inputMode;
+ }
+ const subtitle=el('controls-note');
+ subtitle.textContent=mobile?'Left thumb moves / down swims · Right tap jumps, hold fires'
+  :padConnected?'Controller connected • Press + or B to begin':'Keyboard + mouse or gamepad • Click Connect Controller for Switch 2 USB';
 }
-export function hud(){controlsHud();const stage=goals()[Math.min(game.checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};el('stage').textContent=course().name+' · '+stage.name;el('tip').textContent=game.launch?'Squid jump in progress':exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;el('ink').style.width=p.ink+'%';el('inknum').textContent=Math.round(p.ink)+'%';el('hp').style.width=p.health+'%';el('hpnum').textContent=Math.round(p.health)+'%';el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';el('progress').querySelector('i')!.style.width=(game.checkpoint/Math.max(1,goals().length)*100)+'%';const shielded=protectedBySpawn();el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));el('state').textContent=shielded?'SPAWN SHIELD':p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING':p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';const boss=game.enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);el('bossbox').hidden=!boss;if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';el('chargebox').hidden=p.charge<=0;el('charge').style.width=p.charge*100+'%';}
+export function hud(){
+ controlsHud();
+ const stage=goals()[Math.min(game.checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};
+ el('stage').textContent=course().name+' · '+stage.name;
+ el('tip').textContent=game.launch?'Squid jump in progress'
+  :exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)
+  ?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;
+ el('ink').style.width=p.ink+'%';
+ el('inknum').textContent=Math.round(p.ink)+'%';
+ el('hp').style.width=p.health+'%';
+ el('hpnum').textContent=Math.round(p.health)+'%';
+ el('speed').textContent=Math.hypot(p.vx,p.vy).toFixed(1)+' m/s';
+ el('speedbar').style.width=Math.min(100,Math.abs(p.vx)*100/physicsConsole.settings.swimSpeed)+'%';
+ el('progress').querySelector('i')!.style.width=(game.checkpoint/Math.max(1,goals().length)*100)+'%';
+ const shielded=protectedBySpawn();
+ el('state').dataset.hostile=String(!shielded&&hostileInkContact(p));
+ el('state').textContent=shielded?'SPAWN SHIELD'
+  :p.surgeArmor>0?'SURGE ARMOR':p.rollArmor>0?'ROLL ARMOR':p.rollTime>0?'SQUID ROLL':hostileInkContact(p)?'ENEMY INK':p.charge>0?'CHARGING'
+  :p.fluid&&p.wall?'WALL SWIM':p.fluid?(submerged(p)?'SUBMERGED':'FLUID FORM'):'RUNNER';
+ const boss=game.enemies.find(e=>e.kind==='boss'&&e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<12);
+ el('bossbox').hidden=!boss;
+ if(boss)el('bosshealth').style.width=(boss.hp/enemyStats.boss.hp*100)+'%';
+ el('chargebox').hidden=p.charge<=0;
+ el('charge').style.width=p.charge*100+'%';
+}

@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {solveLimb} from './cuttle-gait.ts';
-export type RigMotionInput={overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;dt:number;vx:number;vy:number;grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number};
+export type RigMotionInput={overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;dt:number;vx:number;vy:number;
+ grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;
+ shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number};
 
 type Strand={bone:T.Bone;rest:T.Quaternion;depth:number;side:number;angle:number;velocity:number};
 const up=new T.Vector3(0,1,0);
@@ -80,7 +82,8 @@ export class InklingRig{
    for(const finger of ['B','C','D','E','A'])for(let depth=0;depth<3;depth++){
     fingers.push(strand(joint(girl,'Finger_'+finger+'_'+(depth+1)+'_'+side),depth,side==='L'?1:-1));
    }
-   this.arms.push({upper:joint(girl,'Arm_1_'+side),lower:joint(girl,'Arm_2_'+side),wrist:joint(girl,'Wrist_'+side),side:side==='L'?1:-1,fingers});
+   this.arms.push({upper:joint(girl,'Arm_1_'+side),lower:joint(girl,'Arm_2_'+side),wrist:joint(girl,'Wrist_'+side),side:side==='L'?1:-1,
+    fingers});
    this.legs.push({thigh:joint(girl,'Leg_1_'+side),knee:joint(girl,'Leg_2_'+side),
     ankle:joint(girl,'Ankle_'+side),side:side==='L'?1:-1});
    for(let depth=0;depth<4;depth++){
@@ -116,7 +119,8 @@ export class InklingRig{
   this.workshop.setTime(T.MathUtils.euclideanModulo(time,clip.duration));
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
- animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,blaster=false){
+ animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,
+  blaster=false){
   if(run){
    const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;

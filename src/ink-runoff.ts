@@ -9,7 +9,8 @@ export class InkRunoff{
  private readonly group=new T.Group();
  private readonly materials=[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map((ink,i)=>inkCoatMaterials(ink.top,i===0));
  private readonly bead=new T.SphereGeometry(1,12,8);
- private readonly drops:{mesh:T.Mesh;block:Block;face:Face;at:number;age:number;length:number;speed:number;targetX:number;owner:number}[]=[];
+ private readonly drops:{mesh:T.Mesh;block:Block;face:Face;at:number;age:number;length:number;speed:number;targetX:number;
+  owner:number}[]=[];
  constructor(scene:T.Scene){scene.add(this.group);}
  tint(color:string){tintInkCoat(this.materials[0],color);}
  clear(){

@@ -55,7 +55,8 @@ const dyes:Record<string,Dye>={
  'Orange tentacles':{part:'hair',kind:'ink'},'Orange brows':{part:'hair',kind:'flat'},
  'Amber eyes':{part:'eyes',kind:'ink'},'Tank ink':{part:'tank',kind:'flat'},
  'Orange ink':{part:'squid',kind:'ink'},Ink:{part:'squid',kind:'flat'},
- Body:{part:'skin',kind:'skin',own:'#e6a588'},Face:{part:'skin',kind:'skin',own:'#e6a588'},'Face.001':{part:'skin',kind:'skin',own:'#e6a588'},
+ Body:{part:'skin',kind:'skin',own:'#e6a588'},Face:{part:'skin',kind:'skin',own:'#e6a588'},
+  'Face.001':{part:'skin',kind:'skin',own:'#e6a588'},
  Shirt:{part:'shirt',kind:'cloth',own:'#c5bdb0'},Shorts:{part:'shorts',kind:'cloth',own:'#1c1c1c'},
  Sneaker:{part:'shoes',kind:'ink'},'Sneaker.001':{part:'shoes',kind:'ink'}
 };
@@ -205,8 +206,11 @@ export class LiveCuttle{
     material.name=source.name;
     // Keep the renderer's light uniforms bound for lit scenes. The final
     // color uses the same independent key and shadow band as the 2D bake.
-    Object.assign(material.uniforms,{cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:inkling?this.accent:{value:new T.Color(0)}});
-    material.fragmentShader=bandLight+material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',(surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
+    Object.assign(material.uniforms,
+     {cuttleKey:this.key,cuttleShade:this.shade,cuttleEffects:this.effects,cuttleAccent:inkling?this.accent:{value:new T.Color(0)}});
+    material.fragmentShader=bandLight
+     +material.fragmentShader.replace('  #if defined( OUTLINE )\n    col',
+     (surface.name.includes('__M_')?softColor:bandColor)+'  #if defined( OUTLINE )\n    col');
     if(source.name==='Squid eyes'){
      Object.assign(material.uniforms,{chargedEyes:this.chargedEyes});
      material.fragmentShader='uniform float chargedEyes;\n'+material.fragmentShader.replace(
@@ -296,7 +300,8 @@ export class LiveCuttle{
   }
 
  loadInkling(){
-  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),this.loadInklingModel('Hybrid'),loadNativePoses(),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
+  this.inklingLoad??=Promise.all([this.loadInklingModel('Girl'),this.loadInklingModel('Squid'),this.loadInklingModel('Blob'),
+   this.loadInklingModel('Hybrid'),loadNativePoses(),loadWorkshopClip('walkdamage'),loadWorkshopClip('runhold_shtr').catch(error=>{
    console.warn('Using procedural run',error);
    return undefined;
   })]).then(([girl,squid,blob,hybrid,native,damageWalk,run])=>{
@@ -449,7 +454,8 @@ export class LiveCuttle{
   this.fluidGroup.visible=amount>.37;
   if(amount<.31){
    this.gun.visible=true;
-   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,this.weapon==='blaster');
+   if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,
+    this.weapon==='blaster');
   }
   this.morphGroup.visible=true;
   if(this.transform)this.transform.group.visible=false;

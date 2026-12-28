@@ -18,7 +18,11 @@ function loadAtlas(){
    // Key only the lossless source sheet’s exact cyan background.
    for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];if(r===0&&g===174&&b===240)p[i+3]=0;}
    ctx.putImageData(frame,0,0);
-   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
+   const tex=new T.CanvasTexture(canvas);
+   tex.colorSpace=T.SRGBColorSpace;
+   tex.magFilter=T.NearestFilter;
+   tex.minFilter=T.NearestFilter;
+   tex.generateMipmaps=false;
    resolve(tex);
   };image.onerror=()=>reject(new Error('Unable to load FriendAlias atlas'));image.src=INKLING_SOURCE;
  });
@@ -28,9 +32,15 @@ export class InklingAtlas {
  mesh:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;
  ready=false;private key='';private atlas:T.Texture|null=null;
  constructor(){
-  this.mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,alphaTest:.2,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
+  this.mesh=new T.Mesh(new T.PlaneGeometry(1,1),
+   new T.MeshBasicMaterial({transparent:true,alphaTest:.2,side:T.DoubleSide,depthWrite:false,toneMapped:false}));
   this.mesh.visible=false;
-  loadAtlas().then(tex=>{this.atlas=tex;this.mesh.material.map=tex;this.mesh.material.needsUpdate=true;this.ready=true;}).catch(console.warn);
+  loadAtlas().then(tex=>{
+   this.atlas=tex;
+   this.mesh.material.map=tex;
+   this.mesh.material.needsUpdate=true;
+   this.ready=true;
+  }).catch(console.warn);
  }
  show(frame:InklingFrame,unit=INKLING_UNIT,z=1.27){
   const mesh=this.mesh;if(!this.ready||!this.atlas){mesh.visible=false;return;}

@@ -31,8 +31,10 @@ async function setupController(){
  }catch(error){
   const name=error instanceof Error?error.name:'';
   if(name==='NotFoundError')controllerHelp('No Switch 2 Pro selected. Use a USB data cable directly to the Mac, approve the accessory if prompted, then try again.');
-  else if(name==='SecurityError'||name==='NotAllowedError')controllerHelp('Chrome blocked USB access. Allow USB devices in this site’s permissions and try again.');
-  else if(name==='NetworkError'||name==='InvalidStateError')controllerHelp('Could not open the controller. Close other tabs or apps using it, unplug the USB cable, then reconnect and retry.');
+  else if(name==='SecurityError'
+   ||name==='NotAllowedError')controllerHelp('Chrome blocked USB access. Allow USB devices in this site’s permissions and try again.');
+  else if(name==='NetworkError'
+   ||name==='InvalidStateError')controllerHelp('Could not open the controller. Close other tabs or apps using it, unplug the USB cable, then reconnect and retry.');
   else controllerHelp('USB setup failed. '+(error instanceof Error?error.message:'Reconnect and try again.'));
  }finally{
   connectingController=false;

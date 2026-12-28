@@ -48,7 +48,8 @@ export function updateJumpPadCue(){
  jumpPadCue.style.top=`clamp(18%, ${y*100}%, 81%)`;
  jumpPadCue.style.setProperty('--pad-charge',String(game.launchCharge/launchChargeTime));
  jumpPadCue.style.setProperty('--pad-direction',`${Math.atan2(y-.5,x-.5)}rad`);
- const next=nextCampaignCourse(courses,game.courseIndex),title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
+ const next=nextCampaignCourse(courses,game.courseIndex),
+  title=next<0?'SUPER JUMP TO FINISH':next===BONUS?'SUPER JUMP TO THE BONUS LEVEL':'SUPER JUMP TO NEXT LEVEL';
  const control=jumpPadControl();
  const instruction=charging
   ?`Keep holding ${control} · ${(Math.ceil((launchChargeTime-game.launchCharge)*10)/10).toFixed(1)}s`

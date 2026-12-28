@@ -6,7 +6,8 @@ import {cube} from './actors';
 import {ChamberBackdrop,terrainMaterials} from './chamber-art';
 import {freeInkName,inkNameLength,isPlain,plainTune,tuneRanges,type InkTune,type TuneKey} from './custom-inks';
 import {activeInkMaterial,inkCoatMaterials,tintInkCoat} from './ink-coating';
-import {customInk,customInks,customInksKey,finishMode,inkChoices,inkFinishes,inkFor,ownStyle,refreshCustomInks,saveCustomInks,savedInkFinish,type InkFinish} from './ink-finish';
+import {customInk,customInks,customInksKey,finishMode,inkChoices,inkFinishes,inkFor,ownStyle,refreshCustomInks,saveCustomInks,
+ savedInkFinish,type InkFinish} from './ink-finish';
 import {inkSurfaceMaterial,setTune} from './ink-material';
 import {inkMatchUniforms,setInkMatchLook} from './ink-match-look';
 import {FRIENDLY_INK} from './ink-palette';
@@ -18,13 +19,15 @@ import {RoomInkRender} from './room-ink';
 const inkKey='splatformer.ink-finish',colorsKey='splatformer.runner-colors';
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 type Draft={finish:InkFinish;tune:InkTune};
-type Sample={name:string;group:T.Group;solid:T.Group;surface:ReturnType<typeof inkSurfaceMaterial>;flat:T.MeshBasicMaterial;label:HTMLButtonElement;pick:HTMLButtonElement;swatch:HTMLElement};
+type Sample={name:string;group:T.Group;solid:T.Group;surface:ReturnType<typeof inkSurfaceMaterial>;flat:T.MeshBasicMaterial;
+ label:HTMLButtonElement;pick:HTMLButtonElement;swatch:HTMLElement};
 
 const moving:readonly InkFinish[]=['Glitter','Molten rock','Holo foil','Rose gold','Deep space','Plasma storm','Toxic slime'];
 /** Textures with no pattern to resize until a slider adds one. */
 const smooth:readonly InkFinish[]=['Match look','Wet gloss','MToon','Liquid metal','Neon gel'];
 /** What each texture calls its own flecks, for those that have any. */
-const flecks:Partial<Record<InkFinish,string>>={'Metallic flecks':'Flecks',Glitter:'Sparkles','Molten rock':'Embers','Deep space':'Stars','Toxic slime':'Bubbles'};
+const flecks:Partial<Record<InkFinish,string>>={'Metallic flecks':'Flecks',Glitter:'Sparkles','Molten rock':'Embers','Deep space':'Stars',
+ 'Toxic slime':'Bubbles'};
 const sliders:readonly {key:TuneKey;label:string;shows?:(finish:InkFinish,tune:InkTune)=>boolean}[]=[
  {key:'size',label:'Pattern size',shows:(f,t)=>!smooth.includes(f)||t.bumps+t.glitter+t.blend>0},
  {key:'bumps',label:'Bumps'},
@@ -82,18 +85,29 @@ export class InkGallery{
   this.labels.className='ink-labels';canvas.after(this.labels);
   this.buildEditor();
   this.listSamples();
-  $<HTMLInputElement>('galleryColor').oninput=event=>{pickColor(this.colors,(event.target as HTMLInputElement).value,this.all?undefined:ownStyle(this.shown));this.paint();};
+  $<HTMLInputElement>('galleryColor').oninput=event=>{
+   pickColor(this.colors,(event.target as HTMLInputElement).value,this.all?undefined:ownStyle(this.shown));
+   this.paint();
+  };
   $('galleryCurrent').onclick=()=>this.showCurrent();
   $('galleryAll').onclick=()=>{this.all=!this.all;this.note('');this.paint();};
   // Follow the game while it is open in another tab.
   watchGameLook(()=>{if(this.active)this.useGameLook();});
   addEventListener('storage',event=>{
    if(!this.opened)return;
-   if(event.key===customInksKey){refreshCustomInks();this.listSamples();this.open(inkChoices().includes(this.shown)?this.shown:this.saved());}
+   if(event.key===customInksKey){
+    refreshCustomInks();
+    this.listSamples();
+    this.open(inkChoices().includes(this.shown)?this.shown:this.saved());
+   }
    else if(event.key===inkKey||event.key===colorsKey)this.showCurrent();
   });
   let drag:{x:number;y:number}|undefined;
-  canvas.addEventListener('pointerdown',event=>{if(!this.active)return;drag={x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);});
+  canvas.addEventListener('pointerdown',event=>{
+   if(!this.active)return;
+   drag={x:event.clientX,y:event.clientY};
+   canvas.setPointerCapture(event.pointerId);
+  });
   canvas.addEventListener('pointermove',event=>{
    if(!this.active||!drag)return;
    this.yaw+=(event.clientX-drag.x)*.008;this.pitch=T.MathUtils.clamp(this.pitch+(event.clientY-drag.y)*.008,-1.2,1.4);
@@ -116,7 +130,13 @@ export class InkGallery{
   }
  }
  private listSamples(){
-  for(const {group,surface,flat,label,pick} of this.samples){this.scene.remove(group);surface.dispose();flat.dispose();label.remove();pick.remove();}
+  for(const {group,surface,flat,label,pick} of this.samples){
+   this.scene.remove(group);
+   surface.dispose();
+   flat.dispose();
+   label.remove();
+   pick.remove();
+  }
   this.samples=inkChoices().map(name=>{
    const flat=new T.MeshBasicMaterial({toneMapped:false}),surface=inkSurfaceMaterial(FRIENDLY_INK.top);
    const solid=new T.Group(),group=new T.Group();
@@ -260,7 +280,8 @@ export class InkGallery{
   $('galleryAll').textContent=this.all?'Show one':'Show all';
   $('styleTitle').textContent=this.all?'All inks':this.shown;
   const changed=custom?this.drafts.has(this.shown):!isPlain(tune);
-  $('sourceLabel').textContent=this.all?'':changed?'Changed, not saved':this.shown===current?'Your ink in the game':custom?'Saved ink':'Ink viewer';
+  $('sourceLabel').textContent=this.all?''
+   :changed?'Changed, not saved':this.shown===current?'Your ink in the game':custom?'Saved ink':'Ink viewer';
  }
  setActive(active:boolean){
   this.active=active;this.labels.hidden=!active;

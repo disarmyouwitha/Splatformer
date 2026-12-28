@@ -18,7 +18,8 @@ export function launchOffset(time:number,arriving:boolean){
 export class CourseLaunchPad{
  readonly group=new T.Group();
  private readonly light=new T.MeshBasicMaterial({color:0x697389,toneMapped:false});
- private readonly trailMaterial=new T.MeshBasicMaterial({color:CUTTLE_INK.top,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
+ private readonly trailMaterial=new T.MeshBasicMaterial({color:CUTTLE_INK.top,transparent:true,opacity:0,depthWrite:false,
+  toneMapped:false});
  readonly trail=new T.Mesh(new T.ShapeGeometry(
   new T.Shape().moveTo(0,-.11).quadraticCurveTo(-.6,-.22,-2.7,0)
    .quadraticCurveTo(-.55,.21,0,.11).lineTo(0,-.11),8
@@ -63,7 +64,10 @@ export class CourseLaunchPad{
  }
  dispose(){
   this.group.traverse(node=>{
-   if(node instanceof T.Mesh&&node.name!=='Model look outline'){node.geometry.dispose();if(node.material!==this.light)node.material.dispose();}
+   if(node instanceof T.Mesh&&node.name!=='Model look outline'){
+    node.geometry.dispose();
+    if(node.material!==this.light)node.material.dispose();
+   }
   });
   this.trail.geometry.dispose();
   this.light.dispose();

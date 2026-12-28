@@ -9,9 +9,12 @@ export class BombPreview {
  private pathGeometry=new T.BufferGeometry();
  private positions=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS*3),3);
  private distances=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS),1);
- private pathMaterial=new T.LineDashedMaterial({color:FRIENDLY_INK.light,dashSize:.18,gapSize:.13,transparent:true,opacity:.96,depthTest:false,depthWrite:false,toneMapped:false});
- private endMaterial=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.87,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide});
- private blastMaterial=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,transparent:true,opacity:.28,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide});
+ private pathMaterial=new T.LineDashedMaterial({color:FRIENDLY_INK.light,dashSize:.18,gapSize:.13,transparent:true,opacity:.96,
+  depthTest:false,depthWrite:false,toneMapped:false});
+ private endMaterial=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.87,depthTest:false,depthWrite:false,
+  toneMapped:false,side:T.DoubleSide});
+ private blastMaterial=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,transparent:true,opacity:.28,depthTest:false,depthWrite:false,
+  toneMapped:false,side:T.DoubleSide});
  private endRing=new T.Mesh(new T.RingGeometry(.27,.33,32),this.endMaterial);
  private blastRing=new T.Mesh(new T.RingGeometry(BLAST_RADIUS-.045,BLAST_RADIUS,80),this.blastMaterial);
  constructor(){

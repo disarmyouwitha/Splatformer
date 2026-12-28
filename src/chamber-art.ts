@@ -59,7 +59,11 @@ const pending=new Set<()=>void>();
 const image=new Image();image.onload=()=>{tiles=image;for(const fn of pending)fn();pending.clear()};image.src=path+'panels.webp';
 const palette=['#1b4651','#c8ba9b','#52405c','#233438'];
 function hashNoise(g:CanvasRenderingContext2D,W:number,H:number,index:number){
- for(let i=0;i<Math.min(600,W*H/1300);i++){g.globalAlpha=.05+seed(i+100)*.08;g.fillStyle=i%2?'#f3ebc7':'#071d27';g.fillRect(seed(i+index*37)*W,seed(i+19)*H,seed(i+90)*18+1,seed(i+55)*5+1);}
+ for(let i=0;i<Math.min(600,W*H/1300);i++){
+  g.globalAlpha=.05+seed(i+100)*.08;
+  g.fillStyle=i%2?'#f3ebc7':'#071d27';
+  g.fillRect(seed(i+index*37)*W,seed(i+19)*H,seed(i+90)*18+1,seed(i+55)*5+1);
+ }
  g.globalAlpha=1;
 }
 function themedPanel(g:CanvasRenderingContext2D,W:number,H:number,sx:number,sy:number,theme:Exclude<AreaTheme,'warehouse'>){
@@ -100,7 +104,9 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:A
   if(sealed){
    // Match the editor's diagonal bands so a dry panel reads differently from bare concrete.
    const sheen=g.createLinearGradient(0,0,W,0);
-   sheen.addColorStop(0,style?.shade??'#142834');sheen.addColorStop(.5,style?.trim??'#364956');sheen.addColorStop(1,style?.shade??'#192c3a');
+   sheen.addColorStop(0,style?.shade??'#142834');
+   sheen.addColorStop(.5,style?.trim??'#364956');
+   sheen.addColorStop(1,style?.shade??'#192c3a');
    g.fillStyle=sheen;g.fillRect(0,0,W,H);
    g.strokeStyle=style?.warning??'#d2aa5e';g.lineWidth=Math.max(5,sx*.07);
    const period=Math.max(18,sx*.48);
@@ -128,9 +134,22 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:A
   const edge=Math.max(3,.045*sy);g.fillStyle='#102836';g.fillRect(0,0,W,edge*3);g.fillRect(0,H-edge*2,W,edge*2);
   g.fillStyle=style?.lip??'#dbc69c';g.fillRect(0,edge*3,W,edge);g.fillStyle='#465b5c';g.fillRect(0,edge*4,W,edge);
   g.strokeStyle='#0b2631';g.lineWidth=Math.max(2,edge);g.strokeRect(edge/2,edge/2,W-edge,H-edge);
-  for(let x=0;x<W;x+=Math.max(40,sx*2.5)){g.fillStyle='#152c36';g.fillRect(x,edge*5,3,H-edge*7);g.fillStyle='#acb0a2';g.fillRect(x+4,edge*7,4,4);g.fillRect(x+4,H-edge*4,4,4);}
+  for(let x=0;x<W;x+=Math.max(40,sx*2.5)){
+   g.fillStyle='#152c36';
+   g.fillRect(x,edge*5,3,H-edge*7);
+   g.fillStyle='#acb0a2';
+   g.fillRect(x+4,edge*7,4,4);
+   g.fillRect(x+4,H-edge*4,4,4);
+  }
   const strip=Math.min(H*.13,sy*.18);g.fillStyle='#1b2936';g.fillRect(0,H-strip,W,strip);
-  g.save();g.beginPath();g.rect(0,H-strip,W,strip);g.clip();g.strokeStyle=style?.warning??'#e4b95b';g.lineWidth=Math.max(4,strip*.56);for(let x=-20;x<W;x+=Math.max(16,strip*2.3)){g.beginPath();g.moveTo(x,H);g.lineTo(x+strip,H-strip);g.stroke();}g.restore();
+  g.save();
+  g.beginPath();
+  g.rect(0,H-strip,W,strip);
+  g.clip();
+  g.strokeStyle=style?.warning??'#e4b95b';
+  g.lineWidth=Math.max(4,strip*.56);
+  for(let x=-20;x<W;x+=Math.max(16,strip*2.3)){g.beginPath();g.moveTo(x,H);g.lineTo(x+strip,H-strip);g.stroke();}
+  g.restore();
   t.needsUpdate=true;
  };
  draw();if(!tiles&&!sealed&&theme==='warehouse')pending.add(draw);
@@ -150,8 +169,38 @@ export function terrainMaterials(index:number,w:number,h:number,depth:number,sea
 type InkEffectKind='drop'|'hit'|'speed';
 function effectTexture(p:InkPalette,kind:InkEffectKind){
  const [c,g]=canv(128,128);
- if(kind==='drop'){g.fillStyle=p.dark;g.beginPath();g.moveTo(8,64);g.bezierCurveTo(28,20,105,18,115,64);g.bezierCurveTo(102,112,28,106,8,64);g.fill();g.fillStyle=p.top;g.beginPath();g.ellipse(77,60,34,27,0,0,Math.PI*2);g.fill();g.fillStyle=p.light;g.beginPath();g.ellipse(87,47,12,6,-.35,0,Math.PI*2);g.fill();}
- else if(kind==='hit'){g.fillStyle=p.dark;g.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2===0?54:21;g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);}g.closePath();g.fill();g.fillStyle=p.top;g.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2===0?45:16;g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);}g.closePath();g.fill();g.fillStyle=p.light;g.beginPath();g.arc(64,64,12,0,Math.PI*2);g.fill();}
+ if(kind==='drop'){
+  g.fillStyle=p.dark;
+  g.beginPath();
+  g.moveTo(8,64);
+  g.bezierCurveTo(28,20,105,18,115,64);
+  g.bezierCurveTo(102,112,28,106,8,64);
+  g.fill();
+  g.fillStyle=p.top;
+  g.beginPath();
+  g.ellipse(77,60,34,27,0,0,Math.PI*2);
+  g.fill();
+  g.fillStyle=p.light;
+  g.beginPath();
+  g.ellipse(87,47,12,6,-.35,0,Math.PI*2);
+  g.fill();
+ }
+ else if(kind==='hit'){
+  g.fillStyle=p.dark;
+  g.beginPath();
+  for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2===0?54:21;g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);}
+  g.closePath();
+  g.fill();
+  g.fillStyle=p.top;
+  g.beginPath();
+  for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2===0?45:16;g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);}
+  g.closePath();
+  g.fill();
+  g.fillStyle=p.light;
+  g.beginPath();
+  g.arc(64,64,12,0,Math.PI*2);
+  g.fill();
+ }
  else{g.fillStyle=p.light;g.beginPath();g.moveTo(2,64);g.lineTo(117,48);g.lineTo(126,64);g.lineTo(117,80);g.closePath();g.fill();}
  return texture(c);
 }
@@ -175,9 +224,24 @@ export function droneArt(){const [c,g]=canv(160,128);
  g.lineWidth=6;g.strokeStyle='#182938';g.fillStyle='#574467';g.beginPath();g.ellipse(83,62,49,43,0,0,Math.PI*2);g.fill();g.stroke();
  g.fillStyle='#a576a2';g.beginPath();g.ellipse(83,42,40,20,0,0,Math.PI*2);g.fill();
  g.fillStyle='#242b3b';g.fillRect(34,52,89,36);g.strokeRect(34,52,89,36);
- g.fillStyle=HOSTILE_INK.top;g.fillRect(48,63,19,13);g.fillRect(88,63,19,13);g.fillStyle=HOSTILE_INK.light;g.fillRect(51,64,10,4);g.fillRect(91,64,10,4);
+ g.fillStyle=HOSTILE_INK.top;
+ g.fillRect(48,63,19,13);
+ g.fillRect(88,63,19,13);
+ g.fillStyle=HOSTILE_INK.light;
+ g.fillRect(51,64,10,4);
+ g.fillRect(91,64,10,4);
  g.fillStyle='#35465a';g.fillRect(4,56,39,23);g.strokeRect(4,56,39,23);g.fillStyle=HOSTILE_INK.body;g.fillRect(3,61,10,12);
- for(const x of [50,110]){g.fillStyle='#253648';g.beginPath();g.arc(x,104,14,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#c89161';g.beginPath();g.arc(x,104,5,0,Math.PI*2);g.fill();}
+ for(const x of [50,110]){
+  g.fillStyle='#253648';
+  g.beginPath();
+  g.arc(x,104,14,0,Math.PI*2);
+  g.fill();
+  g.stroke();
+  g.fillStyle='#c89161';
+  g.beginPath();
+  g.arc(x,104,5,0,Math.PI*2);
+  g.fill();
+ }
  g.fillStyle=HOSTILE_INK.top;g.fillRect(68,8,23,10);g.strokeRect(68,8,23,10);
  return new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,toneMapped:false});
 }

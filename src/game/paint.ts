@@ -15,7 +15,8 @@ export const roomInk=new RoomInkRender();
 scene.add(roomInk.group,roomInk.rims);
 export const runoff=new InkRunoff(scene);
 export const friendlyPalette:InkPalette=playerInk;
-export const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
+export const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),
+ hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
 export const salmonInkMat=new T.MeshBasicMaterial({color:SALMON_INK.top,toneMapped:false});
 export const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=>styleInk(m.clone()))];
 export const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map((palette,i)=>inkCoatMaterials(palette.top,i===0))];
@@ -48,7 +49,14 @@ export function drawInk(b:Block){
  const faces:Face[]=g.userData.verticalOnly?['left','right']:['top','bottom','left','right'];
  const rounded=inkUniforms.inkFinish.value>=0;
  const ink=room.authoredInk(b)??b.ink;
- for(const f of faces){const a=ink[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}let j=i+1;while(j<a.length&&a[j]===a[i])j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
+ for(const f of faces){
+  const a=ink[f];
+  let i=0;
+  while(i<a.length){
+   if(!a[i]){i++;continue}
+   let j=i+1;
+   while(j<a.length&&a[j]===a[i])j++;
+   const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
   const horizontal=f==='top'||f==='bottom';
   const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;
   const y=horizontal?(f==='top'?b.y+b.h:b.y):b.y+mid;

@@ -1,7 +1,8 @@
 import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
-export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;trail?:Partial<Record<Face,Set<number>>>};
+export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;
+ trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
@@ -11,7 +12,8 @@ export const HOSTILE_SPEED_MULTIPLIER=.3;
 const HOSTILE_JUMP_HEIGHT_MULTIPLIER=.7;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type WallContact={b:Block;face:'left'|'right'};
-type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number;ledgeTime:number;ledgeInk:number;lipTime:number;lip:WallContact|null};
+type RollInput={reverseSpeed:number;reverseTime:number;wallJumpTime:number;ledgeTime:number;ledgeInk:number;lipTime:number;
+ lip:WallContact|null};
 const rollInput=():RollInput=>({reverseSpeed:0,reverseTime:0,wallJumpTime:0,ledgeTime:0,ledgeInk:0,lipTime:0,lip:null});
 export function block(x:number,y:number,w:number,h:number,paintable=true):Block{
  const side=(n:number)=>Array(Math.ceil(n/CELL)).fill(0) as number[];
@@ -67,13 +69,29 @@ export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:rea
  return changed;
 }
 export function sample(b:Block,face:Face,at:number){const a=b.ink[face];return a[Math.max(0,Math.min(a.length-1,Math.floor(at/CELL)))]||0;}
-export function level(){const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-2,4,9),block(34,5,14,2),block(53,5,11,2),block(64,5,4,7),block(68,10,15,2),block(88,10,17,2),block(-6,-12,2,44)];
+export function level(){
+ const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-2,4,9),block(34,5,14,2),block(53,5,11,2),block(64,5,4,7),block(68,10,15,2),
+  block(88,10,17,2),block(-6,-12,2,44)];
  for(let x=0;x<bs[0].w;x+=CELL)paint(bs[0],'top',x,.5);for(let x=0;x<bs[1].w;x+=CELL)paint(bs[1],'top',x,.5);
- for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
- for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);return bs;}
-export type State={spawnInk?:boolean;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,dead:boolean};
-export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,surgeHeld?:boolean,surgeReleased?:boolean;steadyWall?:Block};
-export function player(x=1,y=0):State{return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};}
+ for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);
+ for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);
+ for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
+ for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);
+ for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
+ for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
+ return bs;}
+export type State={spawnInk?:boolean;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
+ wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
+ surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
+ rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
+ dead:boolean};
+export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
+ surgeHeld?:boolean,surgeReleased?:boolean;steadyWall?:Block};
+export function player(x=1,y=0):State{
+ return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
+  surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
+  rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};
+}
 /** Facing and neutral aim are locked while the squid is visibly rolling. */
 export function isSquidRolling(p:State){return p.fluid&&p.rollTime>0;}
 const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d);
@@ -238,7 +256,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
  const rollOffWall=wallRoll(p,input,wallInk,dt);
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
- const climbing=p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&wallInk&&p.surgeFlight<=0&&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surgeHeld);
+ const climbing=p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&wallInk&&p.surgeFlight<=0
+  &&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surgeHeld);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(rollSpeed>0||rollOffWall||reverseSurge){
   p.rollWall=null;
@@ -296,10 +315,13 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   p.vx=0;p.vy=-.52;
  }else{
   p.charge=0;
-  const target=input.move*(swim?tuning.swimSpeed:p.fluid&&p.ground?2.2:tuning.runSpeed)*(isHostileInk(groundInk)||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
-  const accel=isHostileInk(groundInk)?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2):swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
+  const target=input.move*(swim?tuning.swimSpeed
+   :p.fluid&&p.ground?2.2:tuning.runSpeed)*(isHostileInk(groundInk)||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
+  const accel=isHostileInk(groundInk)?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2)
+   :swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
   // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
-  if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
+  if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)
+   ||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
   // Let a dry squid tip over once most of its body hangs past the lip.
   if(p.fluid&&p.ground&&groundInk===0&&!input.move&&!input.jumpPressed){
    const deck=p.ground;
@@ -318,7 +340,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
    }
    const height=tuning.jumpHeight*(p.inkJump?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
    r.ledgeTime=0;
-   p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift:jumpVelocity(height,tuning.gravity);
+   p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift
+    :jumpVelocity(height,tuning.gravity);
    p.ground=null;
   }
   p.vy-=tuning.gravity*dt;

@@ -37,8 +37,21 @@ scene.add(world);
 const bg=new T.Group();
 scene.add(bg);
 export function batch(g:T.Group){
- const sets=new Map<string,T.Mesh[]>();for(const child of [...g.children]){if(!(child instanceof T.Mesh)||Array.isArray(child.material))continue;const k=child.geometry.uuid+child.material.uuid;const a=sets.get(k)||[];a.push(child);sets.set(k,a);}
- for(const a of sets.values()){if(a.length<2)continue;const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});inst.computeBoundingSphere();g.add(inst);}
+ const sets=new Map<string,T.Mesh[]>();
+ for(const child of [...g.children]){
+  if(!(child instanceof T.Mesh)||Array.isArray(child.material))continue;
+  const k=child.geometry.uuid+child.material.uuid;
+  const a=sets.get(k)||[];
+  a.push(child);
+  sets.set(k,a);
+ }
+ for(const a of sets.values()){
+  if(a.length<2)continue;
+  const inst=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);
+  a.forEach((m,i)=>{m.updateMatrix();inst.setMatrixAt(i,m.matrix);g.remove(m);});
+  inst.computeBoundingSphere();
+  g.add(inst);
+ }
 }
 export const teal=basic(0x17d8b9),trim=basic(0x2e253e);
 const stripe=basic(0xf4d05a);

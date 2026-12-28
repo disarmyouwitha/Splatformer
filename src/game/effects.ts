@@ -12,18 +12,42 @@ import {liveStyle} from './look';
 import {bs} from './weapons';
 import {playDepth,drawDepth} from './view';
 
-export function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){for(let i=0;i<8;i++){const sz=.13+rand(i)*.22;const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);m.position.set(x,y,z+.12);m.rotation.z=rand(i+10)*6.28;scene.add(m);game.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});}}
+export function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){
+ for(let i=0;i<8;i++){
+  const sz=.13+rand(i)*.22;
+  const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);
+  m.position.set(x,y,z+.12);
+  m.rotation.z=rand(i+10)*6.28;
+  scene.add(m);
+  game.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});
+ }
+}
 export function enemyFlash(x:number,y:number,size=.65){
  const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
  game.particles.push({mesh:flash,vx:0,vy:.7,life:.16});
 }
 export function updateParticles(dt:number){
- for(let i=game.particles.length-1;i>=0;i--){const s=game.particles[i];s.life-=dt;s.vy-=11*dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.rotation.z+=dt*3;s.mesh.scale.multiplyScalar(.985);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();game.particles.splice(i,1);}}
+ for(let i=game.particles.length-1;i>=0;i--){
+  const s=game.particles[i];
+  s.life-=dt;
+  s.vy-=11*dt;
+  s.mesh.position.x+=s.vx*dt;
+  s.mesh.position.y+=s.vy*dt;
+  s.mesh.rotation.z+=dt*3;
+  s.mesh.scale.multiplyScalar(.985);
+  if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();game.particles.splice(i,1);}
+ }
 }
 const wake=new T.Group();
 scene.add(wake);
-export const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
-for(let i=0;i<4;i++){const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);ring.position.x=-(i*.29);ring.scale.set(1+i*.25,.27,1);wake.add(ring);}
+export const wakeMats=[new T.MeshBasicMaterial({color:FRIENDLY_INK.dark,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}),
+ new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})];
+for(let i=0;i<4;i++){
+ const ring=new T.Mesh(new T.RingGeometry(.26,.32,36),wakeMats[i%2]);
+ ring.position.x=-(i*.29);
+ ring.scale.set(1+i*.25,.27,1);
+ wake.add(ring);
+}
 
 export function updateWake(now:number,peeking:boolean){
  const sub=!peeking&&!p.dead&&!p.charge&&p.surgeCrest===null&&submerged(p);wake.visible=sub;
@@ -33,7 +57,12 @@ export function updateWake(now:number,peeking:boolean){
  wake.position.set(p.x,p.y+.07,drawDepth());wake.rotation.z=w?(w.face==='left'?Math.PI/2:-Math.PI/2):0;
  if(w){wake.position.x=w.face==='left'?w.b.x-.12:w.b.x+w.b.w+.12;wake.position.y=p.y+.35;}
  wake.scale.x=w?1:d;
- for(let i=0;i<wake.children.length;i++){const m=wake.children[i];const pulse=(now*.0025+i*.25)%1;m.scale.set(.6+pulse*.75,.15+pulse*.13,1);m.position.x=-i*.22-pulse*.12;}
+ for(let i=0;i<wake.children.length;i++){
+  const m=wake.children[i];
+  const pulse=(now*.0025+i*.25)%1;
+  m.scale.set(.6+pulse*.75,.15+pulse*.13,1);
+  m.position.x=-i*.22-pulse*.12;
+ }
 }
 const speedFX=new T.Group();
 scene.add(speedFX);

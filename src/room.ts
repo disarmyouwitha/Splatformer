@@ -138,7 +138,8 @@ export class Room{
    }));
    const surfaces=blocks.map((block,i)=>{
     const {x,z,width,depth}=solids[i];
-    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
+    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,
+     depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
    });
    const point=({x,y}:{x:number;y:number}):Point=>{
     const index=deckAt(course,x,y);

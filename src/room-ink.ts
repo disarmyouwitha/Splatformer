@@ -153,7 +153,8 @@ export class RoomInkRender{
    if(!layer){this.layers.set(mark.owner,layer=new InkLayer(material(mark.owner)));this.group.add(layer.mesh);}
    layer.remove(stroke);
    stroke.cut=cut;
-   stroke.points=stretches?Float64Array.from(clipTriangles(Array.from(stroke.shape),mark.face==='top'||mark.face==='bottom'?0:1,stretches)):stroke.shape;
+   stroke.points=stretches?Float64Array.from(clipTriangles(Array.from(stroke.shape),mark.face==='top'||mark.face==='bottom'?0:1,stretches))
+    :stroke.shape;
    layer.add(stroke);
   }
   for(const [id,stroke] of gone){this.layers.get(stroke.owner)?.remove(stroke);this.strokes.delete(id);}
@@ -192,7 +193,8 @@ export class RoomInkRender{
    }
    for(const [owner,list] of runs){
     const size=list.reduce((sum,run)=>sum+run.shape.positions.length,0);
-    const positions=new Float32Array(size),normals=new Float32Array(size),indices=new Uint32Array(list.reduce((sum,run)=>sum+run.shape.indices.length,0));
+    const positions=new Float32Array(size),normals=new Float32Array(size),
+     indices=new Uint32Array(list.reduce((sum,run)=>sum+run.shape.indices.length,0));
     let n=0,m=0;
     for(const {shape,face,x,y} of list){
      const first=n/3,{positions:p,normals:q}=shape;

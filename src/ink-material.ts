@@ -4,7 +4,8 @@ import {plainTune,type InkTune} from './custom-inks';
 import type {InkPalette} from './ink-palette';
 import {inkMatchLighting,inkMatchUniforms} from './ink-match-look';
 
-export const labInkFinishes=['Wet gloss','MToon','Liquid metal','Metallic flecks','Opal','Neon gel','Glitter','Molten rock','Holo foil','Rose gold','Deep space','Plasma storm','Toxic slime'] as const;
+export const labInkFinishes=['Wet gloss','MToon','Liquid metal','Metallic flecks','Opal','Neon gel','Glitter','Molten rock','Holo foil',
+ 'Rose gold','Deep space','Plasma storm','Toxic slime'] as const;
 export const inkFinishes=['Match look','Original',...labInkFinishes] as const;
 export type InkFinish=typeof inkFinishes[number];
 /** Styles with their own colour. Rival ink keeps its usual look beside them, so sides stay easy to tell apart. */
@@ -19,7 +20,8 @@ export const signatureInks:Partial<Record<InkFinish,InkPalette>>={
 };
 export const matchLookMode=labInkFinishes.length;
 
-export const tuneUniforms=()=>setTune({inkTuneA:{value:new T.Vector4()},inkTuneB:{value:new T.Vector4()},inkTuneC:{value:new T.Vector4()},inkSecond:{value:new T.Color()}},plainTune);
+export const tuneUniforms=()=>setTune({inkTuneA:{value:new T.Vector4()},inkTuneB:{value:new T.Vector4()},inkTuneC:{value:new T.Vector4()},
+ inkSecond:{value:new T.Color()}},plainTune);
 export function setTune<U extends Record<string,T.IUniform>>(uniforms:U,t:InkTune){
  uniforms.inkTuneA.value.set(t.size,t.bumps,t.shine,t.edge);
  uniforms.inkTuneB.value.set(t.flecks,t.glitter,t.depth,t.bright);
@@ -28,12 +30,14 @@ export function setTune<U extends Record<string,T.IUniform>>(uniforms:U,t:InkTun
  return uniforms;
 }
 /** Whether the sliders are where the texture was designed. */
-export const tuneIsPlain=(uniforms:Record<string,T.IUniform>)=>(['inkTuneA','inkTuneB','inkTuneC'] as const).every(key=>uniforms[key].value.equals(plain[key].value));
+export const tuneIsPlain=(uniforms:Record<string,T.IUniform>)=>(['inkTuneA','inkTuneB',
+ 'inkTuneC'] as const).every(key=>uniforms[key].value.equals(plain[key].value));
 const plain=tuneUniforms();
 
 const glsl=(color:string)=>`vec3(${new T.Color(color).toArray().map(n=>n.toFixed(5))})`;
 /** Styles painted in several fixed colours. They are drawn as designed, then turned to the picked colour. */
-const turned=(['Molten rock','Deep space','Plasma storm','Toxic slime'] as const).map(style=>({mode:labInkFinishes.indexOf(style),home:signatureInks[style]!.top}));
+const turned=(['Molten rock','Deep space','Plasma storm','Toxic slime'] as const).map(style=>({mode:labInkFinishes.indexOf(style),
+ home:signatureInks[style]!.top}));
 
 export const liquidLighting=`
    uniform float inkTime;
@@ -274,7 +278,8 @@ vec3 shadeLiquid(vec3 ink,vec3 n,vec3 v,vec3 P,int mode){
 
 export function inkSurfaceMaterial(color:string){
  return new T.ShaderMaterial({
-  uniforms:{...inkMatchUniforms,...tuneUniforms(),finish:{value:0},ink:{value:new T.Color(color)},flakeOrigin:{value:new T.Vector3()},flakeScale:{value:1}},
+  uniforms:{...inkMatchUniforms,...tuneUniforms(),finish:{value:0},ink:{value:new T.Color(color)},flakeOrigin:{value:new T.Vector3()},
+   flakeScale:{value:1}},
   vertexShader:`
    varying vec3 P;
    varying vec3 N;

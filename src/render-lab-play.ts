@@ -7,7 +7,8 @@ const floor=block(-20,-2,40,2);
 floor.ink.top.fill(1);
 const stage=[floor];
 const jumpKeys=['Space'];
-const controls=new Set([...jumpKeys,'ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','Enter','NumpadEnter','KeyE','Quote']);
+const controls=new Set([...jumpKeys,'ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft',
+ 'Enter','NumpadEnter','KeyE','Quote']);
 
 export class RenderLabPlay {
  private readonly keys=new Set<string>();
@@ -105,7 +106,8 @@ export class RenderLabPlay {
   const bombHeld=this.keys.has('KeyE')||this.keys.has('Quote')||this.pad.bomb;
   const bombThrown=!bombHeld&&this.bombHeld;
   this.bombHeld=bombHeld;
-  const shooting=!bombHeld&&!bombThrown&&(this.mouse.firing(performance.now())||this.pad.fire||this.keys.has('Enter')||this.keys.has('NumpadEnter'));
+  const shooting=!bombHeld&&!bombThrown
+   &&(this.mouse.firing(performance.now())||this.pad.fire||this.keys.has('Enter')||this.keys.has('NumpadEnter'));
   const fluid=!bombHeld&&!bombThrown&&(this.keys.has('ShiftLeft')||this.pad.fluid);
   const jumping=this.jump.consume();
   let remaining=dt;
@@ -113,7 +115,9 @@ export class RenderLabPlay {
   let rollTravel=0;
   while(remaining>0){
    const delta=Math.min(remaining,1/120),x=p.x;
-   step(p,{move,up:keyboard.up||this.pad.up,down:keyboard.down||this.pad.down,fluid,jump:jumping.jump,jumpPressed:first&&(jumping.jumpPressed||this.shiftJumpPressed),jumpReleased:first&&jumping.jumpReleased,surgeHeld:jumping.jump,surgeReleased:first&&jumping.jumpReleased},stage,delta);
+   step(p,{move,up:keyboard.up||this.pad.up,down:keyboard.down||this.pad.down,fluid,jump:jumping.jump,
+    jumpPressed:first&&(jumping.jumpPressed||this.shiftJumpPressed),jumpReleased:first&&jumping.jumpReleased,surgeHeld:jumping.jump,
+    surgeReleased:first&&jumping.jumpReleased},stage,delta);
    if(p.rollTime>0)rollTravel+=p.x-x;
    if(Math.abs(p.x)>16)p.x=0;
    first=false;
@@ -132,7 +136,8 @@ export class RenderLabPlay {
   actor.group.position.set(this.rollingOffset,p.y*.65,0);
   actor.runner.visible=!p.fluid;
   actor.fluid.visible=p.fluid;
-  actor.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,stride:p.stride,facing:!p.ground&&p.stride&&!shooting?p.facing:facing,aimX:aimX/aimLength,aimY:aimY/aimLength,
+  actor.animate({dt,vx:p.vx,vy:p.vy,grounded:!!p.ground,stride:p.stride,facing:!p.ground&&p.stride&&!shooting?p.facing:facing,
+   aimX:aimX/aimLength,aimY:aimY/aimLength,
    aiming,ink,recoil,landingDistance:p.y,shooting,visible:!p.fluid,
    rollProgress:p.rollTime>0?1-p.rollTime/ROLL_DURATION:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing),
    bombHeld,bombThrown});

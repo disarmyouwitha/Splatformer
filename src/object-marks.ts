@@ -23,8 +23,15 @@ export class ObjectMarks{
   for(const {kind,index,x,y,z,held,chosen} of list){
    const mark=new T.Group();mark.position.set(x,y,z);
    const height=kind==='gate'?keep!.gate!.height:kind==='target'?.15:kind==='egg'?.72:crateSize;
-   const size:Record<ObjectKind,[number,number,number]>={crate:[crateSize,height,crateSize],egg:[.55,height,.55],gate:[gateWidth,height,2.8],target:[2,height,2.4]};
-   const box=(material:T.Material,[w,h,d]:[number,number,number],up=h/2)=>{const mesh=new T.Mesh(cube,material);mesh.scale.set(w,h,d);mesh.position.y=up;mark.add(mesh);return mesh;};
+   const size:Record<ObjectKind,[number,number,number]>={crate:[crateSize,height,crateSize],egg:[.55,height,.55],
+    gate:[gateWidth,height,2.8],target:[2,height,2.4]};
+   const box=(material:T.Material,[w,h,d]:[number,number,number],up=h/2)=>{
+    const mesh=new T.Mesh(cube,material);
+    mesh.scale.set(w,h,d);
+    mesh.position.y=up;
+    mark.add(mesh);
+    return mesh;
+   };
    if(kind==='crate'){
     const crate=this.crates[crates]??=woodenCrate({x:0,y:0}).group;crates++;
     mark.add(crate);

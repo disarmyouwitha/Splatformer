@@ -114,7 +114,8 @@ export function toggleFriendAlias(){
  liveStyle=!liveStyle;
  actors.setLiveStyle(liveStyle);
  el('lookControl').hidden=el('weaponControl').hidden=!liveStyle;
- el('sprite-credit').textContent=liveStyle?'Inkling Girl · supplied rig':'Inkling sprite sheet by FriendAlias · used with artist permission';
+ el('sprite-credit').textContent=liveStyle?'Inkling Girl · supplied rig'
+  :'Inkling sprite sheet by FriendAlias · used with artist permission';
  if(game.closeView)resize();
  toast(liveStyle?'Inkling Girl':'FriendAlias 2D');
 }

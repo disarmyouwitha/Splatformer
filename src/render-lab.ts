@@ -1,27 +1,28 @@
 import {InkGallery} from './ink-gallery';
 import {diveDuration,emergeDuration} from './inkling-transform';
-import {HOSTILE_SPEED_MULTIPLIER} from './physics';
-import {DEFAULT_PHYSICS} from './physics-tuning';
 import {loadWorkshopClip,workshopNames} from './inkling-workshop';
 import {RaivoSpawn} from './raivo-spawn';
-import type {LiveCuttle,CuttleFrame} from './cuttle-live';
+import type {LiveCuttle} from './cuttle-live';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
 import {setTankLevel} from './ink-tank';
 import {characterInk,SALMON_INK} from './ink-palette';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
-import {atlasFrame,inklingLabFrame} from './inkling-motion';
+import {atlasFrame} from './inkling-motion';
+import {enemyMotions,enemyPose,inklingPose} from './render-lab-poses';
+import {fitCanvas} from './fit-canvas';
 import * as T from 'three';
 import {fetchCharacterAsset} from './character-assets';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {defaultCuttleLook,defaultPreset,modelDitherPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,type SavedLook} from './render-looks';
+import {defaultCuttleLook,defaultPreset,modelDitherPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,
+ type SavedLook} from './render-looks';
 import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
 import {createEnemyVisual} from './enemy-visual';
 import {enemyStats} from './combat-art';
 import {hasEnemyModel} from './enemy-model';
-import {isSalmon,salmonStats} from './salmon-enemy';
+import {isSalmon} from './salmon-enemy';
 import type {EnemyKind} from './maps';
 import './render-lab.css';
 
@@ -146,7 +147,8 @@ const controls={
 type Effect=keyof typeof controls;
 const effectKeys=Object.keys(controls) as Effect[];
 let currentLook=presetLook();
-for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===defaultPreset,index===defaultPreset));
+for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===defaultPreset,
+ index===defaultPreset));
 for(const id of effectKeys){
  const label=document.createElement('label');
  label.textContent=controls[id];
@@ -227,12 +229,7 @@ function refreshModel(){
    salmonPreviews.set(kind,visual);
    scene.add(visual.body);
   }
-  salmonMotion.replaceChildren(new Option('Idle','idle'),new Option('Patrol','patrol'),new Option('Chase','chase'),
-   new Option(kind==='smallfry'||kind==='goldie'||kind==='scrapper'?'Bump':kind==='maws'?'Bite':hasEnemyModel(kind)?'Fire':'Pan swing','attack'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
-  if(kind==='rival'){
-   salmonMotion.replaceChildren(new Option('Idle','idle'),new Option('Walk','patrol'),new Option('Run','chase'),
-    new Option('Shoot','attack'),new Option('Run and shoot','runshoot'),new Option('Hit reaction','hit'),new Option('Splat','splat'));
-  }
+  salmonMotion.replaceChildren(...enemyMotions(kind).map(([name,value])=>new Option(name,value)));
   salmonMotion.value='patrol';
   time=0;
  }
@@ -293,39 +290,46 @@ import('./cuttle-live').then(async module=>{
 });
 showLook(currentLook);
 motion.onchange=()=>{clearWorkshop();if(play.active)play.toggle(false);time=0;};
-function frame(now:number){
- const isLive=!!live;
- const salmonKind=selectedSalmon();
- const dt=!isLive&&!salmonKind&&!galleryActive?0:checked('pauseModel')?0:Math.min(.05,(now-last)/1000);
- last=now;time+=dt;
- play.poll();
- if(galleryActive&&inkGallery){
-  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=renderer.getPixelRatio();
-  if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))renderer.setSize(width,height,false);
-  inkGallery.render(renderer,dt);
-  requestAnimationFrame(frame);
-  return;
- }
- const playing=isLive&&play.active;
- const model=isLive||salmonKind?modelView.value:'character';
- if(isLive||salmonKind){
-  const yaw=angle('orbit'),pitch=angle('tilt'),pivotZ=1.62;
-  const y=salmonKind?enemyStats[salmonKind].height*.52:model==='squid'?.37:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing&&!clip?1.48:.76;
-  camera.position.set(5*Math.sin(yaw)*Math.cos(pitch),y+5*Math.sin(pitch),pivotZ+5*Math.cos(yaw)*Math.cos(pitch));
-  camera.lookAt(0,y,pivotZ);
+/** Everything stands this far forward, in front of the backdrop. */
+const stageZ=1.62;
+const jumping=()=>['jump','runningJump'].includes(motion.value);
+/** The height the camera looks at. */
+function lookHeight(model:string,kind:EnemyKind|undefined,playing:boolean){
+ if(kind)return enemyStats[kind].height*.52;
+ if(model==='squid')return .37;
+ return model==='character'&&jumping()&&!playing&&!clip?1.48:.76;
+}
+/** Half the height the camera shows. */
+function viewHeight(model:string,kind:EnemyKind|undefined,playing:boolean){
+ if(kind)return enemyStats[kind].height*.88;
+ if(workshopEnabled()&&clip)return 1.4;
+ if(model==='character'&&jumping()&&!playing)return 1.76;
+ if(model==='squid')return .64;
+ if(model==='bomb'||model==='tank')return .56;
+ if(model==='blaster')return .76;
+ return playing||jumping()||['roll','drop','swimjump'].includes(motion.value)?1.55:1.15;
+}
+function aimCamera(model:string,kind:EnemyKind|undefined,playing:boolean){
+ if(live||kind){
+  const yaw=angle('orbit'),pitch=angle('tilt'),y=lookHeight(model,kind,playing);
+  camera.position.set(5*Math.sin(yaw)*Math.cos(pitch),y+5*Math.sin(pitch),stageZ+5*Math.cos(yaw)*Math.cos(pitch));
+  camera.lookAt(0,y,stageZ);
  }else{
   camera.position.set(0,.8,5);
   camera.lookAt(0,.8,0);
  }
- const w=canvas.clientWidth,h=canvas.clientHeight,ratio=renderer.getPixelRatio();
- if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w,h,false);
- const hh=salmonKind?enemyStats[salmonKind].height*.88:workshopEnabled()&&clip?1.4:model==='character'&&['jump','runningJump'].includes(motion.value)&&!playing?1.76:model==='squid'?.64:model==='bomb'||model==='tank'?.56:model==='blaster'?.76:(playing||['jump','runningJump','roll','drop','swimjump'].includes(motion.value))?1.55:1.15,aspect=w/Math.max(1,h);
- camera.left=-hh*aspect;camera.right=hh*aspect;camera.top=hh;camera.bottom=-hh;camera.updateProjectionMatrix();
- previewActor.group.visible=isLive;
+ const height=viewHeight(model,kind,playing),aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
+ camera.left=-height*aspect;camera.right=height*aspect;camera.top=height;camera.bottom=-height;
+ camera.updateProjectionMatrix();
+ return height;
+}
+/** Hide everything, and undo what the last pose moved. */
+function clearStage(kind:EnemyKind|undefined,playing:boolean){
+ previewActor.group.visible=!!live;
  if(live&&!playing){
-  live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;
+  live.group.visible=live.fluidGroup.visible=live.morphGroup.visible=false;
   live.group.position.y=0;
-  live.fluidGroup.position.set(0,0,1.62);
+  live.fluidGroup.position.set(0,0,stageZ);
   previewActor.group.position.set(0,0,0);
   previewActor.runner.visible=previewActor.fluid.visible=true;
   previewActor.runner.scale.x=previewActor.fluid.scale.x=1;
@@ -333,124 +337,86 @@ function frame(now:number){
  if(blaster)blaster.visible=false;
  if(bombDisplay)bombDisplay.group.visible=false;
  tankDisplay.visible=false;
- const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
-
- for(const [kind,visual] of salmonPreviews)visual.body.visible=kind===salmonKind;
- if(salmonKind){
-  const visual=salmonPreviews.get(salmonKind)!;
-  const mode=salmonMotion.value,cycle=t%1.4;
-  const spec=isSalmon(salmonKind)?salmonStats[salmonKind]:{windup:.24};
-  const splatting=mode==='splat'&&cycle<.55;
-  // Match game timing and leave a short reset between one-shot poses.
-  visual.update({
-   rise:salmonKind==='maws'&&mode==='attack'?Math.sin(Math.PI*cycle/1.4):0,
-   speed:mode==='patrol'?1.65:mode==='chase'||mode==='runshoot'?5:0,
-   time:mode==='patrol'&&salmonKind!=='rival'?t*.65:t,cameraYaw:angle('orbit'),moving:mode==='patrol'||mode==='chase'||mode==='runshoot',aim:salmonKind==='sentry'?.28*Math.sin(t*2):0,direction:1,
-   attackTime:salmonKind==='rival'&&(mode==='attack'||mode==='runshoot')?.24-t%.24:mode==='attack'?Math.max(0,spec.windup-cycle):0,attackSlot:0,
-   hitTime:mode==='hit'?Math.max(0,.26-cycle):0,hp:splatting?0:enemyStats[salmonKind].hp,
-   deathTime:splatting?.55-cycle:0
-  });
-  lookPass.render(renderer,scene,camera,currentLook);
-  replay.disabled=true;
-  requestAnimationFrame(frame);
-  return;
+ for(const [each,visual] of salmonPreviews)visual.body.visible=each===kind;
+}
+function showTimeline(at:number,text:string){
+ scrub.value=String(at);
+ $('clipTime').textContent=text;
+}
+/** Show the chosen animation. `t` is `time` held back to the pose cadence. */
+function showInkling(live:LiveCuttle,model:string,t:number,dt:number){
+ const {input,lift,frame}=inklingPose(motion.value,time,dt,fireInterval(),angle('weaponAim'));
+ if(workshopEnabled()&&clip&&clipSelect.value===clip.name){
+  const elapsed=checked('pauseModel')?Math.min(t,clip.duration-.00001):t%clip.duration;
+  live.previewWorkshop(clip,elapsed,dt);
+  showTimeline(elapsed,elapsed.toFixed(2)+' / '+clip.duration.toFixed(2)+' s');
+ }else if(motion.value==='swimjump'&&model==='character'){
+  const phase=Math.min(1,(time%1.28)/.91),height=4*.92*phase*(1-phase);
+  live.showSquid({...input,vy:10*(1-2*phase),grounded:phase===1,landingDistance:height},null,0);
+  live.fluidGroup.position.set(0,height,stageZ);
+ }else if(model==='squid'){
+  live.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
+  live.fluidGroup.position.set(0,0,stageZ);
+ }else if(motion.value==='squid'||motion.value==='squidNoBlob'){
+  const beat=checked('pauseModel')?Math.min(time,1.4):time%1.4,sink=beat<.72;
+  scrub.disabled=false;
+  scrub.max='1.4';
+  showTimeline(beat,beat.toFixed(3)+' / 1.4 s');
+  const amount=sink?T.MathUtils.clamp((beat-.2)/diveDuration,0,1):1-T.MathUtils.clamp((beat-.72)/emergeDuration,0,1);
+  if(amount===0)live.show(atlasFrame('idle',0),input);
+  else if(amount===1)live.showSquid(input,null,0);
+  else live.showMorph(input,amount,sink,null,0,motion.value==='squid');
+ }else if(motion.value==='roll'){
+  const phase=(t%1.25)/1.25;
+  const heading=Math.atan2(.75*Math.PI*Math.cos(phase*Math.PI),2.3);
+  if(live.showSquid(input,Math.min(1,phase*1.7),heading)){
+   live.fluidGroup.position.set(-.95+phase*1.9,Math.sin(phase*Math.PI)*.85,stageZ);
+  }
+ }else if(live.show(frame(t),input)){
+  live.group.position.y=lift;
+  if(input.aimX<0)live.group.scale.x*=-1;
  }
- const run=motion.value==='run'||motion.value==='bombRun';
- const bombThrow=motion.value==='bomb'||motion.value==='bombRun';
- const backpedal=motion.value==='backpedal';
- const legacyFire=motion.value==='shootLegacy';
- const firing=motion.value==='shoot'||legacyFire||backpedal;
- const movingJump=motion.value==='runningJump';
- const jump=motion.value==='jump'||movingJump,fall=motion.value==='fall',drop=motion.value==='drop';
- const jumpTime=time%1.05,jumpDuration=.71;
- const jumpPhase=Math.min(1,jumpTime/jumpDuration);
- const jumpVelocity=7.85*(1-2*jumpPhase);
- const dropTime=time%1.35,contactTime=.49,hasLanded=dropTime>=contactTime;
- const dropHeight=hasLanded?0:.92*(1-(dropTime/contactTime)**2);
- const lift=drop?dropHeight:jump?4*1.4*jumpPhase*(1-jumpPhase):0;
- const weapon=cuttleWeapons[labWeapon.value as CuttleWeapon];
- const input={
-  dt,legacyFire,shooting:firing,recoil:firing?Math.max(0,1-(time%weapon.interval)/.077):0,
-  vx:backpedal?-6.4:run||movingJump?6.4:motion.value==='damageWalk'?DEFAULT_PHYSICS.runSpeed*HOSTILE_SPEED_MULTIPLIER:0,hostileFooting:motion.value.startsWith('damage'),
-  stride:movingJump,
-  vy:drop?(hasLanded?0:-2-dropTime*15):fall?-9:jump&&jumpPhase<1?jumpVelocity:0,
-  grounded:drop?hasLanded:!fall&&(!jump||jumpPhase>=1),
-  landingDistance:drop?dropHeight:jump?lift:undefined,
-  facing:1,aimX:Math.cos(angle('weaponAim')),aimY:Math.sin(angle('weaponAim')),aiming:true
- };
- if(live&&model==='tank'){
+}
+function showModel(model:string,t:number,dt:number){
+ if(!live)return;
+ if(model==='tank'){
   tankDisplay.visible=true;
   tankDisplay.rotation.set(.12,Math.PI+Math.sin(time*1.05)*.58,.05);
  }else if(bombDisplay&&model==='bomb'){
   bombDisplay.group.visible=true;
   bombDisplay.group.rotation.set(.16,time*.85+.15,.04);
- }else if(live&&model==='blaster'&&blaster){
-  blaster.visible=true;
- }else if(playing){
-  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),cuttleWeapons[labWeapon.value as CuttleWeapon].interval);
- }else if(live){
-  const realtime=live;
-  if(workshopEnabled()&&clip&&clipSelect.value===clip.name){
-   const elapsed=checked('pauseModel')?Math.min(t,clip.duration-.00001):t%clip.duration;
-   realtime.previewWorkshop(clip,elapsed,dt);
-   scrub.value=String(elapsed);
-   $('clipTime').textContent=elapsed.toFixed(2)+' / '+clip.duration.toFixed(2)+' s';
-  }else if(motion.value==='swimjump'&&model==='character'){
-   const phase=Math.min(1,(time%1.28)/.91);
-   const height=4*.92*phase*(1-phase);
-   const swim={...input,vy:10*(1-2*phase),grounded:phase===1,landingDistance:height};
-   realtime?.showSquid(swim,null,0);
-   if(realtime)realtime.fluidGroup.position.set(0,height,1.62);
-  }else if(realtime&&model==='squid'){
-   realtime.showSquid(input,motion.value==='roll'?(time%1.25)/1.25:null,Math.PI/2);
-   realtime.fluidGroup.position.set(0,0,1.62);
-  }else if(realtime&&(motion.value==='squid'||motion.value==='squidNoBlob')){
-   const beat=checked('pauseModel')?Math.min(time,1.4):time%1.4;
-   scrub.disabled=false;
-   scrub.max='1.4';
-   scrub.value=String(beat);
-   $('clipTime').textContent=beat.toFixed(3)+' / 1.4 s';
-   const sink=beat<.72;
-   const amount=sink?T.MathUtils.clamp((beat-.2)/diveDuration,0,1):1-T.MathUtils.clamp((beat-.72)/emergeDuration,0,1);
-   realtime.group.position.y=0;
-   realtime.fluidGroup.position.set(0,0,1.62);
-   if(amount===0)realtime.show(atlasFrame('idle',0),input);
-   else if(amount===1)realtime.showSquid(input,null,0);
-   else realtime.showMorph(input,amount,sink,null,0,motion.value==='squid');
-  }else if(motion.value==='roll'){
-   const phase=(t%1.25)/1.25;
-   const heading=Math.atan2(.75*Math.PI*Math.cos(phase*Math.PI),2.3);
-   const progress=Math.min(1,phase*1.7);
-   if(realtime?.showSquid(input,progress,heading)){
-    realtime.fluidGroup.position.set(-.95+phase*1.9,Math.sin(phase*Math.PI)*.85,1.62);
-   }
-  }else{
-   let source=inklingLabFrame(backpedal?'runshoot':firing?'shoot':motion.value,t,0);
-   if(drop||jump){
-    const landed=drop?hasLanded:jumpPhase>=1;
-    const sinceContact=drop?dropTime-contactTime:jumpTime-jumpDuration;
-    if(landed){
-     source=sinceContact<.24?atlasFrame('land',Math.floor(sinceContact*13)):inklingLabFrame('idle',t,0);
-    }else if(drop||jumpVelocity<-.8){
-     source=inklingLabFrame('fall',t,0);
-    }else{
-     source=atlasFrame('jump',Math.floor(jumpPhase*11.1));
-    }
-   }
-   const throwTime=t%1.4;
-   const frame:CuttleFrame=bombThrow&&throwTime<.77
-    ?{row:'bomb',index:throwTime<.53?Math.min(2,throwTime*13):3+2*(throwTime-.53)/.24}
-    :bombThrow?inklingLabFrame(run?'run':'idle',t,0):source;
-   if(realtime?.show(frame,input)){
-    realtime.group.position.y=lift;
-    if(input.aimX<0)realtime.group.scale.x*=-1;
-   }
-  }
+ }else if(blaster&&model==='blaster')blaster.visible=true;
+ else if(play.active){
+  if(dt>0)play.animate(previewActor,dt,angle('weaponAim'),value('tankInk'),fireInterval());
+ }else showInkling(live,model,t,dt);
+}
+const fireInterval=()=>cuttleWeapons[labWeapon.value as CuttleWeapon].interval;
+function draw(dt:number){
+ fitCanvas(renderer);
+ if(galleryActive&&inkGallery){inkGallery.render(renderer,dt);return;}
+ const kind=selectedSalmon(),playing=!!live&&play.active;
+ const model=live||kind?modelView.value:'character';
+ const height=aimCamera(model,kind,playing);
+ clearStage(kind,playing);
+ const fps=Number(cadence.value),t=fps?Math.floor(time*fps)/fps:time;
+ if(kind){
+  salmonPreviews.get(kind)!.update(enemyPose(kind,salmonMotion.value,t,angle('orbit')));
+  lookPass.render(renderer,scene,camera,currentLook);
+  replay.disabled=true;
+  return;
  }
- if(isLive)lookPass.render(renderer,scene,camera,currentLook);
+ showModel(model,t,dt);
+ if(live)lookPass.render(renderer,scene,camera,currentLook);
  else renderer.render(scene,camera);
- replay.disabled=model!=='character'||(!live);
- for(const effect of Object.values(effects))effect.update(dt,0,0,hh*2);
+ replay.disabled=model!=='character'||!live;
+ for(const effect of Object.values(effects))effect.update(dt,0,0,height*2);
+}
+function frame(now:number){
+ const moving=(live||selectedSalmon()||galleryActive)&&!checked('pauseModel');
+ const dt=moving?Math.min(.05,(now-last)/1000):0;
+ last=now;time+=dt;
+ play.poll();
+ draw(dt);
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

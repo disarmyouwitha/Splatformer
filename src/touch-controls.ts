@@ -36,14 +36,19 @@ export function createTouchControls(callbacks:Callbacks){
  }
  function clearRight(){
   if(rightPointer?.target.hasPointerCapture(rightPointer.id))rightPointer.target.releasePointerCapture(rightPointer.id);
-  rightPointer=null;action.cancel();right.dataset.mode='idle';bombButton.dataset.held='false';actionLabel.textContent='TAP JUMP / HOLD FIRE';
+  rightPointer=null;
+  action.cancel();
+  right.dataset.mode='idle';
+  bombButton.dataset.held='false';
+  actionLabel.textContent='TAP JUMP / HOLD FIRE';
  }
  function setActionMode(previous:typeof action.mode){
   if(previous==='surge'&&action.mode!=='surge')callbacks.cancelJump();
   if(previous!=='surge'&&action.mode==='surge')callbacks.jump(true);
   right.dataset.mode=action.mode;
   bombButton.dataset.held=String(action.mode==='bomb');
-  actionLabel.textContent=action.mode==='surge'?'HOLD · RELEASE TO SURGE':action.mode==='shoot'?'DRAG TO AIM':action.mode==='bomb'?'RELEASE TO THROW':'TAP JUMP / HOLD FIRE';
+  actionLabel.textContent=action.mode==='surge'?'HOLD · RELEASE TO SURGE'
+   :action.mode==='shoot'?'DRAG TO AIM':action.mode==='bomb'?'RELEASE TO THROW':'TAP JUMP / HOLD FIRE';
  }
  left.addEventListener('pointerdown',e=>{
   if(leftPointer||!callbacks.canAct()||e.pointerType!=='touch')return;

@@ -36,7 +36,8 @@ export function coatShape(length:number,seed:number,trail:boolean,width:number,f
   beads.push(s);
   s+=.28+grain(seed*11+s*7+5)*.55;
  }
- const ring=8,positions=new Float32Array(((steps+1)*sides+beads.length*(ring+1))*3),indices=new Uint32Array((2*(sides-2)+steps*sides*2+beads.length*ring)*3);
+ const ring=8,positions=new Float32Array(((steps+1)*sides+beads.length*(ring+1))*3),
+  indices=new Uint32Array((2*(sides-2)+steps*sides*2+beads.length*ring)*3);
  let m=0;
  const across=new Float64Array(sides),out=new Float64Array(sides);
  let n=0;

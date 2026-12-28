@@ -24,7 +24,7 @@ Each step is its own commit, so any one of them can be undone.
    7. camera and view turning
    8. the main loop, which is what stays in `main.ts`
 4. **Rename "square". Done.** The names are now plain, such as `Room` for `SquareCourse`. The `square` flag in saved levels stays, so existing level files keep loading.
-5. **Tidy up.** Break up the very long lines and simplify what the split exposes in `corner-editor.ts` and `render-lab.ts`.
+5. **Tidy up. Done.** Code lines are at most 140 characters; only long texts, drawings and shader code go over. The block editor's four small pictures are now in `src/corner-preview.ts`, and the poses Render Lab plays are in `src/render-lab-poses.ts`.
 
 ## Checks after every step
 

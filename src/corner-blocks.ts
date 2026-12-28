@@ -102,7 +102,8 @@ export function landing(drawing:Drawing,[i,j,k]:Spot){
 export function keptEnemies(drawing:Drawing){
  return (drawing.keep?.enemies??[]).filter(spot=>standing(drawing,spot));
 }
-export const standing=(drawing:Drawing,{x,y,z}:{x:number;y:number;z?:number})=>pieceUnder(drawing,x,y,z)||Object.keys(drawing.cells).some(key=>{
+export const standing=(drawing:Drawing,
+ {x,y,z}:{x:number;y:number;z?:number})=>pieceUnder(drawing,x,y,z)||Object.keys(drawing.cells).some(key=>{
  const [i,j,k]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1&&(z===undefined||Math.abs(CELL_WIDE*k-z)<=1);
 });
 /** The eggs, crates and locked door that still have a block. A door goes when its key does. */
@@ -141,16 +142,19 @@ export function fromCourse(course:Course):Drawing|undefined{
   for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let n=0;n<d;n++)cells[spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n])]=type;
  }
  const under=(p:{x:number;y:number},near:number):Spot|undefined=>{
-  const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1).filter(([i,j,k])=>!cells[spotKey([i,j+1,k])]);
+  const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1).filter(([i,j,
+   k])=>!cells[spotKey([i,j+1,k])]);
   const exactPiece=fixed.some(([left,top,width])=>top===p.y&&p.x>=left&&p.x<=left+width);
   if(exactPiece)return [p.x/CELL_WIDE,p.y-1,near/CELL_WIDE];
-  return found.sort((a,b)=>Math.abs(CELL_WIDE*a[0]-p.x)-Math.abs(CELL_WIDE*b[0]-p.x)||Math.abs(CELL_WIDE*a[2]-near)-Math.abs(CELL_WIDE*b[2]-near))[0];
+  return found.sort((a,
+   b)=>Math.abs(CELL_WIDE*a[0]-p.x)-Math.abs(CELL_WIDE*b[0]-p.x)||Math.abs(CELL_WIDE*a[2]-near)-Math.abs(CELL_WIDE*b[2]-near))[0];
  };
  const spawn=under(course.start,course.start.z??0);
  if(!spawn)return;
  const checkpoints:Spot[]=[];
  for(const puzzle of course.puzzles){
-  const deck=course.platforms.find(([left,top,width],n)=>n>(floor?0:-1)&&top===puzzle.y&&puzzle.x>=left&&puzzle.x<=left+width)??course.platforms[0];
+  const deck=course.platforms.find(([left,top,width],n)=>n>(floor?0:-1)&&top===puzzle.y&&puzzle.x>=left&&puzzle.x<=left+width)
+   ??course.platforms[0];
   const spot=under(puzzle,deck[6]??0);
   if(spot)checkpoints.push(spot);
  }
@@ -180,3 +184,6 @@ export function starterDrawing():Drawing{
  fill('steel',0,1,0,2,-7,-7);
  return {cells,spawn:[0,-1,6],checkpoints:[[-6,7,6],[-6,8,-6],[6,10,-6]]};
 }
+
+/** Glass and other thin blocks fill only part of their cell. */
+export const blockHeight=(type:Block)=>BLOCKS[type].thin||1;

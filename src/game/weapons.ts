@@ -194,7 +194,8 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
   if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
  });
  for(const e of game.enemies)if(e.hp>0){
-  const stats=enemyStats[e.kind],distance=Math.hypot(Math.max(0,Math.abs(x-e.x)-stats.width*.32),Math.max(0,Math.abs(y-e.y-stats.height*.5)-stats.height*.36));
+  const stats=enemyStats[e.kind],
+   distance=Math.hypot(Math.max(0,Math.abs(x-e.x)-stats.width*.32),Math.max(0,Math.abs(y-e.y-stats.height*.5)-stats.height*.36));
   if(e.kind==='maws')continue;
   if(e.kind==='scrapper'&&shieldFaces(e,x))continue;
   const amount=blastDamage(distance,stats.hp,e.kind==='boss');if(amount)hurtEnemy(e,amount);
@@ -242,7 +243,13 @@ export function updateShots(dt:number){
   else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage,s.z);
   kill=true;
  }
- if(!kill){if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){if(s.blast)explode(nx,ny,true,s.z);else damage();kill=true;}else if(!s.enemy&&!s.droplet){for(const e of game.enemies){if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
+ if(!kill){
+  if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){
+   if(s.blast)explode(nx,ny,true,s.z);else damage();
+   kill=true;
+  }else if(!s.enemy&&!s.droplet){
+   for(const e of game.enemies){
+    if(e.hp<=0||Math.abs(nx-e.x)>=enemyStats[e.kind].width*.45||ny<e.y||ny>=e.y+enemyStats[e.kind].height)continue;
  if(e.kind==='maws'&&e.rise<.35)continue;
  if(e.kind==='scrapper'&&shieldFaces(e,s.x)){
   enemyFlash(nx,ny,.45);
@@ -256,5 +263,10 @@ export function updateShots(dt:number){
  }
  kill=true;break;}}}
  if(kill){if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();}shots.splice(i,1);}
- else{if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);s.x=nx;s.y=ny;if(s.mesh){s.mesh.position.set(nx,ny,s.z);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}}}
+ else{
+  if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);
+  s.x=nx;
+  s.y=ny;
+  if(s.mesh){s.mesh.position.set(nx,ny,s.z);s.mesh.rotation.z=Math.atan2(s.vy,s.vx);}
+ }}
 }

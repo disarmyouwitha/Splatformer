@@ -24,12 +24,15 @@ export function readRunnerColors(stored:string|null):RunnerColors{
  }catch{return {};}
 }
 export function savedRunnerColors(){try{return readRunnerColors(localStorage.getItem(key));}catch{return {};}}
-export function saveRunnerColors(colors:RunnerColors){try{localStorage.setItem(key,JSON.stringify(colors));}catch{/* kept for this visit */}}
+export function saveRunnerColors(colors:RunnerColors){
+ try{localStorage.setItem(key,JSON.stringify(colors));}catch{/* kept for this visit */}
+}
 
 const mix=(a:string,b:string,t:number)=>'#'+[1,3,5].map(i=>
  Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
 /** The shades the game needs around one picked ink colour. */
-export const inkPalette=(top:string):InkPalette=>({top,body:mix(top,'#000000',.18),dark:mix(top,'#000000',.6),light:mix(top,'#ffffff',.72)});
+export const inkPalette=(top:string):InkPalette=>({top,body:mix(top,'#000000',.18),dark:mix(top,'#000000',.6),
+ light:mix(top,'#ffffff',.72)});
 
 /** What gets painted: the picks, with hair, squid form and tank always in the ink's colour. */
 export type RunnerPaint=Partial<Record<RunnerPart,string>>&{hair?:string;squid?:string;tank?:string};
@@ -40,7 +43,8 @@ export function paintedParts({styleInks:_,...colors}:RunnerColors,top:string):Ru
 }
 
 /** The picked ink colour, or nothing for the usual one. `style` names an ink style that keeps its own pick. */
-export const pickedColor=(colors:RunnerColors,style?:string)=>style?Object.entries(colors.styleInks??{}).find(([name])=>name===style)?.[1]:colors.ink;
+export const pickedColor=(colors:RunnerColors,
+ style?:string)=>style?Object.entries(colors.styleInks??{}).find(([name])=>name===style)?.[1]:colors.ink;
 export function pickColor(colors:RunnerColors,color:string|undefined,style?:string){
  if(!style){if(color)colors.ink=color;else delete colors.ink;return;}
  const {[style]:_,...others}=colors.styleInks??{};
@@ -48,7 +52,8 @@ export function pickColor(colors:RunnerColors,color:string|undefined,style?:stri
 }
 
 /** The colour section of Tune. `shown` gives a part's colour now; `ownStyle` names the ink style if it keeps its own pick. */
-export function addColorPanel(parent:HTMLElement,colors:RunnerColors,shown:(part:RunnerPart)=>string,ownStyle:()=>string|undefined,changed:()=>void,reset:()=>void){
+export function addColorPanel(parent:HTMLElement,colors:RunnerColors,shown:(part:RunnerPart)=>string,ownStyle:()=>string|undefined,
+ changed:()=>void,reset:()=>void){
  const group=document.createElement('fieldset');group.id='runner-colors';
  const heading=document.createElement('legend');heading.textContent='Inkling colors';
  const grid=document.createElement('div');grid.className='runner-colors';
@@ -59,7 +64,10 @@ export function addColorPanel(parent:HTMLElement,colors:RunnerColors,shown:(part
   const label=document.createElement('label');label.htmlFor=input.id;label.textContent=part.label;
   const clear=document.createElement('button');clear.type='button';clear.textContent='↺';
   clear.title='Original color';clear.setAttribute('aria-label',part.label+': '+clear.title.toLowerCase());
-  input.addEventListener('input',()=>{if(part.key==='ink')pickColor(colors,input.value,ownStyle());else colors[part.key]=input.value;changed();});
+  input.addEventListener('input',()=>{
+   if(part.key==='ink')pickColor(colors,input.value,ownStyle());else colors[part.key]=input.value;
+   changed();
+  });
   clear.addEventListener('click',()=>{if(part.key==='ink')pickColor(colors,undefined,ownStyle());else delete colors[part.key];changed();});
   row.append(input,label,clear);grid.append(row);
   return {part,input,clear};

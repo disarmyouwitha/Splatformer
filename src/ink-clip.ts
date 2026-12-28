@@ -2,7 +2,8 @@
 export type Stretch=[from:number,to:number];
 
 /** The stretches of an edge a stroke still holds, or nothing if it holds all of it. Only the part between `low` and `high` counts. `later[cell*owners+owner]` is the newest stroke of each owner there. */
-export function heldStretches(later:readonly number[],owners:number,cell:number,start:number,length:number,id:number,owner:number,low=-Infinity,high=Infinity):Stretch[]|undefined{
+export function heldStretches(later:readonly number[],owners:number,cell:number,start:number,length:number,id:number,owner:number,
+ low=-Infinity,high=Infinity):Stretch[]|undefined{
  const first=Math.max(0,Math.floor((low-start)/cell)-1),count=Math.min(later.length/owners,Math.ceil((high-start)/cell)+1);
  let lost=false;
  for(let i=first*owners;i<count*owners&&!lost;i++)lost=later[i]>id&&i%owners!==owner;
