@@ -75,7 +75,7 @@ export function readPad(){
 window.addEventListener('keyup',e=>{
  if(e.code==='Space')jumpInput.set('space',false);
  if(e.code==='ShiftRight')shiftJumpInput.set('rightShift',false);
- if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);
+ if(e.code==='KeyR'||e.code==='Quote')bombInput.set(e.code,false);
  keys.delete(e.code);
 });
 window.addEventListener('blur',()=>{clearInput();});

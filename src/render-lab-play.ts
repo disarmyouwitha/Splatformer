@@ -8,7 +8,7 @@ floor.ink.top.fill(1);
 const stage=[floor];
 const jumpKeys=['Space'];
 const controls=new Set([...jumpKeys,'ShiftRight','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft',
- 'Enter','NumpadEnter','KeyE','Quote']);
+ 'Enter','NumpadEnter','KeyR','Quote']);
 
 export class RenderLabPlay {
  private readonly keys=new Set<string>();
@@ -103,7 +103,7 @@ export class RenderLabPlay {
   const p=this.p;
   const keyboard=keyboardMovement(this.keys);
   const move=keyboard.move||this.pad.move;
-  const bombHeld=this.keys.has('KeyE')||this.keys.has('Quote')||this.pad.bomb;
+  const bombHeld=this.keys.has('KeyR')||this.keys.has('Quote')||this.pad.bomb;
   const bombThrown=!bombHeld&&this.bombHeld;
   this.bombHeld=bombHeld;
   const shooting=!bombHeld&&!bombThrown

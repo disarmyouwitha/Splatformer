@@ -1,3 +1,4 @@
+import {bake,mergeShapes} from '../src/bake.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
@@ -80,4 +81,17 @@ test('platforms off the block grid are kept exactly, with their markers',()=>{
  const saved=toCourse(fromCourse(course)!);
  assert.equal(courseProblem(saved),null);
  for(const key of ['platforms','puzzles','enemies','start'] as const)assert.deepEqual(saved[key],course[key]);
+});
+
+test('baking merges touching boxes and leaves a gap intact, including after reload',()=>{
+ const pieces:Course['platforms']=[[0,1,2,1,null,null,0,2],[2,1,2,1,null,null,0,2],[5,1,2,1,null,null,0,2]];
+ assert.equal(mergeShapes(pieces).length,2);
+ const drawing=starterDrawing();
+ const course=toCourse(drawing);
+ const [deck]=course.platforms;
+ bake(drawing,[deck],{side:'south',inkable:false});
+ const saved=toCourse(drawing);
+ assert.equal(saved.platforms.length,course.platforms.length);
+ assert.deepEqual(saved.platforms[0][8]?.uninkableFaces,['south']);
+ assert.deepEqual(toCourse(fromCourse(saved)!),saved);
 });

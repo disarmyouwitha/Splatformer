@@ -562,3 +562,16 @@ test('a squid can jump just after leaving a ledge and roll just after cresting a
  step(roller,{...neutral,fluid:true,move:-1,jump:true,jumpPressed:true},[wall],1/120);
  assert.ok(isSquidRolling(roller)&&roller.vx<0);
 });
+
+test('a squid swims through a painted low opening in either direction',()=>{
+ for(const move of [-1,1])for(const gap of [.5,.82]){
+  const floor=block(-10,-2,20,2),ledge=block(-2,gap,4,1);
+  paint(floor,'top',10,20);
+  paint(ledge,'left',.5,1);paint(ledge,'right',.5,1);
+  const p=player(-3*move,0);
+  p.ground=floor;
+  run(p,[floor,ledge],.8,{...neutral,move,fluid:true});
+  assert.ok(p.x*move>2);
+  assert.equal(p.y,0);
+ }
+});

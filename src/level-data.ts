@@ -1,4 +1,4 @@
-import {drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
+import {faces,drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
 import {deckAt,roomPlatform} from './room.ts';
 
 const coats=['friendly','hostile','wall','sealed','invisible'];
@@ -11,13 +11,21 @@ const point=(value:unknown):value is {x:number;y:number}=>{
 export function cloneCourse(course:Course):Course{
  const cloned=structuredClone(course);
  for(const platform of cloned.platforms){
-  // Older files can carry wall settings after the depth, which the game no longer has.
-  (platform as unknown[]).splice(8);
+  // Keep the current face and bake settings, dropping obsolete appearance data.
+  const settings=platform[8];
+  if(settings?.baked||settings?.uninkableFaces?.length)platform[8]={
+   ...(settings.baked&&{baked:true}),...(settings.uninkableFaces?.length&&{uninkableFaces:settings.uninkableFaces})
+  };
+  else platform.splice(8);
   while(platform.length>4&&platform.at(-1)==null)platform.pop();
  }
  return cloned;
 }
 function validPlatformDepth(p:Platform){
+ const settings=p[8],sealed=settings?.uninkableFaces;
+ if(settings!=null&&(typeof settings!=='object'||Array.isArray(settings)||
+  settings.baked!==undefined&&settings.baked!==true||
+  sealed!==undefined&&(!Array.isArray(sealed)||sealed.length>6||new Set(sealed).size!==sealed.length||!sealed.every(f=>faces.includes(f)))))return false;
  return (p[5]==null||p[5]===-1||p[5]===1)&&(p[6]==null||finite(p[6]))&&(p[7]==null||(finite(p[7])&&p[7]>=.8&&p[7]<=150));
 }
 export function validCourse(value:unknown):value is Course{

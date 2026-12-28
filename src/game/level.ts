@@ -26,7 +26,7 @@ import {makeEnemy} from './enemies';
 import {levelPivot,setCameraView,resize} from './camera';
 
 export const mapSelect=el('mapSelect') as HTMLSelectElement;
-mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
+mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':i>BONUS?' (local)':''),String(i))));
 
 function textSprite(text:string,color='#fff7df',size=1.25){
  const c=document.createElement('canvas');

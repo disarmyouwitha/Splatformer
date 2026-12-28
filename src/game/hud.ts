@@ -29,7 +29,7 @@ const touchInstructions=[
 const keyboardInstructions=[
  'Move with WASD or the arrow keys. Aim with the mouse. Hold Enter or left-click to fire.',
  'Jump with Space or right Shift. Reverse direction + jump at swim speed to squid roll.',
- 'Swim up painted walls. Hold and release Space to surge. Hold E or ’ to aim a bomb, release to throw.'
+ 'Swim up painted walls. Hold and release Space to surge. Hold R or ’ to aim a bomb, release to throw.'
 ];
 const gamepadInstructions=[
  'Hold ZL and accelerate through your ink.',

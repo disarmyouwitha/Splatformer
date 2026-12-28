@@ -62,6 +62,12 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
   return [CELL_WIDE*i-1,j+(thin?1:h),CELL_WIDE*w,thin||h,coat,null,CELL_WIDE*k+d-1,CELL_WIDE*d];
  });
  const platforms=[...(kept?.floor?[kept.floor]:[]),...built,...(kept?.fixed??[])];
+ if(!kept?.floor&&kept?.fixed?.length){
+  // Keep the room's turning origin on the broadest lowest deck after baking.
+  const deck=platforms.filter(p=>p[4]!=='glass'&&p[4]!=='invisible')
+   .sort((a,b)=>a[1]-a[3]-b[1]+b[3]||b[2]*(b[7]??6)-a[2]*(a[7]??6))[0];
+  if(deck)platforms.unshift(...platforms.splice(platforms.indexOf(deck),1));
+ }
  const [si,sj,sk]=drawing.spawn;
  // A marker keeps its exact place while it is still on the block it was read from.
  const exact=(x:number,y:number,old?:{x:number;y:number})=>old&&old.y===y&&Math.abs(old.x-x)<=1?old.x:x;
@@ -129,13 +135,13 @@ export function fromCourse(course:Course):Drawing|undefined{
  const floor=course.ghostFloor?course.platforms[0]:undefined,fixed:Platform[]=[];
  for(const platform of course.platforms.slice(floor?1:0)){
   const [left,top,width,height,coat,,z,depth]=platform;
-  if(z==null||depth==null)return;
+  if(z==null||depth==null){if(floor){fixed.push(platform);continue;}return;}
   const type=(Object.keys(BLOCKS) as Block[]).find(t=>BLOCKS[t].coat===(coat??null)&&
    (BLOCKS[t].thin?Math.abs(BLOCKS[t].thin-height)<1e-6:whole(height)));
   const i=(left+1)/CELL_WIDE,w=width/CELL_WIDE,d=depth/CELL_WIDE,k=(z-depth/2+1)/CELL_WIDE;
-  if(!type||![i,w,d,k,top].every(whole)){
+  if(platform[8]||!type||![i,w,d,k,top].every(whole)){
    // Only an open-floor room may mix exact platforms with blocks.
-   if(!floor)return;
+   if(!floor&&!platform[8])return;
    fixed.push(platform);continue;
   }
   const h=BLOCKS[type].thin?1:Math.round(height);
@@ -144,7 +150,7 @@ export function fromCourse(course:Course):Drawing|undefined{
  const under=(p:{x:number;y:number},near:number):Spot|undefined=>{
   const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1).filter(([i,j,
    k])=>!cells[spotKey([i,j+1,k])]);
-  const exactPiece=fixed.some(([left,top,width])=>top===p.y&&p.x>=left&&p.x<=left+width);
+  const exactPiece=fixed.some(([left,top,width,,,,z,depth])=>top===p.y&&p.x>=left&&p.x<=left+width&&Math.abs(near-(z??0))<=(depth??6)/2);
   if(exactPiece)return [p.x/CELL_WIDE,p.y-1,near/CELL_WIDE];
   return found.sort((a,
    b)=>Math.abs(CELL_WIDE*a[0]-p.x)-Math.abs(CELL_WIDE*b[0]-p.x)||Math.abs(CELL_WIDE*a[2]-near)-Math.abs(CELL_WIDE*b[2]-near))[0];

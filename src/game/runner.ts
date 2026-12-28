@@ -83,7 +83,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  p.spawnInk=protectedBySpawn();
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
- step(p,input,bs,dt,physicsConsole.settings);
+ step(p,input,bs,dt,physicsConsole.settings,room.landingRoofs(p,bs));
  room.followSupport(p);
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);

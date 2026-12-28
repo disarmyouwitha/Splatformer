@@ -56,11 +56,31 @@ async function receivePreview(){
  });
 }
 
+// Named copies are independent of the shared campaign and available in both pickers.
+const copiesKey='splatformer.local-levels.v1';
+export function localCourses():Course[]{
+ try{
+  const data=JSON.parse(localStorage.getItem(copiesKey)??'[]');
+  return Array.isArray(data)?data.filter(validCourse):[];
+ }catch{return [];}
+}
+export function saveLocal(course:Course,index?:number){
+ const copies=localCourses();
+ const slot=index===undefined?copies.length:index-courses.length;
+ if(slot<0||slot>copies.length)throw new Error('Reload the editor to find this level.');
+ if([...courses,...copies].some((c,i)=>i!==slot+courses.length&&c.name.toLowerCase()===course.name.toLowerCase()))
+  throw new Error('Choose a different level name.');
+ copies[slot]=cloneCourse(course);
+ localStorage.setItem(copiesKey,JSON.stringify(copies));
+ return courses.length+slot;
+}
+
 export async function playableCourses(){
  const [published,preview]=await Promise.all([
   fetchWorld().catch(()=>null),receivePreview()
  ]);
  const maps=courses.map((course,i)=>cloneCourse(published?.[i]??course));
+ maps.push(...localCourses());
  const index=Number(new URLSearchParams(location.search).get('map'));
  if(preview&&maps[index])maps[index]=preview;
  return maps;

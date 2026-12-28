@@ -13,7 +13,7 @@ export function drawPreviews(canvases:readonly HTMLCanvasElement[],drawing:Drawi
  const pieces=drawing.keep?.fixed??[];
  const reach=2+Math.max(8*CELL_WIDE,
   ...cells.flatMap(({spot:[i,,k]})=>[Math.abs(i)*CELL_WIDE,Math.abs(k)*CELL_WIDE]),
-  ...pieces.flatMap(([left,,width])=>[Math.abs(left),Math.abs(left+width)]));
+  ...pieces.flatMap(([left,,width,,,,z,depth])=>[Math.abs(left),Math.abs(left+width),Math.abs(z??0)+(depth??6)/2]));
  const low=Math.min(-1,...cells.map(c=>c.spot[1]),...pieces.map(([,top,,height])=>top-height));
  const high=Math.max(10,...cells.map(c=>c.spot[1]+3),...pieces.map(([,top])=>top+2));
  for(const [view,out] of canvases.entries())drawView(out,view);
@@ -43,9 +43,9 @@ export function drawPreviews(canvases:readonly HTMLCanvasElement[],drawing:Drawi
    }
    g.globalAlpha=1;
   }
-  for(const [left,top,width,height,coat] of pieces){
+  for(const [left,top,width,height,coat,,z,depth] of pieces){
    // Exact platforms, seen from the front or behind, or end on from the sides.
-   const span=view%2?6:width,centre=quarterTurn(left+width/2,0,view).x,start=across(centre-span/2);
+   const span=view%2?depth??6:width,centre=quarterTurn(left+width/2,z??0,view).x,start=across(centre-span/2);
    g.fillStyle=coat==='hostile'?HOSTILE_INK.top:'#8d99a8';
    g.fillRect(start,down(top),across(centre+span/2)-start,down(top-height)-down(top));
   }

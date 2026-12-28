@@ -2,6 +2,7 @@ import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
 export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;
+ sealed?:Face[];
  trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 export const ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
@@ -55,8 +56,9 @@ export function faceVisibleFrom(b:Block,face:Face,at:number,x:number,y:number,bl
  if((x-p.x)*p.nx+(y-p.y)*p.ny<-.00001||!faceExposed(b,face,at,blocks))return false;
  return !blocks.some(solid=>crossesSolid(solid,x,y,p.x,p.y));
 }
+export const takesInk=(b:Block,face:Face)=>b.paintable&&!b.sealed?.includes(face);
 export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:readonly Block[]=[]){
- if(!b.paintable)return false;
+ if(!takesInk(b,face))return false;
  let changed=false;
  const a=b.ink[face];
  for(let i=0;i<a.length;i++){
@@ -80,7 +82,7 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={spawnInk?:boolean;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
+export type State={spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
@@ -202,7 +204,7 @@ export function advanceWallCoat(p:State,blocks:Block[]){
  const {b,face}=p.wall;
  const contact=p.y+SWIM_HEIGHT*.5-b.y;
  const index=Math.floor((contact+.16)/CELL);
- if(!b.paintable||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
+ if(!takesInk(b,face)||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
   ||!faceExposed(b,face,faceCellCenter(b,face,index),blocks))return null;
  const away=face==='left'?-1:1;
  b.ink[face][index]=1;
@@ -241,6 +243,21 @@ function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
   p.rollArmor=0;
   p.rollInput=rollInput();
  }
+ // Compress before touching a low lip. Keep the full height for climbing
+ // and for solid walls, and stay compressed until clear of the ceiling.
+ if(p.fluid&&p.ground){
+  const ground=p.ground;
+  for(const b of bs){
+   const gap=b.y-p.y;
+   if(gap<CELL||gap>=height||b.x>=ground.x+ground.w||b.x+b.w<=ground.x)continue;
+   const inside=p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001;
+   const entering=!input.up&&!input.jump&&!input.jumpPressed&&!input.surgeHeld&&
+    (input.move>0&&p.x+HALF<=b.x+.001&&p.x+HALF>=b.x-.24||
+     input.move<0&&p.x-HALF>=b.x+b.w-.001&&p.x-HALF<=b.x+b.w+.24);
+   if(inside||entering)height=gap;
+  }
+ }
+ p.swimHeight=p.fluid?height:undefined;
  return height;
 }
 function gripWall(p:State,input:Input,height:number):Grip{
@@ -361,14 +378,21 @@ function land(p:State,b:Block,moveFacing:Heading){
   p.rollDirection=null;
  }
 }
-function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number){
+function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[]){
  const oldY=p.y;
  p.y+=p.vy*dt;p.ground=null;
  for(const b of bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h)land(p,b,moveFacing);
   if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }
+ if(p.vy>0)return;
+ let support:Block|undefined;
+ for(const b of roofs.length?roofs.concat(bs):bs){
+  if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
+  const top=b.y+b.h;
+  if(oldY>=top-.025&&p.y<=top&&(!support||top>=support.y+support.h))support=b;
+ }
+ if(support)land(p,support,moveFacing);
 }
 
 /** What follows from where the runner ended up: landing, catching a wall, and the end of a roll or a surge. */
@@ -403,7 +427,7 @@ function settle(p:State,input:Input,bs:Block[],height:number){
 }
 
 /** Moves the runner on by one step of the clock. */
-export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS){
+export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS,roofs:Block[]=[]){
  const wasFluid=p.fluid;
  // Latch the stride through a reversal, even as horizontal speed crosses zero.
  p.stride=input.move!==0||(!p.ground&&p.stride);
@@ -439,7 +463,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // even if a brief reversal changed the facing before momentum reversed.
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
  moveSideways(p,bs,height,dt);
- moveVertically(p,bs,height,moveFacing,dt);
+ moveVertically(p,bs,height,moveFacing,dt,roofs);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
 }

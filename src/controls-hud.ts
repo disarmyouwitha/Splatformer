@@ -22,7 +22,7 @@ const icons:Record<ControlAction,string>={
 const names:Record<ControlAction,string>={move:'Move',swim:'Swim',jump:'Jump',fire:'Fire',bomb:'Bomb',turn:'Turn view'};
 const mouse=(button:string)=>`<svg class="mouse" viewBox="0 0 16 22" role="img" aria-label="${button} mouse button"><rect x="1" y="1" width="14" height="20" rx="7"/><path class="held" d="M8 1H7a6 6 0 0 0-6 6v2h7Z"/></svg>`;
 const keys:Record<'keyboard'|'gamepad',Record<ControlAction,string[]>>={
- keyboard:{move:['A','D'],swim:['Shift'],jump:['Space'],fire:[mouse('Left')],bomb:['E'],turn:['Q','F']},
+ keyboard:{move:['A','D'],swim:['Shift'],jump:['Space'],fire:[mouse('Left')],bomb:['R'],turn:['Q','E']},
  gamepad:{move:['L'],swim:['ZL'],jump:['B'],fire:['ZR'],bomb:['R'],turn:['Y','A']}
 };
 const caps=(list:string[])=>list.map(key=>`<kbd>${key}</kbd>`).join('');
@@ -50,13 +50,13 @@ function keyboardChart({renderLooks}:ControlsState){
   group('Ink',[
    ['<kbd>Mouse</kbd>','Aim'],
    [`<kbd>${mouse('Left')}</kbd>`+or+caps(['Enter']),'Fire'],
-   [caps(['E'])+or+caps(["'"]),'Hold to aim a bomb, release to throw']])+
+   [caps(['R'])+or+caps(["'"]),'Hold to aim a bomb, release to throw']])+
   group('View',[
-   [caps(['Q','F']),'Turn the room'],
+   [caps(['Q','E']),'Turn the room'],
    [caps(['C']),'Closer camera'],
    ...(renderLooks?[[caps(['V']),'Next render look'] as [string,string]]:[]),
    [caps(['T']),'Tuning panel']])+
-  group('Lab',[[caps(['R']),'Back to checkpoint'],[caps(['Esc']),'Pause']])+'</div>';
+  group('Lab',[[caps(['B']),'Back to checkpoint'],[caps(['Esc']),'Pause']])+'</div>';
 }
 
 /** A Pro Controller with each button named. Held buttons light up. */

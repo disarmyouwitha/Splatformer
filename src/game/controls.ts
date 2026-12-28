@@ -27,12 +27,12 @@ export function pollController(){
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
 }
 window.addEventListener('keydown',e=>{
- if(game.active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
+ if(game.active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')&&
     !(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]'))){
   e.preventDefault();turnView(e.code==='KeyQ'?-1:1);
  }
  if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')
-  &&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;
+  &&(e.code.startsWith('Arrow')||e.code==='KeyR'||e.code==='KeyB'||e.code==='Quote'))return;
  if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;
  if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}
  if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}
@@ -43,8 +43,8 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Escape'&&!e.repeat){toggle();return;}
  if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}
  if(e.code==='KeyC'&&!e.repeat){game.closeView=!game.closeView;resize();toast(game.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}
- if(e.code==='KeyR'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}
- if((e.code==='KeyE'||e.code==='Quote')&&game.active)bombInput.set(e.code,true);
+ if(e.code==='KeyB'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}
+ if((e.code==='KeyR'||e.code==='Quote')&&game.active)bombInput.set(e.code,true);
  if(e.code==='Space'&&game.active)jumpInput.set('space',true);
  if(e.code==='ShiftRight'&&game.active)shiftJumpInput.set('rightShift',true);
  keys.add(e.code);

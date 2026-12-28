@@ -1,7 +1,7 @@
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import {InkBurial} from './ink-burial.ts';
 import {quarterTurn} from './quarter-turn.ts';
-import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
+import {takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
@@ -129,6 +129,13 @@ export class Room{
     return {lo:middle-half,hi:middle+half};
    }));
    const surfaces=blocks.map((block,i)=>{
+    const sealed=course.platforms[i][8]?.uninkableFaces;
+    if(sealed?.length){
+     const left=(['west','south','east','north'] as const)[turn];
+     const right=(['east','north','west','south'] as const)[turn];
+     block.sealed=(['top','bottom','left','right'] as const).filter(face=>sealed.includes(face==='left'?left:face==='right'?right:face));
+     for(const face of block.sealed)block.ink[face].fill(0);
+    }
     const {x,z,width,depth}=solids[i];
     return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,
      depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
@@ -174,7 +181,7 @@ export class Room{
 
  blocks(projected=false,player?:State,passUnder=true){
   if(!projected&&!this.singleView)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
-  const height=player?.fluid?SWIM_HEIGHT:HEIGHT;
+  const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
   const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.singleView||this.inPlane(s)));
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
   return this.surfaces.filter(surface=>{
@@ -214,8 +221,17 @@ export class Room{
   }).map(({block})=>block);
  }
 
+ // A tower hidden by a nearer wall still has a roof. Only test that roof
+ // on descent, so it cannot stop the jump from below or grab the runner.
+ landingRoofs(player:State,contacts:Block[]){
+  if(player.vy>=0)return [];
+  return this.surfaces.filter(s=>this.solid(s)&&!s.glass&&!contacts.includes(s.block)&&
+   s.block.y+s.block.h<=player.y+.025&&player.x+HALF>s.block.x&&player.x-HALF<s.block.x+s.block.w)
+   .map(s=>s.block);
+ }
+
  private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
-  const height=player.fluid?SWIM_HEIGHT:HEIGHT;
+  const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
   return surfaces.filter(s=>s!==track&&this.solid(s)&&
    (this.singleView||Math.abs(s.z-z)<s.depth/2+HALF)&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
@@ -353,7 +369,7 @@ export class Room{
 
  splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
   const platform=this.surfaces.findIndex(s=>s.block===block);
-  if(platform<0||!block.paintable||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
+  if(platform<0||!takesInk(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
   const surface=this.surfaces[platform];
   // Use the actual impact lane when it reaches this surface. A projected
@@ -433,7 +449,7 @@ export class Room{
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=this.surfaces.flatMap((s,i)=>{
-   if(s.ghost||!s.block.paintable)return [];
+   if(s.ghost||!takesInk(s.block,face))return [];
    const edge=facePoint(s.block,face,0);
    const overlaps=horizontal
     ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w

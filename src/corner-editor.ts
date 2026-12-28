@@ -1,9 +1,10 @@
 // Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
 import * as T from 'three';
 import './corner-editor.css';
-import {courses,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
+import {faces,type Platform,type SurfaceFace,courses as campaign,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
+import {bake} from './bake.ts';
 import {cloneCourse,courseProblem,enemyDeck,validCourse} from './level-data.ts';
-import {previewCourse,publishCourse} from './world.ts';
+import {previewCourse,publishCourse,localCourses,saveLocal} from './world.ts';
 import {deckAt,roomPlatform} from './room.ts';
 import {quarterTurn} from './quarter-turn.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
@@ -21,6 +22,7 @@ import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,fromCourse,keptDrains,keptEnemies,lan
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
+const courses=[...campaign,...localCourses()];
 const LEVELS=courses.map((_,index)=>index);
 const asked=Number(new URLSearchParams(location.search).get('level')??LEVELS[0]);
 const MAP=LEVELS.includes(asked)?asked:LEVELS[0];
@@ -32,7 +34,7 @@ if(MAP<BONUS)try{
  if(text&&!localStorage.getItem(DRAFT)){localStorage.setItem(DRAFT,text);localStorage.removeItem(old);}
 }catch{/* start from the saved course */}
 const SIDES=['South','East','North','West'];
-type Tool=Block|'spawn'|'checkpoint'|'monster'|'object'|'drain'|'erase';
+type Tool=Block|'select'|'spawn'|'checkpoint'|'monster'|'object'|'drain'|'erase';
 const MARKERS:readonly Tool[]=['spawn','checkpoint','monster','object','drain'];
 const MOST_MONSTERS=60;
 const MOST_DRAINS=20,MOST_CHECKPOINTS=3;
@@ -43,6 +45,7 @@ const OTHER_TOOLS:Record<Exclude<Tool,Block>,{label:string;help?:string;color?:s
  monster:{label:'Monster',color:markColors.monster},
  object:{label:'Object',color:markColors.object},
  drain:{label:'Sewer drain',help:'drops monsters here after a turn',color:markColors.drain},
+ select:{label:'Select',help:'Click a face. Shift-click to add shapes.'},
  erase:{label:'Erase'}
 };
 const BLOCK_KINDS=Object.keys(BLOCKS) as Block[];
@@ -87,9 +90,41 @@ cursor.renderOrder=5;cursor.visible=false;scene.add(cursor);
 
 const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-blockHeight(t)/2,CELL_WIDE*k);
 let picks:T.Mesh[]=[];
+let selected:Platform[]=[];
+let side:SurfaceFace='top';
+const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacity:.65,depthWrite:false});
+const sealedLook=new T.MeshBasicMaterial({color:'#f9ac68',transparent:true,opacity:.55,depthWrite:false});
+const inkable=$<HTMLInputElement>('inkable');
+function showSelection(){
+ $('selection').hidden=!selected.length;
+ if(!selected.length)return;
+ $('selected').textContent=selected.length+' selected';
+ $<HTMLButtonElement>('bake').disabled=selected.length<2;
+ const box=selected[0];
+ inkable.disabled=selected.length!==1||['glass','sealed','invisible'].includes(box[4]??'');
+ inkable.checked=!inkable.disabled&&!box[8]?.uninkableFaces?.includes(side);
+ $('face').textContent=side[0].toUpperCase()+side.slice(1)+' face inkable';
+}
+function selectFace(x:number,y:number,add:boolean){
+ aim(x,y);
+ const hit=ray.intersectObjects(picks,false)[0];
+ if(!hit){selected=[];refresh();return;}
+ const box=hit.object.userData.box as Platform;
+ if(add)selected=selected.includes(box)?selected.filter(p=>p!==box):[...selected,box];
+ else selected=[box];
+ side=faces[hit.face!.materialIndex];
+ refresh();
+}
+function bakeSelection(toggle=false){
+ if(!selected.length)return;
+ change(()=>{selected=bake(drawing,selected,toggle?{side,inkable:inkable.checked}:undefined);});
+ $('status').textContent=toggle?'Face updated.':selected.length+' baked shape'+(selected.length===1?'':'s');
+}
+$('bake').onclick=()=>bakeSelection();
+inkable.onchange=()=>bakeSelection(true);
 /** A block or platform on screen, which the pointer can find. */
 function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
- const mesh=new T.Mesh(cube,looks[type]);
+ const mesh=new T.Mesh<T.BoxGeometry,T.Material|T.Material[]>(cube,looks[type]);
  mesh.position.copy(at);mesh.scale.set(...size);
  mesh.add(new T.LineSegments(edgeGeometry,edgeLook));
  blocks.add(mesh);picks.push(mesh);
@@ -97,7 +132,8 @@ function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
 }
 function build(){
  blocks.clear();marks.clear();picks=[];
- for(const [key,type] of Object.entries(drawing.cells)){
+ const course=toCourse(drawing);
+ if(tool!=='select')for(const [key,type] of Object.entries(drawing.cells)){
   const spot=spotOf(key);
   if(spot[1]>cut&&!flat)continue;
   const mesh=addSolid(type,centre(spot,type),[CELL_WIDE,blockHeight(type),CELL_WIDE]);
@@ -107,14 +143,26 @@ function build(){
   mesh.updateMatrixWorld();
   showCoat(spot,type);
  }
- for(const [index,[left,top,width,height,coat,,z,depth]] of (drawing.keep?.fixed??[]).entries()){
-  const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&!BLOCKS[t].thin)??'stone';
+ const shapes=tool==='select'?course.platforms.slice(course.ghostFloor?1:0):drawing.keep?.fixed??[];
+ if(tool==='select'){
+  // Grid boxes are regenerated after each edit.
+  selected=selected.flatMap(old=>{const box=shapes.find(p=>p===old||JSON.stringify(p)===JSON.stringify(old));return box?[box]:[];});
+ }else selected=[];
+ for(const [index,box] of shapes.entries()){
+  const [left,top,width,height,coat,,z,depth]=box;
+  const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&(!BLOCKS[t].thin||BLOCKS[t].thin===height))??'stone';
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
-  mesh.userData.piece=index;mesh.updateMatrixWorld();
+  mesh.userData.piece=index;mesh.userData.box=box;
+  const marked=selected.includes(box);
+  if(marked||box[8]?.uninkableFaces?.length){
+   mesh.material=faces.map(face=>marked&&(selected.length>1||side===face)?highlight:
+    box[8]?.uninkableFaces?.includes(face)?sealedLook:looks[type]);
+  }
+  mesh.updateMatrixWorld();
  }
  if(supported(drawing,drawing.spawn))showFlag(drawing.spawn,markColors.spawn,1.3);
  drawing.checkpoints.forEach((spot,n)=>showFlag(spot,checkpointColor(drawing,n),1.7));
- const course=toCourse(drawing);
+ showSelection();
  for(const drain of course.drains??[])showDrain(course,drain);
  showMonsters(course);showObjects(course);
  grid.visible=!flat;
@@ -173,7 +221,7 @@ function refresh(){
  $('report').textContent=wrong
   ??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
  $('report').classList.toggle('bad',!!wrong);
- $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
+ $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save-as').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
  for(const kind of ['drain','monster','object'])$(kind+'-options').hidden=tool!==kind;
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
  for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===tool);
@@ -190,6 +238,7 @@ function update(){keep();refresh();}
 function change(edit:()=>void){remember();edit();update();}
 function step(from:string[],to:string[]){
  const text=from.pop();if(!text)return;
+ selected=[];
  to.push(JSON.stringify(drawing));drawing=JSON.parse(text);update();
 }
 
@@ -397,11 +446,11 @@ function apply(spot:Spot,erase:boolean){
   case 'monster':return addMonster(spot);
   case 'object':return placeObject(spot);
   case 'drain':return toggleDrain(spot);
-  case 'erase':return;
+  case 'select':case 'erase':return;
  }
  drawing.cells[key]=tool;
  // The first block placed takes the spawn, so an empty drawing is playable at once.
- if(!drawing.cells[spotKey(drawing.spawn)])drawing.spawn=spot;
+ if(!supported(drawing,drawing.spawn))drawing.spawn=spot;
 }
 /** The spot something can stand on. Near the edge of an exact platform, the closest one that is on it. */
 const landingNear=([i,j,k]:Spot)=>[0,-1,1].map((d):Spot=>[i,j,k+d]).find(s=>landing(drawing,s));
@@ -511,6 +560,7 @@ let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolea
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
  canvas.setPointerCapture(e.pointerId);
+ if(tool==='select'&&e.button===0){cursor.visible=false;selectFace(e.clientX,e.clientY,e.shiftKey);return;}
  if(e.button===0&&!e.altKey&&!e.shiftKey){
   if(tool==='erase'?removeAt(e.clientX,e.clientY):grabAt(e.clientX,e.clientY))return;
   if(chosen>=0||picked){deselect();showMonsters();showObjects();}
@@ -537,10 +587,17 @@ canvas.addEventListener('pointermove',e=>{
  else if(drag.button===0)paint(e.clientX,e.clientY);
  else moveView(e.clientX,e.clientY);
 });
+canvas.addEventListener('pointerleave',()=>{$('depth').textContent='';});
 function hover(x:number,y:number){
  const monster=monsterAt(x,y),object=!monster&&objectAt(x,y);
  canvas.style.cursor=monster?.side?'ew-resize':monster||object?'grab':'';
  cursor.visible=false;
+ aim(x,y);
+ const hit=ray.intersectObjects(picks,false)[0];
+ const point=hit?.point??ray.ray.intersectPlane(new T.Plane(up,0),new T.Vector3());
+ const depth=flat?slice*CELL_WIDE:point?.z;
+ $('depth').textContent=depth===undefined?'':'Depth '+depth.toFixed(2)+' m';
+ if(tool==='select'){canvas.style.cursor=hit?'pointer':'';return;}
  if(monster||object)return;
  const found=pick(x,y,onto(tool==='erase'));
  if(found)outline(found.spot);
@@ -580,7 +637,7 @@ canvas.addEventListener('pointerup',e=>{
    for(let j=low[1];j<=high[1];j++)
     for(let k=low[2];k<=high[2];k++)apply([i,j,k],d.erase);
   update();
- }else if(d.button===2&&!d.moved){
+ }else if(d.button===2&&!d.moved&&tool!=='select'){
   if(removeAt(e.clientX,e.clientY))return;
   const found=pick(e.clientX,e.clientY,true);
   if(found&&(drawing.cells[spotKey(found.spot)]||pieceAt(found.spot)>=0))change(()=>apply(found.spot,true));
@@ -624,7 +681,7 @@ addEventListener('keydown',e=>{
  if(digit)tool=TOOLS[Number(digit[1])-1];
  else if(remove&&chosen>=0&&!hauling)return removeMonster(chosen);
  else if(remove&&picked&&!carrying)return dropObjectAway(picked);
- else if(e.code==='Escape')deselect();
+ else if(e.code==='Escape'){deselect();selected=[];}
  else if(e.code==='KeyX')tool='erase';
  else if(e.code==='KeyF'){if(!flat)return setFlat(view);flat=false;}
  else if(e.code==='KeyQ'||e.code==='KeyE'){
@@ -719,17 +776,32 @@ $('play').onclick=()=>{
 $('stop').onclick=stopPlaying;
 
 async function fetchPublished(){
+ if(MAP>BONUS)return cloneCourse(courses[MAP]);
  const response=await fetch(`/world/${MAP}.json`,{cache:'no-store'});
  const course=await response.json();
  if(!response.ok||!validCourse(course))throw new Error('Could not read the saved '+TITLE+'.');
  return cloneCourse(course);
 }
+$('save-as').onclick=()=>{
+ const name=prompt('Name for the new level on this device',TITLE+' copy')?.trim();
+ if(!name)return;
+ try{
+  const course={...toCourse(drawing,NAME),name};
+  if(!validCourse(course))throw new Error('Use a name of up to 140 characters.');
+  const index=saveLocal(course);
+  location.search='?level='+index;
+ }catch(error){$('status').textContent=(error as Error).message;}
+};
+if(MAP>BONUS)$('save').textContent='Save locally';
 $('save').onclick=async()=>{
  const course=toCourse(drawing,NAME);
  try{
-  await publishCourse(MAP,course,published);
+  if(MAP>BONUS){
+   if(JSON.stringify(localCourses()[MAP-campaign.length])!==published)throw new Error('This copy changed. Reload before saving.');
+   saveLocal(course,MAP);
+  }else await publishCourse(MAP,course,published);
   published=JSON.stringify(cloneCourse(course));
-  $('status').textContent='Saved. '+TITLE+' in the game now uses this layout.';
+  $('status').textContent=MAP> BONUS?'Saved on this device.':'Saved. '+TITLE+' in the game now uses this layout.';
  }catch(error){$('status').textContent=(error as Error).message;}
 };
 

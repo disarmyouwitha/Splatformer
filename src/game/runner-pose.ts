@@ -1,7 +1,7 @@
 /** Posing the runner's character in each drawn frame. */
 import * as T from 'three';
 import {submerged} from '../enemy';
-import {faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
+import {SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
 import {combatPose} from '../input';
 import {physicsConsole} from './page';
 import {p,game} from './state';
@@ -50,7 +50,7 @@ function placeSquid(onWall:boolean,wallPose:Wall|false|undefined,clinging:boolea
   // Axial roll frames are oriented along the flight arc.
   actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
  }
- actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
+ actors.fluid.scale.y=(p.swimHeight??SWIM_HEIGHT)/SWIM_HEIGHT;actors.fluid.position.set(0,0,0);
  if(p.charge&&p.wall&&!wallPose){
   actors.fluid.scale.x=p.wall.face==='left'?1:-1;
   actors.fluid.scale.y=1;

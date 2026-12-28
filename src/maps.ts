@@ -20,8 +20,10 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  return enemy.patrol??{left:range,right:range};
 }
 export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
+export const faces=['east','west','top','bottom','south','north'] as const;
+export type SurfaceFace=typeof faces[number];
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null,
- lane?:-1|1|null,z?:number|null,depth?:number|null];
+ lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;uninkableFaces?:SurfaceFace[]}];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};
@@ -41,7 +43,7 @@ const backdropShifts=[15,42,34,53,26,4,65,38];
 export const backdropShift=(index:number)=>backdropShifts[index]??0;
 /** The level after this one, or -1 at the end. The bonus follows the campaign. */
 export function nextCampaignCourse(levels:readonly Course[],index:number){
- return index+1>=levels.length?-1:index+1;
+ return index>=BONUS||index+1>=levels.length?-1:index+1;
 }
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>

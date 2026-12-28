@@ -502,3 +502,39 @@ test('the built-in Spiral Test Chamber room is a course the game accepts',()=>{
  assert.equal(validCourse(spiral),true);
  assert.equal(courseProblem(spiral),null);
 });
+
+test('a jump from a lower platform behind a tower catches the taller roof on descent',()=>{
+ const draft=cloneCourse(blankRoom);
+ draft.platforms.push([-3,3,6,3,null,null,-4,4],[-3,4,6,4,null,null,4,4]);
+ const room=new Room(draft),p=player(0,3);
+ room.z=-4;p.ground=room.surfaces[2].block;
+ const input:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(let frame=0;frame<180;frame++){
+  const contacts=room.blocks(true,p);
+  step(p,{...input,jumpPressed:frame===0},contacts,1/120,undefined,room.landingRoofs(p,contacts));
+  room.followSupport(p);
+  if(p.ground)break;
+ }
+ assert.equal(p.ground,room.surfaces[3].block);
+ assert.equal(p.y,4);
+ assert.ok(room.z>0);
+});
+
+test('sealed faces reject initial ink and projected splats through all four views',()=>{
+ const draft=cloneCourse(blankRoom);
+ draft.platforms.push([2,3,4,3,'friendly',null,0,4,{uninkableFaces:['east','top']}]);
+ const room=new Room(draft),p=player();
+ for(let turn=0;turn<4;turn++){
+  const b=room.surfaces[2].block;
+  assert.equal(sample(b,'top',1),0);
+  room.splat(b,'top',1,0,1,1,1);
+  assert.equal(sample(b,'top',1),0);
+  const side=turn===0?'right':turn===2?'left':undefined;
+  if(side){
+   room.splat(b,side,1,0,1,1,1);
+   assert.equal(sample(b,side,1),0);
+  }
+  room.rotate(p,1);
+ }
+ assert.equal(room.splats.length,0);
+});
