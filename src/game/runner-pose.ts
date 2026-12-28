@@ -1,0 +1,94 @@
+/** Posing the runner's character in each drawn frame. */
+import * as T from 'three';
+import {submerged} from '../enemy';
+import {faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
+import {combatPose} from '../input';
+import {physicsConsole} from './page';
+import {p,game} from './state';
+import {actors,sideCamera,silhouette} from './stage';
+import {room} from './arena';
+import {bs} from './contacts';
+import {bombInput,inputMode,pressed,pad,touchControls,directionalInput,firing} from './input';
+import {camera,flatSide} from './camera';
+import {distanceToLanding} from './effects';
+import {aim,playerMuzzle,playerShotDirection} from './aim';
+import {friendAlias} from './look';
+
+type Wall=State['wall'];
+/** Which way she faces, and whether she holds her weapon up. */
+function holdWeapon(){
+ const aiming=!friendAlias&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null));
+ const weaponPose=firing()||game.muzzleFlash>0;
+ const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
+ if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
+ return {combat,aiming,weaponPose};
+}
+/** Whether the player is keeping her on the wall she touches. */
+function holdsWall(surgingWall:boolean){
+ return !!p.wall&&!!(surgingWall||p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down
+  ||(inputMode==='touch'&&(touchControls.down||Math.abs(touchControls.move)>.08))||p.ledgeHang
+  ||(p.wall.face==='left'?(pressed('KeyD','ArrowRight')||pad.move>.08):(pressed('KeyA','ArrowLeft')||pad.move<-.08)));
+}
+/** How far a squid hangs over the end of a ledge, from 0 to 1, and where that end is. */
+function overLip(onWall:boolean){
+ let overhang=0,ledgeEdge:number|undefined;
+ if(p.fluid&&p.ground&&!onWall&&p.rollTime<=0){
+  const b=p.ground,edge=p.facing===1?b.x+b.w:b.x;
+  const side=p.facing===1?'right':'left';
+  if(faceExposed(b,side,b.h-.03,bs)&&(!submerged(p)||sample(b,side,b.h-.03)!==1)){
+   overhang=T.MathUtils.smoothstep((p.x-edge)*p.facing,-.24,.34);
+   if(overhang>0)ledgeEdge=edge;
+  }
+ }
+ return {overhang,ledgeEdge};
+}
+/** Sits the squid against whatever she swims on. */
+function placeSquid(onWall:boolean,wallPose:Wall|false|undefined,clinging:boolean,surgingWall:boolean,overhang:number,ledgeEdge?:number){
+ actors.fluid.scale.x=wallPose?1:p.facing;
+ actors.fluid.rotation.z=onWall&&!wallPose?(p.wall!.face==='left'?Math.PI/2:-Math.PI/2):0;
+ if(game.launch||p.rollTime>0){
+  // Axial roll frames are oriented along the flight arc.
+  actors.fluid.scale.x=1;actors.fluid.rotation.z=0;
+ }
+ actors.fluid.scale.y=1;actors.fluid.position.set(0,0,0);
+ if(p.charge&&p.wall&&!wallPose){
+  actors.fluid.scale.x=p.wall.face==='left'?1:-1;
+  actors.fluid.scale.y=1;
+ }
+ if(p.fluid&&p.wall&&!p.ground&&(p.charge||clinging||!submerged(p))&&p.rollTime<=0){
+  const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0||surgingWall);
+ }else if(!friendAlias&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
+  actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
+ }
+}
+/** `now` is in milliseconds. Returns what the rest of the frame needs to know about the pose. */
+export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:boolean,roomSide:boolean){
+ const {characterAngle,squidTilt}=physicsConsole.settings;
+ const {combat,aiming,weaponPose}=holdWeapon();
+ const surgingWall=p.fluid&&!p.ground&&p.surgeCrest!==null;
+ const onWall=holdsWall(surgingWall);
+ const coatContact=p.wall??(p.wallCoatDelay>0?p.coatWall:null);
+ const onTrail=coatContact?.b.trail?.[coatContact.face]?.has(Math.floor((p.y+.31-coatContact.b.y)/CELL));
+ const struggling=p.fluid&&!p.ground&&!p.charge&&!surgingWall&&p.rollTime<=0&&
+  (!!p.wallCoatDelay||!!(onWall&&onTrail));
+ const wallPose=!friendAlias&&p.fluid&&p.rollTime<=0&&(onWall?p.wall:struggling?coatContact:null);
+ const wallNormal=wallPose?(wallPose.face==='left'?-1:1):undefined;
+ const {overhang,ledgeEdge}=overLip(onWall);
+ actors.setCharacterAngle(camera===sideCamera||roomSide?characterAngle:90,squidTilt);
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));
+ actors.group.position.set(p.x,p.y,0);
+ actors.group.visible=!p.dead&&(!!game.launch||game.invuln<=0||Math.floor(now/80)%2===0);
+ actors.runner.visible=!p.fluid;
+ actors.fluid.visible=p.fluid;
+ actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,
+  grounded:!!p.ground||onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,
+  aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,
+  landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,
+  rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});
+ game.bombThrown=false;
+ placeSquid(onWall,wallPose,surgingWall||struggling,surgingWall,overhang,ledgeEdge);
+ actors.group.position.x=at.x;
+ actors.group.position.z=at.z;
+ silhouette.update(flatSide()?room:undefined,p,actors.group);
+ return {facing:combat.facing,clinging:overhang>0||struggling};
+}

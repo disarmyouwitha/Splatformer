@@ -38,7 +38,7 @@ Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only aut
 - `src/maps.ts`: the levels. `src/room.ts`: a level as a turnable room, with its platforms, ink and four views.
 - `src/corner-editor.ts`, `src/corner-blocks.ts`: the block editor.
 - `src/main.ts`: the main loop: one step of the game, and one drawn frame.
-- `src/game/`: what the main loop runs. `state.ts` holds the values that several parts change. `level.ts` builds the level, `view.ts` turns it and points the camera, `controls.ts` reads the inputs, and `weapons.ts`, `enemies.ts`, `launch.ts`, `effects.ts`, `look.ts` and `hud.ts` do what they are named after.
+- `src/game/`: what the main loop runs. `state.ts` holds the values that several parts change. `arena.ts` is the level as it stands and `level.ts` builds it. `input.ts` knows what is pressed and `controls.ts` what each button does. `runner.ts` moves the runner and `runner-pose.ts` poses her. `turn.ts` turns the room and `camera.ts` points the camera. `contacts.ts` lists the blocks things can touch. `aim.ts`, `weapons.ts`, `enemies.ts`, `launch.ts`, `effects.ts`, `look.ts` and `hud.ts` do what they are named after. Imports only go one way; keep it so.
 - `src/actors.ts`: the player's character and which animation it plays. `src/friend-alias.ts`: the 2D FriendAlias character.
 - `tests/`: deterministic tests of the physics, rooms, levels, ink, enemies and input. Run them with `npm test`.
 

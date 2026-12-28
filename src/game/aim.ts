@@ -5,10 +5,10 @@ import {isSquidRolling} from '../physics';
 import {FRIENDLY_INK} from '../ink-palette';
 import {padAimDirection} from '../gamepad';
 import {p,game} from './state';
-import {actors,scene} from './stage';
+import {actors,scene,sideCamera} from './stage';
 import {playDepth} from './arena';
-import {directionalInput,bombInput,pointer} from './input';
-import {camera,cameraForward} from './camera';
+import {directionalInput,bombInput,inputMode,pointer} from './input';
+import {camera,cameraForward,cameraView,drawDepth} from './camera';
 
 const pointerRay=new T.Vector3();
 export const aim=new T.Vector2(1,0),target=new T.Vector3();
@@ -66,3 +66,22 @@ export const retMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.light,transparen
 reticle.add(mesh(new T.RingGeometry(.12,.155,24),retMat),cube(retMat,0,0,0,.045,.045,.01));
 reticle.position.z=2;
 scene.add(reticle);
+/** Puts the crosshair where she aims. */
+export function placeReticle(facing:number,roomSide:boolean){
+ if(!p.fluid&&(directionalInput()||game.centerAimDirection!==null)){
+  const barrel=playerMuzzle(facing);
+  target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
+ }
+ if(camera instanceof T.PerspectiveCamera&&inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null){
+  reticle.position.set(pointer.x,pointer.y,0).unproject(camera);
+ }else{
+  reticle.position.copy(target);
+  if(camera===sideCamera||roomSide)reticle.position.addScaledVector(cameraForward,-3);
+ }
+ const scale=camera instanceof T.PerspectiveCamera?
+  reticle.position.distanceTo(camera.position)*.105:1;
+ reticle.scale.setScalar(scale);
+ reticle.position.z+=drawDepth();
+ reticle.quaternion.copy(camera.quaternion);
+ reticle.visible=game.active&&!game.launch&&!p.dead&&!p.fluid&&game.viewTurn===0&&cameraView==='side';
+}

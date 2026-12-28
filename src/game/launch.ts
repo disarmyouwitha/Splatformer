@@ -7,9 +7,10 @@ import {el,toast} from './page';
 import {p,setPlayer,game} from './state';
 import {course,courses} from './campaign';
 import {inputMode,clearInput} from './input';
+import {friendlyPalette} from './paint';
 import {burst} from './effects';
 import {clearProjectiles} from './weapons';
-import {exitGoal,exitReady,goalInPlane,goalDepth,room,launchPad} from './arena';
+import {exitGoal,exitReady,goalInPlane,goalDepth,room,launchPad,spawnPad} from './arena';
 import {rebuild} from './level';
 import {camera} from './camera';
 
@@ -52,6 +53,16 @@ export function updateJumpPadCue(){
    :offscreen?'Follow the arrow to the jump pad':`Stand on the pad and hold ${control}`;
  if(jumpPadTitle.textContent!==title)jumpPadTitle.textContent=title;
  if(jumpPadInstruction.textContent!==instruction)jumpPadInstruction.textContent=instruction;
+}
+/** The glow of both pads, and the trail of a super jump between them. */
+export function updatePads(now:number,inFlight:boolean){
+ launchPad?.update(exitReady(),now,friendlyPalette,game.launchCharge/launchChargeTime);
+ spawnPad?.update(true,now,friendlyPalette);
+ const heading=Math.atan2(p.vy,p.vx);
+ launchPad?.showTrail(p.x,p.y,heading,inFlight&&!game.launch?.arriving?Math.min(1,game.launch!.time*9):0);
+ spawnPad?.showTrail(p.x,p.y,heading,inFlight&&game.launch?.arriving?1:0);
+ if(launchPad)launchPad.trail.position.z=0;
+ if(spawnPad)spawnPad.trail.position.z=0;
 }
 export function startLaunch(){
  const goal=exitGoal();
