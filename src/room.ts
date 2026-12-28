@@ -267,6 +267,15 @@ export class Room{
   return false;
  }
 
+ /** Only a roof in the gripped wall's lane can interrupt a downward charge. */
+ chargeLane(wall:Block){
+  const surface=this.surfaces.find(s=>s.block===wall);
+  if(!surface)return;
+  const depth=this.containsDepth(surface,this.z)?this.z:surface.z;
+  const projected=new Set(this.surfaces.filter(s=>!this.containsDepth(s,depth)).map(s=>s.block));
+  return (block:Block)=>!projected.has(block);
+ }
+
  // A tower hidden by a nearer wall still has a roof. Only test that roof
  // on descent, so it cannot stop the jump from below or grab the runner.
  landingRoofs(player:State,contacts:Block[]){

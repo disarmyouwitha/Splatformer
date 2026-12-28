@@ -90,7 +90,7 @@ export type State={dropFrom?:Block;downHeld?:boolean;spawnInk?:boolean;swimHeigh
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- surgeHeld?:boolean,surgeReleased?:boolean;steadyWall?:Block};
+ surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -320,7 +320,10 @@ function climbWall(p:State,input:Input,wall:WallContact,height:number,surge:{hel
   if(surge.held){
    p.charge=Math.min(1,p.charge+dt*1.5);
    // Charging slips gently downward; explicit vertical input allows creeping.
-   p.vy=input.down?-1:input.up?.55:p.rollWall||input.steadyWall===wall.b?0:-.45;
+   p.vy=input.down?-1:input.up?.55:p.rollWall?0:-.45;
+   // A short projected wall can hold the charge at its lower edge.
+   if(input.projectedWall===wall.b&&!input.down&&!input.up&&p.vy<0)
+    p.vy=Math.max(p.vy,Math.min(0,(wall.b.y-height+.05-p.y)/dt));
   }else{
    if(input.jumpReleased)p.rollInput.wallJumpTime=0;
    if(p.vy>9)p.vy-=9*dt;

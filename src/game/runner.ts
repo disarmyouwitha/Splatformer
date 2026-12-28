@@ -29,7 +29,7 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
  return {move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,
   surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
-  steadyWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
+  projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
 }
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
 function inkWallAhead(input:Input){
@@ -90,7 +90,9 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
  const contacts=p.dropFrom?bs.filter(b=>b!==p.dropFrom):bs;
- step(p,input,contacts,dt,physicsConsole.settings,room.landingRoofs(p,contacts));
+ const roofs=room.landingRoofs(p,contacts);
+ const inLane=input.fluid&&input.surgeHeld&&p.wall&&friendlyWallContact(p)?room.chargeLane(p.wall.b):undefined;
+ step(p,input,inLane?contacts.filter(inLane):contacts,dt,physicsConsole.settings,inLane?roofs.filter(inLane):roofs);
  room.followSupport(p);
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);

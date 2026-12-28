@@ -465,7 +465,7 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  assert.equal(covered.nearbyProjectedLedge(p),covered.surfaces[3].block);
  p.x=ledge.x-.39;p.y=ledge.y-.55;p.ground=null;p.fluid=true;
  p.wall={b:ledge,face:'left'};
- const input:Input={move:0,up:false,down:false,fluid:true,jump:true,jumpPressed:false,jumpReleased:false,surgeHeld:true,steadyWall:ledge};
+ const input:Input={move:0,up:false,down:false,fluid:true,jump:true,jumpPressed:false,jumpReleased:false,surgeHeld:true,projectedWall:ledge};
  for(let i=0;i<85;i++)step(p,input,room.blocks(true,p),1/120);
  assert.ok(friendlyWallContact(p));
  assert.equal(p.charge,1);
@@ -587,4 +587,29 @@ test('turn centering skips a blocked center and preserves a clear position',()=>
  room.z=.1;
  room.rotate(p,1,true);
  assert.deepEqual({x:p.x,z:room.z},quarterTurn(1.1,.1,1));
+});
+
+test('a held charge slides past projected roofs and rests on a roof in the wall lane',()=>{
+ for(const sameLane of [true,false])for(const short of [true,false]){
+  const room=new Room({name:'Wall',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-5,0,10,1,null,null,0,10],[-4,short?3:6,4,short?1:6,null,null,0,2],
+    [0,2,4,1,null,null,sameLane?0:4,2,{topOnly:true}]]});
+  room.setSingleView(true);
+  const wall=room.surfaces[1].block;
+  wall.ink.right.fill(1);
+  const p=player(.39,2.1);
+  p.fluid=true;
+  p.wall={b:wall,face:'right'};
+  const input:Input={move:0,up:false,down:false,fluid:true,jump:true,jumpPressed:false,jumpReleased:false,
+   surgeHeld:true,projectedWall:room.isProjectedLedge(wall)?wall:undefined};
+  for(let i=0;i<90;i++){
+   const contacts=room.blocks(true,p);
+   const inLane=room.chargeLane(wall)!;
+   step(p,input,contacts.filter(inLane),1/120,undefined,room.landingRoofs(p,contacts).filter(inLane));
+   room.followSupport(p);
+  }
+  assert.equal(p.charge,1);
+  assert.equal(p.ground,sameLane?room.surfaces[2].block:null);
+  assert.ok(sameLane?p.y===2:Math.abs(p.y-1.7625)<.001);
+ }
 });
