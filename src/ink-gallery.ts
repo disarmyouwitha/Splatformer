@@ -12,8 +12,8 @@ import {inkMatchUniforms,setInkMatchLook} from './ink-match-look';
 import {FRIENDLY_INK} from './ink-palette';
 import {presetLook,readGameLook,watchGameLook} from './render-looks';
 import {pickColor,savedRunnerColors,saveRunnerColors,type RunnerColors} from './runner-colors';
-import {SquareCourse} from './square-course';
-import {SquareInkRender} from './square-ink';
+import {Room} from './room';
+import {RoomInkRender} from './room-ink';
 
 const inkKey='splatformer.ink-finish',colorsKey='splatformer.runner-colors';
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
@@ -41,7 +41,7 @@ const sliders:readonly {key:TuneKey;label:string;shows?:(finish:InkFinish,tune:I
 
 /** A floor with a wall at its right end, inked by the same strokes the runner fires. */
 function inkedCorner(){
- const room=new SquareCourse({name:'Ink viewer',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+ const room=new Room({name:'Ink viewer',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
   platforms:[[-4.4,0,8.8,.9,null,null,0,4],[3.3,2.6,1.1,2.6,null,null,0,4]]});
  const [floor,wall]=room.surfaces.map(s=>s.block);
  for(let at=1.4;at<7.4;at+=.6)room.splat(floor,'top',at,0,.62,.53,1);
@@ -55,7 +55,7 @@ export class InkGallery{
  private readonly wallScene=new T.Scene();
  private readonly wallCamera=new T.OrthographicCamera(-1,1,1,-1,.1,60);
  private readonly room=inkedCorner();
- private readonly wallInk=new SquareInkRender();
+ private readonly wallInk=new RoomInkRender();
  private readonly coat=inkCoatMaterials(FRIENDLY_INK.top);
  private readonly flat=new T.MeshBasicMaterial({toneMapped:false});
  private samples:Sample[]=[];

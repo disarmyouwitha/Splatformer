@@ -3,7 +3,7 @@ import {coatShape,type CoatShape} from './ink-coating';
 import {CELL,facePoint,faceCellCenter} from './physics';
 import {clipTriangles,heldStretches,type Stretch} from './ink-clip';
 import {fanReach,strokeFans} from './ink-stroke';
-import {INK_OWNERS,quarterTurn,type SquareCourse,type SquareSplat} from './square-course';
+import {INK_OWNERS,quarterTurn,type Room,type Splat} from './room';
 
 type Paint=(owner:number)=>T.Material;
 /** One stroke, its triangles before any are cut away, and where the rest sit in its layer. */
@@ -78,9 +78,9 @@ class InkLayer{
  }
 }
 
-export class SquareInkRender{
+export class RoomInkRender{
  readonly group=new T.Group();
- private course:SquareCourse|undefined;
+ private course:Room|undefined;
  private view=-1;
  private revision=-1;
  readonly rims=new T.Group();
@@ -89,7 +89,7 @@ export class SquareInkRender{
  /** For each platform: which rim cells the camera can see, and the owners last drawn there. */
  private edges:{seen:Uint8Array[];drawn:Uint8Array;meshes:T.Mesh[]}[]=[];
 
- private stamp(arena:SquareCourse,mark:SquareSplat){
+ private stamp(arena:Room,mark:Splat){
   const {block:b,z,depth}=arena.surfaces[mark.platform];
   const delta=((arena.view-mark.view)%4+4)%4;
   const horizontal=mark.face==='top'||mark.face==='bottom';
@@ -127,7 +127,7 @@ export class SquareInkRender{
  }
 
  /** The parts of a stroke that nobody else has painted over since. */
- private held(arena:SquareCourse,mark:SquareSplat,stroke:Stroke,ink:ReturnType<SquareCourse['rimInk']>,facing:ReturnType<SquareCourse['facingInk']>):Stretch[]|undefined{
+ private held(arena:Room,mark:Splat,stroke:Stroke,ink:ReturnType<Room['rimInk']>,facing:ReturnType<Room['facingInk']>):Stretch[]|undefined{
   const {block:b}=arena.surfaces[mark.platform],horizontal=mark.face==='top'||mark.face==='bottom';
   const wall=arena.facingWall(mark),flipped=!horizontal&&Math.abs(arena.view-mark.view)===2;
   const face=flipped?(mark.face==='left'?'right':'left'):mark.face;
@@ -135,7 +135,7 @@ export class SquareInkRender{
   return newest&&heldStretches(newest,INK_OWNERS,CELL,horizontal?b.x:b.y,horizontal?b.w:b.h,mark.id,mark.owner,stroke.low,stroke.high);
  }
 
- private drawStrokes(arena:SquareCourse,material:Paint){
+ private drawStrokes(arena:Room,material:Paint){
   const ink=arena.rimInk(),facing=arena.facingInk(),gone=new Map(this.strokes);
   for(const mark of arena.splats){
    gone.delete(mark.id);
@@ -159,7 +159,7 @@ export class SquareInkRender{
   for(const [id,stroke] of gone){this.layers.get(stroke.owner)?.remove(stroke);this.strokes.delete(id);}
  }
 
- private drawRims(arena:SquareCourse,material:Paint){
+ private drawRims(arena:Room,material:Paint){
   const ink=arena.rimInk();
   for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
    if(glass||ghost)continue;
@@ -222,7 +222,7 @@ export class SquareInkRender{
   this.group.clear();this.rims.clear();
  }
 
- update(arena:SquareCourse|undefined,material:Paint){
+ update(arena:Room|undefined,material:Paint){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
   if(this.course!==arena||this.view!==view)this.clear();
   if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision)){

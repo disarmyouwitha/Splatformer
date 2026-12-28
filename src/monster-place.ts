@@ -2,7 +2,7 @@
 import type {Course,EnemySpawn} from './maps.ts';
 import {patrolLimits} from './maps.ts';
 import {enemyDeck,patrolEndpoints} from './level-data.ts';
-import {quarterTurn,squarePlatform} from './square-course.ts';
+import {quarterTurn,roomPlatform} from './room.ts';
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 const tidy=(n:number)=>Math.round(n*1000)/1000+0;
@@ -11,11 +11,11 @@ const canHold=(course:Course,index:number)=>!(index===0&&course.ghostFloor)&&cou
 
 /** How deep in the room a monster stands. Without a depth of its own it takes the middle of its platform. */
 export function monsterDepth(course:Course,enemy:EnemySpawn){
- return enemy.z??squarePlatform(course,Math.max(0,enemyDeck(course,enemy))).z;
+ return enemy.z??roomPlatform(course,Math.max(0,enemyDeck(course,enemy))).z;
 }
 /** Stand a monster on a platform. Its patrol comes along, shortened where the platform ends. */
 export function standOn(course:Course,enemy:EnemySpawn,index:number,x:number,z:number):EnemySpawn{
- const deck=squarePlatform(course,index),[left,top,width]=course.platforms[index];
+ const deck=roomPlatform(course,index),[left,top,width]=course.platforms[index];
  const side=Math.min(.18,width/2),{z:_,...rest}=enemy;
  const next:EnemySpawn={...rest,x:tidy(clamp(x,left+side,left+width-side)),y:top};
  // Paths up to 6 m deep are walked down the middle. Only wider floors have lanes to choose from.
@@ -33,7 +33,7 @@ export function platformInView(course:Course,u:number,y:number,view:number,near:
  let best=-1,least=Infinity;
  for(const index of course.platforms.keys()){
   if(!canHold(course,index))continue;
-  const deck=squarePlatform(course,index),at=quarterTurn(deck.x,deck.z,view);
+  const deck=roomPlatform(course,index),at=quarterTurn(deck.x,deck.z,view);
   const wide=view%2?deck.depth:deck.width,deep=view%2?deck.width:deck.depth;
   const away=Math.hypot(Math.max(0,Math.abs(u-at.x)-wide/2),y-course.platforms[index][1])+Math.max(0,Math.abs(near-at.z)-deep/2)*.001;
   if(away<least){least=away;best=index;}

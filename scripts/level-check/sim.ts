@@ -2,8 +2,8 @@
 import {createHash} from 'node:crypto';
 import * as T from 'three';
 import {courses,courseBlocks,type Course} from '../../src/maps.ts';
-import {SquareCourse} from '../../src/square-course.ts';
-import {SquareInkRender} from '../../src/square-ink.ts';
+import {Room} from '../../src/room.ts';
+import {RoomInkRender} from '../../src/room-ink.ts';
 import {player,step,hitBlock} from '../../src/physics.ts';
 import {validCourse,cloneCourse,courseProblem,patrolEndpoints,enemyDeck} from '../../src/level-data.ts';
 const all:[string,Course][]=courses.map((c,i)=>['level'+i,c]);
@@ -21,7 +21,7 @@ for(const [name,course] of all.filter((_,i)=>i%3===Number(process.argv[2]))){
  add(validCourse(course),courseProblem(course),cloneCourse(course),course.enemies.map((e,i)=>[enemyDeck(course,e),patrolEndpoints(course,i,.4)]));
  add(courseBlocks(course).map(b=>[b.x,b.y,b.w,b.h,b.paintable,cells(b)]));
  for(const single of [false,true]){
-  seed=4242;const room=new SquareCourse(course),ink=new SquareInkRender();room.setSingleView(single);
+  seed=4242;const room=new Room(course),ink=new RoomInkRender();room.setSingleView(single);
   const p=player(room.start.x,room.start.y+.02);room.moveTo(room.start.z);
   const id=(b:any)=>room.surfaces.findIndex(s=>s.block===b);
   let input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};

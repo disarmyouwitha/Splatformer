@@ -1,26 +1,26 @@
 // Where monsters stand in a Four Corners room, so they turn with their platforms.
 import type {Course,DrainSpawn,PatrolLimits} from './maps.ts';
-import {quarterTurn,squareDeckAt,squarePlatform} from './square-course.ts';
+import {quarterTurn,deckAt,roomPlatform} from './room.ts';
 
 /** A point as the current view sees it: x runs across the screen, z toward the camera. */
 export type RoomSpot={x:number;z:number};
 
 /** The platform a spawn stands on, and its place in the first view. */
 export function roomSpot(course:Course,spawn:{x:number;y:number;z?:number}){
- const center=squarePlatform(course,0);
+ const center=roomPlatform(course,0);
  const deck=course.platforms.findIndex(([left,top,width,,coat],i)=>!(i===0&&course.ghostFloor)&&coat!=='glass'&&
   Math.abs(top-spawn.y)<.001&&spawn.x>=left&&spawn.x<=left+width&&
-  (spawn.z===undefined||Math.abs(squarePlatform(course,i).z-spawn.z)<=squarePlatform(course,i).depth/2));
- return {deck,x:spawn.x-center.x,z:(spawn.z??squarePlatform(course,Math.max(0,deck)).z)-center.z};
+  (spawn.z===undefined||Math.abs(roomPlatform(course,i).z-spawn.z)<=roomPlatform(course,i).depth/2));
+ return {deck,x:spawn.x-center.x,z:(spawn.z??roomPlatform(course,Math.max(0,deck)).z)-center.z};
 }
 
 /** Where a drain hangs in the first view: over its platform, and under any ceiling. */
 export function drainSpot(course:Course,{x,y,z}:DrainSpawn){
- const center=squarePlatform(course,0),deck=squareDeckAt(course,x,y,z);
+ const center=roomPlatform(course,0),deck=deckAt(course,x,y,z);
  let mouth=y+5;
  for(const [i,[,top,,height,coat]] of course.platforms.entries()){
   if((i===0&&course.ghostFloor)||coat==='glass')continue;
-  const solid=squarePlatform(course,i),under=top-height;
+  const solid=roomPlatform(course,i),under=top-height;
   if(under>y+.01&&Math.abs(solid.x-x)<solid.width/2+.7&&Math.abs(solid.z-z)<solid.depth/2+.7)mouth=Math.min(mouth,under-1.15);
  }
  return {deck,x:x-center.x,z:z-center.z,mouth:Math.max(y+1.9,mouth)};

@@ -10,7 +10,7 @@ import {course,courses} from './campaign';
 import {inputMode,clearInput} from './controls';
 import {burst} from './effects';
 import {clearProjectiles} from './weapons';
-import {exitGoal,goals,courseProps,bombObjectives,goalInPlane,goalDepth,rebuild,square,launchPad} from './room';
+import {exitGoal,goals,courseProps,bombObjectives,goalInPlane,goalDepth,rebuild,room,launchPad} from './level';
 import {camera} from './view';
 
 const screenCue=new T.Vector3();
@@ -87,7 +87,7 @@ export function updateLaunch(dt:number){
   game.courseIndex=next;
   game.checkpoint=0;game.deaths=0;game.elapsed=0;game.launchCharge=0;
   rebuild();
-  const {x,y}=square.start;
+  const {x,y}=room.start;
   game.launch={x,y,time:0,arriving:true};
   setPlayer(player(x-3.4,y+7.6));
   p.fluid=true;

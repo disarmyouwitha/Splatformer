@@ -1,5 +1,5 @@
 /** Monsters: how they patrol, hunt, attack and drop in from drains. */
-import {drainsInSight,patrolInView,roomSpot,turnSpot} from '../square-actors';
+import {drainsInSight,patrolInView,roomSpot,turnSpot} from '../room-spots';
 import {SewerDrain} from '../sewer-drain';
 import {droneArt} from '../chamber-art';
 import {enemyAttention,enemyTarget} from '../enemy';
@@ -19,8 +19,8 @@ import {course} from './campaign';
 import {modelLook,group,rand} from './stage';
 import {salmonInkMat,hostileInkMat,runoff} from './paint';
 import {burst,enemyFlash} from './effects';
-import {squareBlast,damage,bs,protectedBySpawn,spawnShot,fire} from './weapons';
-import {square,courseProps,spawnShield} from './room';
+import {inkBlast,damage,bs,protectedBySpawn,spawnShot,fire} from './weapons';
+import {room,courseProps,spawnShield} from './level';
 import {sideSight,flatSide,cameraOrbit} from './view';
 
 const droneMat=droneArt();
@@ -38,7 +38,7 @@ export function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):En
 export function turnEnemy(e:Enemy,dir:-1|1){
  ({x:e.x,z:e.z}=turnSpot(e,dir));
  e.home=turnSpot(e.home,dir);e.origin=e.home.x;
- e.patrol=patrolInView(e.range,square.view);
+ e.patrol=patrolInView(e.range,room.view);
  e.attackTime=0;e.warning.visible=false;e.mesh.position.x=e.x;
 }
 const mostDrains=3,fallGravity=26;
@@ -46,7 +46,7 @@ const mostDrains=3,fallGravity=26;
 export function updateDrains(dt:number){
  if(game.turnedDrains){
   game.turnedDrains=false;
-  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:square.z}).slice(0,mostDrains))d.start();
+  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:room.z}).slice(0,mostDrains))d.start();
  }
  for(const d of game.drains){
   const next=d.advance(dt);
@@ -54,12 +54,12 @@ export function updateDrains(dt:number){
  }
 }
 function dropEnemy(d:SewerDrain,index:number){
- const {kind,y}=d.spawn,deck=square.surfaces[d.deck].block,side=(index%2?-1:1)*Math.ceil(index/2)*.8;
+ const {kind,y}=d.spawn,deck=room.surfaces[d.deck].block,side=(index%2?-1:1)*Math.ceil(index/2)*.8;
  const margin=Math.min(deck.w/2,enemyStats[kind].width*.45);
  const x=T.MathUtils.clamp(d.x+side,deck.x+margin,deck.x+deck.w-margin);
  const e=makeEnemy({kind,x:0,y});
  const range=patrolLimits({kind,x,y});
- Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,square.view),fall:0,direction:Math.sign(p.x-x)||1});
+ Object.assign(e,{x,z:d.z,deck:d.deck,home:{x,z:d.z},origin:x,range,patrol:patrolInView(range,room.view),fall:0,direction:Math.sign(p.x-x)||1});
  e.y=Math.max(y,d.mouth-enemyStats[kind].height*.6);
  e.mesh.position.set(x,e.y,0);
  game.enemies.push(e);
@@ -71,21 +71,21 @@ function fallEnemy(e:Enemy,dt:number){
  e.fall!+=fallGravity*dt;e.y-=e.fall!*dt;
  if(e.y<=floor){
   e.y=floor;e.fall=undefined;e.timer=Math.max(e.timer,.5);
-  if(isSalmon(e.kind)||e.kind==='scrapper')squareBlast(e.x,floor+.07,.9,SALMON_INK_OWNER,e.z);
+  if(isSalmon(e.kind)||e.kind==='scrapper')inkBlast(e.x,floor+.07,.9,SALMON_INK_OWNER,e.z);
   burst(e.x,floor+.15,false,SALMON_INK);
  }
  e.mesh.position.y=e.y;
 }
 /** The ledge a monster stands on. */
 function enemyDeck(e:Enemy):Block|undefined{
- return square.surfaces[e.deck]?.block;
+ return room.surfaces[e.deck]?.block;
 }
 /** Salmonids leave a strip of ink behind them. */
 function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
  const bare=deck.ink.top.some((owner,i)=>owner!==SALMON_INK_OWNER&&Math.abs(faceCellCenter(deck,'top',i)-at)<=radius);
  if(!bare)return;
- square.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
+ room.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
  runoff.splash(deck,'top',at,SALMON_INK_OWNER);
 }
 function salmonHit(enemy:Enemy,amount:number){
@@ -210,7 +210,7 @@ export function updateEnemies(dt:number){
    }
    if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
     const strikeX=e.x+e.direction*spec.reach*.66;
-    squareBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
+    inkBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
     burst(strikeX,e.y+.15,false,SALMON_INK);
     if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
    }
@@ -285,10 +285,10 @@ export function updateEnemies(dt:number){
  }
 }
 export function animateEnemies(dt:number){
- for(const d of game.drains)d.draw(game.elapsed,flatSide()?square.foregroundDepth-.1:d.z);
+ for(const d of game.drains)d.draw(game.elapsed,flatSide()?room.foregroundDepth-.1:d.z);
  for(const e of game.enemies){
   // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
-  e.mesh.position.z=flatSide()?square.foregroundDepth:e.z;
+  e.mesh.position.z=flatSide()?room.foregroundDepth:e.z;
   if(e.hp<=0){e.deathTime=Math.max(0,e.deathTime-dt);if(e.deathTime<=0){e.mesh.visible=false;continue;}}
   e.visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,time:game.elapsed+e.origin*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
  }

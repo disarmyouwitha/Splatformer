@@ -36,7 +36,7 @@
  const rnd=generator(seed*7+1);
  let left=0,direction=1,buttons=0;
  function controls(frame){
-  if(shoulder&&frame===5)el('square-shoulder')?.click();
+  if(shoulder&&frame===5)el('view-shoulder')?.click();
   // Hold swim on the exit pad until the runner is off to the next level.
   if(launch&&frame<330){hold('ShiftLeft',frame>30);return;}
   if(left--<=0){
@@ -61,8 +61,8 @@
    }
   }
   // Now and then: another view, look, ink, weapon, or a short pause.
-  if(frame%170===169)el(['square-top','square-angle','square-side'][Math.floor(rnd()*3)])?.click();
-  if(frame%170===30)el('square-side')?.click();
+  if(frame%170===169)el(['view-top','view-angle','view-side'][Math.floor(rnd()*3)])?.click();
+  if(frame%170===30)el('view-side')?.click();
   if(frame%410===200)choose('inkFinish',rnd());
   if(frame%410===300)choose('gameLook',rnd());
   if(frame%530===400)choose('gameWeapon',rnd());

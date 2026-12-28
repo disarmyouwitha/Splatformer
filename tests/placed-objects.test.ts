@@ -6,7 +6,7 @@ import {courseProblem,validCourse} from '../src/level-data.ts';
 import {fromCourse,keptProps,toCourse} from '../src/corner-blocks.ts';
 import {addObject,assignTarget,doorHeight,moveObject,placedObjects,removeObject,settle} from '../src/placed-objects.ts';
 import {CourseProps} from '../src/course-props.ts';
-import {SquareCourse} from '../src/square-course.ts';
+import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
 
 const depot=()=>{const drawing=fromCourse(courses.find(c=>c.name.endsWith('Lockbox Depot'))!)!;return {drawing,course:toCourse(drawing)};};
@@ -76,7 +76,7 @@ test('a bomb target opens a checkpoint, moves, and survives a save and reload',(
  assert.equal(saved.platforms[ink.block][0]+ink.at,3);
  const again=toCourse(fromCourse(saved)!);
  assert.deepEqual(again.puzzles.map(p=>p.ink&&again.platforms[p.ink.block][6]),[undefined,-8]);
- const room=new SquareCourse(saved);room.rotate(player(0,0),1);
+ const room=new Room(saved);room.rotate(player(0,0),1);
  assert.ok(Number.isFinite(room.puzzles[1].mark!.at));
  removeObject(drawing.keep!,{kind:'target',index:1});
  assert.equal(toCourse(drawing).puzzles[1].ink,undefined);

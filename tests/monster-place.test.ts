@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type {Course,EnemySpawn} from '../src/maps.ts';
 import {courseProblem,enemyDeck} from '../src/level-data.ts';
 import {fromCourse,toCourse} from '../src/corner-blocks.ts';
-import {roomSpot} from '../src/square-actors.ts';
+import {roomSpot} from '../src/room-spots.ts';
 import {monsterDepth,patrolSpan,platformInView,setPatrolEnd,standOn} from '../src/monster-place.ts';
 
 // Two paths at the same height, one behind the other, and a wide floor higher up.

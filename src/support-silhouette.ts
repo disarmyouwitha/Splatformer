@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {CELL, type State} from './physics';
-import type {SquareCourse} from './square-course';
+import type {Room} from './room';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK} from './ink-palette';
 
 // Draw only where a nearer solid already occupies the depth buffer.
@@ -36,7 +36,7 @@ export class SupportSilhouette{
   this.deck.add(mesh);
  }
 
- update(arena:SquareCourse|undefined,p:State,model:T.Group){
+ update(arena:Room|undefined,p:State,model:T.Group){
   this.group.visible=!!arena&&model.visible;
   if(!arena||!model.visible)return;
   const support=p.wall?.b??arena.nearbyProjectedLedge(p)??p.ground;

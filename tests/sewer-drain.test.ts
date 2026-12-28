@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,type Course,type DrainSpawn} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
-import {SquareCourse} from '../src/square-course.ts';
-import {drainSpot,drainsInSight} from '../src/square-actors.ts';
+import {Room} from '../src/room.ts';
+import {drainSpot,drainsInSight} from '../src/room-spots.ts';
 import {SewerDrain,drainGap,drainWarning} from '../src/sewer-drain.ts';
 import {fromCourse,keptDrains,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
@@ -12,7 +12,7 @@ const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzl
  platforms:[[-12,0,24,1.4],[-9,0,6,1,null,null,0,6],[5,4,8,1,null,null,3,6]]};
 
 test('a drain stays over its platform in all four views',()=>{
- const room=new SquareCourse(course),hung=new SewerDrain(course,drain);
+ const room=new Room(course),hung=new SewerDrain(course,drain);
  const player={x:0,y:0,vx:0,ground:null,wall:null} as never;
  for(let turn=0;turn<4;turn++){
   hung.turnTo(room.view);

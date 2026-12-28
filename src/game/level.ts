@@ -1,6 +1,6 @@
 /** Building the level: blocks, signs, beacons, bomb targets and pads. */
-import {SquareCourse,quarterTurn} from '../square-course';
-import {roomSpot} from '../square-actors';
+import {Room,quarterTurn} from '../room';
+import {roomSpot} from '../room-spots';
 import {SewerDrain} from '../sewer-drain';
 import {SpawnShield} from '../spawn-shield';
 import {areaTheme,terrainMaterials} from '../chamber-art';
@@ -17,20 +17,20 @@ import {p,game} from './state';
 import {courses,course,scenic,courseTheme} from './campaign';
 import {group,trim,teal,hazard,floorHaz,chamber,surveyWater,modelLook,scene,batch} from './stage';
 import {paintGroups,drawInk,runoff,clearPaint} from './paint';
-import {bs,updateSquareContacts,clearProjectiles} from './weapons';
+import {bs,updateContacts,clearProjectiles} from './weapons';
 import {makeEnemy} from './enemies';
-import {levelPivot,setSquareView,resize} from './view';
+import {levelPivot,setCameraView,resize} from './view';
 
 export const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
-export let square:SquareCourse;
+export let room:Room;
 export function goalInPlane(goal:{x:number;y:number;z?:number}){
- return !!p.ground&&square.goalOnSupport(p.ground,{...goal,z:goal.z??0});
+ return !!p.ground&&room.goalOnSupport(p.ground,{...goal,z:goal.z??0});
 }
 export const bombObjectives=new Set<number>();
 export let courseProps:CourseProps;
 export let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
 export let spawnShield:SpawnShield;
-export const goals=()=>square.puzzles;
+export const goals=()=>room.puzzles;
 export const exitGoal=()=>goals().at(-1)!;
 export const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
 export const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
@@ -52,7 +52,7 @@ function sign(label:string,x:number,y:number,z=0){
  g.fillStyle='#35d8ba';g.fillRect(22,28,12,104);g.fillStyle='#f4e6c5';g.font='900 44px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(label,320,80,540);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});const sign=mesh(new T.PlaneGeometry(halfWidth*2,halfHeight*2),m,x,y,z-1.45);sign.userData.checkpointSign=true;group.add(sign);
 }
-export const squarePanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
+export const blockPanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
 function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
@@ -85,7 +85,7 @@ function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
   cube(trim,b.x+b.w/2,b.y+b.h-.035,z+depth/2+.03,b.w,.075,.16),
   cube(trim,b.x+b.w/2,b.y+.035,z+depth/2+.03,b.w,.075,.16));
  group.add(edges);
- squarePanels.set(b,{slab,edges,materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
+ blockPanels.set(b,{slab,edges,materials:panels.unique,colors:panels.unique.map(material=>material.color.clone())});
  const paintGroup=new T.Group();
  paintGroup.position.z=z;paintGroup.userData.depth=depth;
  paintGroups.set(b,paintGroup);group.add(paintGroup);drawInk(b);
@@ -115,11 +115,11 @@ export function unlockBombMarker(index:number){
 }
 export function rebuild(turning=false){
  if(!turning){
-  square=new SquareCourse(course());
-  game.squareTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
-  square.z=square.start.z;
-  square.setSingleView(levelPivot());
-  setSquareView('side');
+  room=new Room(course());
+  game.viewTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
+  room.z=room.start.z;
+  room.setSingleView(levelPivot());
+  setCameraView('side');
   resize();
  }
  hazard.visible=floorHaz.visible=scenic();
@@ -141,13 +141,13 @@ export function rebuild(turning=false){
   if(edges){edges.geometry.dispose();edges.material.dispose();}
   for(const material of materials){material.map?.dispose();material.dispose();}
  }
- group.clear();squarePanels.clear();paintGroups.clear();bombMarkers.clear();
+ group.clear();blockPanels.clear();paintGroups.clear();bombMarkers.clear();
  // A turn or respawn redraws the same room: monsters, crates and targets keep their state.
  if(!turning)bombObjectives.clear();
- square.syncInk();
- updateSquareContacts(false);
+ room.syncInk();
+ updateContacts(false);
  roomBounds.makeEmpty();
- square.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
+ room.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
   if(!ghost)makeBlock(block,index,z,depth,glass);
   roomBounds.expandByPoint(new T.Vector3(block.x,block.y,z-depth/2));
   roomBounds.expandByPoint(new T.Vector3(block.x+block.w,block.y+block.h,z+depth/2));
@@ -157,7 +157,7 @@ export function rebuild(turning=false){
  const perpendicular=new T.Group();
  perpendicular.rotation.y=Math.PI/2;
  group.add(perpendicular);
- for(const [i,{block,z,depth,glass}] of square.perpendicularSurfaces.entries()){
+ for(const [i,{block,z,depth,glass}] of room.perpendicularSurfaces.entries()){
   if(i===0||glass||course().platforms[i][4]==='invisible')continue;
   const paintGroup=new T.Group();
   paintGroup.userData.verticalOnly=true;
@@ -167,9 +167,9 @@ export function rebuild(turning=false){
   paintGroups.set(block,paintGroup);
   drawInk(block);
  }
- if(turning)courseProps.reattach(group,square.view);else courseProps=new CourseProps(course(),bs,group,modelLook);
- updateSquareContacts();
- const start=square.start;
+ if(turning)courseProps.reattach(group,room.view);else courseProps=new CourseProps(course(),bs,group,modelLook);
+ updateContacts();
+ const start=room.start;
  spawnPad=new CourseLaunchPad(start.x,start.y,false,modelLook);
  spawnShield=new SpawnShield(start.x,start.y,modelLook);
  spawnPad.group.position.z=spawnShield.group.position.z=goalDepth(start);
@@ -186,24 +186,24 @@ export function rebuild(turning=false){
    beacon(stage.x,stage.y,goalDepth(stage));
   }
   if(stage.ink){
-   const b=square.surfaces[stage.ink.block].block;
-   const mark=square.puzzles[i].mark;
+   const b=room.surfaces[stage.ink.block].block;
+   const mark=room.puzzles[i].mark;
    bombMarker(i,b.x+(mark?.at??stage.ink.at),b.y+b.h,mark?.z);
    if(bombObjectives.has(i))showBombSecured(i);
   }
  });
  for(const at of course().eggs??[]){
   const egg=goldenEgg(modelLook);
-  const spot=roomSpot(course(),at),seen=quarterTurn(spot.x,spot.z,square.view);
+  const spot=roomSpot(course(),at),seen=quarterTurn(spot.x,spot.z,room.view);
   egg.position.set(seen.x,at.y,seen.z);
   group.add(egg);
  }
  if(turning)for(const e of game.enemies)group.add(e.mesh);else game.enemies=course().enemies.map(makeEnemy);
  if(!turning){for(const d of game.drains)d.dispose();game.drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));game.turnedDrains=false;}
- for(const d of game.drains){d.turnTo(square.view);group.add(d.group);}
+ for(const d of game.drains){d.turnTo(room.view);group.add(d.group);}
  batch(group);clearProjectiles();
  for(const s of game.particles)scene.remove(s.mesh);game.particles=[];
  mapSelect.value=String(game.courseIndex);
  (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+game.courseIndex;
- el('square-heading').textContent=['South','East','North','West'][square.view]+' view';
+ el('view-heading').textContent=['South','East','North','West'][room.view]+' view';
 }

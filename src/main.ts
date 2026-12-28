@@ -17,16 +17,16 @@ import {course,scenic} from './game/campaign';
 import {damageVeil,deathEffect,chamber,surveyWater,hazard,floorHaz,actors,sideCamera,silhouette,overviewCamera,renderer,scene} from './game/stage';
 import {bombInput,jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,firing,clearInput,pollController} from './game/controls';
 import {hud} from './game/hud';
-import {runoff,shapeFacingInk,friendlyPalette,squareInk,inkMats,coatings,inkStream} from './game/paint';
+import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,inkStream} from './game/paint';
 import {gameWeapon,liveStyle,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {burst,updateParticles,distanceToLanding,updateWake,kineticFX} from './game/effects';
 import {updateAim,aim,playerShotDirection,playerMuzzle,target,reticle,pointer} from './game/aim';
-import {updateSquareContacts,protectedBySpawn,bs,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,shots} from './game/weapons';
+import {updateContacts,protectedBySpawn,bs,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,shots} from './game/weapons';
 import {updateDrains,updateEnemies,animateEnemies} from './game/enemies';
-import {square,courseProps,exitGoal,goals,goalInPlane,bombObjectives,spawnShield,launchPad,spawnPad,bombMarkers,rebuild} from './game/room';
+import {room,courseProps,exitGoal,goals,goalInPlane,bombObjectives,spawnShield,launchPad,spawnPad,bombMarkers,rebuild} from './game/level';
 import {exitReady,onLaunchPad,startLaunch,updateLaunch,updateJumpPadCue} from './game/launch';
 import {respawn} from './game/session';
-import {overShoulder,travelCamera,playDepth,viewH,centerFrom,squareTurnSeconds,centerSeconds,playerDepth,placeCamera,updateTurnLock,camera,cameraForward,squareView,cameraOrbit,roomFraming,flatSide,drawDepth,updateSquareLaneTint,viewW,resize} from './game/view';
+import {overShoulder,travelCamera,playDepth,viewH,centerFrom,turnSeconds,centerSeconds,playerDepth,placeCamera,updateTurnLock,camera,cameraForward,cameraView,cameraOrbit,roomFraming,flatSide,drawDepth,updateLaneTint,viewW,resize} from './game/view';
 
 const surgeReadyCue=new Audio('/surge-ready.wav');
 surgeReadyCue.preload='auto';
@@ -43,25 +43,25 @@ function sim(dt:number){
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
  const fromShoulder=overShoulder(),move=fromShoulder?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
  const input={move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
-  steadyWall:p.wall&&square.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
- square.syncInk();updateSquareContacts();
+  steadyWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
+ room.syncInk();updateContacts();
  p.spawnInk=protectedBySpawn();
  const beforeMoveX=p.x;
  const previousCharge=p.charge,previousRollDirection=p.rollDirection,wasRolling=isSquidRolling(p),previousFacing=p.facing,hadSurgeArmor=p.surgeArmor>0;step(p,input,bs,dt,physicsConsole.settings);
- square.followSupport(p);
- square.syncInk();
+ room.followSupport(p);
+ room.syncInk();
  if(fromShoulder)travelCamera.track(dt,move,(p.x-beforeMoveX)/dt,physicsConsole.settings.cameraFlipDelay);
  if(previousCharge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;
   void surgeReadyCue.play().catch(()=>{});
   game.surgeFlash=1;
  }
- const wallNeighbors=p.wall?square.physicalNeighbors(p.wall.b):bs;
+ const wallNeighbors=p.wall?room.physicalNeighbors(p.wall.b):bs;
  const newWallInk=input.up&&!input.down?advanceWallCoat(p,wallNeighbors):null;
  if(newWallInk){
   if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   square.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
+   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
   }
   burst(p.x,p.y+.32);
  }
@@ -136,12 +136,12 @@ function sim(dt:number){
 
 }
 let last=performance.now(),acc=0,hudTick=0;
-function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&game.active)touchControls.update(now);if(game.launch){acc=0;updateLaunch(dt);}else if(game.squareTurn>0){acc=0;game.squareTurn=Math.max(0,game.squareTurn-dt);}else if(game.active&&!p.dead){acc+=dt;while(acc>=1/120&&game.active&&!game.launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
+function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollController();if(inputMode==='touch'&&game.active)touchControls.update(now);if(game.launch){acc=0;updateLaunch(dt);}else if(game.viewTurn>0){acc=0;game.viewTurn=Math.max(0,game.viewTurn-dt);}else if(game.active&&!p.dead){acc+=dt;while(acc>=1/120&&game.active&&!game.launch&&!p.dead){sim(1/120);acc-=1/120;}}else acc=0;
 
  runoff.update(game.active?dt:0);
  spawnShield.update(dt,game.active&&protectedBySpawn());
  const inFlight=!!game.launch&&game.launch.time<launchLegTime;
- const centering=centerFrom?T.MathUtils.smoothstep(game.squareTurn,squareTurnSeconds,squareTurnSeconds+centerSeconds):0;
+ const centering=centerFrom?T.MathUtils.smoothstep(game.viewTurn,turnSeconds,turnSeconds+centerSeconds):0;
  const renderX=T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering);
  const renderZ=T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering);
  const {fromShoulder,roomSide}=placeCamera(dt,renderX,renderZ,inFlight);
@@ -150,7 +150,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
- chamber.root.visible=squareView==='side'&&(fromShoulder?game.squareTurn===0:Math.abs(cameraOrbit)<.68);
+ chamber.root.visible=cameraView==='side'&&(fromShoulder?game.viewTurn===0:Math.abs(cameraOrbit)<.68);
  surveyWater.visible=!scenic();
  hazard.visible=floorHaz.visible=scenic()&&chamber.root.visible;
  // Rooms count x from their middle, so the backdrop moves with them.
@@ -197,7 +197,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  }
  actors.group.position.x=renderX;
  actors.group.position.z=renderZ;
- silhouette.update(flatSide()?square:undefined,p,actors.group);
+ silhouette.update(flatSide()?room:undefined,p,actors.group);
  if(!p.fluid&&(directionalInput()||game.centerAimDirection!==null)){
   const barrel=playerMuzzle(combat.facing);
   target.set(barrel.x+aim.x*3.2,barrel.y+aim.y*3.2,0);
@@ -213,7 +213,7 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  reticle.scale.setScalar(scale);
  reticle.position.z+=drawDepth();
  reticle.quaternion.copy(camera.quaternion);
- reticle.visible=game.active&&!game.launch&&!p.dead&&!p.fluid&&game.squareTurn===0&&squareView==='side';
+ reticle.visible=game.active&&!game.launch&&!p.dead&&!p.fluid&&game.viewTurn===0&&cameraView==='side';
  launchPad?.update(exitReady(),now,friendlyPalette,game.launchCharge/launchChargeTime);
  updateJumpPadCue();
  spawnPad?.update(true,now,friendlyPalette);
@@ -227,9 +227,9 @@ function frame(now:number){const dt=Math.min(.15,(now-last)/1000);last=now;pollC
  updateWake(now,overhang>0||struggling);kineticFX(dt,now);animateEnemies(game.active?dt:0);for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(game.elapsed*6));}const origin=playerMuzzle(combat.facing);
  const direction=playerShotDirection(origin);
  const muzzle=!p.dead&&!p.fluid&&game.muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
- updateSquareLaneTint();
- squareInk.rims.visible=squareView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
- squareInk.update(square,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
+ updateLaneTint();
+ roomInk.rims.visible=cameraView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
+ roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!));
  inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:game.cameraX,roomSide?roomFraming.y:game.cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);inkStream.mesh.position.z=drawDepth();if(now-hudTick>75){hud();hudTick=now;}if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);deathEffect.update(game.active?dt:0,game.cameraX,game.cameraY,viewH);damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){
   respawn(true);

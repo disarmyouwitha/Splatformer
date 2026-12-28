@@ -22,13 +22,13 @@ import {scene,damageVeil,rand,modelLook} from './stage';
 import {runoff,friendlyPalette} from './paint';
 import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
-import {square,spawnShield,courseProps,exitGoal,goals,unlockBombMarker} from './room';
+import {room,spawnShield,courseProps,exitGoal,goals,unlockBombMarker} from './level';
 import {exitReady} from './launch';
-import {playDepth,drawDepth,squareView} from './view';
+import {playDepth,drawDepth,cameraView} from './view';
 
 export let bs:Block[]=[];
-let squareShotCandidates:Block[]=[];
-const squareShotTargets=new Map<number,Block[]>();
+let shotCandidates:Block[]=[];
+const shotTargets=new Map<number,Block[]>();
 export let shots:Shot[]=[];
 let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
 export const bombPreview=new BombPreview();
@@ -39,7 +39,7 @@ export function clearProjectiles(){
  for(const b of bombs)removeBomb(b);bombs=[];
 }
 /** Ink from a blast, on every face it can see. */
-export function squareBlast(x:number,y:number,radius:number,owner:number,z:number){
+export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
  const solids=shotBlocks(z);
  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
   const horizontal=face==='top'||face==='bottom';
@@ -48,8 +48,8 @@ export function squareBlast(x:number,y:number,radius:number,owner:number,z:numbe
   const distance=Math.hypot(x-point.x,y-point.y);
   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
   const span=Math.sqrt(radius**2-distance**2)*.83;
-  square.splat(block,face,at,z,span,span*.78,owner);
-  const rim=square.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
+  room.splat(block,face,at,z,span,span*.78,owner);
+  const rim=room.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
 }
@@ -58,18 +58,18 @@ export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,dr
  if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,z,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
-export function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-square.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
-export function updateSquareContacts(withProps=true){
- const props=withProps?courseProps.bodies(square.z):[];
- bs=[...square.blocks(true,p),...props];
- squareShotCandidates=p.ground?[...square.blocks(true,p,false),...props]:bs;
- squareShotTargets.clear();
+export function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-room.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
+export function updateContacts(withProps=true){
+ const props=withProps?courseProps.bodies(room.z):[];
+ bs=[...room.blocks(true,p),...props];
+ shotCandidates=p.ground?[...room.blocks(true,p,false),...props]:bs;
+ shotTargets.clear();
 }
 function shotBlocks(z=playDepth()){
- let blocks=squareShotTargets.get(z);
+ let blocks=shotTargets.get(z);
  if(!blocks){
-  blocks=square.inkTargets(squareShotCandidates,z);
-  squareShotTargets.set(z,blocks);
+  blocks=room.inkTargets(shotCandidates,z);
+  shotTargets.set(z,blocks);
  }
  return blocks;
 }
@@ -82,11 +82,11 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   return;
  }
  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
- square.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
+ room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  if(!droplet){
-  burst(hit.x,hit.y,enemy,friendlyPalette,square.faceDepth(hit.b,z));
+  burst(hit.x,hit.y,enemy,friendlyPalette,room.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
-  const rim=square.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
+  const rim=room.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
  }
 }
@@ -176,7 +176,7 @@ export function throwBomb(){
 }
 function explode(x:number,y:number,hostile=false,z=playDepth()){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
- squareBlast(x,y,radius,owner,z);
+ inkBlast(x,y,radius,owner,z);
  const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
  flash.position.set(x,y+.35,z+2.5);scene.add(flash);game.particles.push({mesh:flash,vx:0,vy:1,life:.27});
  for(let i=0;i<9;i++){
@@ -188,9 +188,9 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
  courseProps.blast(bs,x,y,BLAST_RADIUS,z);
  goals().forEach((goal,i)=>{
   if(!goal.ink)return;
-  const mark=square.puzzles[i].mark;
-  if(mark&&square.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
-  const b=square.surfaces[goal.ink.block].block;
+  const mark=room.puzzles[i].mark;
+  if(mark&&room.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
+  const b=room.surfaces[goal.ink.block].block;
   if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
  });
  for(const e of game.enemies)if(e.hp>0){
@@ -212,7 +212,7 @@ export function updateBombs(dt:number){
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
    b.mesh.rotation.z=b.roll;
   }
-  b.mesh.position.z=squareView!=='side'?b.z:drawDepth();
+  b.mesh.position.z=cameraView!=='side'?b.z:drawDepth();
   const trap=game.enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);

@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clipTriangles,heldStretches} from '../src/ink-clip.ts';
-import {INK_OWNERS,SquareCourse} from '../src/square-course.ts';
+import {INK_OWNERS,Room} from '../src/room.ts';
 import {CELL,hostileInkContact,player} from '../src/physics.ts';
 import {SALMON_INK_OWNER} from '../src/ink-palette.ts';
 import type {Course} from '../src/maps.ts';
 
 const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzles:[],enemies:[],
  platforms:[[-12,0,24,1.4],[-10,0,20,2,null,null,0,6]]};
-const held=(room:SquareCourse,index:number)=>{
+const held=(room:Room,index:number)=>{
  const mark=room.splats[index],{block}=room.surfaces[mark.platform];
  return heldStretches(room.rimInk()[mark.platform].newest.top!,INK_OWNERS,CELL,block.x,block.w,mark.id,mark.owner);
 };
 
 test('running over a monster trail takes it over, even in another lane',()=>{
- const room=new SquareCourse(course),deck=room.surfaces[1].block;
+ const room=new Room(course),deck=room.surfaces[1].block;
  room.z=2;
  room.splat(deck,'top',10,-2,1.4,.4,SALMON_INK_OWNER);
  const runner=player(0,0);runner.ground=deck;
@@ -27,7 +27,7 @@ test('running over a monster trail takes it over, even in another lane',()=>{
 });
 
 test('a monster crossing the runner strip takes back only its own stretch',()=>{
- const room=new SquareCourse(course),deck=room.surfaces[1].block;
+ const room=new Room(course),deck=room.surfaces[1].block;
  room.splat(deck,'top',10,0,3,.5,1);
  room.splat(deck,'top',10,1,.5,.4,SALMON_INK_OWNER);
  const left=held(room,0)!;
@@ -36,7 +36,7 @@ test('a monster crossing the runner strip takes back only its own stretch',()=>{
 });
 
 test('an older trail does not come back when a new one crosses it',()=>{
- const room=new SquareCourse(course),deck=room.surfaces[1].block;
+ const room=new Room(course),deck=room.surfaces[1].block;
  for(const owner of [SALMON_INK_OWNER,1,SALMON_INK_OWNER])room.splat(deck,'top',10,0,1,.4,owner);
  assert.deepEqual(held(room,0)?.filter(([a,b])=>a<.9&&b>-.9),[]);
 });

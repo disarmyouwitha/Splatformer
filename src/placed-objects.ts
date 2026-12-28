@@ -1,7 +1,7 @@
 // Crates, golden eggs, the locked door and bomb targets, as the block editor places and moves them.
 import {crateSize,gateWidth,type Course} from './maps.ts';
 import type {Drawing,Kept} from './corner-blocks.ts';
-import {squareDeckAt,squarePlatform} from './square-course.ts';
+import {deckAt,roomPlatform} from './room.ts';
 
 export const objectKinds={crate:'Crate',egg:'Golden egg',gate:'Locked door',target:'Bomb target'} as const;
 export type ObjectKind=keyof typeof objectKinds;
@@ -23,11 +23,11 @@ export function placedObjects(keep:Kept|undefined):(Placed&Place)[]{
 }
 /** Where an object goes on a platform: inside its ends, and as deep as asked where there is room to choose. */
 export function settle(course:Course,kind:ObjectKind,deck:number,x:number,z:number):Place{
- const {z:middle,depth}=squarePlatform(course,deck),[left,top,width]=course.platforms[deck],half=Math.min(halfWidth[kind],width/2);
+ const {z:middle,depth}=roomPlatform(course,deck),[left,top,width]=course.platforms[deck],half=Math.min(halfWidth[kind],width/2);
  const at=tidy(Math.max(left+half,Math.min(left+width-half,x)));
  // A target always lies across the middle, and narrow paths are walked down the middle.
  const deep=kind==='target'||depth<=6?middle:Math.max(middle-depth/2+1,Math.min(middle+depth/2-1,z));
- return {x:at,y:top,...(deep!==middle||squareDeckAt(course,at,top)!==deck?{z:tidy(deep)}:{})};
+ return {x:at,y:top,...(deep!==middle||deckAt(course,at,top)!==deck?{z:tidy(deep)}:{})};
 }
 export function moveObject(keep:Kept,{kind,index}:Placed,{x,y,z}:Place){
  const put=<T extends Place>({z:_,...rest}:T)=>({...rest,x,y,...(z===undefined?{}:{z})});

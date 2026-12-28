@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
-import {SquareCourse} from '../src/square-course.ts';
-import {patrolInView,roomSpot,turnLock,turnSpot} from '../src/square-actors.ts';
+import {Room} from '../src/room.ts';
+import {patrolInView,roomSpot,turnLock,turnSpot} from '../src/room-spots.ts';
 
 const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzles:[],enemies:[],
  platforms:[[-12,0,24,1.4],[-9,0,6,1,null,null,0,6],[5,4,8,1,null,null,3,6]]};
 
 test('a monster stays on its platform through every quarter turn',()=>{
- const room=new SquareCourse(course);
+ const room=new Room(course);
  const home=roomSpot(course,{x:11,y:4});
  assert.equal(home.deck,2);
  let spot:{x:number;z:number}=home;

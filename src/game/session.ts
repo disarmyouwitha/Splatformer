@@ -8,12 +8,12 @@ import {deathEffect,damageVeil} from './stage';
 import {clearInput} from './controls';
 import {characterReady,startButton,loadCharacter} from './look';
 import {clearProjectiles} from './weapons';
-import {square,goals,goalDepth,rebuild,mapSelect} from './room';
+import {room,goals,goalDepth,rebuild,mapSelect} from './level';
 
 export function respawn(atSpawner=false){
  game.launchCharge=0;
- const cp=atSpawner||game.checkpoint===0?square.start:goals()[game.checkpoint-1];
- game.squareTurn=0;square.moveTo(goalDepth(cp));rebuild(true);
+ const cp=atSpawner||game.checkpoint===0?room.start:goals()[game.checkpoint-1];
+ game.viewTurn=0;room.moveTo(goalDepth(cp));rebuild(true);
  deathEffect.stop();
  setPlayer(player(cp.x,cp.y+.02));game.lastHostileOwner=0;game.leftSpawn=false;damageVeil.reset();game.centerAimDirection=null;game.waitForStickNeutral=false;game.pointerAiming=false;game.invuln=1.2;game.cooldown=0;game.muzzleFlash=0;
  for(const e of game.enemies){e.attention=enemyAttention();e.timer=.7;e.warning.visible=false;e.attackTime=0;e.rise=e.exposed=e.stun=e.shieldHits=0;}

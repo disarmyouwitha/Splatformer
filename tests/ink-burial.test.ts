@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {type Course} from '../src/maps.ts';
 import {player} from '../src/physics.ts';
-import {MOST_SPLATS,SquareCourse} from '../src/square-course.ts';
+import {MOST_SPLATS,Room} from '../src/room.ts';
 
 const floor:Course={name:'Floor',square:true,ghostFloor:true,start:{x:0,y:0,z:0},
  platforms:[[-20,0,40,1.4],[-20,0,40,2,null,null,0,6],[4,5,2,5,null,null,0,6]],puzzles:[],enemies:[]};
-const room=()=>{const made=new SquareCourse(floor);made.z=0;made.syncInk();return made;};
-const cells=(made:SquareCourse)=>made.surfaces.map(({block})=>block.ink);
+const room=()=>{const made=new Room(floor);made.z=0;made.syncInk();return made;};
+const cells=(made:Room)=>made.surfaces.map(({block})=>block.ink);
 const spread=(k:number)=>(k*.618)%1-.5;
 
 test('strokes buried under newer ink go, and the ink that counts stays the same from every side',()=>{

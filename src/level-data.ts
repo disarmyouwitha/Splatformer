@@ -1,5 +1,5 @@
 import {drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
-import {squareDeckAt,squarePlatform} from './square-course.ts';
+import {deckAt,roomPlatform} from './room.ts';
 
 const coats=['friendly','hostile','wall','sealed','invisible'];
 const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'];
@@ -30,11 +30,11 @@ export function validCourse(value:unknown):value is Course{
  if(!c.platforms.every(p=>Array.isArray(p)&&(p as unknown[]).length<=9&&validPlatformDepth(p)&&p.slice(0,4).length===4&&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4])||p[4]==='glass')))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
- if(c.start.z!==undefined&&(!finite(c.start.z)||squareDeckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
+ if(c.start.z!==undefined&&(!finite(c.start.z)||deckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&(e.z===undefined||(finite(e.z)&&enemyDeck(c,e)>=0))&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
   &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0))))return false;
- const placed=(p:{x:number;y:number;z?:number})=>point(p)&&onDeck(p)&&(p.z===undefined||(finite(p.z)&&squareDeckAt(c,p.x,p.y,p.z)>=0));
+ const placed=(p:{x:number;y:number;z?:number})=>point(p)&&onDeck(p)&&(p.z===undefined||(finite(p.z)&&deckAt(c,p.x,p.y,p.z)>=0));
  if(c.eggs!==undefined&&(!Array.isArray(c.eggs)||c.eggs.length>60||!c.eggs.every(placed)))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
   !c.crates.every(crate=>placed(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
@@ -42,7 +42,7 @@ export function validCourse(value:unknown):value is Course{
  if(c.gate!==undefined&&(!placed(c.gate)||!finite(c.gate.height)||
   c.gate.height<1.2||!(c.crates??[]).some(crate=>crate.key)))return false;
  if(c.drains!==undefined&&(!Array.isArray(c.drains)||c.drains.length>20||!c.drains.every(d=>
-  point(d)&&finite(d.z)&&squareDeckAt(c,d.x,d.y,d.z)>=0&&drainKinds.includes(d.kind)&&Number.isInteger(d.count)&&d.count>=1&&d.count<=3)))return false;
+  point(d)&&finite(d.z)&&deckAt(c,d.x,d.y,d.z)>=0&&drainKinds.includes(d.kind)&&Number.isInteger(d.count)&&d.count>=1&&d.count<=3)))return false;
  return c.puzzles.every(p=>point(p)&&onDeck(p)&&typeof p.name==='string'&&p.name.length<200&&typeof p.tip==='string'&&p.tip.length<1500&&(p.stealth===undefined||typeof p.stealth==='boolean')&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length&&c.platforms[p.ink.block][4]!=='glass'&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
@@ -71,7 +71,7 @@ export function enemyDeck(course:Course,enemy:{x:number;y:number;z?:number}){
  return course.platforms.findIndex((b,i)=>{
   if((i===0&&course.ghostFloor)||b[4]==='glass'||!onPlatform(enemy,b))return false;
   if(enemy.z===undefined)return true;
-  const deck=squarePlatform(course,i);
+  const deck=roomPlatform(course,i);
   return Math.abs(deck.z-enemy.z)<=deck.depth/2;
  });
 }

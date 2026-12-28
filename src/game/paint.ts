@@ -1,5 +1,5 @@
 /** Ink on the level: its materials, and drawing the coats on each block. */
-import {SquareInkRender} from '../square-ink';
+import {RoomInkRender} from '../room-ink';
 import {InkRunoff} from '../ink-runoff';
 import {faceInk,inkCoatMaterials,activeInkMaterial} from '../ink-coating';
 import {inkUniforms,styleInk} from '../ink-finish';
@@ -8,11 +8,11 @@ import * as T from 'three';
 import {CELL,type Block,type Face} from '../physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,playerInk,type InkPalette} from '../ink-palette';
 import {scene,batch} from './stage';
-import {square} from './room';
-import {cameraOrbit,squareView,overShoulder} from './view';
+import {room} from './level';
+import {cameraOrbit,cameraView,overShoulder} from './view';
 
-export const squareInk=new SquareInkRender();
-scene.add(squareInk.group,squareInk.rims);
+export const roomInk=new RoomInkRender();
+scene.add(roomInk.group,roomInk.rims);
 export const runoff=new InkRunoff(scene);
 export const friendlyPalette:InkPalette=playerInk;
 export const friendlyInkMat=new T.MeshBasicMaterial({color:FRIENDLY_INK.top,toneMapped:false}),hostileInkMat=new T.MeshBasicMaterial({color:HOSTILE_INK.top,toneMapped:false});
@@ -38,7 +38,7 @@ export function clearPaint(group:T.Group){
 export function shapeFacingInk(){
  for(const paintGroup of paintGroups.values()){
   const across=Math.abs(paintGroup.userData.verticalOnly?Math.sin(cameraOrbit):Math.cos(cameraOrbit));
-  const open=squareView==='side'&&!overShoulder()?T.MathUtils.smoothstep(across,.1,.6):1;
+  const open=cameraView==='side'&&!overShoulder()?T.MathUtils.smoothstep(across,.1,.6):1;
   for(const coat of paintGroup.children)if(coat.userData.upright){coat.visible=open>0;coat.scale.z=Math.max(.001,open);}
  }
 }
@@ -47,7 +47,7 @@ export function drawInk(b:Block){
  clearPaint(g);
  const faces:Face[]=g.userData.verticalOnly?['left','right']:['top','bottom','left','right'];
  const rounded=inkUniforms.inkFinish.value>=0;
- const ink=square.authoredInk(b)??b.ink;
+ const ink=room.authoredInk(b)??b.ink;
  for(const f of faces){const a=ink[f];let i=0;while(i<a.length){if(!a[i]){i++;continue}let j=i+1;while(j<a.length&&a[j]===a[i])j++;const mat=inkMats[a[i]]!,start=i*CELL,len=Math.min((j-i)*CELL,(f==='top'||f==='bottom'?b.w:b.h)-start),mid=start+len/2;
   const horizontal=f==='top'||f==='bottom';
   const x=horizontal?b.x+mid:f==='left'?b.x:b.x+b.w;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {fourCorners} from './four-corners.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,type Input} from '../src/physics.ts';
-import {quarterTurn,SquareCourse,squarePlatform} from '../src/square-course.ts';
+import {quarterTurn,Room,roomPlatform} from '../src/room.ts';
 import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
 
 const course=fourCorners;
@@ -14,7 +14,7 @@ const blankRoom:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,
 test('the square deck has four paintable towers and all views keep the same world position',()=>{
  assert.equal(validCourse(course),true);
  assert.equal(courseProblem(course),null);
- const arena=new SquareCourse(course);
+ const arena=new Room(course);
  const deck=arena.surfaces[0];
  assert.equal(deck.depth,deck.block.w);
  assert.equal(new Set(arena.surfaces.slice(1,5).map(({block,z})=>[block.x,z].join(','))).size,4);
@@ -30,7 +30,7 @@ test('the square deck has four paintable towers and all views keep the same worl
 
 test('all four corner walls accept a squid climb in their own lane with or without projection',()=>{
  for(const projected of [false,true]){
-  const arena=new SquareCourse(course);
+  const arena=new Room(course);
   for(const surface of arena.surfaces.slice(1,5)){
    const {z}=surface;
    arena.z=z;
@@ -47,7 +47,7 @@ test('all four corner walls accept a squid climb in their own lane with or witho
 });
 
 test('paint and deck contact survive repeated quarter turns',()=>{
- const arena=new SquareCourse(course);
+ const arena=new Room(course);
  const original=arena.surfaces[1];
  const p=player(original.block.x+original.block.w/2,original.block.h);
  p.ground=original.block;
@@ -65,7 +65,7 @@ test('paint and deck contact survive repeated quarter turns',()=>{
 test('two screen-aligned ledges at separate depths can be crossed only in projected mode',()=>{
  const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(const projected of [false,true]){
-  const arena=new SquareCourse(course);
+  const arena=new Room(course);
   const original=arena.surfaces[5];
   const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
   p.ground=original.block;
@@ -83,7 +83,7 @@ test('two screen-aligned ledges at separate depths can be crossed only in projec
 });
 
 test('projected silhouettes do not count as physical neighbors for painting',()=>{
- const arena=new SquareCourse(course);
+ const arena=new Room(course);
  const near=arena.surfaces[1],far=arena.surfaces[4];
  assert.equal(near.block.x,far.block.x);
  assert.equal(arena.physicalNeighbors(near.block).includes(far.block),false);
@@ -99,7 +99,7 @@ test('depth edits survive a JSON round trip',()=>{
  edited.platforms[5][7]=2.4;
  const imported=JSON.parse(JSON.stringify(edited));
  assert.ok(validCourse(imported));
- const shape=squarePlatform(cloneCourse(imported),5);
+ const shape=roomPlatform(cloneCourse(imported),5);
  assert.equal(shape.z,10);
  assert.equal(shape.depth,2.4);
 });
@@ -110,7 +110,7 @@ test('glass blocks the player and shots only when it crosses their depth',()=>{
  const i=draft.platforms.push([-.6,2,1.2,2,'glass',null,9.6,3.4])-1;
  assert.ok(validCourse(draft));
  for(const projected of [false,true])for(const near of [false,true]){
-  const arena=new SquareCourse(draft);
+  const arena=new Room(draft);
   const surface=arena.surfaces[i];
   arena.z=surface.z+(near?0:3);
   const p=player(-1.4,0);
@@ -126,7 +126,7 @@ test('glass blocks the player and shots only when it crosses their depth',()=>{
 test('the whole-room view passes through glass, and shots in the lane view still find it by depth',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([0,6,2,6,'glass',null,0,4],[3,6,2,6,null,null,5,2]);
- const room=new SquareCourse(draft),p=player(-2,1);
+ const room=new Room(draft),p=player(-2,1);
  const [,,glass,wall]=room.surfaces.map(s=>s.block);
  room.z=4;
  const blocks=room.blocks(true,p);
@@ -157,7 +157,7 @@ test('the campaign runs through eight rooms and ends with the Four Corners bonus
 });
 
 test('front-plane ink supports a depth-changing ledge and centers the runner on its track',()=>{
- const arena=new SquareCourse(course);
+ const arena=new Room(course);
  const original=arena.surfaces[5];
  const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
  p.ground=original.block;
@@ -180,7 +180,7 @@ test('front-plane ink supports a depth-changing ledge and centers the runner on 
 test('front-plane shots stop at projected movement blockers and each side takes its own paint',()=>{
  const draft=cloneCourse(course);
  const added=draft.platforms.push([-1,5,2,5,null,null,-5,2])-1;
- const arena=new SquareCourse(draft);
+ const arena=new Room(draft);
  const p=player(-3,0);
  arena.z=5;
  const far=arena.surfaces[added].block;
@@ -204,7 +204,7 @@ test('front-plane shots stop at projected movement blockers and each side takes 
 });
 
 test('front-plane coverage remains stable while physical marks stay on their own faces',()=>{
- const arena=new SquareCourse(course);
+ const arena=new Room(course);
  const floor=arena.surfaces[0].block;
  arena.z=7;
  arena.splat(floor,'top',12,arena.z,.7,.45,1);
@@ -224,7 +224,7 @@ test('front-plane coverage remains stable while physical marks stay on their own
 test('a projected wall contact survives switching between aligned towers',()=>{
  const draft=cloneCourse(course);
  draft.platforms[1][4]=draft.platforms[4][4]=null;
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  const near=room.surfaces[1],far=room.surfaces[4];
  room.z=near.z;
  room.splat(near.block,'right',5,near.z,.7,.5,1);
@@ -245,7 +245,7 @@ test('a ghost floor frames a free-play layout without taking shots or supporting
  assert.equal(validCourse(draft),false);
  draft.platforms.push([-1.5,0,3,.6,null,null,9.6,3]);
  assert.equal(courseProblem(draft),null);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  const p=player(0,0);
  for(let i=0;i<4;i++){
   const floor=room.surfaces[0].block;
@@ -260,7 +260,7 @@ test('a ghost floor frames a free-play layout without taking shots or supporting
 test('a blank room starts with an invisible spawn ledge and no goals or visible terrain',()=>{
  const blank=blankRoom;
  assert.equal(courseProblem(blank),null);
- const room=new SquareCourse(blank);
+ const room=new Room(blank);
  assert.equal(room.puzzles.length,0);
  assert.equal(room.surfaces.filter(s=>!s.invisible&&!s.ghost).length,0);
  for(const projected of [true,false]){
@@ -276,7 +276,7 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
  draft.start.y=10.504;
  draft.platforms[1]=[-1.5,10.504,3,.6,'invisible',null,3.6,3];
  draft.platforms.push([-5,10.5,10,15,null,null,0,10]);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  const p=player(room.start.x,room.start.y);
  room.z=room.start.z;
  assert.equal(room.z,3.6);
@@ -293,7 +293,7 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
 test('grounded turns keep the exact spot and keep the player outside a central tower',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-5,0,10,1,null,null,0,10]);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  const p=player(3,0);
  p.ground=room.surfaces[2].block;
  room.z=2;
@@ -303,7 +303,7 @@ test('grounded turns keep the exact spot and keep the player outside a central t
  room.rotate(p,1);
  assert.deepEqual({x:p.x,z:room.z},quarterTurn(3,2,1));
  draft.platforms.push([-2,8,4,8,null,null,0,4]);
- const blocked=new SquareCourse(draft);
+ const blocked=new Room(draft);
  p.ground=blocked.surfaces[2].block;
  p.x=3;
  blocked.rotate(p,-1);
@@ -314,7 +314,7 @@ test('grounded turns keep the exact spot and keep the player outside a central t
 test('level center keeps the purple deck underfoot across a projected white ledge',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12],[2,12,4,1,null,null,8,4]);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  room.setSingleView(true);
  room.z=4;
  const p=player(1,12);
@@ -354,7 +354,7 @@ test('level center keeps the purple deck underfoot across a projected white ledg
 test('screen-aligned overlap keeps the current lane until the local floor ends',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-5,0,10,1,null,null,0,10],[1,0,5,1,'friendly',null,7,4]);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  room.z=4;
  const p=player(0,0);
  const local=room.surfaces[2].block,projected=room.surfaces[3].block;
@@ -383,7 +383,7 @@ test('a projected overhead ledge does not block a runner following the floor',()
  draft.platforms.push([-6,12,12,16,null,null,0,12],[6,14.1,4,1,null,null,0,4]);
  const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(const dir of [-1,1] as const){
-  const room=new SquareCourse(draft);
+  const room=new Room(draft);
   const p=player(-4,12);
   room.rotate(p,dir);
   room.z=4;
@@ -409,7 +409,7 @@ test('moving an invisible spawn pad slightly into a deck starts the runner on to
  draft.start={x:4,y:11.6};
  draft.platforms[1]=[2,11.6,4,4,'invisible',null,4,4];
  draft.platforms.push([-6,12,12,16,null,null,0,12]);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  const input:Input={move:-1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  const p=player();
  for(let i=0;i<4;i++){
@@ -435,7 +435,7 @@ test('the spawn keeps its height and depth in a saved level',()=>{
  draft.platforms.push([-6,12,12,16,null,null,0,12]);
  const placed={...draft,start:{x:4,y:12,z:4}};
  assert.ok(validCourse(JSON.parse(JSON.stringify(placed))));
- const room=new SquareCourse(placed);
+ const room=new Room(placed);
  assert.deepEqual(room.start,placed.start);
  const invalid=cloneCourse(placed);
  invalid.start.z=9;
@@ -445,7 +445,7 @@ test('the spawn keeps its height and depth in a saved level',()=>{
 test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12],[6,14.1,4,1,null,null,0,4]);
- const room=new SquareCourse(draft);
+ const room=new Room(draft);
  const p=player(-4,12);
  room.rotate(p,-1);
  room.z=4;p.x=-3.2;
@@ -459,7 +459,7 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  // It is only pointed out when something nearer hides it.
  assert.equal(room.nearbyProjectedLedge(p),undefined);
  draft.platforms.push([-2,20,4,8,null,null,0,4]);
- const covered=new SquareCourse(draft);
+ const covered=new Room(draft);
  covered.rotate(player(-4,12),-1);covered.z=4;
  assert.equal(covered.nearbyProjectedLedge(p),covered.surfaces[3].block);
  p.x=ledge.x-.39;p.y=ledge.y-.55;p.ground=null;p.fluid=true;
@@ -474,7 +474,7 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
 });
 
 test('level-center turns keep the same spot in all four views',()=>{
- const room=new SquareCourse(course);
+ const room=new Room(course);
  room.setSingleView(true);
  const p=player(2.7,0);
  room.z=3.1;
@@ -488,7 +488,7 @@ test('level-center turns keep the same spot in all four views',()=>{
 });
 
 test('after a turn, only the strip that was painted counts',()=>{
- const room=new SquareCourse({name:'t',square:true,start:{x:0,y:0},puzzles:[],enemies:[],platforms:[[-10,0,20,2,null,null,0,12]]});
+ const room=new Room({name:'t',square:true,start:{x:0,y:0},puzzles:[],enemies:[],platforms:[[-10,0,20,2,null,null,0,12]]});
  room.splat(room.surfaces[0].block,'top',10,3,.62,.53,1);
  // A quarter turn later, the old depth axis runs across the screen.
  room.rotate(player(0,0),1);

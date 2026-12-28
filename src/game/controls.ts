@@ -11,7 +11,7 @@ import {characterReady,cycleRenderLook,cycleInkFinish,toggleFriendAlias} from '.
 import {pointer} from './aim';
 import {bombPreview} from './weapons';
 import {toggle,nextCourse,respawn} from './session';
-import {travelCamera,squareView,setSquareView,rotateSquare,resize} from './view';
+import {travelCamera,cameraView,setCameraView,turnView,resize} from './view';
 
 export const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 export const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
@@ -45,10 +45,10 @@ export function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
  if(!game.active){if(next.jumpPressed){if(game.complete)nextCourse();else{game.active=true;el('overlay').hidden=true;}}return;}
- if(next.swapWeaponPressed)setSquareView(squareView==='side'?'angle':'side');
+ if(next.swapWeaponPressed)setCameraView(cameraView==='side'?'angle':'side');
  const leftTurn=next.cameraResetPressed;
  const rightTurn=next.faceRightPressed;
- if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);
+ if(leftTurn!==rightTurn)turnView(leftTurn?-1:1);
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.cycleInkPressed)cycleInkFinish();
  if(next.connected)bombInput.set('pad',next.bomb);
@@ -58,7 +58,7 @@ export function pollController(){
 window.addEventListener('keydown',e=>{
  if(game.active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyF')&&
     !(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]'))){
-  e.preventDefault();rotateSquare(e.code==='KeyQ'?-1:1);
+  e.preventDefault();turnView(e.code==='KeyQ'?-1:1);
  }
  if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable]')&&(e.code.startsWith('Arrow')||e.code==='KeyE'||e.code==='Quote'))return;if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target instanceof HTMLElement&&e.target.closest('button,input,select,textarea'))return;if(e.code==='KeyT'&&!e.repeat){physicsConsole.toggle();return;}if(e.code==='Escape'&&physicsConsole.isOpen()){physicsConsole.close();return;}if(e.target instanceof HTMLElement&&el('physics-console').contains(e.target)&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.code))return;if(inputMode==='touch'){touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();}inputMode='keyboard';if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){toggle();return;}if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}if(e.code==='KeyC'&&!e.repeat){game.closeView=!game.closeView;resize();toast(game.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}if(e.code==='KeyR'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}if((e.code==='KeyE'||e.code==='Quote')&&game.active)bombInput.set(e.code,true);if(e.code==='Space'&&game.active)jumpInput.set('space',true);if(e.code==='ShiftRight'&&game.active)shiftJumpInput.set('rightShift',true);keys.add(e.code);});
 window.addEventListener('keyup',e=>{if(e.code==='Space')jumpInput.set('space',false);if(e.code==='ShiftRight')shiftJumpInput.set('rightShift',false);if(e.code==='KeyE'||e.code==='Quote')bombInput.set(e.code,false);keys.delete(e.code);});

@@ -2,8 +2,8 @@ import * as T from 'three';
 import {HALF,block,type Block} from './physics.ts';
 import {gateWidth,type Course} from './maps.ts';
 import type {ModelLook} from './model-look.ts';
-import {quarterTurn} from './square-course.ts';
-import {roomSpot,type RoomSpot} from './square-actors.ts';
+import {quarterTurn} from './room.ts';
+import {roomSpot,type RoomSpot} from './room-spots.ts';
 import {woodenCrate,CrateBreakup,type WoodCrate} from './wooden-crate.ts';
 
 const cube=new T.BoxGeometry(1,1,1);

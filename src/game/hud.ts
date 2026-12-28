@@ -12,7 +12,7 @@ import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bo
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
 import {liveStyle} from './look';
 import {protectedBySpawn} from './weapons';
-import {goals,exitGoal} from './room';
+import {goals,exitGoal} from './level';
 import {exitReady,jumpPadControl} from './launch';
 import {toggle} from './session';
 
@@ -53,7 +53,7 @@ function controlsHud(){
  const gp=inputMode==='gamepad',mobile=inputMode==='touch';
  controls.update({mode:inputMode,liveStyle,turnLocked:!!game.viewLock,bombReady:p.ink>=BOMB_COST,
   active:{move:gp?pad.move!==0||pad.up||pad.down:pressed('KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'),
-   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,turn:game.squareTurn>0},
+   swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,turn:game.viewTurn>0},
   pad:{ZL:pad.fluid,ZR:pad.fire,R:pad.bomb,B:pad.jump,X:pad.swapWeapon,Y:pad.cameraReset,A:pad.faceRight,'+':pad.pause,'−':pad.checkpoint,
    LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.zoomIn||pad.zoomOut}});
  el('game').dataset.input=inputMode;touchControls.setVisible(game.active&&mobile);

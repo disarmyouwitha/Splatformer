@@ -4,7 +4,7 @@ import {Group} from 'three';
 import {BONUS,backdropShift,courses,type Course} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
 import {LIMIT,CELL_WIDE,fromCourse,keptProps,spotKey,spotOf,toCourse} from '../src/corner-blocks.ts';
-import {SquareCourse} from '../src/square-course.ts';
+import {Room} from '../src/room.ts';
 import {CourseProps} from '../src/course-props.ts';
 import {hitBlock,player,step} from '../src/physics.ts';
 
@@ -44,7 +44,7 @@ for(const course of rooms)test(course.name+' survives the block editor',()=>{
 test('a bomb target stays on its spot of the deck from every side',()=>{
  for(const course of rooms)for(const [i,goal] of course.puzzles.entries()){
   if(!goal.ink)continue;
-  const room=new SquareCourse(course),runner=player(0,0),x=course.platforms[goal.ink.block][0]+goal.ink.at;
+  const room=new Room(course),runner=player(0,0),x=course.platforms[goal.ink.block][0]+goal.ink.at;
   for(const [seenX,seenZ] of [[x,0],[0,x],[-x,0],[0,-x]]){
    const {mark}=room.puzzles[i],deck=room.surfaces[goal.ink.block].block;
    near(deck.x+mark!.at,seenX,'across');near(mark!.z,seenZ,'depth');
@@ -79,7 +79,7 @@ test('crates and the locked door turn with the room and only block a runner at t
 test('the low tunnel still stops a runner and admits a swimmer',()=>{
  const course=rooms.find(course=>course.crates)!,x=course.platforms[5][0];
  for(const fluid of [false,true]){
-  const room=new SquareCourse(course),props=new CourseProps(course,[],new Group());
+  const room=new Room(course),props=new CourseProps(course,[],new Group());
   room.moveTo(room.start.z);
   const runner=player(room.start.x,room.start.y);
   for(let i=0;i<240;i++){

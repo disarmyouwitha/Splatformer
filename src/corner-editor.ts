@@ -4,16 +4,16 @@ import './corner-editor.css';
 import {courses,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
 import {cloneCourse,courseProblem,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse} from './world.ts';
-import {quarterTurn} from './square-course.ts';
+import {quarterTurn} from './room.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';
-import {drainSpot} from './square-actors.ts';
+import {drainSpot} from './room-spots.ts';
 import {enemyDeck} from './level-data.ts';
 import {enemyStats} from './combat-art.ts';
 import {monsterDepth,patrolSpan,platformInView,setPatrolEnd,snapHalf,standOn} from './monster-place.ts';
 import {addObject,assignTarget,doorHeight,holdKey,moveObject,objectKinds,placedObjects,removeObject,settle,type ObjectKind,type Placed} from './placed-objects.ts';
 import {ObjectMarks} from './object-marks.ts';
-import {squareDeckAt,squarePlatform} from './square-course.ts';
+import {deckAt,roomPlatform} from './room.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {BLOCKS,CELL_WIDE,LIMIT,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
@@ -300,12 +300,12 @@ $('monster-remove').onclick=()=>removeMonster(chosen);
 // ---- objects: crates, eggs, the locked door and bomb targets, dragged like monsters ----
 let picked:Placed|undefined,carrying:{course:Course;moved:boolean;before:string}|undefined;
 const samePlaced=(a:Placed|undefined,b:Placed)=>a?.kind===b.kind&&a.index===b.index;
-const objectDepth=(course:Course,at:{x:number;y:number;z?:number})=>at.z??squarePlatform(course,Math.max(0,squareDeckAt(course,at.x,at.y))).z;
+const objectDepth=(course:Course,at:{x:number;y:number;z?:number})=>at.z??roomPlatform(course,Math.max(0,deckAt(course,at.x,at.y))).z;
 const pickedPlace=()=>placedObjects(drawing.keep).find(o=>samePlaced(picked,o));
 function showObjects(course=toCourse(drawing)){
  const list=placedObjects(drawing.keep).filter(o=>o.kind!=='target'||o.index<drawing.checkpoints.length);
  if(!list.some(o=>samePlaced(picked,o)))picked=undefined;
- objects.show(list.map(o=>({...o,z:objectDepth(course,o),held:squareDeckAt(course,o.x,o.y,o.z)>=0,chosen:samePlaced(picked,o)})),drawing.keep);
+ objects.show(list.map(o=>({...o,z:objectDepth(course,o),held:deckAt(course,o.x,o.y,o.z)>=0,chosen:samePlaced(picked,o)})),drawing.keep);
  $('object-panel').hidden=!picked;
  if(!picked)return;
  const {kind,index}=picked,keep=drawing.keep!;
@@ -333,7 +333,7 @@ function grabObject(which:Placed){
 function carryObject(x:number,y:number){
  const {course}=carrying!,now=pickedPlace()!;
  aim(x,y);
- const at=deckUnder(course,now,objectDepth(course,now),squareDeckAt(course,now.x,now.y,now.z));
+ const at=deckUnder(course,now,objectDepth(course,now),deckAt(course,now.x,now.y,now.z));
  if(!at)return;
  const next=settle(course,picked!.kind,at.index,at.x,at.z);
  if(next.x===now.x&&next.y===now.y&&next.z===now.z)return;
@@ -395,7 +395,7 @@ function apply(spot:Spot,erase:boolean){
   if(!at)return;
   monsterList();
   const course=toCourse(drawing),kind=$<HTMLSelectElement>('object-kind').value as ObjectKind;
-  const y=Math.round((at[1]+1)*1e6)/1e6,deck=squareDeckAt(course,CELL_WIDE*at[0],y,CELL_WIDE*at[2]);
+  const y=Math.round((at[1]+1)*1e6)/1e6,deck=deckAt(course,CELL_WIDE*at[0],y,CELL_WIDE*at[2]);
   if(deck<0)return;
   const added=addObject(drawing,course,kind,settle(course,kind,deck,CELL_WIDE*at[0],CELL_WIDE*at[2]));
   if(typeof added==='string')$('status').textContent=added;else{picked=added;chosen=-1;$('status').textContent='';}

@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Course,Platform} from '../src/maps.ts';
 import {player} from '../src/physics.ts';
-import {SquareCourse} from '../src/square-course.ts';
+import {Room} from '../src/room.ts';
 
-const room=(...platforms:Platform[])=>new SquareCourse({name:'t',square:true,ghostFloor:true,start:{x:0,y:0},puzzles:[],enemies:[],
+const room=(...platforms:Platform[])=>new Room({name:'t',square:true,ghostFloor:true,start:{x:0,y:0},puzzles:[],enemies:[],
  platforms:[[-20,-9,40,1.4,null,null,0,40],...platforms]} as Course);
-const share=(r:SquareCourse,face:'top'|'left'|'right',n=1)=>{const cells=r.surfaces[n].block.ink[face];return cells.filter(o=>o===1).length/cells.length;};
+const share=(r:Room,face:'top'|'left'|'right',n=1)=>{const cells=r.surfaces[n].block.ink[face];return cells.filter(o=>o===1).length/cells.length;};
 
 test('a friendly block starts inked on top and both sides from all four views',()=>{
  const r=room([-2,4,4,4,'friendly',null,0,4]);

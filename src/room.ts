@@ -22,7 +22,7 @@ function joinSpans(spans:Span[]){
 }
 type Point={x:number;y:number;z:number};
 type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
-export type SquareSplat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
+export type Splat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
  radius:number;width:number;owner:number;trail:boolean};
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
@@ -41,7 +41,7 @@ export function quarterTurn(x:number,z:number,turn:number){
 }
 
 // Shared by the four game views and the level editor.
-export function squarePlatform(course:Course,index:number){
+export function roomPlatform(course:Course,index:number){
  const [left,top,width,height,coat,lane,z,depth]=course.platforms[index];
  const deckWidth=course.platforms[0][7]??course.platforms[0][2];
  const span=depth??(index===0?deckWidth:cornerWidth);
@@ -49,25 +49,25 @@ export function squarePlatform(course:Course,index:number){
   width,height,depth:span,coat};
 }
 
-function squareSpawnDepth(course:Course){
- const deck=squarePlatform(course,0);
+function spawnDepth(course:Course){
+ const deck=roomPlatform(course,0);
  return deck.z+(deck.depth-cornerWidth)/2;
 }
 
-export function squareDeckAt(course:Course,x:number,y:number,z?:number){
+export function deckAt(course:Course,x:number,y:number,z?:number){
  return course.platforms.findIndex(([left,top,width,,coat],i)=>{
   if((i===0&&course.ghostFloor)||coat==='glass'||Math.abs(top-y)>=.001||x<left||x>left+width)return false;
   if(z===undefined)return true;
-  const deck=squarePlatform(course,i);
+  const deck=roomPlatform(course,i);
   return Math.abs(deck.z-z)<=deck.depth/2;
  });
 }
 
-function resolveSquareSpawn(course:Course){
+function resolveSpawn(course:Course){
  const {x,y}=course.start;
- const index=squareDeckAt(course,x,y,course.start.z);
- const pad=index<0?undefined:squarePlatform(course,index);
- const z=course.start.z??(index>0&&pad?pad.z:squareSpawnDepth(course));
+ const index=deckAt(course,x,y,course.start.z);
+ const pad=index<0?undefined:roomPlatform(course,index);
+ const z=course.start.z??(index>0&&pad?pad.z:spawnDepth(course));
  let deck=-1;
  if(pad?.coat==='invisible'){
   // A moved starter pad can sit just below a deck. Start on the deck
@@ -76,12 +76,12 @@ function resolveSquareSpawn(course:Course){
    if(i===0&&course.ghostFloor)return false;
    const rise=platform[1]-y;
    if(rise<-.015||rise>spawnDeckTolerance)return false;
-   const s=squarePlatform(course,i);
+   const s=roomPlatform(course,i);
    return s.coat!=='invisible'&&s.coat!=='glass'&&
     Math.abs(x-s.x)<s.width/2&&Math.abs(z-s.z)<s.depth/2;
   });
  }
- const support=deck<0?undefined:squarePlatform(course,deck);
+ const support=deck<0?undefined:roomPlatform(course,deck);
  const buried=!!(pad&&support&&Math.abs(pad.x-support.x)+pad.width/2<=support.width/2+.15&&
   Math.abs(pad.z-support.z)+pad.depth/2<=support.depth/2+.15);
  return {x,y:deck<0?y:course.platforms[deck][1],z,pad:buried?index:-1};
@@ -104,12 +104,12 @@ function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coa
  }
 }
 
-export class SquareCourse{
+export class Room{
  private index=0;
  private level:number|undefined;
  private singleView=false;
  private nextSplat=0;
- readonly splats:SquareSplat[]=[];
+ readonly splats:Splat[]=[];
  private readonly burial=new InkBurial();
  // Kept up to date stroke by stroke, and only sampled afresh when the view changes.
  private rims:RimBlock[]|undefined;
@@ -120,9 +120,9 @@ export class SquareCourse{
  z=0;
 
  constructor(course:Course){
-  const deck=squarePlatform(course,0);
-  const solids=course.platforms.map((_,index)=>squarePlatform(course,index));
-  const spawn=resolveSquareSpawn(course);
+  const deck=roomPlatform(course,0);
+  const solids=course.platforms.map((_,index)=>roomPlatform(course,index));
+  const spawn=resolveSpawn(course);
   this.views=Array.from({length:4},(_,turn)=>{
    const project=(x:number,z:number)=>quarterTurn(x-deck.x,z-deck.z,turn);
    const platforms:Course['platforms']=solids.map((solid,i)=>{
@@ -141,7 +141,7 @@ export class SquareCourse{
     return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
    });
    const point=({x,y}:{x:number;y:number}):Point=>{
-    const index=squareDeckAt(course,x,y);
+    const index=deckAt(course,x,y);
     const z=index>0?solids[index].z:deck.z;
     return {...project(x,z),y};
    };
@@ -415,7 +415,7 @@ export class SquareCourse{
   }
   return this.facing;
  }
- private addFacing(walls:Map<string,number[]>,mark:SquareSplat){
+ private addFacing(walls:Map<string,number[]>,mark:Splat){
   const key=this.facingWall(mark);
   if(!key)return;
   const {block}=this.surfaces[mark.platform],count=block.ink.left.length;
@@ -424,13 +424,13 @@ export class SquareCourse{
   for(let i=0;i<count;i++)if(Math.abs(block.y+faceCellCenter(block,'left',i)-mark.y)<=mark.radius)newest[i*INK_OWNERS+mark.owner]=mark.id;
  }
  /** Names the wall a stroke is on, if this view sees that wall face on. */
- facingWall(mark:SquareSplat){
+ facingWall(mark:Splat){
   const turn=this.view-mark.view;
   if(mark.face==='top'||mark.face==='bottom'||turn%2===0)return undefined;
   return mark.platform+':'+quarterTurn(mark.face==='left'?-1:1,0,turn).z;
  }
 
- private sampleSplat(mark:SquareSplat,rims?:RimBlock[]){
+ private sampleSplat(mark:Splat,rims?:RimBlock[]){
   const delta=this.view-mark.view;
   const horizontal=mark.face==='top'||mark.face==='bottom';
   if(!horizontal&&delta%2)return;

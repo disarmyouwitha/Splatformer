@@ -119,7 +119,7 @@ function smoothNormals(p:Float32Array,indices:Uint32Array){
  return normals;
 }
 
-/** A surface-only coat for the square room. It stays inside the face bounds
+/** A surface-only coat for a room. It stays inside the face bounds
  * so a perpendicular view cannot expose a second shell beyond the block. */
 export function faceInk(length:number,width:number,face:Face,x:number,y:number,material:T.Material){
  const geometry=new T.PlaneGeometry(length,width,Math.max(2,Math.ceil(length/.14)),8);
