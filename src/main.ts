@@ -169,7 +169,8 @@ function frame(now:number){
  shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
- chamber.root.visible=cameraView==='side'&&(fromShoulder?game.viewTurn===0:Math.abs(cameraOrbit)<.68);
+ const backdrop=fromShoulder?Number(game.viewTurn===0):1-T.MathUtils.smoothstep(Math.abs(cameraOrbit),.15,.68);
+ chamber.fade(cameraView==='side'?backdrop:0);
  surveyWater.visible=!scenic();
  hazard.visible=floorHaz.visible=scenic()&&chamber.root.visible;
  // Rooms count x from their middle, so the backdrop moves with them.

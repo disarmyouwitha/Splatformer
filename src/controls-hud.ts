@@ -82,7 +82,7 @@ function padChart({liveStyle}:ControlsState){
   ${label('ZL','Swim','left',40,'M138 36H203')}
   ${label('LS','Move and climb','left',122,'M138 118H213')}
   ${liveStyle?label('L3','Press for next look','left',148,'M138 144H190L221 134'):''}
-  ${label('D','↑ ↓ zoom in and out','left',223,'M138 210H262L284 193')}
+  ${label('D','↑ ↓ zoom · → reset','left',223,'M138 210H262L284 193')}
   ${label('−','Back to checkpoint','left',84,'M138 80H288L306 92')}
   ${label('ZR','Fire','right',39,'M517 35H582')}
   ${label('R','Hold to aim a bomb','right',62,'M511 58H582')}

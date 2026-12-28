@@ -1,13 +1,17 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  shoulderCamera:0,
+ turnTime:.7,
+ turnSoftness:2.6,
+ turnZoomOut:12,
+ turnLift:10,
  cameraFlipDelay:.18,
  cameraEaseTime:.48,
  characterAngle:90,
  squidTilt:22,
  jumpHeight:1.4,
  swimJumpHeight:1.4,
- swimMomentumLift:.05,
+ swimMomentumLift:.2,
  gravity:22,
  runSpeed:6.4,
  swimSpeed:13,
@@ -16,7 +20,7 @@ export const DEFAULT_PHYSICS={
  airAcceleration:15,
  wallSwimSpeed:6.7,
  rollJumpHeight:1.35,
- wallRollJumpHeight:8**2/(2*22),
+ wallRollJumpHeight:1.45,
  rollMinSpeed:5.5,
  rollVelocity:13*.96,
  wallRollVelocity:6.6,
@@ -27,6 +31,12 @@ export const DEFAULT_PHYSICS={
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
+ {name:'Room turn',controls:[
+  {key:'turnTime',label:'Turn time (the game waits)',unit:'s',min:.1,max:2,step:.05},
+  {key:'turnSoftness',label:'Easing (1 = steady speed)',unit:'',min:1,max:5,step:.1},
+  {key:'turnZoomOut',label:'Zoom out mid-turn',unit:'%',min:0,max:60,step:1},
+  {key:'turnLift',label:'Camera lift mid-turn',unit:'°',min:0,max:40,step:1}
+ ]},
  {name:'Over-the-shoulder view',controls:[
   {key:'cameraFlipDelay',label:'Turn-around delay',unit:'s',min:0,max:1.5,step:.01},
   {key:'cameraEaseTime',label:'Easing time',unit:'s',min:0,max:2,step:.01}
@@ -71,6 +81,13 @@ export function validatePhysics(value:unknown):PhysicsTuning{
   if(typeof n==='number'&&Number.isFinite(n))result[key]=Math.min(max,Math.max(min,n));
  }
  if(typeof stored.shoulderCamera==='number')result.shoulderCamera=Number(stored.shoulderCamera>=.5);
+ return result;
+}
+/** Settings saved up to v5 that still hold a default from then move to the new one. Anything the player picked stays. */
+export function migrateV5Defaults(tuning:PhysicsTuning):PhysicsTuning{
+ const {swimMomentumLift,wallRollJumpHeight}=DEFAULT_PHYSICS,result={...tuning};
+ if(tuning.swimMomentumLift===.05)result.swimMomentumLift=swimMomentumLift;
+ if(tuning.wallRollJumpHeight===8**2/(2*22))result.wallRollJumpHeight=wallRollJumpHeight;
  return result;
 }
 export function jumpVelocity(height:number,gravity:number){

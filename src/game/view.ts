@@ -3,6 +3,7 @@ import {placeOrbitCamera} from '../orbit-camera';
 import {quarterTurn} from '../room';
 import {turnLock,type TurnLock} from '../room-spots';
 import {ShoulderCamera} from '../shoulder-camera';
+import {easeTurn,turnSwing} from '../view-turn';
 import {TravelCamera} from '../travel-camera';
 import * as T from 'three';
 import {HALF} from '../physics';
@@ -60,9 +61,13 @@ const shoulderToggle=el('view-shoulder') as HTMLInputElement;
 const lockToggle=el('view-turn-lock') as HTMLInputElement;
 const lockKey='splatformer.four-corners.turn-lock';
 try{lockToggle.checked=localStorage.getItem(lockKey)!=='0';}catch{}
-export const turnSeconds=.24,centerSeconds=.14;
+export const centerSeconds=.14;
+/** How long the turn in progress takes. */
+export let turnSeconds=.24;
 const refusedTurnSeconds=.45;
 let refusedTurnDir=0;
+/** The lock is only mentioned once the player tries to turn. */
+let lockNotice=0,triedTurn=false;
 /** Whether monsters are holding this view, judged by what the side view shows. */
 function findTurnLock():TurnLock{
  if(!lockToggle.checked||game.launch)return undefined;
@@ -82,21 +87,25 @@ export function sideSight(){
  return {here,width,height};
 }
 export function updateTurnLock(dt:number){
+ turnHome();
  game.refusedTurn=Math.max(0,game.refusedTurn-dt);
  // Hold on briefly, so a monster pacing at the edge does not flicker the lock.
  const found=findTurnLock(),was=game.viewLock;
  if(found){game.viewLock=found;game.lockLinger=.35;}
  // Falling away from monsters does not count as beating them.
  else if(!lockToggle.checked||((p.ground||p.wall)&&!p.dead&&(game.lockLinger-=dt)<=0))game.viewLock=undefined;
- game.unlockedFor=game.viewLock||!lockToggle.checked?0:was?1.3:Math.max(0,game.unlockedFor-dt);
+ if(game.viewLock||!lockToggle.checked)game.unlockedFor=0;
+ else if(was&&triedTurn)game.unlockedFor=1.3;
+ else game.unlockedFor=Math.max(0,game.unlockedFor-dt);
+ lockNotice=Math.max(0,lockNotice-dt);
+ if(!game.viewLock){lockNotice=0;triedTurn=false;}
  const badge=el('turn-lock');
- badge.hidden=!game.active||!!game.launch||(!game.viewLock&&!game.unlockedFor);
+ badge.hidden=!game.active||!!game.launch||!(game.viewLock?lockNotice:game.unlockedFor);
  badge.dataset.state=game.viewLock??'open';
  badge.dataset.refused=String(game.refusedTurn>0);
  const title=game.viewLock?'VIEW LOCKED':'VIEW UNLOCKED';
  if(el('turn-lock-title').textContent!==title)el('turn-lock-title').textContent=title;
- const reason=game.viewLock==='here'?'Beat the monsters on screen to turn'
-  :game.viewLock?'Monsters are waiting around the corner':'Free to turn';
+ const reason=game.viewLock?'Monsters are waiting around the corner':'Free to turn';
  if(el('turn-lock-reason').textContent!==reason)el('turn-lock-reason').textContent=reason;
  for(const id of ['view-left','view-right'])el(id).setAttribute('aria-disabled',String(!!game.viewLock));
 }
@@ -107,6 +116,22 @@ function zoomView(dir:number,dt:number){
  const kind=cameraView==='side'?'side':'above',[least,most]=zoomRange[kind];
  zoom[kind]=T.MathUtils.clamp(zoom[kind]*Math.exp(dir*dt*1.2),least,most);
  if(kind==='side')fitSideCamera();
+}
+/** Back to the side view from the South at its normal zoom. Monsters that lock the view keep the room where it is. */
+export function resetView(){
+ zoom.side=zoom.above=1;
+ game.closeView=false;
+ if(cameraView!=='side')setCameraView('side');else resize();
+ toast('CAMERA RESET');
+ turningHome=true;turnHome();
+}
+let turningHome=false;
+/** One quarter at a time, the short way round. */
+function turnHome(){
+ if(!turningHome||game.viewTurn>0)return;
+ const from=room.view;
+ if(from)turnView(from===1?-1:1);
+ turningHome=room.view!==from;
 }
 /** Zoomed in, the runner stays nearer the middle. */
 const lookAbove=()=>2.25*Math.min(1,1/zoom.side);
@@ -128,6 +153,7 @@ export const travelCamera=new TravelCamera();
 export function turnView(dir:-1|1){
  if(!game.active||game.launch||p.dead||game.viewTurn>0)return;
  if(game.viewLock||findTurnLock()){
+  lockNotice=2;triedTurn=true;
   if(!game.refusedTurn){game.refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
   return;
  }
@@ -137,6 +163,8 @@ export function turnView(dir:-1|1){
  game.turnedDrains=true;
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-room.z)>.01;
+ // Over the shoulder, the camera eases round by itself.
+ turnSeconds=overShoulder()?.24:physicsConsole.settings.turnTime;
  turnDir=dir;game.viewTurn=turnSeconds+(center?centerSeconds:0);
  if(overShoulder())shoulderCamera.turned(before,centerFrom,dir);
  rebuild(true);
@@ -237,23 +265,27 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
  }else{
   shoulderCamera.disable();
   camera=sideCamera;
-  const turn=T.MathUtils.smoothstep(game.viewTurn,0,turnSeconds);
+  const {turnSoftness,turnZoomOut,turnLift}=physicsConsole.settings;
+  const turn=easeTurn(game.viewTurn/turnSeconds,turnSoftness),swing=turnSwing(turn);
   // A refused turn starts the right way, then rattles back into place.
   const strain=game.refusedTurn/refusedTurnSeconds;
   const spin=-turn*turnDir*Math.PI/2+refusedTurnDir*.075*strain*Math.sin((1-strain)*Math.PI*5);
   const runner={x:renderX,y:p.y,z:renderZ};
   if(cameraView==='side'){
+   const lift=swing*T.MathUtils.degToRad(turnLift);
    cameraOrbit=spin;
    if(roomSide){
     camera=overviewCamera;
-    frameOverview(cameraOrbit,0,runner,true);
-   }else placeOrbitCamera(sideCamera,game.cameraX+renderX-p.x,game.cameraY,34,cameraOrbit,0,renderZ);
+    frameOverview(cameraOrbit,lift,runner,true);
+   }else placeOrbitCamera(sideCamera,game.cameraX+renderX-p.x,game.cameraY,34,cameraOrbit,lift,renderZ);
   }else{
    camera=overviewCamera;
    cameraOrbit=spin+(cameraView==='angle'?Math.PI/5:0);
    const tilt=cameraView==='top'?Math.PI/2:Math.PI*.31;
    frameOverview(cameraOrbit,tilt,runner,false);
   }
+  (camera as T.OrthographicCamera).zoom=1/(1+swing*turnZoomOut/100);
+  (camera as T.OrthographicCamera).updateProjectionMatrix();
  }
  return {fromShoulder,roomSide};
 }

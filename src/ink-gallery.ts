@@ -6,17 +6,17 @@ import {cube} from './actors';
 import {ChamberBackdrop,terrainMaterials} from './chamber-art';
 import {freeInkName,inkNameLength,isPlain,plainTune,tuneRanges,type InkTune,type TuneKey} from './custom-inks';
 import {activeInkMaterial,inkCoatMaterials,tintInkCoat} from './ink-coating';
-import {customInk,customInks,customInksKey,finishMode,inkChoices,inkFinishes,inkFor,ownStyle,refreshCustomInks,saveCustomInks,
- savedInkFinish,type InkFinish} from './ink-finish';
+import {currentInkFinish,customInk,customInks,customInksKey,finishMode,inkChoices,inkFinishes,inkFor,inkKey,ownStyle,refreshCustomInks,saveCustomInks,
+ type InkFinish} from './ink-finish';
 import {inkSurfaceMaterial,setTune} from './ink-material';
 import {inkMatchUniforms,setInkMatchLook} from './ink-match-look';
 import {FRIENDLY_INK} from './ink-palette';
-import {presetLook,readGameLook,watchGameLook} from './render-looks';
+import {readShownLook,watchGameLook} from './render-looks';
 import {pickColor,savedRunnerColors,saveRunnerColors,type RunnerColors} from './runner-colors';
 import {Room} from './room';
 import {RoomInkRender} from './room-ink';
 
-const inkKey='splatformer.ink-finish',colorsKey='splatformer.runner-colors';
+const colorsKey='splatformer.runner-colors';
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 type Draft={finish:InkFinish;tune:InkTune};
 type Sample={name:string;group:T.Group;solid:T.Group;surface:ReturnType<typeof inkSurfaceMaterial>;flat:T.MeshBasicMaterial;
@@ -98,7 +98,7 @@ export class InkGallery{
    if(event.key===customInksKey){
     refreshCustomInks();
     this.listSamples();
-    this.open(inkChoices().includes(this.shown)?this.shown:this.saved());
+    this.open(inkChoices().includes(this.shown)?this.shown:currentInkFinish());
    }
    else if(event.key===inkKey||event.key===colorsKey)this.showCurrent();
   });
@@ -235,18 +235,15 @@ export class InkGallery{
   this.keep(name,customInks().filter(ink=>ink.name!==name),`Deleted ${name}.`);
   this.listSamples();this.open(next,true);
  }
- private saved(){
-  try{return savedInkFinish(localStorage.getItem(inkKey));}catch{return 'Match look';}
- }
- private useGameLook(){setInkMatchLook(readGameLook()??presetLook());}
- private showCurrent(){this.useGameLook();this.colors=savedRunnerColors();this.drafts.clear();this.open(this.saved());}
+ private useGameLook(){setInkMatchLook(readShownLook());}
+ private showCurrent(){this.useGameLook();this.colors=savedRunnerColors();this.drafts.clear();this.open(currentInkFinish());}
  private open(name:string,keepNote=false){
   this.shown=name;this.all=false;
   if(!keepNote)this.note('');
   this.paint();
  }
  private paint(){
-  const current=this.saved();
+  const current=currentInkFinish();
   for(const {name,solid,surface,flat,label,pick,swatch} of this.samples){
    const ink=inkFor(name,this.colors).top,{finish,tune}=this.settings(name);
    surface.uniforms.ink.value.set(ink);flat.color.set(ink);

@@ -35,6 +35,11 @@ const legacy:Record<string,InkFinish>={
 export function savedInkFinish(stored:string|null):string{
  return inkChoices().find(choice=>choice===stored)??(stored&&Object.hasOwn(legacy,stored)?legacy[stored]:'Match look');
 }
+export const inkKey='splatformer.ink-finish';
+/** The style picked in the game. */
+export function currentInkFinish(){
+ try{return savedInkFinish(localStorage.getItem(inkKey));}catch{return savedInkFinish(null);}
+}
 /** The style's name if it keeps a pick of its own. Glitter shares the general one. */
 export const ownStyle=(mode:string)=>customInk(mode)||mode!=='Glitter'&&signature(mode)?mode:undefined;
 /** Which colour a style is seen in: the one picked for it, or else its usual one. */

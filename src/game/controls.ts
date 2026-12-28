@@ -11,7 +11,7 @@ import {characterReady,cycleRenderLook,cycleInkFinish,toggleFriendAlias} from '.
 import {pointer} from './aim';
 import {bombPreview} from './weapons';
 import {toggle,nextCourse,respawn} from './session';
-import {travelCamera,cameraView,setCameraView,turnView,resize} from './view';
+import {travelCamera,cameraView,setCameraView,resetView,turnView,resize} from './view';
 
 export const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 export const firing=()=>!bombInput.held
@@ -70,6 +70,7 @@ export function pollController(){
  if(!characterReady)return;
  if(!game.active){if(next.jumpPressed){if(game.complete)nextCourse();else{game.active=true;el('overlay').hidden=true;}}return;}
  if(next.swapWeaponPressed)setCameraView(cameraView==='side'?'angle':'side');
+ if(next.resetViewPressed)resetView();
  const leftTurn=next.cameraResetPressed;
  const rightTurn=next.faceRightPressed;
  if(leftTurn!==rightTurn)turnView(leftTurn?-1:1);

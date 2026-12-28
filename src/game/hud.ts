@@ -58,7 +58,7 @@ function controlsHud(){
    swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,
     turn:game.viewTurn>0},
   pad:{ZL:pad.fluid,ZR:pad.fire,R:pad.bomb,B:pad.jump,X:pad.swapWeapon,Y:pad.cameraReset,A:pad.faceRight,'+':pad.pause,'−':pad.checkpoint,
-   LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.zoomIn||pad.zoomOut}});
+   LS:pad.move!==0||pad.up||pad.down,RS:pad.aiming,L3:pad.cycleLook,R3:pad.cycleInk,D:pad.zoomIn||pad.zoomOut||pad.resetView}});
  el('game').dataset.input=inputMode;touchControls.setVisible(game.active&&mobile);
  if(lastHelpMode!==inputMode){
   const help=mobile?touchInstructions:gp?gamepadInstructions:keyboardInstructions;

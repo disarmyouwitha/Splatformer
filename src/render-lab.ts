@@ -5,8 +5,10 @@ import {RaivoSpawn} from './raivo-spawn';
 import type {LiveCuttle} from './cuttle-live';
 import {avatar} from './actors';
 import {RenderLabPlay} from './render-lab-play';
-import {setTankLevel} from './ink-tank';
-import {characterInk,SALMON_INK} from './ink-palette';
+import {setTankLevel,tintTank} from './ink-tank';
+import {characterInk,playerInk,SALMON_INK} from './ink-palette';
+import {currentInkFinish,setInkFinish} from './ink-finish';
+import {paintedParts,savedRunnerColors} from './runner-colors';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
 import {atlasFrame} from './inkling-motion';
@@ -15,8 +17,8 @@ import {fitCanvas} from './fit-canvas';
 import * as T from 'three';
 import {fetchCharacterAsset} from './character-assets';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {defaultCuttleLook,defaultPreset,modelDitherPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,renderLooks,saveGameLook,
- type SavedLook} from './render-looks';
+import {defaultCuttleLook,defaultPreset,modelDitherPreset,lookKeys,lookRanges,nextRenderPreset,presetLook,readShownLook,renderLooks,
+ saveGameLook,saveShownLook,type SavedLook} from './render-looks';
 import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
 import {createEnemyVisual} from './enemy-visual';
@@ -146,7 +148,7 @@ const controls={
 } as const;
 type Effect=keyof typeof controls;
 const effectKeys=Object.keys(controls) as Effect[];
-let currentLook=presetLook();
+let currentLook=readShownLook();
 for(const [index,preset] of renderLooks.entries())lookSelect.add(new Option(preset.name,String(index),index===defaultPreset,
  index===defaultPreset));
 for(const id of effectKeys){
@@ -213,10 +215,20 @@ modelControls.onreset=()=>requestAnimationFrame(()=>{
  applyStatus.textContent='';
 });
 $<HTMLButtonElement>('applyLook').onclick=()=>{
- applyStatus.textContent=saveGameLook(currentLook)
+ applyStatus.textContent=saveShownLook(currentLook)&&saveGameLook(currentLook)
   ?'Look applied and saved for this browser.'
   :'Your browser blocked saving the look.';
 };
+/** The Inkling and her things, in the colors picked in the game. */
+function tintInkling(){
+ const colors=savedRunnerColors();
+ setInkFinish(currentInkFinish(),colors);
+ const parts=paintedParts(colors,playerInk.top);
+ previewActor.setColors(playerInk,parts);
+ bombDisplay?.setPalette(playerInk);
+ tintTank(tankDisplay,parts.tank);
+}
+addEventListener('storage',tintInkling);
 function refreshModel(){
  const kind=selectedSalmon();
  $('inklingMotion').hidden=!!kind;
@@ -245,7 +257,7 @@ function switchLab(tab:'character'|'gallery'){
  for(const id of ['characterControls','characterOptions','resetView','guestCredit'])$(id).hidden=tab!=='character';
  for(const id of ['modelView','orbit','tilt'])$(id).parentElement!.hidden=tab!=='character';
  canvas.setAttribute('aria-label',galleryActive?'Ink viewer':'Character animation preview');
- if(tab==='character')refreshModel();
+ if(tab==='character'){tintInkling();refreshModel();}
  else{
   inkGallery??=new InkGallery(canvas);
   setLookHint();
@@ -277,6 +289,7 @@ import('./cuttle-live').then(async module=>{
  bombDisplay.group.visible=false;
  scene.add(bombDisplay.group);
  live=model;
+ tintInkling();
  blaster=model.weaponPreview();
  previewActor.attachLive(model);
  previewActor.setLiveStyle(true);

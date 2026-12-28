@@ -53,6 +53,8 @@ test('L3 and R3 have separate press edges on standard and raw Switch 2 controlle
   assert.equal(left.move,0);
   const right=tracker.update(controller([raw?9:15]));
   assert.equal(right.move,0);
+  assert.ok(right.resetViewPressed&&!right.zoomIn&&!right.zoomOut);
+  assert.equal(tracker.update(controller([raw?9:15])).resetViewPressed,false);
  }
 });
 

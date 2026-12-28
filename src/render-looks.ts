@@ -37,9 +37,9 @@ export function nextRenderPreset(current:number){
  return (current+1)%renderLooks.length;
 }
 
-export function readGameLook():SavedLook|null{
+export function readGameLook(key=storageKey):SavedLook|null{
  try{
-  const raw=localStorage.getItem(storageKey);
+  const raw=localStorage.getItem(key);
   if(!raw)return null;
   const data=JSON.parse(raw);
   if(!data||!Number.isInteger(data.preset))return null;
@@ -58,10 +58,15 @@ export function readGameLook():SavedLook|null{
  }catch{return null;}
 }
 
-export function saveGameLook(look:SavedLook){
- try{localStorage.setItem(storageKey,JSON.stringify({...look,presetName:renderLooks[look.preset].name}));return true;}
+export function saveGameLook(look:SavedLook,key=storageKey){
+ try{localStorage.setItem(key,JSON.stringify({...look,presetName:renderLooks[look.preset].name}));return true;}
  catch{return false;}
 }
+
+/** The look the game last showed, for the Render Lab to open with. */
+const shownKey='splatformer.look-shown';
+export const readShownLook=()=>readGameLook(shownKey)??readGameLook()??presetLook();
+export const saveShownLook=(look:SavedLook)=>saveGameLook(look,shownKey);
 
 export function watchGameLook(update:(look:SavedLook|null)=>void){
  window.addEventListener('storage',event=>{

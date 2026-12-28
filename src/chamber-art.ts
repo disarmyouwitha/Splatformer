@@ -25,6 +25,7 @@ export class ChamberBackdrop{
  private readonly backgrounds=new Map<AreaTheme,T.Texture>([['warehouse',this.background.map!]]);
  private readonly gantry:T.MeshBasicMaterial;
  private theme:AreaTheme='warehouse';
+ private shown=1;
  constructor(){
   this.root.add(this.far,this.close);
   for(let i=-3;i<=5;i++){const p=plane(this.width,this.height,this.background,i*this.width,2,-18);p.scale.x=i%2===0?1:-1;this.far.add(p);}
@@ -47,7 +48,17 @@ export class ChamberBackdrop{
    this.backgrounds.set(theme,art);
   }
   if(art)this.background.map=art;
-  this.gantry.opacity=theme==='warehouse'?.69:theme==='spire'?.37:.18;
+  this.fade(this.shown);
+ }
+ /** 1 shows the backdrop, 0 hides it. It only fits the side view, so it fades while the room turns. */
+ fade(shown:number){
+  this.shown=shown;
+  this.root.visible=shown>0;
+  this.gantry.opacity=shown*(this.theme==='warehouse'?.69:this.theme==='spire'?.37:.18);
+  this.background.opacity=shown;
+  if(this.background.transparent===shown<1)return;
+  this.background.transparent=shown<1;
+  this.background.needsUpdate=true;
  }
  update(cx:number,cy:number){
   this.far.position.set(cx*.56,cy*(this.theme==='spire'?.74:.81),0);

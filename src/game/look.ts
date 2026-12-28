@@ -1,13 +1,14 @@
 /** Ink style, render look, and the character and her weapon. */
 import {setInkMatchLook} from '../ink-match-look';
 import {activeInkMaterial,tintInkCoat} from '../ink-coating';
-import {customInksKey,inkChoices,inkUniforms,ownStyle,refreshCustomInks,savedInkFinish,setInkFinish} from '../ink-finish';
+import {currentInkFinish,customInksKey,inkChoices,inkKey,inkUniforms,ownStyle,refreshCustomInks,
+ savedInkFinish,setInkFinish} from '../ink-finish';
 import {refreshInkEffects} from '../chamber-art';
 import * as T from 'three';
 import {playerInk} from '../ink-palette';
 import {type CuttleWeapon} from '../cuttle-weapons';
 import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColors} from '../runner-colors';
-import {nextRenderPreset,presetLook,readGameLook,renderLooks,watchGameLook} from '../render-looks';
+import {nextRenderPreset,presetLook,readGameLook,renderLooks,saveShownLook,watchGameLook} from '../render-looks';
 import {RenderLookPass} from '../render-look-pass';
 import {el,toast,physicsConsole} from './page';
 import {game} from './state';
@@ -32,12 +33,9 @@ let appliedGameLook=readGameLook()??presetLook();
 export let gameLook=presetLook();
 const inkSelect=el('inkFinish') as HTMLSelectElement;
 
-const inkKey='splatformer.ink-finish';
 const listInks=()=>inkSelect.replaceChildren(...inkChoices().map(name=>new Option(name,name)));
 listInks();
-try{
- inkSelect.value=savedInkFinish(localStorage.getItem(inkKey));
-}catch{}
+inkSelect.value=currentInkFinish();
 const runnerColors=savedRunnerColors();
 setInkFinish(inkSelect.value,runnerColors);
 const showRunnerColors=addColorPanel(el('physics-controls'),runnerColors,
@@ -91,6 +89,7 @@ export function cycleInkFinish(){
  toast(mode);
 }
 function applyGameLook(){
+ saveShownLook(gameLook);
  setInkMatchLook(gameLook);
  actors.setLook(gameLook);
  modelLook.setLook(gameLook,gameLook.wireframe);
