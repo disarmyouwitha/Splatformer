@@ -19,7 +19,8 @@ export type Spot=[i:number,j:number,k:number];
 /** Spawn and checkpoints name the block they stand on. */
 /** A sewer drain, by the block its monsters land on. */
 export type Drain={at:Spot;kind:DrainSpawn['kind'];count:number};
-export interface Drawing{cells:Record<string,Block>;spawn:Spot;checkpoints:Spot[];drains?:Drain[];keep?:Kept}
+export type CellSettings=NonNullable<Platform[8]>;
+export interface Drawing{cells:Record<string,Block>;settings?:Record<string,CellSettings>;spawn:Spot;checkpoints:Spot[];drains?:Drain[];keep?:Kept}
 /** What a course holds besides blocks. The editor shows or ignores it, and saves it back. */
 export interface Kept{name:string;floor?:Platform;
  /** Platforms that are off the block grid. They are kept exactly, and only removed whole. */
@@ -32,24 +33,28 @@ export const spotKey=(s:Spot)=>s.join();
 export const spotOf=(key:string)=>key.split(',').map(Number) as Spot;
 
 /** Merge same-kind cells into as few boxes as possible; the game allows 120. */
-export function boxes(cells:Drawing['cells']){
+export function boxes(cells:Drawing['cells'],settings:Drawing['settings']={}){
+ const attributes=new Map(Object.keys(settings).map(key=>[key,JSON.stringify(settings[key])]));
  const left=new Set(Object.keys(cells));
  const order=[...left].map(spotOf).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[0]-b[0]);
- const out:{type:Block;i:number;j:number;k:number;w:number;h:number;d:number}[]=[];
+ const out:{type:Block;settings?:CellSettings;i:number;j:number;k:number;w:number;h:number;d:number}[]=[];
  for(const [i,j,k] of order){
   if(!left.has(spotKey([i,j,k])))continue;
-  const type=cells[spotKey([i,j,k])];
-  const free=(a:number,b:number,c:number)=>left.has(a+','+b+','+c)&&cells[a+','+b+','+c]===type;
+  const key=spotKey([i,j,k]),type=cells[key];
+  const free=(a:number,b:number,c:number)=>{
+   const neighbor=spotKey([a,b,c]);
+   return left.has(neighbor)&&cells[neighbor]===type&&attributes.get(neighbor)===attributes.get(key);
+  };
   let w=1,d=1,h=1;
   while(free(i+w,j,k))w++;
   const row=(y:number,z:number)=>Array.from({length:w},(_,n)=>free(i+n,y,z)).every(Boolean);
   while(row(j,k+d))d++;
   if(!BLOCKS[type].thin)while(Array.from({length:d},(_,n)=>row(j+h,k+n)).every(Boolean))h++;
   for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let z=0;z<d;z++)left.delete((i+x)+','+(j+y)+','+(k+z));
-  out.push({type,i,j,k,w,h,d});
+  out.push({type,i,j,k,w,h,d,settings:settings[key]});
  }
  // The game turns the room around its first platform: the broadest of the lowest solids.
- const deck=out.filter(b=>b.type!=='glass'&&b.type!=='ghost').sort((a,b)=>a.j-b.j||b.w*b.d-a.w*a.d)[0];
+ const deck=out.filter(b=>b.type!=='glass'&&b.type!=='ghost'&&!b.settings?.topOnly).sort((a,b)=>a.j-b.j||b.w*b.d-a.w*a.d)[0];
  if(deck)out.unshift(...out.splice(out.indexOf(deck),1));
  return out;
 }
@@ -57,14 +62,16 @@ export function boxes(cells:Drawing['cells']){
 const NAMES=['CHECKPOINT ONE','CHECKPOINT TWO','LAUNCH PAD'];
 export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
  const kept=drawing.keep;
- const built=boxes(drawing.cells).map(({type,i,j,k,w,h,d}):Platform=>{
+ const built=boxes(drawing.cells,drawing.settings).map(({type,i,j,k,w,h,d,settings}):Platform=>{
   const {coat,thin}=BLOCKS[type];
-  return [CELL_WIDE*i-1,j+(thin?1:h),CELL_WIDE*w,thin||h,coat,null,CELL_WIDE*k+d-1,CELL_WIDE*d];
+  const platform:Platform=[CELL_WIDE*i-1,j+(thin?1:h),CELL_WIDE*w,thin||h,coat,null,CELL_WIDE*k+d-1,CELL_WIDE*d];
+  if(settings)platform[8]=settings;
+  return platform;
  });
  const platforms=[...(kept?.floor?[kept.floor]:[]),...built,...(kept?.fixed??[])];
  if(!kept?.floor&&kept?.fixed?.length){
   // Keep the room's turning origin on the broadest lowest deck after baking.
-  const deck=platforms.filter(p=>p[4]!=='glass'&&p[4]!=='invisible')
+  const deck=platforms.filter(p=>p[4]!=='glass'&&p[4]!=='invisible'&&!p[8]?.topOnly)
    .sort((a,b)=>a[1]-a[3]-b[1]+b[3]||b[2]*(b[7]??6)-a[2]*(a[7]??6))[0];
   if(deck)platforms.unshift(...platforms.splice(platforms.indexOf(deck),1));
  }
@@ -129,23 +136,46 @@ const pieceUnder=(drawing:Drawing,x:number,y:number,z?:number)=>!!drawing.keep?.
 export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||pieceUnder(drawing,CELL_WIDE*spot[0],height(spot[1]));
 
 /** Returns nothing when a course was not built from blocks, rather than distorting it. */
-export function fromCourse(course:Course):Drawing|undefined{
- const cells:Drawing['cells']={};
+export function cellsInBox(drawing:Drawing,box:Platform){
+ const [left,top,width,height,,,mid,depth]=box;
+ return Object.keys(drawing.cells).filter(key=>{
+  const [i,j,k]=spotOf(key),x=i*CELL_WIDE,y=j+1,z=k*CELL_WIDE;
+  return x>left&&x<left+width&&y<=top&&y>top-height&&Math.abs(z-(mid??0))<(depth??6)/2;
+ });
+}
+
+function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,CellSettings>){
  const whole=(n:number)=>Math.abs(n-Math.round(n))<1e-6;
+ const [left,top,width,height,coat,,z,depth]=platform;
+ if(z==null||depth==null){return false;}
+ const type=(Object.keys(BLOCKS) as Block[]).find(t=>BLOCKS[t].coat===(coat??null)&&
+  (BLOCKS[t].thin?Math.abs(BLOCKS[t].thin-height)<1e-6:whole(height)));
+ const i=(left+1)/CELL_WIDE,w=width/CELL_WIDE,d=depth/CELL_WIDE,k=(z-depth/2+1)/CELL_WIDE;
+ if(!type||![i,w,d,k,top].every(whole)){
+  return false;
+ }
+ const h=BLOCKS[type].thin?1:Math.round(height);
+ for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let n=0;n<d;n++){
+  const key=spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n]);
+  cells[key]=type;
+  if(platform[8])settings[key]=platform[8];
+}
+ return true;
+}
+
+// Older drafts stored edited boxes separately from the grid.
+export function restoreBlocks(drawing:Drawing){
+ const kept=drawing.keep;
+ if(kept?.fixed)kept.fixed=kept.fixed.filter(p=>!p[8]?.baked||!expand(p,drawing.cells,drawing.settings??={}));
+}
+
+export function fromCourse(course:Course):Drawing|undefined{
+ const cells:Drawing['cells']={},settings:Record<string,CellSettings>={};
  const floor=course.ghostFloor?course.platforms[0]:undefined,fixed:Platform[]=[];
  for(const platform of course.platforms.slice(floor?1:0)){
-  const [left,top,width,height,coat,,z,depth]=platform;
-  if(z==null||depth==null){if(floor){fixed.push(platform);continue;}return;}
-  const type=(Object.keys(BLOCKS) as Block[]).find(t=>BLOCKS[t].coat===(coat??null)&&
-   (BLOCKS[t].thin?Math.abs(BLOCKS[t].thin-height)<1e-6:whole(height)));
-  const i=(left+1)/CELL_WIDE,w=width/CELL_WIDE,d=depth/CELL_WIDE,k=(z-depth/2+1)/CELL_WIDE;
-  if(platform[8]||!type||![i,w,d,k,top].every(whole)){
-   // Only an open-floor room may mix exact platforms with blocks.
-   if(!floor&&!platform[8])return;
-   fixed.push(platform);continue;
-  }
-  const h=BLOCKS[type].thin?1:Math.round(height);
-  for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let n=0;n<d;n++)cells[spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n])]=type;
+  if(expand(platform,cells,settings))continue;
+  if(!floor&&!platform[8])return;
+  fixed.push(platform);
  }
  const under=(p:{x:number;y:number},near:number):Spot|undefined=>{
   const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1).filter(([i,j,
@@ -170,7 +200,7 @@ export function fromCourse(course:Course):Drawing|undefined{
   return deck?{x:deck[0]+ink.at,y:deck[1],...(deck[6]==null?{}:{z:deck[6]})}:null;
  });
  const drains=course.drains?.map(({x,y,z,kind,count}):Drain=>({at:[x/CELL_WIDE,y-1,z/CELL_WIDE],kind,count}));
- return {cells,spawn,checkpoints,...(drains&&{drains}),keep:{name,floor,fixed,start,puzzles,enemies,
+ return {cells,settings,spawn,checkpoints,...(drains&&{drains}),keep:{name,floor,fixed,start,puzzles,enemies,
   ...(eggs&&{eggs}),...(crates&&{crates}),...(gate&&{gate}),...(targets.some(Boolean)&&{targets})}};
 }
 

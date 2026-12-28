@@ -18,7 +18,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,cellsInBox,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -91,6 +91,16 @@ cursor.renderOrder=5;cursor.visible=false;scene.add(cursor);
 const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-blockHeight(t)/2,CELL_WIDE*k);
 let picks:T.Mesh[]=[];
 let selected:Platform[]=[];
+let surfaces=false;
+function setMode(on:boolean){
+ surfaces=on;
+ selected=[];
+ deselect();
+ tool='select';
+ refresh();
+}
+$('blocks').onclick=()=>setMode(false);
+$('surfaces').onclick=()=>setMode(true);
 let side:SurfaceFace='top';
 const topLook=new T.MeshBasicMaterial({color:'#fbe28d'});
 const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacity:.65,depthWrite:false});
@@ -101,7 +111,7 @@ function showSelection(){
  $('selection').hidden=!selected.length;
  if(!selected.length)return;
  $('selected').textContent=selected.length+' selected';
- $<HTMLButtonElement>('bake').disabled=selected.length<2;
+ $('delete-selection').textContent=surfaces||selected.some(p=>drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';
  const box=selected[0];
  topOnly.disabled=selected.some(p=>p[4]==='glass');
  topOnly.checked=selected.every(p=>p[8]?.topOnly);
@@ -115,18 +125,33 @@ function selectFace(x:number,y:number,add:boolean){
  const hit=ray.intersectObjects(picks,false)[0];
  if(!hit){selected=[];refresh();return;}
  const box=hit.object.userData.box as Platform;
+ deselect();
  if(add)selected=selected.includes(box)?selected.filter(p=>p!==box):[...selected,box];
  else selected=[box];
  side=faces[hit.face!.materialIndex];
  refresh();
 }
-function bakeSelection(toggle=false){
+function editFace(){
  if(!selected.length)return;
- change(()=>{selected=bake(drawing,selected,toggle?{side,inkable:inkable.checked}:undefined);});
- $('status').textContent=toggle?'Face updated.':selected.length+' baked shape'+(selected.length===1?'':'s');
+ change(()=>{selected=bake(drawing,selected,{side,inkable:inkable.checked});});
+ $('status').textContent='Face updated.';
 }
-$('bake').onclick=()=>bakeSelection();
-inkable.onchange=()=>bakeSelection(true);
+inkable.onchange=editFace;
+function deleteSelected(){
+ change(()=>{
+  for(const box of selected){
+   const fixed=drawing.keep?.fixed;
+   const index=fixed?.indexOf(box)??-1;
+   if(index>=0){fixed!.splice(index,1);continue;}
+   for(const key of cellsInBox(drawing,box)){
+    delete drawing.cells[key];
+    if(drawing.settings)delete drawing.settings[key];
+   }
+  }
+  selected=[];
+ });
+}
+$('delete-selection').onclick=deleteSelected;
 topOnly.onchange=()=>{
  change(()=>{selected=bake(drawing,selected,undefined,topOnly.checked);});
 };
@@ -141,36 +166,50 @@ function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
 function build(){
  blocks.clear();marks.clear();picks=[];
  const course=toCourse(drawing);
- if(tool!=='select')for(const [key,type] of Object.entries(drawing.cells)){
+ if(tool!=='select')surfaces=false;
+ $('blocks').setAttribute('aria-pressed',String(!surfaces));
+ $('surfaces').setAttribute('aria-pressed',String(surfaces));
+ if(tool!=='select')selected=[];
+ if(!surfaces)for(const [key,type] of Object.entries(drawing.cells)){
   const spot=spotOf(key);
   if(spot[1]>cut&&!flat)continue;
   const mesh=addSolid(type,centre(spot,type),[CELL_WIDE,blockHeight(type),CELL_WIDE]);
   mesh.userData.spot=spot;
+  const [i,j,k]=spot;
+  const box:Platform=[i*CELL_WIDE-1,j+1,CELL_WIDE,blockHeight(type),BLOCKS[type].coat,null,k*CELL_WIDE,CELL_WIDE];
+  if(drawing.settings?.[key])box[8]=drawing.settings[key];
+  mesh.userData.box=box;
   // In a flat view, shrink everything off the depth being edited.
   if(flat&&depthOf(spot)!==slice)mesh.scale.multiplyScalar(.7);
   mesh.updateMatrixWorld();
-  showCoat(spot,type);
+  if(tool!=='select')showCoat(spot,type);
  }
- const shapes=tool==='select'?course.platforms.slice(course.ghostFloor?1:0):drawing.keep?.fixed??[];
- if(tool==='select'){
-  // Grid boxes are regenerated after each edit.
-  selected=selected.flatMap(old=>{const box=shapes.find(p=>p===old||JSON.stringify(p)===JSON.stringify(old));return box?[box]:[];});
- }else selected=[];
+ const shapes=surfaces?course.platforms.slice(course.ghostFloor?1:0):drawing.keep?.fixed??[];
  for(const [index,box] of shapes.entries()){
   const [left,top,width,height,coat,,z,depth]=box;
   const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&(!BLOCKS[t].thin||BLOCKS[t].thin===height))??'stone';
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
   mesh.userData.piece=index;mesh.userData.box=box;
+  mesh.updateMatrixWorld();
+ }
+ if(selected.length){
+  const boxes=picks.map(mesh=>mesh.userData.box as Platform);
+  selected=selected.flatMap(old=>{const box=boxes.find(p=>p===old||JSON.stringify(p)===JSON.stringify(old));return box?[box]:[];});
+ }
+ for(const mesh of picks){
+  const box=mesh.userData.box as Platform;
+  const base=mesh.material as T.Material;
+  const height=box[3];
+  const marked=selected.includes(box);
   if(box[8]?.topOnly){
    const rim=new T.Mesh(cube,topLook);
    rim.scale.set(1.01,.035/height,1.01);
    rim.position.y=.5;
    mesh.add(rim);
   }
-  const marked=selected.includes(box);
   if(marked||box[8]?.uninkableFaces?.length){
    mesh.material=faces.map(face=>marked&&(selected.length>1||side===face)?highlight:
-    box[8]?.uninkableFaces?.includes(face)?sealedLook:looks[type]);
+    box[8]?.uninkableFaces?.includes(face)?sealedLook:base);
   }
   mesh.updateMatrixWorld();
  }
@@ -464,7 +503,7 @@ function apply(spot:Spot,erase:boolean){
  if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high)return;
  if(erase){
   const piece=drawing.cells[key]?-1:pieceAt(spot);
-  if(piece<0)delete drawing.cells[key];else drawing.keep!.fixed!.splice(piece,1);
+  if(piece<0){delete drawing.cells[key];if(drawing.settings)delete drawing.settings[key];}else drawing.keep!.fixed!.splice(piece,1);
   return;
  }
  switch(tool){
@@ -475,6 +514,7 @@ function apply(spot:Spot,erase:boolean){
   case 'drain':return toggleDrain(spot);
   case 'select':case 'erase':return;
  }
+ if(drawing.cells[key]!==tool&&drawing.settings)delete drawing.settings[key];
  drawing.cells[key]=tool;
  // The first block placed takes the spawn, so an empty drawing is playable at once.
  if(!supported(drawing,drawing.spawn))drawing.spawn=spot;
@@ -672,7 +712,8 @@ canvas.addEventListener('pointerup',e=>{
 });
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();
- zoomBy(e.deltaY>0?1.1:1/1.1);
+ const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+ zoomBy(Math.exp(T.MathUtils.clamp(pixels*.001,-.12,.12)));
 },{passive:false});
 
 function setFlat(v:number){
@@ -706,6 +747,7 @@ addEventListener('keydown',e=>{
  }
  const digit=/^Digit([1-9])$/.exec(e.code),remove=e.code==='Delete'||e.code==='Backspace';
  if(digit)tool=TOOLS[Number(digit[1])-1];
+ else if(remove&&selected.length){e.preventDefault();return deleteSelected();}
  else if(remove&&chosen>=0&&!hauling)return removeMonster(chosen);
  else if(remove&&picked&&!carrying)return dropObjectAway(picked);
  else if(e.code==='Escape'){deselect();selected=[];}
@@ -774,7 +816,7 @@ $<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElem
 /** Start again from another drawing, keeping the monsters and objects. */
 function startOver(question:string,next:Drawing){
  if(!confirm(question))return;
- change(()=>{drawing={...next,keep:drawing.keep&&{...drawing.keep,fixed:[]}};});
+ change(()=>{selected=[];drawing={...next,keep:drawing.keep&&{...drawing.keep,fixed:[]}};});
 }
 $('clear').onclick=()=>startOver('Remove every block? Undo brings them back until you reload.',
  {cells:{},spawn:[0,-1,0],checkpoints:[]});
@@ -882,6 +924,7 @@ async function load(){
   +' is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
 }
 function showDrawing(next:Drawing){
+ restoreBlocks(next);
  drawing=next;
  if(drawing.keep)drawing.keep.name=NAME;
  // Step back far enough to see a long level.

@@ -1,4 +1,4 @@
-import {CELL_WIDE,spotOf,toCourse,type Drawing} from './corner-blocks.ts';
+import {cellsInBox,type Drawing} from './corner-blocks.ts';
 import type {Platform,SurfaceFace} from './maps.ts';
 
 // A union is a box only when two axes match and the third meets exactly.
@@ -33,28 +33,23 @@ export function mergeShapes(shapes:Platform[]){
  return result;
 }
 
-// Freeze only selected shapes. Unselected grid cells stay editable.
+// Edit the cells that make up each selected surface. Only exact, off-grid
+// pieces stay in the fixed list. Grid cells are joined by toCourse on demand.
 export function bake(drawing:Drawing,selected:Platform[],face?:{side:SurfaceFace;inkable:boolean},topOnly?:boolean){
- const course=toCourse(drawing);
- const keep=drawing.keep??={name:course.name,start:course.start,puzzles:course.puzzles,enemies:[]};
- const fixed=keep.fixed??=[];
- const grid=selected.filter(p=>!fixed.includes(p));
- for(const key of Object.keys(drawing.cells)){
-  const [i,j,k]=spotOf(key),x=i*CELL_WIDE,y=j+1,z=k*CELL_WIDE;
-  if(grid.some(([left,top,width,height,,,mid,depth])=>x>left&&x<left+width&&y<=top&&y>top-height&&
-   Math.abs(z-(mid??0))<(depth??6)/2))delete drawing.cells[key];
- }
- keep.fixed=fixed.filter(p=>!selected.includes(p));
- const pieces=mergeShapes(selected).map((p):Platform=>{
+ const fixed=drawing.keep?.fixed??[];
+ const settings=drawing.settings??={};
+ return selected.map(p=>{
   const box:Platform=[...p];
   const sealed=new Set(p[8]?.uninkableFaces);
   if(face){
    if(face.inkable)sealed.delete(face.side);
    else sealed.add(face.side);
   }
-  box[8]={baked:true,...((topOnly??p[8]?.topOnly)&&{topOnly:true}),...(sealed.size?{uninkableFaces:[...sealed].sort()}:{})};
+  const only=topOnly??p[8]?.topOnly;
+  const options=box[8]={baked:true,...(only&&{topOnly:true}),...(sealed.size?{uninkableFaces:[...sealed].sort()}:{})};
+  const index=fixed.indexOf(p);
+  if(index>=0)fixed[index]=box;
+  else for(const key of cellsInBox(drawing,p))settings[key]=options;
   return box;
  });
- keep.fixed.push(...pieces);
- return pieces;
 }

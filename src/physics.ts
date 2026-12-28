@@ -333,7 +333,7 @@ function climbWall(p:State,input:Input,wall:WallContact,height:number,surge:{hel
   p.vx=-away*2;
  }
 }
-function jumpOff(p:State,groundInk:number,tuning:Tuning){
+function jumpOff(p:State,groundInk:number,tuning:Tuning,bs:Block[],input:Input){
  const r=p.rollInput;
  // Shed excess momentum at takeoff and keep the ink speed cap in the air.
  const takeoffInk=p.ground?groundInk:r.ledgeInk;
@@ -346,6 +346,18 @@ function jumpOff(p:State,groundInk:number,tuning:Tuning){
  r.ledgeTime=0;
  p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift
   :jumpVelocity(height,tuning.gravity);
+ // A one-way roof can be reached from below without changing jumps in open space.
+ if(p.ground&&!p.inkJump){
+  const reach=input.up?5:2;
+  const x=p.x+input.move*HALF;
+  let rise=Infinity;
+  for(const b of bs){
+   if(!b.topOnly||x+HALF<=b.x||x-HALF>=b.x+b.w)continue;
+   const gap=b.y+b.h-p.y;
+   if(gap>.025&&gap<=reach)rise=Math.min(rise,gap);
+  }
+  if(Number.isFinite(rise))p.vy=Math.max(p.vy,jumpVelocity(rise+.12,tuning.gravity));
+ }
  p.ground=null;
 }
 /** Running, swimming along a floor, and moving through the air. */
@@ -366,7 +378,7 @@ function moveFreely(p:State,input:Input,bs:Block[],groundInk:number,grip:Grip,dt
    p.vx+=Math.sign(overhang)*tuning.gravity*.38*dt;
   }
  }
- if(input.jumpPressed&&(p.ground||(p.fluid&&p.rollInput.ledgeTime>0&&!grip.away)))jumpOff(p,groundInk,tuning);
+ if(input.jumpPressed&&(p.ground||(p.fluid&&p.rollInput.ledgeTime>0&&!grip.away)))jumpOff(p,groundInk,tuning,bs,input);
  p.vy-=tuning.gravity*dt;
 }
 function moveSideways(p:State,bs:Block[],height:number,dt:number){

@@ -15,10 +15,14 @@
 <main>
  <div id="stage"><canvas id="screen"></canvas><output id="depth"></output><div id="mode"></div></div>
  <aside>
+  <div class="row" id="edit-mode">
+   <button id="blocks" aria-pressed="true">Blocks</button>
+   <button id="surfaces" aria-pressed="false">Surfaces</button>
+  </div>
   <h2>Brush</h2>
   <div id="tools"></div>
   <div id="selection" hidden>
-   <div class="row"><b id="selected"></b><button id="bake">Bake selection</button></div>
+   <div class="row"><b id="selected"></b><button id="delete-selection">Delete</button></div>
    <label class="row"><input type="checkbox" id="top-only">Top-only collision</label>
    <label class="row"><input type="checkbox" id="inkable"><span id="face"></span></label>
   </div>
