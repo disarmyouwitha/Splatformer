@@ -60,7 +60,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   return;
  }
  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
- room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
+ room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1,false,!enemy&&!physicsConsole.settings.frontPlaneInk);
  if(!droplet){
   burst(hit.x,hit.y,enemy,friendlyPalette,room.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
@@ -69,8 +69,9 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  }
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth()){
- const skip=physicsConsole.settings.inkPastLedges?(block:Block)=>room.offDepth(block,z):undefined;
- return hitBlock(shotBlocks(z),x,y,nx,ny,skip);
+ const frontPlane=!!physicsConsole.settings.frontPlaneInk;
+ const skip=frontPlane&&physicsConsole.settings.inkPastLedges?(block:Block)=>room.offDepth(block,z):undefined;
+ return hitBlock(shotBlocks(z,frontPlane),x,y,nx,ny,skip);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;

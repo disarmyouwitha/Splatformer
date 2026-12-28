@@ -628,3 +628,23 @@ test('upward ink can pass a projected underside but still hit a wall and a ceili
  assert.equal(hitBlock(blocks,-4,2.5,0,2.5,b=>room.offDepth(b,0))?.b,ledge);
  assert.equal(hitBlock(blocks,0,4,0,1,b=>room.offDepth(b,0))?.face,'top');
 });
+
+test('lane-only ink uses the shot depth even when Level center projects the whole room',()=>{
+ const room=new Room({name:'Lanes',square:true,start:{x:2,y:0,z:4},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[-4,4,4,4,null,null,4,2]]});
+ const far=room.surfaces[1].block,near=room.surfaces[2].block;
+ for(const single of [false,true]){
+  room.setSingleView(single);
+  assert.equal(hitBlock(room.shotBlocks(4,false),2,1,-1,3)?.b,near);
+  assert.equal(hitBlock(room.shotBlocks(-2,false),2,1,-1,3)?.b,far);
+  assert.equal(hitBlock(room.shotBlocks(0,false),2,1,-1,3),null);
+ }
+ assert.ok(hitBlock(room.shotBlocks(0),2,1,-1,3));
+ room.splat(near,'right',2,4,1,.8,1,false,true);
+ assert.equal(room.splats[0].z,4);
+ assert.equal(sample(near,'right',2),1);
+ assert.equal(sample(far,'right',2),0);
+ assert.equal(sample(room.rimInk()[1],'right',2),0);
+ room.splat(far,'right',2,4,1,.8,1,false,true);
+ assert.equal(room.splats.length,1);
+});

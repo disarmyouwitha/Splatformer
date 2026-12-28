@@ -24,7 +24,7 @@ function joinSpans(spans:Span[]){
 type Point={x:number;y:number;z:number};
 type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
 export type Splat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
- radius:number;width:number;owner:number;trail:boolean};
+ radius:number;width:number;owner:number;trail:boolean;laneOnly?:true};
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
 /** The most strokes a room keeps. Buried ones are dropped long before this. */
@@ -417,8 +417,8 @@ export class Room{
   return !!surface&&!this.containsDepth(surface,depth);
  }
 
- shotBlocks(depth:number){
-  if(this.singleView)return this.inkTargets(this.blocks(true),depth);
+ shotBlocks(depth:number,frontPlane=true){
+  if(frontPlane&&this.singleView)return this.inkTargets(this.blocks(true),depth);
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
@@ -437,16 +437,17 @@ export class Room{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
- splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,laneOnly=false){
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!takesInk(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
   const surface=this.surfaces[platform];
+  if(laneOnly&&!this.containsDepth(surface,z))return;
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail};
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail,...(laneOnly&&{laneOnly:true as const})};
   this.splats.push(mark);
   const {block:box,z:middle,depth:deep}=this.views[0].surfaces[platform];
   for(const id of this.burial.add(mark,{x:box.x,w:box.w,y:box.y,h:box.h,z:middle,depth:deep}))this.drop(id);
@@ -520,6 +521,8 @@ export class Room{
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=this.surfaces.flatMap((s,i)=>{
    if(s.ghost||!takesInk(s.block,face))return [];
+   // Physical splats can span a seam, but cannot paint a second lane.
+   if(mark.laneOnly&&!this.containsDepth(s,center.z))return [];
    const edge=facePoint(s.block,face,0);
    const overlaps=horizontal
     ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w

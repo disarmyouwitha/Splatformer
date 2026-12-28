@@ -42,6 +42,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  const options=[
   {section:'Room turn',key:'centerOnTurn',label:'Center on block during turns',tip:'Ease toward the nearest clear block center on grounded turns.'},
   {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Hold Up or diagonally up in squid form to climb friendly ink. Swim horizontally to pass through.'},
+  {section:'Movement',key:'frontPlaneInk',label:'Front-plane ink',tip:'On: shots can paint projected surfaces. Off: player shots only hit surfaces at the shot’s depth.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
   {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Press down once per drop. A lower landing must be available.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
