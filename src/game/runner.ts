@@ -26,7 +26,8 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
  const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
  const move=overShoulder()?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
- return {move,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
+ const climbUp=keyboard.up||pad.forward>=physicsConsole.settings.climbThreshold/100;
+ return {move,climbUp,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,
   surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
   projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
@@ -34,7 +35,7 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
 function inkWallAhead(input:Input){
  const wallNeighbors=p.wall?room.physicalNeighbors(p.wall.b):bs;
- const newWallInk=input.up&&!input.down?advanceWallCoat(p,wallNeighbors):null;
+ const newWallInk=input.climbUp&&!input.down?advanceWallCoat(p,wallNeighbors):null;
  if(newWallInk){
   if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;

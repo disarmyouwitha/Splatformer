@@ -24,6 +24,7 @@ export const DEFAULT_PHYSICS={
  swimAcceleration:25,
  airAcceleration:15,
  wallSwimSpeed:6.7,
+ climbThreshold:35,
  rollJumpHeight:1.35,
  wallRollJumpHeight:1.45,
  rollMinSpeed:5.5,
@@ -65,6 +66,7 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
   {key:'runAcceleration',label:'Ground acceleration',unit:'m/s²',min:10,max:75,step:1},
   {key:'swimAcceleration',label:'Swim acceleration',unit:'m/s²',min:8,max:65,step:1},
   {key:'airAcceleration',label:'Air steering',unit:'m/s²',min:2,max:30,step:.5},
+  {key:'climbThreshold',label:'Wall climb · stick up',unit:'%',min:25,max:90,step:1},
   {key:'wallSwimSpeed',label:'Wall swim speed',unit:'m/s',min:2,max:13,step:.1}
  ]},
  {name:'Squid techniques',controls:[

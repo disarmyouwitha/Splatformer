@@ -90,7 +90,7 @@ export type State={dropFrom?:Block;downHeld?:boolean;spawnInk?:boolean;swimHeigh
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
+ climbUp?:boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -396,6 +396,7 @@ function grabTopOnly(p:State,bs:Block[],height:number){
 }
 function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean){
  const oldX=p.x;
+ const chargingWall=p.charge>0?p.wall:null;
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
@@ -408,6 +409,12 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
   if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
+ }
+ // Several walls can share a projected edge. Keep the original grip until
+ // the squid leaves its painted face, regardless of contact iteration order.
+ if(chargingWall){
+  p.wall=chargingWall;
+  if(!friendlyWallContact(p,height)){p.wall=null;p.charge=0;}
  }
 }
 function land(p:State,b:Block,moveFacing:Heading){
@@ -491,7 +498,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  const surge={held:input.surgeHeld??input.jump,released:input.surgeReleased??input.jumpReleased};
  // An existing grip stays through the charge and launch even with a neutral stick.
  const charging=!!p.wall?.b.topOnly&&(surge.held||surge.released||p.surgeCrest!==null);
- const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&!p.dropFrom&&(input.up||charging);
+ const climbUp=input.climbUp??input.up;
+ const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&!p.dropFrom&&(climbUp||charging);
  if(p.wall?.b.topOnly&&!climbTopOnly)p.wall=null;
  if(climbTopOnly&&!p.wall&&p.rollTime<=0&&p.surgeFlight<=0&&p.wallCoatDelay<=.12)grabTopOnly(p,bs,height);
  const grip=gripWall(p,input,height,bs),{wall,painted}=grip;
@@ -504,7 +512,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
  const climbing=!p.dropFrom&&p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
-  &&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surge.held);
+  &&(p.rollWall||towardWall||climbUp||input.down||p.charge>0||surge.held);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(roll.speed>0||roll.offWall||roll.reverseSurge)startRoll(p,input,roll,dt,tuning);
  else if(p.rollTime>0){

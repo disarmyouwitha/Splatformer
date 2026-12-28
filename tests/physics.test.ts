@@ -645,3 +645,31 @@ test('a passing squid can grab a painted top-only side and charge and release wi
   assert.ok(p.surgeArmor>0);
  }
 });
+
+test('a charge retains its starting face across overlapping painted walls',()=>{
+ const first=block(0,0,4,6),other=block(0,0,4,10);
+ for(const b of [first,other])paint(b,'left',3,8);
+ const p=player(-HALF,3);
+ p.fluid=true;
+ p.wall={b:first,face:'left'};
+ const input={...neutral,fluid:true,jump:true};
+ for(let i=0;i<90;i++)step(p,input,[first,other],1/120);
+ assert.equal(p.wall?.b,first);
+ assert.ok(p.y<3&&p.charge===1);
+ step(p,{...input,jump:false,jumpReleased:true},[first,other],1/120);
+ assert.equal(p.surgeCrest,6);
+});
+test('a shallow upward stick can pass a top-only wall without grabbing it',()=>{
+ const floor=block(-5,-1,10,1),wall=block(0,0,4,4);
+ wall.topOnly=true;
+ paint(wall,'left',2,4);
+ const p=player(-HALF,0);
+ p.ground=floor;
+ const tuning={...DEFAULT_PHYSICS,climbTopOnly:1};
+ const input={...neutral,fluid:true,up:true,move:.9,climbUp:false};
+ step(p,input,[floor,wall],1/120,tuning);
+ assert.equal(p.wall,null);
+ step(p,{...input,climbUp:true},[floor,wall],1/120,tuning);
+ assert.equal(p.wall?.b,wall);
+ assert.ok(p.y>0);
+});

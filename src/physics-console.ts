@@ -68,6 +68,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   for(const control of section.controls){
    const row=document.createElement('div');row.className='physics-row';
    const label=document.createElement('label');label.htmlFor='tuning-'+control.key;label.textContent=control.label;
+   if(control.key==='climbThreshold')label.title='Minimum upward left-stick input to climb. Horizontal swimming still passes through top-only walls.';
    const output=document.createElement('output');output.htmlFor=label.htmlFor;
    const input=document.createElement('input');input.type='range';input.id=label.htmlFor;
    input.min=String(control.min);input.max=String(control.max);input.step=String(control.step);
