@@ -95,3 +95,62 @@ test('baking merges touching boxes and leaves a gap intact, including after relo
  assert.deepEqual(saved.platforms[0][8]?.uninkableFaces,['south']);
  assert.deepEqual(toCourse(fromCourse(saved)!),saved);
 });
+
+test('swim through the seam between the starter steps and drop under the upper ledge',()=>{
+ const room=new Room(toCourse(starterDrawing()));
+ const p=player(-3,1);
+ room.moveTo(12);
+ p.ground=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
+ const overhead=room.surfaces.find(({block:b})=>b.x===-9&&b.y===1.5)!.block;
+ overhead.ink.right.fill(1);
+ for(let frame=0;frame<240&&p.x>-7;frame++){
+  const bs=room.blocks(true,p);
+  step(p,{move:-1,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},bs,1/120);
+  room.followSupport(p);
+  assert.notEqual(p.wall?.b,overhead);
+ }
+ assert.ok(p.x<=-7);
+ assert.equal(p.y,0);
+});
+
+test('a jump transfers between overlapping starter roofs in both camera modes',()=>{
+ for(const single of [false,true])for(const move of [-1,0,1]){
+  const room=new Room(toCourse(starterDrawing()));
+  room.setSingleView(single);
+  const p=player(-12,8);
+  room.moveTo(12);
+  const low=room.surfaces.find(({block:b})=>b.x===-15&&b.h===8)!.block;
+  const high=room.surfaces.find(({block:b})=>b.x===-15&&b.h===9)!.block;
+  p.ground=low;
+  room.followSupport(p);
+  for(let i=0;i<100;i++){
+   const bs=room.blocks(true,p);
+   step(p,{move,fluid:false,jump:i<10,jumpPressed:i===0,jumpReleased:i===10,up:false,down:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+   if(p.ground)break;
+  }
+  assert.equal(p.ground,high);
+  assert.equal(room.z,-12);
+ }
+});
+
+test('the squid fits under the painted starter ledge in both directions',()=>{
+ for(const single of [false,true])for(const move of [-1,1]){
+  const room=new Room(toCourse(starterDrawing()));
+  room.setSingleView(single);
+  room.moveTo(12);
+  const p=player(move<0?-.5:-6,0);
+  p.ground=room.surfaces[0].block;
+  const ledge=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
+  ledge.ink.left.fill(1);ledge.ink.right.fill(1);
+  for(let i=0;i<150;i++){
+   const bs=room.blocks(true,p);
+   step(p,{move,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},bs,1/120);
+   room.followSupport(p);
+   assert.equal(p.y,0);
+   if(move<0?p.x<-5.4:p.x>-1.5)break;
+  }
+  assert.ok(move<0?p.x<-5.4:p.x>-1.5);
+ }
+});

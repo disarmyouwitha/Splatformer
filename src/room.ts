@@ -183,18 +183,29 @@ export class Room{
   if(!projected&&!this.singleView)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
   const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.singleView||this.inPlane(s)));
+  // Resolve each projected contact at the runner's height. A lower tower
+  // can hide the base of a taller one without hiding its exposed upper edge.
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
    if(this.inPlane(surface))return true;
    if(surface.glass)return false;
    const {block:b}=surface;
-   // A coincident projected tower cannot replace the tower in this lane.
+   // A side contact belongs to the first solid at the contact height.
+   // Test the edge itself, including partially overlapping footprints.
    if(!surface.invisible&&aligned.some(other=>{
     if(other===surface)return false;
     const a=other.block;
-    if(Math.abs(a.x-b.x)>.01||Math.abs(a.w-b.w)>.01||a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
-    return this.inPlane(other)||a.y+a.h>b.y+b.h+.01;
+    if(a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
+    if(!player)return this.inPlane(other)&&a.x===b.x&&a.w===b.w;
+    const edge=player.x>b.x+b.w/2?b.x+b.w:b.x;
+    if(edge<a.x-.001||edge>a.x+a.w+.001)return false;
+    // Keep the current lane for side contacts. Roofs are tested separately.
+    if(this.inPlane(other)&&a.x===b.x&&a.w===b.w)return true;
+    const low=Math.max(b.y,player.y),high=Math.min(b.y+b.h,player.y+height);
+    if(low>=high||a.y>low+.015||a.y+a.h<high-.015)return false;
+    if(other===ground||this.inPlane(other))return true;
+    return other.z+other.depth/2>surface.z+surface.depth/2;
    }))return false;
    if(!player)return true;
    // An overhead platform projected from another lane must not catch
@@ -203,7 +214,7 @@ export class Room{
     b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
-   if(this.singleView)return true;
+   if(this.containsDepth(surface,this.z))return true;
    return !(player.x>b.x+.05&&player.x<b.x+b.w-.05&&
     player.y<b.y+b.h-.015&&player.y+height>b.y+.015);
   // The solver uses the last contact for coplanar surfaces.
@@ -226,7 +237,8 @@ export class Room{
  landingRoofs(player:State,contacts:Block[]){
   if(player.vy>=0)return [];
   return this.surfaces.filter(s=>this.solid(s)&&!s.glass&&!contacts.includes(s.block)&&
-   s.block.y+s.block.h<=player.y+.025&&player.x+HALF>s.block.x&&player.x-HALF<s.block.x+s.block.w)
+   s.block.y+s.block.h<=player.y+.025)
+   .sort((a,b)=>a.z+a.depth/2-b.z-b.depth/2)
    .map(s=>s.block);
  }
 

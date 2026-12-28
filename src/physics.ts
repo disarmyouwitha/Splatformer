@@ -5,6 +5,8 @@ export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Rec
  sealed?:Face[];
  trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
+// A squid can flatten into a half-height ledge opening. Ink resolution is unrelated.
+export const MIN_SWIM_CLEARANCE=.4;
 export const ROLL_DURATION=.58, ROLL_ARMOR=.30, SURGE_ARMOR=1;
 const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
@@ -103,7 +105,7 @@ function touchesWall(p:State,height:number){
  if(!wall)return false;
  const wallX=wall.face==='left'?wall.b.x-HALF:wall.b.x+wall.b.w+HALF;
  return Math.abs(p.x-wallX)<=WALL_CONTACT_EPSILON
-  &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y;
+  &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y+.001;
 }
 function wallInkOwner(p:State,height:number){
  const wall=p.wall;
@@ -113,7 +115,7 @@ function wallInkOwner(p:State,height:number){
  const bottom=Math.max(p.y,wall.b.y),top=Math.min(p.y+height,wall.b.y+wall.b.h);
  return sample(wall.b,wall.face,(bottom+top)*.5-wall.b.y);
 }
-export function friendlyWallContact(p:State,height=SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
+export function friendlyWallContact(p:State,height=p.swimHeight??SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
 export const isHostileInk=(owner:number)=>owner===2||owner===SALMON_INK_OWNER;
 export function groundInkOwner(p:State){
  if(!p.ground)return 0;
@@ -122,7 +124,7 @@ export function groundInkOwner(p:State){
 export function hostileInkOwner(p:State){
  const floor=groundInkOwner(p);
  if(isHostileInk(floor))return floor;
- const wall=wallInkOwner(p,p.fluid?SWIM_HEIGHT:HEIGHT);
+ const wall=wallInkOwner(p,p.fluid?p.swimHeight??SWIM_HEIGHT:HEIGHT);
  return isHostileInk(wall)?wall:0;
 }
 export function hostileInkContact(p:State){return hostileInkOwner(p)!==0;}
@@ -176,7 +178,7 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
  let best:{b:Block;face:'left'|'right';x:number;gap:number}|undefined;
  for(const b of blocks){
   const top=b.y+b.h;
-  if(p.y>=top-.015||p.y+SWIM_HEIGHT<=b.y+.015)continue;
+  if(p.y>=top-.015||p.y+(p.swimHeight??SWIM_HEIGHT)<=b.y+.015)continue;
   if(top-p.y>1.22&&p.wallCoatDelay<=0)continue;
   const face=p.x<b.x?'left':p.x>b.x+b.w?'right':null;
   if(!face)continue;
@@ -184,10 +186,10 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
   const gap=(p.x-x)*outside;
   if(gap<-.001||gap>.24||input.move*outside>.10||best&&gap>=best.gap)continue;
-  const contact=(Math.max(p.y,b.y)+Math.min(p.y+SWIM_HEIGHT,top))*.5-b.y;
+  const contact=(Math.max(p.y,b.y)+Math.min(p.y+(p.swimHeight??SWIM_HEIGHT),top))*.5-b.y;
   if(sample(b,face,contact)!==1)continue;
   if(blocks.some(other=>other!==b&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
-   &&p.y+SWIM_HEIGHT>other.y+.015&&p.y<other.y+other.h-.015))continue;
+   &&p.y+(p.swimHeight??SWIM_HEIGHT)>other.y+.015&&p.y<other.y+other.h-.015))continue;
   best={b,face,x,gap};
  }
  if(!best)return;
@@ -243,15 +245,14 @@ function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
   p.rollArmor=0;
   p.rollInput=rollInput();
  }
- // Compress before touching a low lip. Keep the full height for climbing
- // and for solid walls, and stay compressed until clear of the ceiling.
- if(p.fluid&&p.ground){
-  const ground=p.ground;
+ // Test the approaching corner against the actual underside. A step can
+ // end exactly at the next ledge, leaving a clear route down to the floor.
+ if(p.fluid){
   for(const b of bs){
    const gap=b.y-p.y;
-   if(gap<CELL||gap>=height||b.x>=ground.x+ground.w||b.x+b.w<=ground.x)continue;
+   if(gap<MIN_SWIM_CLEARANCE-.001||gap>=height)continue;
    const inside=p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001;
-   const entering=!input.up&&!input.jump&&!input.jumpPressed&&!input.surgeHeld&&
+   const entering=!input.jump&&!input.jumpPressed&&!input.surgeHeld&&
     (input.move>0&&p.x+HALF<=b.x+.001&&p.x+HALF>=b.x-.24||
      input.move<0&&p.x-HALF>=b.x+b.w-.001&&p.x-HALF<=b.x+b.w+.24);
    if(inside||entering)height=gap;
@@ -260,8 +261,8 @@ function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
  p.swimHeight=p.fluid?height:undefined;
  return height;
 }
-function gripWall(p:State,input:Input,height:number):Grip{
- if(p.wall&&!touchesWall(p,height))p.wall=null;
+function gripWall(p:State,input:Input,height:number,bs:Block[]):Grip{
+ if(p.wall&&(!bs.includes(p.wall.b)||!touchesWall(p,height)))p.wall=null;
  const {wall}=p,painted=friendlyWallContact(p,height);
  const away=!!wall&&input.move*(wall.face==='left'?-1:1)>.08;
  if(!p.fluid||!painted||wall?.b!==p.rollWall||away)p.rollWall=null;
@@ -437,7 +438,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  const groundInk=groundInkOwner(p),swim=p.fluid&&groundInk===1,r=p.rollInput;
  if(p.fluid&&p.ground){r.ledgeTime=LEDGE_JUMP_GRACE;r.ledgeInk=groundInk;}
  else r.ledgeTime=Math.max(0,r.ledgeTime-dt);
- const grip=gripWall(p,input,height),{wall,painted}=grip;
+ const grip=gripWall(p,input,height,bs),{wall,painted}=grip;
  const surge={held:input.surgeHeld??input.jump,released:input.surgeReleased??input.jumpReleased};
  const roll:RollStart={
   speed:rollMomentum(p,input,swim,dt,tuning.rollMinSpeed),
