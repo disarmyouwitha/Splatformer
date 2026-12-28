@@ -1,13 +1,15 @@
-import {DEFAULT_PHYSICS,migrateRollHeight,migrateV5Defaults,physicsSections,validatePhysics,migratePhysicsDefaults,
- type PhysicsTuning,type TuningSwitch} from './physics-tuning';
+import {DEFAULT_PHYSICS,migrateRollHeight,migrateV5Defaults,migrateV6Defaults,physicsSections,validatePhysics,
+ migratePhysicsDefaults,type PhysicsTuning,type TuningSwitch} from './physics-tuning';
 
-const STORAGE_KEY='splatformer.physics.v6';
+const STORAGE_KEY='splatformer.physics.v7';
 const PREVIOUS_STORAGE_KEY='splatformer.physics.v2';
 const LEGACY_STORAGE_KEY='splatformer.physics.v1';
 function loadSettings(){
  try{
   const saved=localStorage.getItem(STORAGE_KEY);
   if(saved!==null)return validatePhysics(JSON.parse(saved));
+  const v6=localStorage.getItem('splatformer.physics.v6');
+  if(v6!==null)return migrateV6Defaults(validatePhysics(JSON.parse(v6)));
   const v5=localStorage.getItem('splatformer.physics.v5');
   if(v5!==null)return migrateV5Defaults(validatePhysics(JSON.parse(v5)));
   const v4=localStorage.getItem('splatformer.physics.v4');

@@ -17,7 +17,7 @@ export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 export const cameraForward=new T.Vector3(0,0,-1);
 export let viewW=28,viewH=16;
 const followToggle=el('view-follow') as HTMLInputElement;
-try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')!=='0';}catch{}
+try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 const pivotSelect=el('view-turn-pivot') as HTMLSelectElement;
 const pivotKey='splatformer.four-corners.turn-pivot';
 const levelZoom=el('view-level-zoom') as HTMLInputElement;

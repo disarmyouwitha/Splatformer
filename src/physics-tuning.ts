@@ -4,8 +4,8 @@ export const DEFAULT_PHYSICS={
  friendAlias:0,
  turnTime:.7,
  turnSoftness:2.6,
- turnZoomOut:12,
- turnLift:10,
+ turnZoomOut:25,
+ turnLift:0,
  cameraFlipDelay:.18,
  cameraEaseTime:.48,
  characterAngle:90,
@@ -95,6 +95,13 @@ export function migrateV5Defaults(tuning:PhysicsTuning):PhysicsTuning{
  const {swimMomentumLift,wallRollJumpHeight}=DEFAULT_PHYSICS,result={...tuning};
  if(tuning.swimMomentumLift===.05)result.swimMomentumLift=swimMomentumLift;
  if(tuning.wallRollJumpHeight===8**2/(2*22))result.wallRollJumpHeight=wallRollJumpHeight;
+ return result;
+}
+/** Settings saved up to v6 that still hold the mid-turn lift or zoom from then move to the new one. */
+export function migrateV6Defaults(tuning:PhysicsTuning):PhysicsTuning{
+ const {turnLift,turnZoomOut}=DEFAULT_PHYSICS,result={...tuning};
+ if(tuning.turnLift===10)result.turnLift=turnLift;
+ if(tuning.turnZoomOut===12)result.turnZoomOut=turnZoomOut;
  return result;
 }
 export function jumpVelocity(height:number,gravity:number){
