@@ -4,6 +4,7 @@ body{display:flex;flex-direction:column}
 header{display:flex;gap:8px;align-items:center;padding:8px 12px}
 header h1{font-size:15px;margin:0 12px 0 0;letter-spacing:.12em;text-transform:uppercase;color:#60e6d2}
 header span{flex:1;opacity:.75}
+#discard{color:#ffcfab;border-color:#bf8261;white-space:nowrap}
 button,.file{font:inherit;color:inherit;background:#22333f;border:1px solid #466170;border-radius:5px;padding:4px 9px;cursor:pointer;text-decoration:none}
 button:disabled{opacity:.4;cursor:default}
 #save{background:#60e6d2;border-color:#60e6d2;color:#06231f}

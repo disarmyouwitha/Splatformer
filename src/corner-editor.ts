@@ -226,7 +226,20 @@ function refresh(){
  $('mode').textContent=flat?`Flat ${SIDES[view]} view · depth ${slice} ([ and ] to move)`:'Free 3D view';
  for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===tool);
 }
-const keep=()=>{try{localStorage.setItem(DRAFT,JSON.stringify(drawing));}catch{/* export still works */}};
+const discard=$<HTMLButtonElement>('discard');
+let draftText:string|null=null;
+function keep(){
+ draftText=JSON.stringify(drawing);
+ discard.hidden=false;
+ if($('status').textContent==='Restored your unsaved drawing.')$('status').textContent='';
+ try{localStorage.setItem(DRAFT,draftText);}catch{/* export still works */}
+}
+function clearDraft(expected:string|null){
+ if(localStorage.getItem(DRAFT)!==expected)throw new Error('The draft changed in another tab. Reload to check it.');
+ localStorage.removeItem(DRAFT);
+ draftText=null;
+ discard.hidden=true;
+}
 /** Something to go back to with undo. */
 function remember(before=JSON.stringify(drawing)){
  undo.push(before);if(undo.length>200)undo.shift();
@@ -776,7 +789,11 @@ $('play').onclick=()=>{
 $('stop').onclick=stopPlaying;
 
 async function fetchPublished(){
- if(MAP>BONUS)return cloneCourse(courses[MAP]);
+ if(MAP>BONUS){
+  const saved=localCourses()[MAP-campaign.length];
+  if(!saved)throw new Error('Could not read the local copy.');
+  return cloneCourse(saved);
+ }
  const response=await fetch(`/world/${MAP}.json`,{cache:'no-store'});
  const course=await response.json();
  if(!response.ok||!validCourse(course))throw new Error('Could not read the saved '+TITLE+'.');
@@ -792,16 +809,36 @@ $('save-as').onclick=()=>{
   location.search='?level='+index;
  }catch(error){$('status').textContent=(error as Error).message;}
 };
+discard.onclick=async()=>{
+ if(!confirm('Discard unsaved edits to '+TITLE+' and reload the saved level?'))return;
+ const expected=draftText;
+ discard.disabled=true;
+ try{
+  const saved=await fetchPublished();
+  const built=fromCourse(saved);
+  if(!built)throw new Error('Could not rebuild the saved level. Your draft is still here.');
+  if(draftText!==expected)throw new Error('The draft changed while loading. Try again.');
+  clearDraft(expected);
+  published=JSON.stringify(saved);
+  undo.length=redo.length=0;
+  selected=[];deselect();
+  showDrawing(built);
+  $('status').textContent='Saved level restored.';
+ }catch(error){$('status').textContent=(error as Error).message;}
+ finally{discard.disabled=false;}
+};
 if(MAP>BONUS)$('save').textContent='Save locally';
 $('save').onclick=async()=>{
- const course=toCourse(drawing,NAME);
+ const course=toCourse(drawing,NAME),expected=draftText;
  try{
   if(MAP>BONUS){
    if(JSON.stringify(localCourses()[MAP-campaign.length])!==published)throw new Error('This copy changed. Reload before saving.');
    saveLocal(course,MAP);
   }else await publishCourse(MAP,course,published);
   published=JSON.stringify(cloneCourse(course));
-  $('status').textContent=MAP> BONUS?'Saved on this device.':'Saved. '+TITLE+' in the game now uses this layout.';
+  if(expected!==draftText){$('status').textContent='Saved. Newer edits are still in your draft.';return;}
+  clearDraft(expected);
+  $('status').textContent=MAP>BONUS?'Saved on this device.':'Saved. '+TITLE+' in the game now uses this layout.';
  }catch(error){$('status').textContent=(error as Error).message;}
 };
 
@@ -816,16 +853,23 @@ async function load(){
  try{saved=await fetchPublished();published=JSON.stringify(saved);}
  catch(error){$('status').textContent=(error as Error).message;}
  let draft:Drawing|undefined;
- try{const text=localStorage.getItem(DRAFT);if(text)draft=JSON.parse(text);}catch{/* start from the saved course */}
+ try{
+  draftText=localStorage.getItem(DRAFT);
+  discard.hidden=!draftText;
+  if(draftText)draft=JSON.parse(draftText);
+ }catch{/* start from the saved course */}
  const built=saved&&fromCourse(saved);
- drawing=draft??built??starterDrawing();
+ showDrawing(draft??built??starterDrawing());
+ if(draft)$('status').textContent='Restored your unsaved drawing.';
+ else if(saved&&!built)$('status').textContent='The old '+TITLE
+  +' is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
+}
+function showDrawing(next:Drawing){
+ drawing=next;
  if(drawing.keep)drawing.keep.name=NAME;
  // Step back far enough to see a long level.
  const reach=Math.max(16,...toCourse(drawing).platforms.flatMap(([left,,width])=>[Math.abs(left),Math.abs(left+width)]));
  distance=Math.min(260,Math.max(62,reach*2.4));
- if(draft)$('status').textContent='Restored your unsaved drawing.';
- else if(saved&&!built)$('status').textContent='The old '+TITLE
-  +' is not made of blocks, so this is a block rebuild. The game keeps the old one until you save.';
  refresh();
 }
 
