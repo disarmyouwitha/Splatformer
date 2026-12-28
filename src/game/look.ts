@@ -11,7 +11,6 @@ import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColor
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,saveShownLook,watchGameLook} from '../render-looks';
 import {RenderLookPass} from '../render-look-pass';
 import {el,toast,physicsConsole} from './page';
-import {game} from './state';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
 import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,inkStream,paintGroups,drawInk} from './paint';
 import {wakeMats} from './effects';
@@ -27,7 +26,7 @@ function readyToPlay(){
  startButton.textContent='ENTER CHROMA WORKS';
  startButton.disabled=false;
 }
-export let liveStyle=false,gameWeapon:CuttleWeapon='blaster';
+export let friendAlias=false,gameWeapon:CuttleWeapon='blaster';
 export const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
 export let gameLook=presetLook();
@@ -108,18 +107,24 @@ lookSelect.onchange=()=>{
  selectRenderLook(Number(lookSelect.value));
  lookSelect.blur();
 };
-export function toggleFriendAlias(){
- if(!characterReady)return;
- liveStyle=!liveStyle;
- actors.setLiveStyle(liveStyle);
- el('lookControl').hidden=el('weaponControl').hidden=!liveStyle;
- el('sprite-credit').textContent=liveStyle?'Inkling Girl · supplied rig'
-  :'Inkling sprite sheet by FriendAlias · used with artist permission';
- if(game.closeView)resize();
- toast(liveStyle?'Inkling Girl':'FriendAlias 2D');
+const friendAliasToggle=el('friend-alias') as HTMLInputElement;
+friendAliasToggle.onchange=()=>{
+ physicsConsole.setSwitch('friendAlias',friendAliasToggle.checked);
+ friendAliasToggle.blur();
+};
+/** Follows the checkbox in Tune, which can also change by loading or resetting the settings. */
+export function updateCharacter(){
+ const wanted=!!physicsConsole.settings.friendAlias;
+ if(wanted===friendAlias)return;
+ friendAliasToggle.checked=friendAlias=wanted;
+ actors.setFriendAlias(friendAlias);
+ el('lookControl').hidden=el('weaponControl').hidden=friendAlias||!characterReady;
+ el('sprite-credit').textContent=friendAlias?'Inkling sprite sheet by FriendAlias · used with artist permission'
+  :'Inkling Girl · supplied rig';
+ resize();
 }
 export function cycleRenderLook(){
- if(!liveStyle)return;
+ if(friendAlias)return;
  selectRenderLook(nextRenderPreset(gameLook.preset));
 }
 function selectRenderLook(preset:number){
@@ -139,22 +144,18 @@ weaponSelect.onchange=()=>{
  weaponSelect.blur();
 };
 export function loadCharacter(){
- liveLoad??=actors.loadLive().then(()=>actors.loadInkling()).catch(error=>{
+ liveLoad??=actors.loadLive().catch(error=>{
   liveLoad=undefined;
   throw error;
  });
  liveLoad.then(()=>{
-  liveStyle=true;
-  actors.setLiveStyle(true);
   actors.setInklingScale();
   actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
   applyGameLook();
   actors.setWeapon(gameWeapon);
   readyToPlay();
-  el('lookControl').hidden=false;
-  el('weaponControl').hidden=false;
+  el('lookControl').hidden=el('weaponControl').hidden=friendAlias;
   el('sprite-credit').hidden=false;
-  el('sprite-credit').textContent='Inkling Girl · supplied rig';
  }).catch(error=>{
   console.warn(error);
   startButton.textContent='Retry loading Inkling Girl';

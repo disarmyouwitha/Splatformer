@@ -1,14 +1,11 @@
 import {diveDuration,emergeDuration} from './inkling-transform.ts';
-import {squidJumpPose} from './squid-jump';
-import {InklingAtlas,INKLING_UNIT} from './inkling-atlas';
-import {InklingMotion,atlasFrame,type InklingFrame} from './inkling-motion';
-import {friendAliasMuzzle,type MuzzleOffset} from './muzzle';
+import {InklingMotion,motionFrame,type InklingFrame} from './inkling-motion';
+import {FriendAlias,spriteMuzzle,type MuzzleOffset} from './friend-alias';
 import type {SavedLook} from './render-looks';
 import type {InkPalette} from './ink-palette';
 import type {RunnerPaint} from './runner-colors';
 import type {LiveCuttle,CuttleFrame} from './cuttle-live';
 import type {CuttleWeapon} from './cuttle-weapons';
-import {FriendAliasRoll} from './friendalias-roll';
 import * as T from 'three';
 
 export function mesh(g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0){
@@ -32,15 +29,10 @@ export function avatar(centered=false){
  fluid.visible=false;
 
  const inklingMotion=new InklingMotion();
- let sprites:{inklingArt:InklingAtlas;inklingSwim:InklingAtlas;rollArt:FriendAliasRoll}|undefined;
- function loadSprites(){
-  const inklingArt=new InklingAtlas(),inklingSwim=new InklingAtlas(),rollArt=new FriendAliasRoll();
-  runner.add(inklingArt.mesh);fluid.add(inklingSwim.mesh,rollArt.mesh);
-  return {inklingArt,inklingSwim,rollArt};
- }
+ let friendAlias:FriendAlias|undefined,showFriendAlias=false;
  const fluidBounds=new T.Box3();
- let lastGuestFrame:InklingFrame=atlasFrame('idle',0);
- let live:LiveCuttle|null=null,showLive=false,morphAmount=0;
+ let lastFrame:InklingFrame=motionFrame('idle',0);
+ let live:LiveCuttle|null=null,morphAmount=0;
  let bombAimTime=0,bombAnimTime=0;
  let baseScale=1;
 
@@ -50,6 +42,7 @@ export function avatar(centered=false){
   async loadLive(){
    if(live)return;
    const model=await (await import('./cuttle-live')).fetchLiveCuttle();
+   await model.loadInkling();
    this.attachLive(model,1.16);
   },
   attachLive(model:LiveCuttle,scale=1){
@@ -63,7 +56,6 @@ export function avatar(centered=false){
    }
    runner.add(model.group);fluid.add(model.fluidGroup);group.add(model.morphGroup);
   },
-  loadInkling(){return live?.loadInkling();},
   setInklingScale(){
    live?.setScale(baseScale*.92);
   },
@@ -71,9 +63,11 @@ export function avatar(centered=false){
   setColors(...picked:[ink:InkPalette,parts:RunnerPaint]){colors=picked;live?.setColors(...picked);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
-  setLiveStyle(enabled:boolean){
-   if(!enabled)sprites??=loadSprites();
-   showLive=enabled;
+  /** Swaps Inkling Girl for the 2D FriendAlias, or back. */
+  setFriendAlias(on:boolean){
+   if(on)friendAlias??=new FriendAlias(runner,fluid);
+   else friendAlias?.hide();
+   showFriendAlias=on;
   },
   alignFluidToGround(y:number,edge?:number,facing=1){
    if(edge!==undefined&&live?.fluidGroup.visible){live.seatTail(edge,y,facing);return;}
@@ -106,20 +100,14 @@ export function avatar(centered=false){
    }
   },
   muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
-   const frame=preparing&&['idle','walk','squid'].includes(lastGuestFrame.row)?atlasFrame(moving?'walkshoot':'shoot',0):lastGuestFrame;
-   const modelMuzzle=showLive&&live?.muzzle(facing);
-   if(modelMuzzle)return modelMuzzle;
-   return friendAliasMuzzle(frame,facing);
+   const frame=preparing&&['idle','walk','squid'].includes(lastFrame.row)?motionFrame(moving?'walkshoot':'shoot',0):lastFrame;
+   // As a squid, Inkling Girl's weapon is put away, so her shots start where the sprite's would too.
+   return (!showFriendAlias&&live?.muzzle(facing))||spriteMuzzle(frame,facing);
   },
   animate(input:CharacterInput){
    const {vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    runner.scale.x=facing;
    if(input.ink!==undefined)live?.setInk(input.ink);
-   if(sprites){
-    sprites.inklingArt.mesh.visible=false;
-    sprites.inklingSwim.mesh.visible=false;
-    sprites.rollArt.mesh.visible=false;
-   }
    if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
    const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible,grounded&&input.stride);
    if(input.bombHeld){bombAimTime+=input.dt;bombAnimTime=0;}
@@ -128,33 +116,24 @@ export function avatar(centered=false){
    else bombAnimTime=Math.max(0,bombAnimTime-input.dt);
    const morphDelta=input.dt/(input.visible?emergeDuration:diveDuration);
    morphAmount=input.visible?Math.max(0,morphAmount-morphDelta):Math.min(1,morphAmount+morphDelta);
-   if(showLive&&live&&morphAmount>0&&morphAmount<1&&live.showMorph(input,morphAmount,!input.visible,rollProgress,rollHeading)){
+   if(showFriendAlias){
+    if(input.visible)lastFrame=frame;
+    friendAlias?.show(frame,input);
+    return;
+   }
+   if(!live)return;
+   if(morphAmount>0&&morphAmount<1&&live.showMorph(input,morphAmount,!input.visible,rollProgress,rollHeading)){
     runner.visible=live.group.visible;
     fluid.visible=live.fluidGroup.visible;
     return;
    }
-   if(input.visible){
-    lastGuestFrame=frame;
-    if(showLive&&live){
-     let liveFrame:CuttleFrame=frame;
-     if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,bombAimTime*13)};
-     else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:5-2*bombAnimTime/.24};
-     else if(frame.row==='squid'){
-      liveFrame=atlasFrame(grounded?(shooting?'shoot':'idle'):vy>=-.8?'jump':'fall',0);
-     }
-     if(live.show(liveFrame,input))return;
-    }
-    if(!showLive)sprites?.inklingArt.show(frame,INKLING_UNIT,centered?0:undefined);
-   }
-   else if(showLive&&live?.showSquid(input,rollProgress,rollHeading,input.launching))return;
-   else if(!showLive&&sprites){
-    const {rollArt,inklingSwim}=sprites;
-    if(rollProgress!==null&&rollArt.ready){rollArt.show(rollProgress,centered?0:1.27,rollHeading);return;}
-    inklingSwim.show(frame,INKLING_UNIT,centered?0:undefined);
-    const pose=squidJumpPose(input);
-    inklingSwim.mesh.rotation.z=frame.index>=4?pose.pitch:0;
-    if(frame.index>=4)inklingSwim.mesh.position.y+=Math.abs(pose.pitch)*.46;
-   }
+   if(!input.visible){live.showSquid(input,rollProgress,rollHeading,input.launching);return;}
+   lastFrame=frame;
+   let liveFrame:CuttleFrame=frame;
+   if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,bombAimTime*13)};
+   else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:5-2*bombAnimTime/.24};
+   else if(frame.row==='squid')liveFrame=motionFrame(grounded?(shooting?'shoot':'idle'):vy>=-.8?'jump':'fall',0);
+   live.show(liveFrame,input);
   }
  };
 }

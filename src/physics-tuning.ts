@@ -1,6 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  shoulderCamera:0,
+ friendAlias:0,
  turnTime:.7,
  turnSoftness:2.6,
  turnZoomOut:12,
@@ -29,6 +30,9 @@ export const DEFAULT_PHYSICS={
  bombFuse:1.1
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
+/** Checkboxes, saved as 0 or 1 with the rest. */
+const tuningSwitches=['shoulderCamera','friendAlias'] as const;
+export type TuningSwitch=typeof tuningSwitches[number];
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
  {name:'Room turn',controls:[
@@ -80,7 +84,10 @@ export function validatePhysics(value:unknown):PhysicsTuning{
   const n=stored[key];
   if(typeof n==='number'&&Number.isFinite(n))result[key]=Math.min(max,Math.max(min,n));
  }
- if(typeof stored.shoulderCamera==='number')result.shoulderCamera=Number(stored.shoulderCamera>=.5);
+ for(const key of tuningSwitches){
+  const on=stored[key];
+  if(typeof on==='number')result[key]=Number(on>=.5);
+ }
  return result;
 }
 /** Settings saved up to v5 that still hold a default from then move to the new one. Anything the player picked stays. */

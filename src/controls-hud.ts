@@ -2,7 +2,8 @@
 export type ControlAction='move'|'swim'|'jump'|'fire'|'bomb'|'turn';
 export type ControlsState={
  mode:'keyboard'|'gamepad'|'touch';
- liveStyle:boolean;
+ /** The 2D FriendAlias has no render looks to pick from. */
+ renderLooks:boolean;
  active:Partial<Record<ControlAction,boolean>>;
  turnLocked:boolean;
  bombReady:boolean;
@@ -36,7 +37,7 @@ function dockMarkup({mode}:ControlsState){
   `<button type="button" class="control-more" title="Pause and show every control"><kbd>${pad?'+':'Esc'}</kbd><span>All controls</span></button>`;
 }
 
-function keyboardChart({liveStyle}:ControlsState){
+function keyboardChart({renderLooks}:ControlsState){
  const group=(title:string,
   rows:[string,string][])=>`<section><h3>${title}</h3><dl>${rows.map(([key,does])=>`<div><dt>${key}</dt><dd>${does}</dd></div>`).join('')}</dl></section>`;
  const or='<i>or</i>';
@@ -53,13 +54,13 @@ function keyboardChart({liveStyle}:ControlsState){
   group('View',[
    [caps(['Q','F']),'Turn the room'],
    [caps(['C']),'Closer camera'],
-   ...(liveStyle?[[caps(['V']),'Next render look'] as [string,string]]:[]),
+   ...(renderLooks?[[caps(['V']),'Next render look'] as [string,string]]:[]),
    [caps(['T']),'Tuning panel']])+
   group('Lab',[[caps(['R']),'Back to checkpoint'],[caps(['Esc']),'Pause']])+'</div>';
 }
 
 /** A Pro Controller with each button named. Held buttons light up. */
-function padChart({liveStyle}:ControlsState){
+function padChart({renderLooks}:ControlsState){
  const button=(id:string,x:number,y:number,
   r=12)=>`<g class="pad-button" data-pad="${id}"><circle cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y+4}">${id}</text></g>`;
  const label=(id:string,does:string,side:'left'|'right',y:number,line:string)=>{
@@ -81,7 +82,7 @@ function padChart({liveStyle}:ControlsState){
   ${button('X',480,94)}${button('Y',456,118)}${button('A',504,118)}${button('B',480,142)}
   ${label('ZL','Swim','left',40,'M138 36H203')}
   ${label('LS','Move and climb','left',122,'M138 118H213')}
-  ${liveStyle?label('L3','Press for next look','left',148,'M138 144H190L221 134'):''}
+  ${renderLooks?label('L3','Press for next look','left',148,'M138 144H190L221 134'):''}
   ${label('D','↑ ↓ zoom · → reset','left',223,'M138 210H262L284 193')}
   ${label('−','Back to checkpoint','left',84,'M138 80H288L306 92')}
   ${label('ZR','Fire','right',39,'M517 35H582')}
@@ -107,7 +108,7 @@ export function createControlsHud(dock:HTMLElement,chart:HTMLElement,openAll:()=
   update(state:ControlsState){
    dock.hidden=chart.hidden=state.mode==='touch';
    if(state.mode==='touch')return;
-   const key=[state.mode,state.liveStyle].join();
+   const key=[state.mode,state.renderLooks].join();
    if(key!==shown){
     shown=key;
     dock.innerHTML=dockMarkup(state);

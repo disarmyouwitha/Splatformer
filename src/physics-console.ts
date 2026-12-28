@@ -1,5 +1,5 @@
 import {DEFAULT_PHYSICS,migrateRollHeight,migrateV5Defaults,physicsSections,validatePhysics,migratePhysicsDefaults,
- type PhysicsTuning} from './physics-tuning';
+ type PhysicsTuning,type TuningSwitch} from './physics-tuning';
 
 const STORAGE_KEY='splatformer.physics.v6';
 const PREVIOUS_STORAGE_KEY='splatformer.physics.v2';
@@ -70,10 +70,10 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('SETTINGS COPIED');}
   catch{notify('COULD NOT COPY SETTINGS');}
  });
- /** The checkbox for this one is among the turn controls. */
- function toggleShoulder(){
-  settings.shoulderCamera=settings.shoulderCamera?0:1;
+ /** The checkboxes for these are in the page itself. */
+ function setSwitch(key:TuningSwitch,on:boolean){
+  settings[key]=Number(on);
   save();
  }
- return {settings,toggle,toggleShoulder,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
+ return {settings,toggle,setSwitch,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
 }

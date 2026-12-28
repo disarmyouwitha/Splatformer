@@ -1,7 +1,7 @@
 // The poses Render Lab plays: what the chosen animation asks of the Inkling, and of an enemy.
 import {HOSTILE_SPEED_MULTIPLIER} from './physics';
 import {DEFAULT_PHYSICS} from './physics-tuning';
-import {atlasFrame,inklingLabFrame} from './inkling-motion';
+import {motionFrame,inklingLabFrame} from './inkling-motion';
 import {enemyStats} from './combat-art';
 import {hasEnemyModel} from './enemy-model';
 import {isSalmon,salmonStats} from './salmon-enemy';
@@ -50,9 +50,9 @@ export function inklingPose(motion:string,time:number,dt:number,fireInterval:num
   if(drop||jump){
    const landed=drop?hasLanded:jumpPhase>=1;
    const sinceContact=drop?dropTime-contactTime:jumpTime-jumpDuration;
-   if(landed)return sinceContact<.24?atlasFrame('land',Math.floor(sinceContact*13)):inklingLabFrame('idle',t,0);
+   if(landed)return sinceContact<.24?motionFrame('land',Math.floor(sinceContact*13)):inklingLabFrame('idle',t,0);
    if(drop||jumpVelocity<-.8)return inklingLabFrame('fall',t,0);
-   return atlasFrame('jump',Math.floor(jumpPhase*11.1));
+   return motionFrame('jump',Math.floor(jumpPhase*11.1));
   }
   return inklingLabFrame(backpedal?'runshoot':firing?'shoot':motion,t,0);
  }

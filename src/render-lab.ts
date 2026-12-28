@@ -11,7 +11,7 @@ import {currentInkFinish,setInkFinish} from './ink-finish';
 import {paintedParts,savedRunnerColors} from './runner-colors';
 import {SplatBombModel} from './splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from './cuttle-weapons';
-import {atlasFrame} from './inkling-motion';
+import {motionFrame} from './inkling-motion';
 import {enemyMotions,enemyPose,inklingPose} from './render-lab-poses';
 import {fitCanvas} from './fit-canvas';
 import * as T from 'three';
@@ -274,7 +274,6 @@ refreshWorkshop();
 refreshPlay();
 
 
-$('guestCredit').textContent='Inkling Girl and squid from supplied assets.';
 import('./cuttle-live').then(async module=>{
  const model=await module.fetchLiveCuttle();
  const [tank]=await Promise.all([
@@ -292,7 +291,6 @@ import('./cuttle-live').then(async module=>{
  tintInkling();
  blaster=model.weaponPreview();
  previewActor.attachLive(model);
- previewActor.setLiveStyle(true);
  scene.add(blaster);
  updateLook();
  setLookHint();
@@ -376,7 +374,7 @@ function showInkling(live:LiveCuttle,model:string,t:number,dt:number){
   scrub.max='1.4';
   showTimeline(beat,beat.toFixed(3)+' / 1.4 s');
   const amount=sink?T.MathUtils.clamp((beat-.2)/diveDuration,0,1):1-T.MathUtils.clamp((beat-.72)/emergeDuration,0,1);
-  if(amount===0)live.show(atlasFrame('idle',0),input);
+  if(amount===0)live.show(motionFrame('idle',0),input);
   else if(amount===1)live.showSquid(input,null,0);
   else live.showMorph(input,amount,sink,null,0,motion.value==='squid');
  }else if(motion.value==='roll'){

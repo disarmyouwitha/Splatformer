@@ -21,7 +21,7 @@ import {bombInput,jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,d
  pollController} from './game/controls';
 import {hud} from './game/hud';
 import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,inkStream} from './game/paint';
-import {gameWeapon,liveStyle,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
+import {friendAlias,gameWeapon,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {burst,updateParticles,distanceToLanding,updateWake,kineticFX} from './game/effects';
 import {updateAim,aim,playerShotDirection,playerMuzzle,target,reticle,pointer} from './game/aim';
 import {updateContacts,protectedBySpawn,bs,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,
@@ -163,6 +163,7 @@ function frame(now:number){
  const centering=centerFrom?T.MathUtils.smoothstep(game.viewTurn,turnSeconds,turnSeconds+centerSeconds):0;
  const renderX=T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering);
  const renderZ=T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering);
+ updateCharacter();
  const {fromShoulder,roomSide}=placeCamera(dt,renderX,renderZ,inFlight);
  const settings=physicsConsole.settings;
  updateTurnLock(dt);
@@ -179,7 +180,7 @@ function frame(now:number){
  chamber.update((roomSide?roomFraming.x:game.cameraX)+shift,roomSide?roomFraming.y:game.cameraY);
  chamber.root.position.x=-shift;
  updateAim();
- const aiming=liveStyle&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null));
+ const aiming=!friendAlias&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null));
  const weaponPose=firing()||game.muzzleFlash>0;
  const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
  if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
@@ -191,7 +192,7 @@ function frame(now:number){
  const onTrail=coatContact?.b.trail?.[coatContact.face]?.has(Math.floor((p.y+.31-coatContact.b.y)/CELL));
  const struggling=p.fluid&&!p.ground&&!p.charge&&!surgingWall&&p.rollTime<=0&&
   (!!p.wallCoatDelay||!!(onWall&&onTrail));
- const wallPose=liveStyle&&p.fluid&&p.rollTime<=0&&(onWall?p.wall:struggling?coatContact:null);
+ const wallPose=!friendAlias&&p.fluid&&p.rollTime<=0&&(onWall?p.wall:struggling?coatContact:null);
  const wallNormal=wallPose?(wallPose.face==='left'?-1:1):undefined;
  let overhang=0,ledgeEdge:number|undefined;
  if(p.fluid&&p.ground&&!onWall&&p.rollTime<=0){
@@ -226,7 +227,7 @@ function frame(now:number){
  }
  if(p.fluid&&p.wall&&!p.ground&&(p.charge||surgingWall||struggling||!submerged(p))&&p.rollTime<=0){
   const {b,face}=p.wall;actors.alignFluidToWall(face==='left'?b.x:b.x+b.w,face,p.charge>0||surgingWall);
- }else if(liveStyle&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
+ }else if(!friendAlias&&p.fluid&&p.ground&&(overhang>0||!submerged(p))&&p.rollTime<=0){
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
  actors.group.position.x=renderX;
@@ -274,7 +275,7 @@ function frame(now:number){
   roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);
  inkStream.mesh.position.z=drawDepth();
  if(now-hudTick>75){hud();hudTick=now;}
- if(liveStyle)gameLookPass.render(renderer,scene,camera,gameLook);else renderer.render(scene,camera);
+ if(friendAlias)renderer.render(scene,camera);else gameLookPass.render(renderer,scene,camera,gameLook);
  deathEffect.update(game.active?dt:0,game.cameraX,game.cameraY,viewH);
  damageVeil.update(p.health,dt);
  if(p.dead&&!deathEffect.playing){

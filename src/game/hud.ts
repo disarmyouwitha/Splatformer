@@ -10,7 +10,7 @@ import {p,game} from './state';
 import {course} from './campaign';
 import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bombInput,touchControls} from './controls';
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
-import {liveStyle} from './look';
+import {friendAlias} from './look';
 import {protectedBySpawn} from './weapons';
 import {goals,exitGoal} from './level';
 import {exitReady,jumpPadControl} from './launch';
@@ -53,7 +53,7 @@ function controlsHud(){
  connectButton.dataset.connected=String(padConnected);
  connectButton.title=(padConnected?padId+' · ':'')+'Click to initialize or reconnect a Switch 2 Pro Controller via USB.';
  const gp=inputMode==='gamepad',mobile=inputMode==='touch';
- controls.update({mode:inputMode,liveStyle,turnLocked:!!game.viewLock,bombReady:p.ink>=BOMB_COST,
+ controls.update({mode:inputMode,renderLooks:!friendAlias,turnLocked:!!game.viewLock,bombReady:p.ink>=BOMB_COST,
   active:{move:gp?pad.move!==0||pad.up||pad.down:pressed('KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'),
    swim:p.fluid,jump:gp?pad.jump:pressed('Space','ShiftRight')||mouseChord.jump,fire:game.active&&firing(),bomb:bombInput.held,
     turn:game.viewTurn>0},

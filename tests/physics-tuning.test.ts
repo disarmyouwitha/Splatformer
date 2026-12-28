@@ -11,6 +11,7 @@ test('character angle defaults for existing saves and stays within the view rang
  assert.equal(saved.runSpeed,8);
  assert.equal(saved.shoulderCamera,0);
  assert.equal(validatePhysics({shoulderCamera:1}).shoulderCamera,1);
+ assert.equal(validatePhysics({friendAlias:1}).friendAlias,1);
  assert.ok(!('cameraOrbit' in validatePhysics({cameraOrbit:40})),'settings of the old cameras are dropped');
  assert.equal(saved.characterAngle,90);
  assert.equal(saved.squidTilt,22);

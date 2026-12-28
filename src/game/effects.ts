@@ -8,7 +8,6 @@ import {FRIENDLY_INK} from '../ink-palette';
 import {p,game} from './state';
 import {rand,scene,actors,modelLook} from './stage';
 import {friendlyPalette} from './paint';
-import {liveStyle} from './look';
 import {bs} from './weapons';
 import {playDepth,drawDepth} from './view';
 
@@ -97,7 +96,7 @@ export function kineticFX(dt:number,now:number){
  rollShield.flicker.value=game.surgeFlash*.32;
 }
 export function distanceToLanding(){
- if(p.ground||p.vy>=0||(!liveStyle&&!p.fluid))return undefined;
+ if(p.ground||p.vy>=0)return undefined;
  // Look down the short portion of the path the character can cover before bracing.
  const lead=p.x+p.vx*.09;
  let nearest=Infinity;

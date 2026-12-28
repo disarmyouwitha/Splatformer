@@ -1,9 +1,14 @@
+import {rows} from '../src/friend-alias.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {atlasRows,InklingMotion,inklingLabFrame} from '../src/inkling-motion.ts';
-test('complete source rectangles fit within the original 835 x 673 atlas',()=>{
- assert.equal(Object.values(atlasRows).flat().length,50);
- for(const row of Object.values(atlasRows))for(const f of row){assert.ok(f.w>0&&f.h>0&&f.x>=0&&f.y>=0&&f.x+f.w<=835&&f.y+f.h<=673);}
+import {InklingMotion,inklingLabFrame} from '../src/inkling-motion.ts';
+test('every animation frame has a picture inside the FriendAlias sheet, and a barrel',()=>{
+ const counts={idle:10,walk:8,squid:8,shoot:5,walkshoot:8,jump:6,fall:2,land:3};
+ for(const [row,{frames,barrel}] of Object.entries(rows)){
+  assert.equal(frames.length,counts[row as keyof typeof counts],row);
+  assert.equal(barrel.length,frames.length,row);
+  for(const [left,top,right,bottom] of frames)assert.ok(left>=0&&top>=0&&right>left&&bottom>top&&right<=835&&bottom<=673,row);
+ }
 });
 test('selects idle, walk, shoot and run-and-shoot states',()=>{
  const m=new InklingMotion();assert.equal(m.update(.01,0,0,true,false,false).row,'idle');assert.equal(m.update(.01,5,0,true,false,false).row,'walk');assert.equal(m.update(.01,5,0,true,true,false).row,'walkshoot');assert.equal(m.update(.01,0,0,true,true,false).row,'shoot');

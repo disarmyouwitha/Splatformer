@@ -12,7 +12,7 @@ import {el,physicsConsole,toast} from './page';
 import {type CameraView,p,game} from './state';
 import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
 import {pad} from './controls';
-import {liveStyle} from './look';
+import {friendAlias} from './look';
 import {updateContacts,bs} from './weapons';
 import {turnEnemy} from './enemies';
 import {room,rebuild,blockPanels,roomBounds,roomCenter} from './level';
@@ -79,7 +79,7 @@ function findTurnLock():TurnLock{
 }
 /** What the side view shows before the D-pad zoom, so zooming never changes which monsters hold the view or which drains open. */
 export function sideSight(){
- const height=game.closeView?(liveStyle?8.8:7.6):10.8,width=height*viewW/viewH;
+ const height=game.closeView?closeHeight():10.8,width=height*viewW/viewH;
  const wholeRoom=cameraView==='side'&&levelPivot();
  const here=wholeRoom?{x:roomFraming.x,y:roomFraming.y,width:(overviewCamera.right-overviewCamera.left)*zoom.side,
   height:(overviewCamera.top-overviewCamera.bottom)*zoom.side}:
@@ -139,6 +139,8 @@ export let centerFrom:{x:number;z:number}|undefined;
 let turnDir=0;
 export const playDepth=()=>room.z??0;
 /** Following the runner through a room from behind. The overhead views and the super jump take over from it. */
+/** How much of the room the close camera shows. The 2D FriendAlias is a little smaller. */
+const closeHeight=()=>friendAlias?7.6:8.8;
 export const overShoulder=()=>cameraView==='side'&&!game.launch&&!!physicsConsole.settings.shoulderCamera;
 export const flatSide=()=>cameraView==='side'&&game.viewTurn===0&&!overShoulder();
 export const drawDepth=()=>flatSide()?room.foregroundDepth+.26:playDepth();
@@ -180,7 +182,7 @@ export function resize(){
 }
 function fitSideCamera(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
- viewH=game.closeView?(liveStyle?8.8:7.6):cameraView!=='side'?(17+(liveStyle?8.8:7.6))/2:10.8;
+ viewH=game.closeView?closeHeight():cameraView!=='side'?(17+closeHeight())/2:10.8;
  if(cameraView==='side')viewH/=zoom.side;
  viewW=viewH*w/h;
  sideCamera.left=-viewW/2;sideCamera.right=viewW/2;
@@ -189,7 +191,7 @@ function fitSideCamera(){
 }
 window.addEventListener('resize',resize);
 export function setShoulderView(on:boolean){
- if(!!physicsConsole.settings.shoulderCamera!==on)physicsConsole.toggleShoulder();
+ physicsConsole.setSwitch('shoulderCamera',on);
  if(cameraView!=='side')setCameraView('side');
  toast(on?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
 }

@@ -2,7 +2,7 @@
 An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts and UI are original procedural assets. No Nintendo assets or names are embedded in the game art.
 
 ## Current build
-- FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Preview the animations in the Render Lab.
+- FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Turn her on with the checkbox in Tune.
 - Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and can lower health to 70 HP. At or below 70 HP, surface ink deals no further damage.
 - A campaign of eight levels, each built as a 3D room you can turn in quarter turns, then the Four Corners bonus level.
 - A 3D block editor for every level, with monsters, crates, doors, eggs, bomb targets, sewer drains, shared server saves and playtesting.
@@ -24,7 +24,7 @@ npm run build
 A/D to move; arrow keys aim in eight directions like the right stick; Left Shift to enter fluid form; Space or Right Shift to jump; W/S to swim vertically along friendly ink; hold Space on a friendly wall to charge a surge and release to launch. Mouse aims; hold left mouse button or Enter to spray. Hold E or apostrophe to preview a bomb throw and release to throw (R on controller). R on the keyboard returns to the latest checkpoint; Escape pauses. Q and F turn the room a quarter turn; living monsters on screen can hold the view. Click **TUNE** (or press **T**) for live movement tuning, the camera views and the ink color. Settings are saved locally, and Copy settings exports the current values as JSON. On touchscreens, drag the left thumb to move and tilt down to swim. Tap the right thumb to jump, hold and drag to fire, or hold still on an inked wall and release to surge. Hold and drag the bomb button to aim.
 
 ## Inkling Girl
-Inkling Girl uses her own skinned model and squid form. Inkling-Native.clip holds the baked joint poses, Inkling-Weapons.glb holds the rifle and weapon sockets, and the workshop clips drive running and enemy ink. Press Shift+F to toggle the FriendAlias sprites.
+Inkling Girl uses her own skinned model and squid form. Inkling-Native.clip holds the baked joint poses, Inkling-Weapons.glb holds the rifle and weapon sockets, and the workshop clips drive running and enemy ink. Tune has a checkbox for the 2D FriendAlias character.
 
 ## Level editor
 Open **Editor** in the game toolbar. It opens the level you are playing in the block editor. Place and drag blocks, monsters and objects; the panel in the editor lists the mouse, keyboard and controller controls. Drag a monster's arrows to set how far it patrols, and click an object for its settings. A level holds one locked door and one key, which sits in a crate.
@@ -39,7 +39,7 @@ Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only aut
 - `src/corner-editor.ts`, `src/corner-blocks.ts`: the block editor.
 - `src/main.ts`: the main loop: one step of the game, and one drawn frame.
 - `src/game/`: what the main loop runs. `state.ts` holds the values that several parts change. `level.ts` builds the level, `view.ts` turns it and points the camera, `controls.ts` reads the inputs, and `weapons.ts`, `enemies.ts`, `launch.ts`, `effects.ts`, `look.ts` and `hud.ts` do what they are named after.
-- `src/actors.ts`: Shared character motion and original FriendAlias sprite atlas.
+- `src/actors.ts`: the player's character and which animation it plays. `src/friend-alias.ts`: the 2D FriendAlias character.
 - `tests/`: deterministic tests of the physics, rooms, levels, ink, enemies and input. Run them with `npm test`.
 
 The Models Resource listing for Splatoon 2 Inkling (https://models.spriters-resource.com/nintendo_switch/splatoon2/asset/312535/) lists FBX, DAE and texture assets and a Nintendo copyright notice. It is not an open licensed asset pack. Neither the archive nor its assets are included. Rig/animation availability was not verified directly.

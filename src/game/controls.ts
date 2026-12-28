@@ -7,7 +7,7 @@ import {el,physicsConsole,toast} from './page';
 import {keys,p,game} from './state';
 import {canvas} from './stage';
 import {connectingController} from './controller-setup';
-import {characterReady,cycleRenderLook,cycleInkFinish,toggleFriendAlias} from './look';
+import {characterReady,cycleRenderLook,cycleInkFinish} from './look';
 import {pointer} from './aim';
 import {bombPreview} from './weapons';
 import {toggle,nextCourse,respawn} from './session';
@@ -96,7 +96,6 @@ window.addEventListener('keydown',e=>{
  inputMode='keyboard';
  if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
  if(e.code==='Escape'&&!e.repeat){toggle();return;}
- if(e.code==='KeyF'&&e.shiftKey&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleFriendAlias();return;}
  if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}
  if(e.code==='KeyC'&&!e.repeat){game.closeView=!game.closeView;resize();toast(game.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}
  if(e.code==='KeyR'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}
