@@ -11,7 +11,7 @@ import {characterReady,cycleRenderLook,cycleInkFinish,toggleFriendAlias} from '.
 import {pointer} from './aim';
 import {bombPreview} from './weapons';
 import {toggle,nextCourse,respawn} from './session';
-import {travelCamera,setShoulderView,squareView,setSquareView,rotateSquare,resize} from './view';
+import {travelCamera,squareView,setSquareView,rotateSquare,resize} from './view';
 
 export const jumpInput=new JumpInput(),shiftJumpInput=new JumpInput(),bombInput=new JumpInput(),mouseChord=new MouseChord();
 export const firing=()=>!bombInput.held&&(mouseChord.firing(performance.now())||pad.fire||(keys.has('Enter')||keys.has('NumpadEnter'))||(inputMode==='touch'&&touchControls.fire));
@@ -45,8 +45,7 @@ export function pollController(){
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
  if(!game.active){if(next.jumpPressed){if(game.complete)nextCourse();else{game.active=true;el('overlay').hidden=true;}}return;}
- if(next.cameraTogglePressed)setShoulderView(!physicsConsole.settings.shoulderCamera||squareView!=='side');
- if(next.swapWeaponPressed)setSquareView(squareView==='side'?'top':squareView==='top'?'angle':'side');
+ if(next.swapWeaponPressed)setSquareView(squareView==='side'?'angle':'side');
  const leftTurn=next.cameraResetPressed;
  const rightTurn=next.faceRightPressed;
  if(leftTurn!==rightTurn)rotateSquare(leftTurn?-1:1);

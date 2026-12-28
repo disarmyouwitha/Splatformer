@@ -48,7 +48,7 @@
     const press=(i,on)=>{gamepad.buttons[i]={pressed:on,touched:on,value:on?1:0};};
     gamepad.axes=[move*.95,up?-.9:0,rnd()<.6?Math.cos(angle):0,rnd()<.6?Math.sin(angle):0];
     press(0,jump);press(6,swim);press(7,fire);press(5,bomb);press(4,rnd()<.05);
-    press(14,rnd()<.06);press(15,rnd()<.06);press(12,rnd()<.03);
+    press(2,rnd()<.06);press(1,rnd()<.06);press(3,rnd()<.04);press(12,rnd()<.15);press(13,rnd()<.15);
     gamepad.timestamp=clock;
    }else{
     hold('KeyD',move>0);hold('KeyA',move<0);hold('KeyW',up);hold('KeyS',!up&&rnd()<.08);
