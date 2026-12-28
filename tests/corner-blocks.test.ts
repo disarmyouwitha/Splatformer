@@ -154,3 +154,23 @@ test('the squid fits under the painted starter ledge in both directions',()=>{
   assert.ok(move<0?p.x<-5.4:p.x>-1.5);
  }
 });
+
+test('up swims onto the painted lower step even with the next step overhead',()=>{
+ for(const single of [false,true])for(const move of [0,1]){
+  const room=new Room(toCourse(starterDrawing()));
+  room.setSingleView(single);
+  room.moveTo(12);
+  const p=player(-5.39,0);
+  p.ground=room.surfaces[0].block;
+  const ledge=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
+  ledge.ink.left.fill(1);
+  for(let i=0;i<120&&p.ground!==ledge;i++){
+   const bs=room.blocks(true,p);
+   step(p,{move,fluid:true,up:true,down:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,ledge);
+  assert.equal(p.y,1);
+ }
+});

@@ -538,3 +538,27 @@ test('sealed faces reject initial ink and projected splats through all four view
  }
  assert.equal(room.splats.length,0);
 });
+
+test('down can reach a lower roof in another lane or the floor beneath a ledge',()=>{
+ for(const single of [false,true])for(const tower of [false,true]){
+  const draft=cloneCourse(blankRoom);
+  draft.platforms.push([-5,0,10,1,null,null,0,12],[-2,1,4,.5,'friendly',null,4,2],[-2,3,4,3,null,null,-4,2]);
+  const room=new Room(draft);
+  room.setSingleView(single);
+  const p=player(0,tower?3:1);
+  p.ground=room.surfaces[tower?4:3].block;
+  room.moveTo(tower?-4:4);
+  room.followSupport(p);
+  if(!tower)assert.equal(room.tryDrop(p,false),false,'standing form cannot fit below the ledge');
+  assert.equal(room.tryDrop(p,!tower),true);
+  for(let i=0;i<120&&!p.ground;i++){
+   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+   step(p,{move:0,fluid:!tower,down:true,up:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,room.surfaces[tower?3:2].block);
+  assert.equal(p.dropFrom,undefined);
+  if(!tower)assert.equal(room.tryDrop(p,true),false);
+ }
+});

@@ -84,7 +84,7 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
+export type State={dropFrom?:Block;downHeld?:boolean;spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
@@ -173,7 +173,7 @@ function wallRoll(p:State,input:Input,paintedWall:boolean,dt:number){
 }
 
 function catchPaintedWall(p:State,input:Input,blocks:Block[]){
- if(!p.fluid||p.ground||p.wall||p.rollTime>0||p.surgeFlight>0
+ if(p.dropFrom||!p.fluid||p.ground||p.wall||p.rollTime>0||p.surgeFlight>0
   ||p.vy>0||p.vy< -2.9||Math.abs(p.vx)>2.65||p.wallCoatDelay>.12)return;
  let best:{b:Block;face:'left'|'right';x:number;gap:number}|undefined;
  for(const b of blocks){
@@ -234,7 +234,7 @@ function runTimers(p:State,dt:number){
 }
 /** Squid or Inkling, and which way she faces. She stays a squid where there is no room to stand up. Returns her height. */
 function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
- let height=input.fluid?SWIM_HEIGHT:HEIGHT;
+ let height=input.fluid||p.dropFrom&&p.fluid?SWIM_HEIGHT:HEIGHT;
  if(!input.fluid&&p.fluid&&bs.some(b=>p.x+HALF>b.x&&p.x-HALF<b.x+b.w&&p.y+HEIGHT>b.y&&p.y<b.y+b.h))height=SWIM_HEIGHT;
  p.fluid=height===SWIM_HEIGHT;
  if(moveFacing!==null&&!isSquidRolling(p)){
@@ -250,9 +250,21 @@ function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
  if(p.fluid){
   for(const b of bs){
    const gap=b.y-p.y;
+   // A painted step can meet a low ceiling exactly at its lip. Make room
+   // for the crest before the next vertical step would hit that ceiling.
+   if(p.wall&&p.wall.b!==b&&p.y+MIN_SWIM_CLEARANCE>p.wall.b.y+.015&&friendlyWallContact(p)&&!input.down&&
+    (input.up||input.move*(p.wall.face==='left'?1:-1)>.08)&&
+    p.x+HALF>b.x+.015&&p.x-HALF<b.x+b.w-.015){
+    const clearance=b.y-p.wall.b.y-p.wall.b.h;
+    if(clearance>=MIN_SWIM_CLEARANCE&&clearance<SWIM_HEIGHT)height=MIN_SWIM_CLEARANCE;
+   }
+   if(input.up&&p.ground&&!p.wall&&gap>0&&gap<SWIM_HEIGHT){
+    if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
+    if(Math.abs(p.x-HALF-b.x-b.w)<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
+   }
    if(gap<MIN_SWIM_CLEARANCE-.001||gap>=height)continue;
    const inside=p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001;
-   const entering=!input.jump&&!input.jumpPressed&&!input.surgeHeld&&
+   const entering=!input.up&&!input.jump&&!input.jumpPressed&&!input.surgeHeld&&
     (input.move>0&&p.x+HALF<=b.x+.001&&p.x+HALF>=b.x-.24||
      input.move<0&&p.x-HALF>=b.x+b.w-.001&&p.x-HALF<=b.x+b.w+.24);
    if(inside||entering)height=gap;
@@ -367,6 +379,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number){
  }
 }
 function land(p:State,b:Block,moveFacing:Heading){
+ p.dropFrom=undefined;
  p.y=b.y+b.h;p.vy=0;p.ground=b;
  p.surgeFlight=0;p.rollTime=0;p.rollArmor=0;
  if(p.rollDirection!==null){
@@ -406,7 +419,12 @@ function settle(p:State,input:Input,bs:Block[],height:number){
  // residual momentum has stopped or caught up with the new direction.
  if(p.rollExitFacing&&p.vx*p.facing>=-.08)p.rollExitFacing=false;
  // Wall contact can change during the vertical integration.
- if(p.wall&&!touchesWall(p,height))p.wall=null;
+ if(p.wall&&!touchesWall(p,height)){
+  // Keep moving onto the step when the stick points straight up.
+  if(p.fluid&&input.up&&!input.move&&p.y>=p.wall.b.y+p.wall.b.h&&sample(p.wall.b,p.wall.face,p.wall.b.h)===1)
+   p.vx=p.wall.face==='left'?2:-2;
+  p.wall=null;
+ }
  catchPaintedWall(p,input,bs);
  // A roll colliding with painted wall can transfer directly into a climb.
  if(p.fluid&&p.rollTime>0&&p.wall&&friendlyWallContact(p,height)){
@@ -448,7 +466,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  };
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
- const climbing=p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
+ const climbing=!p.dropFrom&&p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
   &&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surge.held);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(roll.speed>0||roll.offWall||roll.reverseSurge)startRoll(p,input,roll,dt,tuning);

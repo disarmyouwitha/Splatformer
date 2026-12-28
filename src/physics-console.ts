@@ -39,9 +39,24 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   entry.input.value=String(settings[key]);
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
+ const drop=document.createElement('input');
+ drop.type='checkbox';
+ drop.id='tuning-dropThrough';
+ drop.checked=!!settings.dropThrough;
+ drop.onchange=()=>{setSwitch('dropThrough',drop.checked);drop.blur();};
+ const dropLabel=document.createElement('label');
+ dropLabel.htmlFor=drop.id;
+ dropLabel.textContent='Down to drop to a lower surface';
+ dropLabel.title='Press down once per drop. A lower landing must be available.';
  for(const section of physicsSections){
   const group=document.createElement('fieldset');
   const heading=document.createElement('legend');heading.textContent=section.name;group.append(heading);
+  if(section.name==='Jumps'){
+   const row=document.createElement('div');
+   row.className='physics-row';
+   row.append(dropLabel,drop);
+   group.append(row);
+  }
   for(const control of section.controls){
    const row=document.createElement('div');row.className='physics-row';
    const label=document.createElement('label');label.htmlFor='tuning-'+control.key;label.textContent=control.label;
@@ -65,6 +80,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  document.getElementById('physics-close')!.addEventListener('click',()=>setOpen(false));
  document.getElementById('physics-reset')!.addEventListener('click',()=>{
   Object.assign(settings,DEFAULT_PHYSICS);
+  drop.checked=!!settings.dropThrough;
   for(const key of entries.keys())sync(key);
   save();notify('DEFAULT SETTINGS RESTORED');
  });

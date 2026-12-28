@@ -6,7 +6,7 @@ import {keyboardMovement,type JumpInput} from '../input';
 import {physicsConsole,toast} from './page';
 import {keys,p,game} from './state';
 import {damageVeil} from './stage';
-import {room,playDepth,protectedBySpawn} from './arena';
+import {room,courseProps,playDepth,protectedBySpawn} from './arena';
 import {bs,updateContacts} from './contacts';
 import {jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,travelCamera} from './input';
 import {overShoulder} from './camera';
@@ -79,11 +79,18 @@ function aimAhead(before:Before){
 }
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const input=readMoves(bomb);
+ const down=pad.down||pressed('KeyS','ArrowDown');
+ const pressedDown=down&&!p.downHeld;
+ p.downHeld=down;
+ if(pressedDown&&physicsConsole.settings.dropThrough&&!input.jump&&!input.jumpPressed&&!input.up){
+  room.tryDrop(p,input.fluid,courseProps.bodies(room.z));
+ }
  room.syncInk();updateContacts();
  p.spawnInk=protectedBySpawn();
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
- step(p,input,bs,dt,physicsConsole.settings,room.landingRoofs(p,bs));
+ const contacts=p.dropFrom?bs.filter(b=>b!==p.dropFrom):bs;
+ step(p,input,contacts,dt,physicsConsole.settings,room.landingRoofs(p,contacts));
  room.followSupport(p);
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);

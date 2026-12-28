@@ -1,7 +1,7 @@
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import {InkBurial} from './ink-burial.ts';
 import {quarterTurn} from './quarter-turn.ts';
-import {takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
+import {MIN_SWIM_CLEARANCE,takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
@@ -190,6 +190,9 @@ export class Room{
    if(surface.ghost)return false;
    if(this.inPlane(surface))return true;
    if(surface.glass)return false;
+   // A nearby lip must remain available for both swimming and climbing
+   // even when the camera is centred on the entire room.
+   if(player&&this.containsDepth(surface,this.z))return true;
    const {block:b}=surface;
    // A side contact belongs to the first solid at the contact height.
    // Test the edge itself, including partially overlapping footprints.
@@ -214,7 +217,6 @@ export class Room{
     b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
-   if(this.containsDepth(surface,this.z))return true;
    return !(player.x>b.x+.05&&player.x<b.x+b.w-.05&&
     player.y<b.y+b.h-.015&&player.y+height>b.y+.015);
   // The solver uses the last contact for coplanar surfaces.
@@ -232,12 +234,42 @@ export class Room{
   }).map(({block})=>block);
  }
 
+ /** A single down press drops to the highest open landing under the feet.
+  * A solid column cannot be tunneled through to its own base. */
+ tryDrop(player:State,swimming:boolean,props:readonly Block[]=[]){
+  const from=player.ground;
+  if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
+  if(!this.surfaces.some(s=>s.block===from))return false;
+  const overlaps=(b:Block)=>player.x+HALF>b.x+.015&&player.x-HALF<b.x+b.w-.015;
+  const top=(b:Block)=>b.y+b.h;
+  const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
+  const below=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
+   .sort((a,b)=>top(b.block)-top(a.block)||b.z+b.depth/2-a.z-a.depth/2);
+  for(const target of below){
+   const y=top(target.block);
+   const half=Math.max(0,target.depth/2-HALF);
+   const z=clamp(this.z,target.z-half,target.z+half);
+   const blocked=(b:Block)=>overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
+   if(props.some(blocked))continue;
+   if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
+   this.z=z;
+   player.dropFrom=from;
+   player.ground=null;
+   player.wall=player.ledgeHang=player.rollWall=null;
+   player.rollInput.ledgeTime=player.rollInput.lipTime=0;
+   player.rollInput.lip=null;
+   player.vy=-1;
+   return true;
+  }
+  return false;
+ }
+
  // A tower hidden by a nearer wall still has a roof. Only test that roof
  // on descent, so it cannot stop the jump from below or grab the runner.
  landingRoofs(player:State,contacts:Block[]){
   if(player.vy>=0)return [];
   return this.surfaces.filter(s=>this.solid(s)&&!s.glass&&!contacts.includes(s.block)&&
-   s.block.y+s.block.h<=player.y+.025)
+   s.block!==player.dropFrom&&s.block.y+s.block.h<=player.y+.025)
    .sort((a,b)=>a.z+a.depth/2-b.z-b.depth/2)
    .map(s=>s.block);
  }
@@ -509,6 +541,7 @@ export class Room{
   player.x=point.x;
   player.vx=0;
   player.ground=this.surfaces[ground]?.block??null;
+  player.dropFrom=undefined;
   player.wall=null;
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;
