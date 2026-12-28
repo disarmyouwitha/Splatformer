@@ -562,3 +562,29 @@ test('down can reach a lower roof in another lane or the floor beneath a ledge',
   if(!tower)assert.equal(room.tryDrop(p,true),false);
  }
 });
+
+test('optional turn centering uses the authored grid even on an even-width deck',()=>{
+ const draft:Course={name:'Grid',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+  platforms:[[-1,0,8,1,null,null,1,8]]};
+ const room=new Room(draft);
+ const p=player(-2.2,0);
+ p.ground=room.surfaces[0].block;
+ room.z=-.25;
+ room.rotate(p,1,true);
+ assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:-3,z:-1});
+ room.rotate(p,-1,true);
+ assert.deepEqual({x:p.x,z:room.z},{x:-3,z:-1});
+ p.ground=null;
+ p.x=-2.3;
+ room.rotate(p,1,true);
+ assert.deepEqual({x:p.x,z:room.z},quarterTurn(-2.3,-1,1));
+});
+test('turn centering skips a blocked center and preserves a clear position',()=>{
+ const room=new Room({name:'Grid',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[1.6,3,1.2,3,null,null,0,2]]});
+ const p=player(1.1,0);
+ p.ground=room.surfaces[0].block;
+ room.z=.1;
+ room.rotate(p,1,true);
+ assert.deepEqual({x:p.x,z:room.z},quarterTurn(1.1,.1,1));
+});

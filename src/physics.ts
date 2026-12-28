@@ -102,7 +102,7 @@ const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d)
 // A wall attachment has to be physically supported by the side of the block.
 function touchesWall(p:State,height:number){
  const wall=p.wall;
- if(!wall||wall.b.topOnly)return false;
+ if(!wall)return false;
  const wallX=wall.face==='left'?wall.b.x-HALF:wall.b.x+wall.b.w+HALF;
  return Math.abs(p.x-wallX)<=WALL_CONTACT_EPSILON
   &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y+.001;
@@ -333,7 +333,7 @@ function climbWall(p:State,input:Input,wall:WallContact,height:number,surge:{hel
   p.vx=-away*2;
  }
 }
-function jumpOff(p:State,groundInk:number,tuning:Tuning){
+function jumpOff(p:State,groundInk:number,tuning:Tuning,up:boolean){
  const r=p.rollInput;
  // Shed excess momentum at takeoff and keep the ink speed cap in the air.
  const takeoffInk=p.ground?groundInk:r.ledgeInk;
@@ -342,9 +342,10 @@ function jumpOff(p:State,groundInk:number,tuning:Tuning){
   const limit=tuning.runSpeed*HOSTILE_SPEED_MULTIPLIER;
   p.vx=Math.max(-limit,Math.min(limit,p.vx));
  }
- const height=tuning.jumpHeight*(p.inkJump?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
+ const assist=up&&tuning.upJumpAssist ? .2 : 0;
+ const height=(tuning.jumpHeight+assist)*(p.inkJump?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
  r.ledgeTime=0;
- p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift
+ p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight+assist,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift
   :jumpVelocity(height,tuning.gravity);
  p.ground=null;
 }
@@ -366,14 +367,20 @@ function moveFreely(p:State,input:Input,bs:Block[],groundInk:number,grip:Grip,dt
    p.vx+=Math.sign(overhang)*tuning.gravity*.38*dt;
   }
  }
- if(input.jumpPressed&&(p.ground||(p.fluid&&p.rollInput.ledgeTime>0&&!grip.away)))jumpOff(p,groundInk,tuning);
+ if(input.jumpPressed&&(p.ground||(p.fluid&&p.rollInput.ledgeTime>0&&!grip.away)))jumpOff(p,groundInk,tuning,input.up);
  p.vy-=tuning.gravity*dt;
 }
-function moveSideways(p:State,bs:Block[],height:number,dt:number){
+function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean){
  const oldX=p.x;
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
-  if(b.topOnly||p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
+  if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
+  if(b.topOnly){
+   if(!climbTopOnly)continue;
+   const contact=(Math.max(p.y,b.y)+Math.min(p.y+height,b.y+b.h))*.5-b.y;
+   const face=oldX+HALF<=b.x+.02?'left':oldX-HALF>=b.x+b.w-.02?'right':undefined;
+   if(!face||sample(b,face,contact)!==1)continue;
+  }
   if(oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
   if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
@@ -458,6 +465,9 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  const groundInk=groundInkOwner(p),swim=p.fluid&&groundInk===1,r=p.rollInput;
  if(p.fluid&&p.ground){r.ledgeTime=LEDGE_JUMP_GRACE;r.ledgeInk=groundInk;}
  else r.ledgeTime=Math.max(0,r.ledgeTime-dt);
+ // Top-only sides are a voluntary grip. Let go as soon as Up is released.
+ const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&input.up&&!p.dropFrom;
+ if(p.wall?.b.topOnly&&!climbTopOnly)p.wall=null;
  const grip=gripWall(p,input,height,bs),{wall,painted}=grip;
  const surge={held:input.surgeHeld??input.jump,released:input.surgeReleased??input.jumpReleased};
  const roll:RollStart={
@@ -483,7 +493,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Coasting out of ink with a neutral stick keeps the direction of travel,
  // even if a brief reversal changed the facing before momentum reversed.
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
- moveSideways(p,bs,height,dt);
+ moveSideways(p,bs,height,dt,climbTopOnly);
  moveVertically(p,bs,height,moveFacing,dt,roofs);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;

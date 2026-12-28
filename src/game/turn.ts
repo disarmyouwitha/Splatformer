@@ -1,7 +1,7 @@
 /** Turning the room a quarter, and the monsters that hold the view. */
 import {turnLock,type TurnLock} from '../room-spots';
 import {enemyStats} from '../combat-art';
-import {el,toast} from './page';
+import {el,physicsConsole,toast} from './page';
 import {p,game} from './state';
 import {room} from './arena';
 import {sideSight,startTurn,refuseTurn,resetCamera} from './camera';
@@ -57,10 +57,10 @@ export function turnView(dir:-1|1){
   return;
  }
  const before={x:p.x,z:room.z};
- room.rotate(p,dir);
+ const centered=room.rotate(p,dir,!!physicsConsole.settings.centerOnTurn);
  for(const e of game.enemies)turnEnemy(e,dir);
  game.turnedDrains=true;
- startTurn(before,dir);
+ startTurn(before,dir,centered);
  rebuild(true);
  game.cameraX=p.x;
  game.centerAimDirection=p.facing;

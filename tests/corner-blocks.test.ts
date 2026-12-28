@@ -6,7 +6,7 @@ import {testRoom} from './test-room.ts';
 import {courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,fromCourse,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,fromCourse,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -228,4 +228,24 @@ test('a tall top-only roof leaves normal jump height unchanged',()=>{
   assert.ok(Math.abs(peak-1.4)<.05);
   assert.equal(p.y,0);
  }
+});
+
+test('moving a surface keeps its shape, face settings and attached markers through a save',()=>{
+ const course:Course={name:'Move',square:true,start:{x:0,y:0,z:0},puzzles:[{x:4,y:2,name:'Test',tip:'Jump'}],enemies:[],
+  platforms:[[-1,0,2,1,null,null,0,2],[3,2,4,1,null,null,0,2,{topOnly:true,baked:true,uninkableFaces:['west']}]]};
+ const drawing=fromCourse(course)!;
+ const box=toCourse(drawing).platforms[1];
+ assert.equal(moveSurface(drawing,box,0,course.name,-4),undefined);
+ assert.deepEqual(toCourse(drawing).platforms[1],box);
+ moveSurface(drawing,box,1.35,course.name,2,-2);
+ const saved=toCourse(drawing);
+ assert.equal(courseProblem(saved),null);
+ assert.deepEqual(saved.platforms[1],[5,1.35,4,1,null,null,-2,2,box[8]]);
+ assert.equal(saved.puzzles[0].y,1.35);
+ assert.equal(saved.puzzles[0].x,6);
+ const loaded=fromCourse(saved)!;
+ assert.deepEqual(toCourse(loaded),saved);
+ moveSurface(loaded,loaded.keep!.fixed![0],1,course.name);
+ assert.equal(loaded.keep!.fixed!.length,0);
+ assert.ok(loaded.cells['3,0,-1']);
 });

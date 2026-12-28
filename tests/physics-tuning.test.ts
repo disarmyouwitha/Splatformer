@@ -109,3 +109,16 @@ test('the raised ground-roll arc reaches a 1.2 m step and preserves custom heigh
  assert.ok(peak>1.30&&peak<1.36);
  assert.equal(p.ground,ledge);
 });
+
+test('Up + Jump assist adds 0.2 m only on an enabled upward jump',()=>{
+ const floor=block(-5,-1,10,1);
+ paint(floor,'top',5,10);
+ for(const fluid of [false,true])for(const up of [false,true])for(const enabled of [false,true]){
+  const p=player(0,0);
+  p.ground=floor;
+  const tuning=validatePhysics(enabled?{upJumpAssist:1}:{});
+  step(p,{...neutral,fluid,up,jumpPressed:true},[floor],dt,tuning);
+  const expected=jumpVelocity(up&&enabled?1.6:1.4,tuning.gravity)-tuning.gravity*dt;
+  assert.ok(Math.abs(p.vy-expected)<1e-8);
+ }
+});

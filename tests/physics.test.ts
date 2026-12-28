@@ -593,3 +593,30 @@ test('top-only shapes let both forms cross painted sides and jump through to lan
   assert.equal(p.y,1);
  }
 });
+
+test('top-only walls require upward swim input and friendly ink, and release on horizontal input',()=>{
+ for(const dir of [1,-1]){
+  const floor=block(-10,-1,24,1),roof=block(0,0,4,5);
+  roof.topOnly=true;
+  paint(floor,'top',10,24);
+  const face=dir===1?'left':'right';
+  const tuning={...DEFAULT_PHYSICS,climbTopOnly:1};
+  for(const owner of [0,2,1]){
+   if(owner)paint(roof,face,2.5,6,owner);
+   const p=player(dir===1?-1:5,0);
+   p.ground=floor;
+   const input={...neutral,fluid:true,move:dir,up:true};
+   for(let i=0;i<60;i++)step(p,input,[floor,roof],1/120,tuning);
+   if(owner!==1){assert.equal(p.y,0);assert.equal(p.wall,null);continue;}
+   assert.ok(p.y>1);
+   assert.equal(p.wall?.face,face);
+   for(let i=0;i<160;i++)step(p,{...input,up:false},[floor,roof],1/120,tuning);
+   assert.equal(p.wall,null);
+   assert.ok(dir===1?p.x>4:p.x<0);
+   const straight=player(dir===1?-HALF:4+HALF,0);
+   straight.ground=floor;
+   for(let i=0;i<60;i++)step(straight,{...input,move:0},[floor,roof],1/120,tuning);
+   assert.ok(straight.y>2);
+  }
+ }
+});

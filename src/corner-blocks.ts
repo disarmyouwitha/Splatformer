@@ -1,8 +1,9 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
+import {CELL_WIDE} from './quarter-turn.ts';
 import type {Course,DrainSpawn,Platform,Puzzle} from './maps.ts';
 
 /** A cell is 2 m wide and deep, 1 m tall. Cell (i,j,k) is centred on x=2i, z=2k with its top at y=j+1. */
-export const CELL_WIDE=2;
+export {CELL_WIDE} from './quarter-turn.ts';
 export const LIMIT={side:40,low:-6,high:40,platforms:120};
 export const BLOCKS={
  stone:{label:'Stone',coat:null,thin:0,color:'#8d99a8',help:'blank, takes ink'},
@@ -133,7 +134,7 @@ const height=(j:number)=>Math.round((j+1)*1e6)/1e6;
 const pieceUnder=(drawing:Drawing,x:number,y:number,z?:number)=>!!drawing.keep?.fixed?.some(([left,top,width,,,,middle,depth])=>
  Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6&&(z===undefined||Math.abs(z-(middle??0))<=(depth??6)/2));
 /** Whether a spawn or checkpoint still has something to stand on. */
-export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||pieceUnder(drawing,CELL_WIDE*spot[0],height(spot[1]));
+export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||pieceUnder(drawing,CELL_WIDE*spot[0],height(spot[1]),CELL_WIDE*spot[2]);
 
 /** Returns nothing when a course was not built from blocks, rather than distorting it. */
 export function cellsInBox(drawing:Drawing,box:Platform){
@@ -142,6 +143,56 @@ export function cellsInBox(drawing:Drawing,box:Platform){
   const [i,j,k]=spotOf(key),x=i*CELL_WIDE,y=j+1,z=k*CELL_WIDE;
   return x>left&&x<left+width&&y<=top&&y>top-height&&Math.abs(z-(mid??0))<(depth??6)/2;
  });
+}
+
+export function removeSurface(drawing:Drawing,box:Platform){
+ const fixed=drawing.keep?.fixed;
+ const index=fixed?.indexOf(box)??-1;
+ if(fixed&&index>=0){fixed.splice(index,1);return;}
+ for(const key of cellsInBox(drawing,box)){
+  delete drawing.cells[key];
+  if(drawing.settings)delete drawing.settings[key];
+ }
+}
+
+/** Move the whole footprint. Fractional elevations use the exact platform format. */
+export function moveSurface(drawing:Drawing,box:Platform,top:number,name:string,dx=0,dz=0){
+ const [left,old,width,h,,,z,depth]=box;
+ const course=toCourse(drawing,name);
+ const overlap=course.platforms.some((other,n)=>{
+  if(other===box||JSON.stringify(other)===JSON.stringify(box)||(n===0&&course.ghostFloor))return false;
+  const [x,y,w,thick,,,mid,span]=other;
+  return x<left+dx+width-1e-6&&x+w>left+dx+1e-6&&Math.abs((z??0)+dz-(mid??0))<((depth??6)+(span??6))/2-1e-6
+   &&y>top-h+1e-6&&y-thick<top-1e-6;
+ });
+ if(overlap)return;
+ const keep=drawing.keep??={name,start:course.start,puzzles:course.puzzles,enemies:[]};
+ const on=(x:number,y:number,at?:number)=>Math.abs(y-old)<1e-6&&x>=left&&x<=left+width&&
+  (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
+ for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
+  if(on(spot[0]*CELL_WIDE,spot[1]+1,spot[2]*CELL_WIDE)){
+   spot[0]+=dx/CELL_WIDE;
+   spot[1]=top-1;
+   spot[2]+=dz/CELL_WIDE;
+  }
+ }
+ for(const item of [keep.start,...keep.puzzles,...keep.enemies,...(keep.eggs??[]),...(keep.crates??[]),keep.gate,...(keep.targets??[])]){
+  if(item&&on(item.x,item.y,'z' in item?item.z:undefined)){
+   item.x+=dx;
+   item.y=top;
+   if('z' in item&&item.z!==undefined)item.z+=dz;
+  }
+ }
+ removeSurface(drawing,box);
+ const next:Platform=[...box];
+ next[0]+=dx;
+ next[1]=top;
+ if(dz)next[6]=(z??0)+dz;
+ next[8]={...box[8],baked:true};
+ if(!expand(next,drawing.cells,drawing.settings??={})){
+  (keep.fixed??=[]).push(next);
+ }
+ return next;
 }
 
 function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,CellSettings>){
@@ -159,7 +210,7 @@ function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,
   const key=spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n]);
   cells[key]=type;
   if(platform[8])settings[key]=platform[8];
-}
+ }
  return true;
 }
 

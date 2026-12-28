@@ -1,5 +1,6 @@
 // Block editor for Four Corners. It writes the game's own course data, so playtests run the real runner and ink.
 import * as T from 'three';
+import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import './corner-editor.css';
 import {faces,type Platform,type SurfaceFace,courses as campaign,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
 import {bake} from './bake.ts';
@@ -18,7 +19,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,cellsInBox,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,moveSurface,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -107,12 +108,70 @@ const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacit
 const sealedLook=new T.MeshBasicMaterial({color:'#f9ac68',transparent:true,opacity:.55,depthWrite:false});
 const inkable=$<HTMLInputElement>('inkable');
 const topOnly=$<HTMLInputElement>('top-only');
+const elevation=$<HTMLInputElement>('surface-y');
+const snap=$<HTMLInputElement>('snap');
+const gizmo=new TransformControls(orbit,canvas);
+const pivot=new T.Object3D();
+const handles=gizmo.getHelper();
+scene.add(pivot,handles);
+gizmo.setSize(.65);
+gizmo.enabled=false;
+gizmo.attach(pivot);
+const origin=new T.Vector3();
+let moving:T.Mesh|undefined;
+function moveSelected(value:number,dx=0,dz=0){
+ const box=selected[0];
+ if(!box||selected.length!==1||!surfaces)return;
+ const top=Math.round(value*1e6)/1e6;
+ elevation.value=String(box[1]);
+ if(!Number.isFinite(top)||(!dx&&!dz&&top===box[1]))return;
+ const before=JSON.stringify(drawing);
+ const moved=moveSurface(drawing,box,top,NAME,dx,dz);
+ if(!moved){$('status').textContent='That position overlaps another surface.';return;}
+ $('status').textContent='';
+ remember(before);
+ selected=[moved];
+ update();
+ return true;
+}
+elevation.onchange=()=>moveSelected(elevation.valueAsNumber);
+$('lower').onclick=()=>moveSelected(selected[0][1]-.1);
+$('raise').onclick=()=>moveSelected(selected[0][1]+.1);
+gizmo.addEventListener('mouseDown',()=>{
+ moving=picks.find(mesh=>mesh.userData.box===selected[0]);
+ origin.copy(pivot.position);
+});
+gizmo.addEventListener('objectChange',()=>{
+ if(!moving)return;
+ const delta=pivot.position.clone().sub(origin);
+ // Free height never changes the horizontal lanes.
+ delta.x=Math.round(delta.x/CELL_WIDE)*CELL_WIDE;
+ delta.z=Math.round(delta.z/CELL_WIDE)*CELL_WIDE;
+ if(snap.checked&&gizmo.axis?.includes('Y')){
+  const top=selected[0][1];
+  delta.y=Math.round(top+delta.y)-top;
+ }
+ moving.position.copy(origin).add(delta);
+ elevation.value=String(Math.round((selected[0][1]+delta.y)*1e6)/1e6);
+});
+gizmo.addEventListener('mouseUp',()=>{
+ if(!moving)return;
+ const delta=moving.position.clone().sub(origin);
+ moving=undefined;
+ pivot.position.copy(origin);
+ if(!moveSelected(selected[0][1]+delta.y,delta.x,delta.z))build();
+});
 function showSelection(){
  $('selection').hidden=!selected.length;
+ const mesh=surfaces&&!flat&&selected.length===1?picks.find(m=>m.userData.box===selected[0]):undefined;
+ gizmo.enabled=handles.visible=!!mesh;
+ if(mesh)pivot.position.copy(mesh.position);
  if(!selected.length)return;
  $('selected').textContent=selected.length+' selected';
  $('delete-selection').textContent=surfaces||selected.some(p=>drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';
  const box=selected[0];
+ $('elevation').hidden=!surfaces||selected.length!==1;
+ elevation.value=String(box[1]);
  topOnly.disabled=selected.some(p=>p[4]==='glass');
  topOnly.checked=selected.every(p=>p[8]?.topOnly);
  topOnly.indeterminate=!topOnly.checked&&selected.some(p=>p[8]?.topOnly);
@@ -139,15 +198,7 @@ function editFace(){
 inkable.onchange=editFace;
 function deleteSelected(){
  change(()=>{
-  for(const box of selected){
-   const fixed=drawing.keep?.fixed;
-   const index=fixed?.indexOf(box)??-1;
-   if(index>=0){fixed!.splice(index,1);continue;}
-   for(const key of cellsInBox(drawing,box)){
-    delete drawing.cells[key];
-    if(drawing.settings)delete drawing.settings[key];
-   }
-  }
+  for(const box of selected)removeSurface(drawing,box);
   selected=[];
  });
 }
@@ -626,6 +677,7 @@ let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolea
  undefined;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
+ if(gizmo.dragging)return;
  canvas.setPointerCapture(e.pointerId);
  if(tool==='select'&&e.button===0){cursor.visible=false;selectFace(e.clientX,e.clientY,e.shiftKey);return;}
  if(e.button===0&&!e.altKey&&!e.shiftKey){
@@ -648,6 +700,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(!drag.box){apply(found.spot,erase);drag.done.add(spotKey(found.spot));update();}
 });
 canvas.addEventListener('pointermove',e=>{
+ if(gizmo.dragging)return;
  if(hauling)haulMonster(e.clientX,e.clientY);
  else if(carrying)carryObject(e.clientX,e.clientY);
  else if(!drag)hover(e.clientX,e.clientY);
@@ -731,7 +784,7 @@ function setFlat(v:number){
 const turnFlat=(quarters:number)=>setFlat((view+quarters+4)%4);
 
 addEventListener('keydown',e=>{
- if(e.target instanceof HTMLInputElement&&e.target.type!=='range')return;
+ if(gizmo.dragging||e.target instanceof HTMLInputElement&&e.target.type!=='range')return;
  if((e.ctrlKey||e.metaKey)&&(e.code==='KeyZ'||e.code==='KeyY')){
   e.preventDefault();
   if(e.code==='KeyY'||e.shiftKey)step(redo,undo);else step(undo,redo);

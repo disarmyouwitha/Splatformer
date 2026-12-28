@@ -79,7 +79,7 @@ export function playerDepth(){
  const support=p.ground??p.wall?.b;
  const surface=room.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
- return surface?room.faceDepth(surface.block,playDepth()):playDepth();
+ return surface?Math.max(playDepth(),room.faceDepth(surface.block,playDepth())):playDepth();
 }
 /** What the side view shows before the D-pad zoom, so zooming never changes which monsters hold the view or which drains open. */
 export function sideSight(){
@@ -91,20 +91,23 @@ export function sideSight(){
  return {here,width,height};
 }
 
-export const centerSeconds=.14;
+export let centerStart=0,centerEnd=0;
 /** How long the turn in progress takes. */
 export let turnSeconds=.24;
 const refusedTurnSeconds=.45;
 let refusedTurnDir=0,turnDir=0;
-/** Where the runner was, seen from the new side. The camera slides from there once the turn is over. */
+/** Where the runner was, seen from the new side. The camera blends from there to the landing spot. */
 export let centerFrom:{x:number;z:number}|undefined;
 /** Swings round to a room that has just turned. `before` is where the runner stood until then. */
-export function startTurn(before:{x:number;z:number},dir:-1|1){
+export function startTurn(before:{x:number;z:number},dir:-1|1,centered:boolean){
  centerFrom=quarterTurn(before.x,before.z,dir);
  const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-room.z)>.01;
  // Over the shoulder, the camera eases round by itself.
  turnSeconds=overShoulder()?.24:physicsConsole.settings.turnTime;
- turnDir=dir;game.viewTurn=turnSeconds+(center?centerSeconds:0);
+ // Blend a grid correction into the spin. Collision escapes keep their short lead-in.
+ centerStart=centered?0:turnSeconds;
+ centerEnd=centered?turnSeconds:turnSeconds+.14;
+ turnDir=dir;game.viewTurn=center?centerEnd:turnSeconds;
  if(overShoulder())shoulderCamera.turned(before,centerFrom,dir);
 }
 /** Starts to turn, then rattles back. */
@@ -148,6 +151,7 @@ export function updateLaneTint(){
   if(!entry)continue;
   const offLane=depthView&&!levelPivot()&&!bs.includes(block)&&Math.abs(z-room.z)>depth/2+HALF;
   for(const [i,material] of entry.materials.entries()){
+   material.stencilRef=depthView&&z+depth/2>room.z+.01?1:0;
    material.color.copy(entry.colors[i]);
    if(offLane)material.color.lerp(offLaneTint,.55);
   }

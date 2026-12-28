@@ -16,7 +16,7 @@ import {room,courseProps,exitGoal,exitReady,goals,goalInPlane,bombObjectives,spa
  protectedBySpawn} from './game/arena';
 import {bs} from './game/contacts';
 import {bombInput,inputMode,touchControls,firing,clearInput} from './game/input';
-import {viewH,centerFrom,turnSeconds,centerSeconds,playerDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
+import {viewH,centerFrom,centerStart,centerEnd,playerDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
  roomFraming,drawDepth,updateLaneTint,viewW,resize} from './game/camera';
 import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,inkStream} from './game/paint';
 import {updateParticles,updateWake,kineticFX} from './game/effects';
@@ -131,7 +131,7 @@ function frame(now:number){
  runoff.update(game.active?dt:0);
  spawnShield.update(dt,game.active&&protectedBySpawn());
  const inFlight=!!game.launch&&game.launch.time<launchLegTime;
- const centering=centerFrom?T.MathUtils.smoothstep(game.viewTurn,turnSeconds,turnSeconds+centerSeconds):0;
+ const centering=centerFrom?T.MathUtils.smoothstep(game.viewTurn,centerStart,centerEnd):0;
  const at={x:T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering),
   z:T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering)};
  updateCharacter();

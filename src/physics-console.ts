@@ -39,23 +39,31 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   entry.input.value=String(settings[key]);
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
- const drop=document.createElement('input');
- drop.type='checkbox';
- drop.id='tuning-dropThrough';
- drop.checked=!!settings.dropThrough;
- drop.onchange=()=>{setSwitch('dropThrough',drop.checked);drop.blur();};
- const dropLabel=document.createElement('label');
- dropLabel.htmlFor=drop.id;
- dropLabel.textContent='Down to drop to a lower surface';
- dropLabel.title='Press down once per drop. A lower landing must be available.';
+ const options=[
+  {section:'Room turn',key:'centerOnTurn',label:'Center on block during turns',tip:'Ease toward the nearest clear block center on grounded turns.'},
+  {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Hold Up or diagonally up in squid form to climb friendly ink. Swim horizontally to pass through.'},
+  {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Press down once per drop. A lower landing must be available.'},
+  {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
+ ] as const;
+ const checks=new Map<TuningSwitch,HTMLInputElement>();
  for(const section of physicsSections){
   const group=document.createElement('fieldset');
   const heading=document.createElement('legend');heading.textContent=section.name;group.append(heading);
-  if(section.name==='Jumps'){
+  for(const {key,label,tip} of options.filter(option=>option.section===section.name)){
    const row=document.createElement('div');
    row.className='physics-row';
-   row.append(dropLabel,drop);
+   const input=document.createElement('input');
+   input.type='checkbox';
+   input.id='tuning-'+key;
+   input.checked=!!settings[key];
+   input.onchange=()=>{setSwitch(key,input.checked);input.blur();};
+   const caption=document.createElement('label');
+   caption.htmlFor=input.id;
+   caption.textContent=label;
+   caption.title=tip;
+   row.append(caption,input);
    group.append(row);
+   checks.set(key,input);
   }
   for(const control of section.controls){
    const row=document.createElement('div');row.className='physics-row';
@@ -80,7 +88,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  document.getElementById('physics-close')!.addEventListener('click',()=>setOpen(false));
  document.getElementById('physics-reset')!.addEventListener('click',()=>{
   Object.assign(settings,DEFAULT_PHYSICS);
-  drop.checked=!!settings.dropThrough;
+  for(const [key,input] of checks)input.checked=!!settings[key];
   for(const key of entries.keys())sync(key);
   save();notify('DEFAULT SETTINGS RESTORED');
  });

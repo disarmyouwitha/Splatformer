@@ -1,6 +1,6 @@
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import {InkBurial} from './ink-burial.ts';
-import {quarterTurn} from './quarter-turn.ts';
+import {CELL_WIDE,quarterTurn} from './quarter-turn.ts';
 import {MIN_SWIM_CLEARANCE,takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
@@ -98,6 +98,7 @@ function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coa
 
 export class Room{
  private index=0;
+ private readonly gridOrigin:{x:number;z:number};
  private level:number|undefined;
  private singleView=false;
  private nextSplat=0;
@@ -113,6 +114,7 @@ export class Room{
 
  constructor(course:Course){
   const deck=roomPlatform(course,0);
+  this.gridOrigin={x:-deck.x,z:-deck.z};
   const solids=course.platforms.map((_,index)=>roomPlatform(course,index));
   const spawn=resolveSpawn(course);
   this.views=Array.from({length:4},(_,turn)=>{
@@ -322,14 +324,22 @@ export class Room{
   return this.blockers(player,track,z,surfaces).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
  }
 
- private turnLanding(player:State,dir:-1|1,ground:number){
-  // Turning keeps the runner's exact place in the room. It only moves them
-  // if the new view would put them inside a solid.
+ private turnLanding(player:State,dir:-1|1,ground:number,center:boolean){
+  // Keep the exact position unless centering is enabled or a solid blocks it.
   const point=quarterTurn(player.x,this.z,dir);
   const surfaces=this.views[(this.index+dir+4)%4].surfaces;
   const track=surfaces[ground];
-  if(!track||this.clearTrack(player,track,point.x,point.z,surfaces))return point;
+  if(!track)return point;
   const {block:b,z,depth}=track;
+  if(center){
+   // The room origin is the first deck's center, which can be between grid cells.
+   const origin=quarterTurn(this.gridOrigin.x,this.gridOrigin.z,this.index+dir);
+   const snap=(n:number,offset:number)=>offset+Math.round((n-offset)/CELL_WIDE)*CELL_WIDE;
+   const x=snap(point.x,origin.x),lane=snap(point.z,origin.z);
+   if(x>b.x&&x<b.x+b.w&&Math.abs(lane-z)<depth/2&&this.clearTrack(player,track,x,lane,surfaces))
+    return {x,z:lane,centered:true};
+  }
+  if(this.clearTrack(player,track,point.x,point.z,surfaces))return point;
   const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges.map(n=>clamp(n,lo,hi)),lo,hi];
   const blockers=this.blockers(player,track,point.z,surfaces);
   const xs=near(point.x,b.x,b.x+b.w,blockers.flatMap(s=>[s.block.x-HALF,s.block.x+s.block.w+HALF]));
@@ -517,7 +527,7 @@ export class Room{
   }
  }
 
- rotate(player:State,dir:-1|1){
+ rotate(player:State,dir:-1|1,center=false){
   const previous=this.surfaces;
   // Antipodal views share the same physical wall faces. Horizontal ink
   // runs read in reverse along the deck when viewed from the other side.
@@ -535,7 +545,7 @@ export class Room{
    }
   }
   const ground=previous.findIndex(({block})=>block===player.ground);
-  const point=this.turnLanding(player,dir,ground);
+  const point=this.turnLanding(player,dir,ground,center);
   this.index=(this.index+dir+4)%4;
   this.forgetInk();
   this.z=point.z;
@@ -548,5 +558,6 @@ export class Room{
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;
   if(this.splats.length)this.syncInk();
+  return 'centered' in point;
  }
 }

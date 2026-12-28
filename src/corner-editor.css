@@ -41,3 +41,7 @@ p{margin:0;line-height:1.45;opacity:.85}
 #object-panel{padding:8px;border:1px solid #ffc12e;border-radius:5px;display:grid;gap:6px}
 #object-panel[hidden],#object-panel [hidden]{display:none}
 #object-name{color:#ffe09a}
+
+#elevation{margin-top:8px}
+#elevation .row{margin-top:4px}
+#surface-y{flex:1;min-width:0;padding:4px;background:#142530;color:inherit;border:1px solid #52717d;border-radius:4px;font:inherit}
