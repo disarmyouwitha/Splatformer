@@ -216,16 +216,20 @@ export function advanceWallCoat(p:State,blocks:Block[]){
  return b;
 }
 
-export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS){
- const wasFluid=p.fluid;
- // Latch the stride through a reversal, even as horizontal speed crosses zero.
- p.stride=input.move!==0||(!p.ground&&p.stride);
- const moveFacing=input.move===0?null:input.move>0?1:-1;
+type Tuning=Readonly<PhysicsTuning>;
+type Heading=-1|1|null;
+/** The wall being touched, and whether its ink holds the runner. `away` is while the stick points off it. */
+type Grip={wall:WallContact|null;painted:boolean;away:boolean};
+
+function runTimers(p:State,dt:number){
  p.surgeFlight=Math.max(0,p.surgeFlight-dt);
  p.wallCoatDelay=Math.max(0,p.wallCoatDelay-dt);
  p.rollTime=Math.max(0,p.rollTime-dt);
  p.rollArmor=Math.max(0,p.rollArmor-dt);
  p.surgeArmor=Math.max(0,p.surgeArmor-dt);
+}
+/** Squid or Inkling, and which way she faces. She stays a squid where there is no room to stand up. Returns her height. */
+function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
  let height=input.fluid?SWIM_HEIGHT:HEIGHT;
  if(!input.fluid&&p.fluid&&bs.some(b=>p.x+HALF>b.x&&p.x-HALF<b.x+b.w&&p.y+HEIGHT>b.y&&p.y<b.y+b.h))height=SWIM_HEIGHT;
  p.fluid=height===SWIM_HEIGHT;
@@ -237,119 +241,104 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   p.rollArmor=0;
   p.rollInput=rollInput();
  }
- const groundInk=groundInkOwner(p);
- const coated=groundInk===1;
- const r=p.rollInput;
- if(p.fluid&&p.ground){r.ledgeTime=LEDGE_JUMP_GRACE;r.ledgeInk=groundInk;}
- else r.ledgeTime=Math.max(0,r.ledgeTime-dt);
+ return height;
+}
+function gripWall(p:State,input:Input,height:number):Grip{
  if(p.wall&&!touchesWall(p,height))p.wall=null;
- const wall=p.wall;
- const wallInk=friendlyWallContact(p,height);
- const awayFromWall=!!wall&&input.move*(wall.face==='left'?-1:1)>.08;
- if(!p.fluid||!wallInk||wall?.b!==p.rollWall||awayFromWall)p.rollWall=null;
- if(!p.fluid||!wallInk||wall?.b!==p.ledgeHang||awayFromWall||p.ground)p.ledgeHang=null;
- const swim=p.fluid&&coated;
- const rollSpeed=rollMomentum(p,input,swim,dt,tuning.rollMinSpeed);
- const surgeHeld=input.surgeHeld??input.jump,surgeReleased=input.surgeReleased??input.jumpReleased;
- const reverseSurge=p.fluid&&wallInk&&!!wall&&p.charge>=SURGE_CHARGE_MIN
-  &&surgeReleased&&input.move*(wall.face==='left'?-1:1)>=ROLL_STICK;
- const rollOffWall=wallRoll(p,input,wallInk,dt);
- // Horizontal input into the wall means continue along its painted surface.
- const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
- const climbing=p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&wallInk&&p.surgeFlight<=0
-  &&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surgeHeld);
- p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
- if(rollSpeed>0||rollOffWall||reverseSurge){
-  p.rollWall=null;
-  p.facing=input.move>0?1:-1;
-  // Ground rolls retain their momentum scaling relative to full swim speed.
-  const groundRollVelocity=tuning.rollVelocity*Math.max(8.5/DEFAULT_PHYSICS.rollVelocity,rollSpeed/tuning.swimSpeed);
-  p.vx=p.facing*(reverseSurge||rollOffWall?tuning.wallRollVelocity:groundRollVelocity);
-  p.vy=jumpVelocity(rollOffWall?tuning.wallRollJumpHeight:tuning.rollJumpHeight,tuning.gravity);
-  p.ground=null;
+ const {wall}=p,painted=friendlyWallContact(p,height);
+ const away=!!wall&&input.move*(wall.face==='left'?-1:1)>.08;
+ if(!p.fluid||!painted||wall?.b!==p.rollWall||away)p.rollWall=null;
+ if(!p.fluid||!painted||wall?.b!==p.ledgeHang||away||p.ground)p.ledgeHang=null;
+ return {wall,painted,away};
+}
+type RollStart={speed:number;offWall:boolean;reverseSurge:boolean};
+function startRoll(p:State,input:Input,{speed,offWall,reverseSurge}:RollStart,dt:number,tuning:Tuning){
+ p.rollWall=null;
+ p.facing=input.move>0?1:-1;
+ // Ground rolls retain their momentum scaling relative to full swim speed.
+ const groundRollVelocity=tuning.rollVelocity*Math.max(8.5/DEFAULT_PHYSICS.rollVelocity,speed/tuning.swimSpeed);
+ p.vx=p.facing*(reverseSurge||offWall?tuning.wallRollVelocity:groundRollVelocity);
+ p.vy=jumpVelocity(offWall?tuning.wallRollJumpHeight:tuning.rollJumpHeight,tuning.gravity);
+ p.ground=null;
+ p.charge=0;
+ // A charged reversal takes the full ground-roll arc, independent of the lip.
+ p.rollDuration=reverseSurge?Math.max(ROLL_DURATION,2*p.vy/tuning.gravity):ROLL_DURATION;
+ p.rollTime=p.rollDuration;
+ p.rollArmor=ROLL_ARMOR;
+ p.rollDirection=p.facing;
+ p.rollExitFacing=false;
+ p.surgeCrest=null;
+ if(reverseSurge)p.surgeFlight=p.rollTime;
+ p.rollInput=rollInput();
+ p.vy-=tuning.gravity*dt;
+}
+/** Swimming on a painted wall: up, down, charging a surge or letting it go. */
+function climbWall(p:State,input:Input,wall:WallContact,height:number,surge:{held:boolean;released:boolean},dt:number,tuning:Tuning){
+ const away=wall.face==='left'?-1:1;
+ if(surge.released&&p.charge>=SURGE_CHARGE_MIN){
+  const strength=p.charge;
+  p.vy=10+(tuning.surgeSpeed-10)*strength;
+  p.vx=-away*2.4;
+  p.surgeCrest=wall.b.y+wall.b.h;
+  p.rollInput.wallJumpTime=0;
+  p.surgeFlight=0;
   p.charge=0;
-  // A charged reversal takes the full ground-roll arc, independent of the lip.
-  p.rollDuration=reverseSurge?Math.max(ROLL_DURATION,2*p.vy/tuning.gravity):ROLL_DURATION;
-  p.rollTime=p.rollDuration;
-  p.rollArmor=ROLL_ARMOR;
-  p.rollDirection=p.facing;
-  p.rollExitFacing=false;
-  p.surgeCrest=null;
-  if(reverseSurge)p.surgeFlight=p.rollTime;
-  p.rollInput=rollInput();
-  p.vy-=tuning.gravity*dt;
- }else if(p.rollTime>0){
-  p.charge=0;
-  if(p.surgeFlight>0&&p.vy>0&&p.vy<=tuning.gravity*dt)p.surgeArmor=SURGE_ARMOR;
-  p.vy-=tuning.gravity*dt;
- }else if(climbing&&wall){
-  const away=wall.face==='left'?-1:1;
-  if(surgeReleased&&p.charge>=SURGE_CHARGE_MIN){
-   const strength=p.charge;
-   p.vy=10+(tuning.surgeSpeed-10)*strength;
-   p.vx=-away*2.4;
-   p.surgeCrest=wall.b.y+wall.b.h;
-   p.rollInput.wallJumpTime=0;
-   p.surgeFlight=0;
-   p.charge=0;
-  }else{
-   if(surgeHeld){
-    p.charge=Math.min(1,p.charge+dt*1.5);
-    // Charging slips gently downward; explicit vertical input allows creeping.
-    p.vy=input.down?-1:input.up?.55:p.rollWall||input.steadyWall===wall.b?0:-.45;
-   }else{
-    if(input.jumpReleased)p.rollInput.wallJumpTime=0;
-    if(p.vy>9)p.vy-=9*dt;
-    else{
-     const at=Math.floor((p.y+height*.5-wall.b.y)/CELL);
-     const trail=wall.b.trail?.[wall.face]?.has(at);
-     p.vy=input.down?-WALL_DESCENT_SPEED:tuning.wallSwimSpeed*(trail ? .44 : 1);
-    }
-    p.charge=0;
-   }
-   p.vx=-away*2;
-  }
- }else if(p.wallCoatDelay>.12&&input.up&&!input.move){
-  p.vy-=tuning.gravity*dt;
- }else if(p.ledgeHang&&!input.move){
-  p.vx=0;p.vy=-.52;
  }else{
-  p.charge=0;
-  const target=input.move*(swim?tuning.swimSpeed
-   :p.fluid&&p.ground?2.2:tuning.runSpeed)*(isHostileInk(groundInk)||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
-  const accel=isHostileInk(groundInk)?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2)
-   :swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
-  // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
-  if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)
-   ||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
-  // Let a dry squid tip over once most of its body hangs past the lip.
-  if(p.fluid&&p.ground&&groundInk===0&&!input.move&&!input.jumpPressed){
-   const deck=p.ground;
-   const overhang=p.x<deck.x?p.x-deck.x:p.x>deck.x+deck.w?p.x-deck.x-deck.w:0;
-   if(Math.abs(overhang)>.24&&faceExposed(deck,overhang<0?'left':'right',deck.h-.03,bs)){
-    p.vx+=Math.sign(overhang)*tuning.gravity*.38*dt;
+  if(surge.held){
+   p.charge=Math.min(1,p.charge+dt*1.5);
+   // Charging slips gently downward; explicit vertical input allows creeping.
+   p.vy=input.down?-1:input.up?.55:p.rollWall||input.steadyWall===wall.b?0:-.45;
+  }else{
+   if(input.jumpReleased)p.rollInput.wallJumpTime=0;
+   if(p.vy>9)p.vy-=9*dt;
+   else{
+    const at=Math.floor((p.y+height*.5-wall.b.y)/CELL);
+    const trail=wall.b.trail?.[wall.face]?.has(at);
+    p.vy=input.down?-WALL_DESCENT_SPEED:tuning.wallSwimSpeed*(trail ? .44 : 1);
    }
+   p.charge=0;
   }
-  if(input.jumpPressed&&(p.ground||(p.fluid&&r.ledgeTime>0&&!awayFromWall))){
-   // Shed excess momentum at takeoff and keep the ink speed cap in the air.
-   const takeoffInk=p.ground?groundInk:r.ledgeInk;
-   p.inkJump=isHostileInk(takeoffInk);
-   if(p.inkJump){
-    const limit=tuning.runSpeed*HOSTILE_SPEED_MULTIPLIER;
-    p.vx=Math.max(-limit,Math.min(limit,p.vx));
-   }
-   const height=tuning.jumpHeight*(p.inkJump?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
-   r.ledgeTime=0;
-   p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift
-    :jumpVelocity(height,tuning.gravity);
-   p.ground=null;
-  }
-  p.vy-=tuning.gravity*dt;
+  p.vx=-away*2;
  }
- // Coasting out of ink with a neutral stick keeps the direction of travel,
- // even if a brief reversal changed the facing before momentum reversed.
- if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
- const oldX=p.x,oldY=p.y;
+}
+function jumpOff(p:State,groundInk:number,tuning:Tuning){
+ const r=p.rollInput;
+ // Shed excess momentum at takeoff and keep the ink speed cap in the air.
+ const takeoffInk=p.ground?groundInk:r.ledgeInk;
+ p.inkJump=isHostileInk(takeoffInk);
+ if(p.inkJump){
+  const limit=tuning.runSpeed*HOSTILE_SPEED_MULTIPLIER;
+  p.vx=Math.max(-limit,Math.min(limit,p.vx));
+ }
+ const height=tuning.jumpHeight*(p.inkJump?HOSTILE_JUMP_HEIGHT_MULTIPLIER:1);
+ r.ledgeTime=0;
+ p.vy=p.fluid&&takeoffInk===1?jumpVelocity(tuning.swimJumpHeight,tuning.gravity)+Math.abs(p.vx)*tuning.swimMomentumLift
+  :jumpVelocity(height,tuning.gravity);
+ p.ground=null;
+}
+/** Running, swimming along a floor, and moving through the air. */
+function moveFreely(p:State,input:Input,bs:Block[],groundInk:number,grip:Grip,dt:number,tuning:Tuning){
+ const swim=p.fluid&&groundInk===1;
+ const target=input.move*(swim?tuning.swimSpeed
+  :p.fluid&&p.ground?2.2:tuning.runSpeed)*(isHostileInk(groundInk)||p.inkJump?HOSTILE_SPEED_MULTIPLIER:1);
+ const accel=isHostileInk(groundInk)?Math.max(tuning.runAcceleration,tuning.swimAcceleration*2)
+  :swim?tuning.swimAcceleration:p.ground?tuning.runAcceleration:tuning.airAcceleration;
+ // A reversed surge is ballistic during its initial launch, not snapped back to the wall.
+ if(p.surgeFlight<=0&&(p.ground||!p.fluid||input.move===0||Math.sign(p.vx)!==Math.sign(input.move)
+  ||Math.abs(p.vx)<Math.abs(target)))p.vx=approach(p.vx,target,(input.move||p.ground?accel:2)*dt);
+ // Let a dry squid tip over once most of its body hangs past the lip.
+ if(p.fluid&&p.ground&&groundInk===0&&!input.move&&!input.jumpPressed){
+  const deck=p.ground;
+  const overhang=p.x<deck.x?p.x-deck.x:p.x>deck.x+deck.w?p.x-deck.x-deck.w:0;
+  if(Math.abs(overhang)>.24&&faceExposed(deck,overhang<0?'left':'right',deck.h-.03,bs)){
+   p.vx+=Math.sign(overhang)*tuning.gravity*.38*dt;
+  }
+ }
+ if(input.jumpPressed&&(p.ground||(p.fluid&&p.rollInput.ledgeTime>0&&!grip.away)))jumpOff(p,groundInk,tuning);
+ p.vy-=tuning.gravity*dt;
+}
+function moveSideways(p:State,bs:Block[],height:number,dt:number){
+ const oldX=p.x;
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
@@ -358,21 +347,32 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
   if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
  }
+}
+function land(p:State,b:Block,moveFacing:Heading){
+ p.y=b.y+b.h;p.vy=0;p.ground=b;
+ p.surgeFlight=0;p.rollTime=0;p.rollArmor=0;
+ if(p.rollDirection!==null){
+  if(moveFacing!==null){
+   p.facing=moveFacing;
+   p.rollExitFacing=true;
+  }else if(!p.rollExitFacing){
+   p.facing=Math.abs(p.vx)>.05?(p.vx>0?1:-1):p.rollDirection;
+  }
+  p.rollDirection=null;
+ }
+}
+function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number){
+ const oldY=p.y;
  p.y+=p.vy*dt;p.ground=null;
  for(const b of bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h){p.y=b.y+b.h;p.vy=0;p.ground=b;p.surgeFlight=0;p.rollTime=0;p.rollArmor=0;
-   if(p.rollDirection!==null){
-    if(moveFacing!==null){
-     p.facing=moveFacing;
-     p.rollExitFacing=true;
-    }else if(!p.rollExitFacing){
-     p.facing=Math.abs(p.vx)>.05?(p.vx>0?1:-1):p.rollDirection;
-    }
-    p.rollDirection=null;
-   }}
+  if(p.vy<=0&&oldY>=b.y+b.h-.025&&p.y<=b.y+b.h)land(p,b,moveFacing);
   if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }
+}
+
+/** What follows from where the runner ended up: landing, catching a wall, and the end of a roll or a surge. */
+function settle(p:State,input:Input,bs:Block[],height:number){
  if(p.ground){
   p.inkJump=false;
   p.stride=input.move!==0;
@@ -400,7 +400,47 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Readonly<Ph
   p.surgeArmor=SURGE_ARMOR;
   p.surgeCrest=null;
  }
- // At the lip of a wall, retaining inward input carries the swimmer over.
+}
+
+/** Moves the runner on by one step of the clock. */
+export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS){
+ const wasFluid=p.fluid;
+ // Latch the stride through a reversal, even as horizontal speed crosses zero.
+ p.stride=input.move!==0||(!p.ground&&p.stride);
+ const moveFacing:Heading=input.move===0?null:input.move>0?1:-1;
+ runTimers(p,dt);
+ const height=takeForm(p,input,bs,moveFacing);
+ const groundInk=groundInkOwner(p),swim=p.fluid&&groundInk===1,r=p.rollInput;
+ if(p.fluid&&p.ground){r.ledgeTime=LEDGE_JUMP_GRACE;r.ledgeInk=groundInk;}
+ else r.ledgeTime=Math.max(0,r.ledgeTime-dt);
+ const grip=gripWall(p,input,height),{wall,painted}=grip;
+ const surge={held:input.surgeHeld??input.jump,released:input.surgeReleased??input.jumpReleased};
+ const roll:RollStart={
+  speed:rollMomentum(p,input,swim,dt,tuning.rollMinSpeed),
+  reverseSurge:p.fluid&&painted&&!!wall&&p.charge>=SURGE_CHARGE_MIN
+   &&surge.released&&input.move*(wall.face==='left'?-1:1)>=ROLL_STICK,
+  offWall:wallRoll(p,input,painted,dt)
+ };
+ // Horizontal input into the wall means continue along its painted surface.
+ const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
+ const climbing=p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
+  &&(p.rollWall||towardWall||input.up||input.down||p.charge>0||surge.held);
+ p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
+ if(roll.speed>0||roll.offWall||roll.reverseSurge)startRoll(p,input,roll,dt,tuning);
+ else if(p.rollTime>0){
+  p.charge=0;
+  if(p.surgeFlight>0&&p.vy>0&&p.vy<=tuning.gravity*dt)p.surgeArmor=SURGE_ARMOR;
+  p.vy-=tuning.gravity*dt;
+ }else if(climbing&&wall)climbWall(p,input,wall,height,surge,dt,tuning);
+ else if(p.wallCoatDelay>.12&&input.up&&!input.move)p.vy-=tuning.gravity*dt;
+ else if(p.ledgeHang&&!input.move){p.vx=0;p.vy=-.52;}
+ else{p.charge=0;moveFreely(p,input,bs,groundInk,grip,dt,tuning);}
+ // Coasting out of ink with a neutral stick keeps the direction of travel,
+ // even if a brief reversal changed the facing before momentum reversed.
+ if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
+ moveSideways(p,bs,height,dt);
+ moveVertically(p,bs,height,moveFacing,dt);
+ settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
 }
 export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number){
