@@ -8,8 +8,9 @@ import {FRIENDLY_INK} from '../ink-palette';
 import {p,game} from './state';
 import {rand,scene,actors,modelLook} from './stage';
 import {friendlyPalette} from './paint';
-import {bs} from './weapons';
-import {playDepth,drawDepth} from './view';
+import {playDepth} from './arena';
+import {bs} from './contacts';
+import {drawDepth} from './camera';
 
 export function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){
  for(let i=0;i<8;i++){

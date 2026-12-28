@@ -1,5 +1,6 @@
 /** Building the level: blocks, signs, beacons, bomb targets and pads. */
-import {Room,quarterTurn} from '../room';
+import {Room} from '../room';
+import {quarterTurn} from '../quarter-turn';
 import {roomSpot} from '../room-spots';
 import {SewerDrain} from '../sewer-drain';
 import {SpawnShield} from '../spawn-shield';
@@ -12,28 +13,18 @@ import {CourseLaunchPad} from '../course-launch';
 import {BONUS} from '../maps';
 import {BOMB_MARK_HALF_WIDTH} from '../bomb';
 import {goldenEgg} from '../enemy-model';
-import {el,toast} from './page';
-import {p,game} from './state';
+import {el} from './page';
+import {game} from './state';
 import {courses,course,scenic,courseTheme} from './campaign';
 import {group,trim,teal,hazard,floorHaz,chamber,surveyWater,modelLook,scene,batch} from './stage';
 import {paintGroups,drawInk,runoff,clearPaint} from './paint';
-import {bs,updateContacts,clearProjectiles} from './weapons';
+import {room,courseProps,spawnPad,spawnShield,setRoom,setCourseProps,setLaunchPad,setSpawn,clearPads,roomBounds,roomCenter,
+ blockPanels,goals,exitGoal,goalDepth,bombObjectives,bombMarkers,showBombSecured} from './arena';
+import {bs,updateContacts} from './contacts';
+import {clearProjectiles} from './weapons';
 import {makeEnemy} from './enemies';
-import {levelPivot,setCameraView,resize} from './view';
+import {levelPivot,setCameraView,resize} from './camera';
 
-export const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
-export let room:Room;
-export function goalInPlane(goal:{x:number;y:number;z?:number}){
- return !!p.ground&&room.goalOnSupport(p.ground,{...goal,z:goal.z??0});
-}
-export const bombObjectives=new Set<number>();
-export let courseProps:CourseProps;
-export let launchPad:CourseLaunchPad|undefined,spawnPad:CourseLaunchPad|undefined;
-export let spawnShield:SpawnShield;
-export const goals=()=>room.puzzles;
-export const exitGoal=()=>goals().at(-1)!;
-export const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
-export const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 export const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':''),String(i))));
 
@@ -91,7 +82,6 @@ function sign(label:string,x:number,y:number,z=0){
  sign.userData.checkpointSign=true;
  group.add(sign);
 }
-export const blockPanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
 function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
  if(course().platforms[index][4]==='invisible')return;
  if(glass){
@@ -146,20 +136,9 @@ function bombMarker(index:number,x:number,y:number,z=0){
  marker.add(locked,unlocked);group.add(marker);
  bombMarkers.set(index,{material,ring,locked,unlocked});
 }
-function showBombSecured(index:number){
- const mark=bombMarkers.get(index);
- if(mark){mark.material.color.setHex(0x76f5d6);mark.locked.visible=false;mark.unlocked.visible=true;}
-}
-export function unlockBombMarker(index:number){
- if(bombObjectives.has(index))return;
- bombObjectives.add(index);
- showBombSecured(index);
- if(index===course().puzzles.length-1)toast('TARGET SECURED — REACH THE LAUNCH PAD');
- else if(index===game.checkpoint)toast('TARGET SECURED — REACH THE BEACON');
-}
 export function rebuild(turning=false){
  if(!turning){
-  room=new Room(course());
+  setRoom(new Room(course()));
   game.viewTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
   room.z=room.start.z;
   room.setSingleView(levelPivot());
@@ -169,7 +148,7 @@ export function rebuild(turning=false){
  hazard.visible=floorHaz.visible=scenic();
  chamber.root.visible=true;
  chamber.setTheme(courseTheme());
- launchPad?.dispose();launchPad=undefined;spawnPad?.dispose();spawnShield?.dispose();
+ clearPads();
  runoff.clear();
  for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
  for(const slab of group.children){
@@ -211,20 +190,20 @@ export function rebuild(turning=false){
   paintGroups.set(block,paintGroup);
   drawInk(block);
  }
- if(turning)courseProps.reattach(group,room.view);else courseProps=new CourseProps(course(),bs,group,modelLook);
+ if(turning)courseProps.reattach(group,room.view);else setCourseProps(new CourseProps(course(),bs,group,modelLook));
  updateContacts();
  const start=room.start;
- spawnPad=new CourseLaunchPad(start.x,start.y,false,modelLook);
- spawnShield=new SpawnShield(start.x,start.y,modelLook);
- spawnPad.group.position.z=spawnShield.group.position.z=goalDepth(start);
- group.add(spawnPad.group,spawnShield.group);
- scene.add(spawnPad.trail);
+ setSpawn(new CourseLaunchPad(start.x,start.y,false,modelLook),new SpawnShield(start.x,start.y,modelLook));
+ spawnPad!.group.position.z=spawnShield.group.position.z=goalDepth(start);
+ group.add(spawnPad!.group,spawnShield.group);
+ scene.add(spawnPad!.trail);
  goals().forEach((stage,i)=>{
   if(stage===exitGoal()){
-   launchPad=new CourseLaunchPad(stage.x,stage.y,true,modelLook);
-   launchPad.group.position.z=goalDepth(stage);
-   group.add(launchPad.group);
-   scene.add(launchPad.trail);
+   const pad=new CourseLaunchPad(stage.x,stage.y,true,modelLook);
+   pad.group.position.z=goalDepth(stage);
+   group.add(pad.group);
+   scene.add(pad.trail);
+   setLaunchPad(pad);
   }else{
    sign(stage.name,stage.x,stage.y+3.1,goalDepth(stage));
    beacon(stage.x,stage.y,goalDepth(stage));

@@ -16,22 +16,26 @@ import {physicsConsole,toast} from './game/page';
 import {keys,p,game} from './game/state';
 import {course,scenic} from './game/campaign';
 import {damageVeil,deathEffect,chamber,surveyWater,hazard,floorHaz,actors,sideCamera,silhouette,overviewCamera,renderer,
- scene} from './game/stage';
-import {bombInput,jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,firing,clearInput,
- pollController} from './game/controls';
-import {hud} from './game/hud';
+ scene,bombPreview} from './game/stage';
+import {room,courseProps,exitGoal,exitReady,goals,goalInPlane,bombObjectives,spawnShield,launchPad,spawnPad,bombMarkers,playDepth,
+ protectedBySpawn} from './game/arena';
+import {bs,updateContacts} from './game/contacts';
+import {bombInput,jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,firing,clearInput,pointer,
+ travelCamera} from './game/input';
+import {overShoulder,viewH,centerFrom,turnSeconds,centerSeconds,playerDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
+ roomFraming,flatSide,drawDepth,updateLaneTint,viewW,resize} from './game/camera';
 import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,inkStream} from './game/paint';
-import {friendAlias,gameWeapon,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {burst,updateParticles,distanceToLanding,updateWake,kineticFX} from './game/effects';
-import {updateAim,aim,playerShotDirection,playerMuzzle,target,reticle,pointer} from './game/aim';
-import {updateContacts,protectedBySpawn,bs,firePlayer,throwBomb,updateBombs,updateShots,bombPreview,aimedBomb,directBombHit,
- shots} from './game/weapons';
+import {updateAim,aim,playerShotDirection,playerMuzzle,target,reticle} from './game/aim';
+import {firePlayer,throwBomb,updateBombs,updateShots,aimedBomb,directBombHit,shots} from './game/weapons';
 import {updateDrains,updateEnemies,animateEnemies} from './game/enemies';
-import {room,courseProps,exitGoal,goals,goalInPlane,bombObjectives,spawnShield,launchPad,spawnPad,bombMarkers,rebuild} from './game/level';
-import {exitReady,onLaunchPad,startLaunch,updateLaunch,updateJumpPadCue} from './game/launch';
+import {friendAlias,gameWeapon,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
+import {rebuild} from './game/level';
+import {updateTurnLock} from './game/turn';
+import {onLaunchPad,startLaunch,updateLaunch,updateJumpPadCue} from './game/launch';
 import {respawn} from './game/session';
-import {overShoulder,travelCamera,playDepth,viewH,centerFrom,turnSeconds,centerSeconds,playerDepth,placeCamera,updateTurnLock,camera,
- cameraForward,cameraView,cameraOrbit,roomFraming,flatSide,drawDepth,updateLaneTint,viewW,resize} from './game/view';
+import {pollController} from './game/controls';
+import {hud} from './game/hud';
 
 const surgeReadyCue=new Audio('/surge-ready.wav');
 surgeReadyCue.preload='auto';

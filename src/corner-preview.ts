@@ -1,5 +1,5 @@
 // The four small pictures in the block editor: what the player sees from each side.
-import {quarterTurn} from './room.ts';
+import {quarterTurn} from './quarter-turn.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {BLOCKS,CELL_WIDE,blockHeight,keptDrains,keptEnemies,spotKey,spotOf,supported,type Drawing,type Spot} from './corner-blocks.ts';
 

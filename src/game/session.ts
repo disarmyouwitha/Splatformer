@@ -5,10 +5,11 @@ import {el,toast} from './page';
 import {setPlayer,game} from './state';
 import {course} from './campaign';
 import {deathEffect,damageVeil} from './stage';
-import {clearInput} from './controls';
+import {clearInput} from './input';
 import {characterReady,startButton,loadCharacter} from './look';
 import {clearProjectiles} from './weapons';
-import {room,goals,goalDepth,rebuild,mapSelect} from './level';
+import {room,goals,goalDepth} from './arena';
+import {rebuild,mapSelect} from './level';
 
 export function respawn(atSpawner=false){
  game.launchCharge=0;

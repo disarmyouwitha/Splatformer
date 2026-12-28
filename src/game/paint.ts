@@ -8,8 +8,8 @@ import * as T from 'three';
 import {CELL,type Block,type Face} from '../physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,playerInk,type InkPalette} from '../ink-palette';
 import {scene,batch} from './stage';
-import {room} from './level';
-import {cameraOrbit,cameraView,overShoulder} from './view';
+import {room} from './arena';
+import {cameraOrbit,cameraView,overShoulder} from './camera';
 
 export const roomInk=new RoomInkRender();
 scene.add(roomInk.group,roomInk.rims);

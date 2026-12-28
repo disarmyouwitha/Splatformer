@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,type Input} from '../src/physics.ts';
-import {quarterTurn,Room,roomPlatform} from '../src/room.ts';
+import {Room,roomPlatform} from '../src/room.ts';
+import {quarterTurn} from '../src/quarter-turn.ts';
 import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
 
 const course=testRoom;

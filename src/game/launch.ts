@@ -1,5 +1,4 @@
-/** The exit: when it opens, the cue that points to it and the super jump. */
-import {exitOpen} from '../exit-rule';
+/** The exit: the cue that points to it and the super jump. */
 import * as T from 'three';
 import {player} from '../physics';
 import {launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from '../course-launch';
@@ -7,19 +6,15 @@ import {BONUS,nextCampaignCourse} from '../maps';
 import {el,toast} from './page';
 import {p,setPlayer,game} from './state';
 import {course,courses} from './campaign';
-import {inputMode,clearInput} from './controls';
+import {inputMode,clearInput} from './input';
 import {burst} from './effects';
 import {clearProjectiles} from './weapons';
-import {exitGoal,goals,courseProps,bombObjectives,goalInPlane,goalDepth,rebuild,room,launchPad} from './level';
-import {camera} from './view';
+import {exitGoal,exitReady,goalInPlane,goalDepth,room,launchPad} from './arena';
+import {rebuild} from './level';
+import {camera} from './camera';
 
 const screenCue=new T.Vector3();
 
-export function exitReady(){
- const guard=exitGoal()?.guard;
- return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!course().gate?'none':courseProps.gateOpen?'open':'locked',
-  guardHp:guard===undefined?undefined:game.enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
-}
 const jumpPadCue=el('jump-pad-cue');
 const jumpPadTitle=el('jump-pad-title');
 const jumpPadInstruction=el('jump-pad-instruction');

@@ -4,9 +4,8 @@ import {enemyBulletHits} from '../enemy';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from '../ink-flight';
 import * as T from 'three';
 import {mesh} from '../actors';
-import {facePoint,faceVisibleFrom,hitBlock,type Block} from '../physics';
+import {facePoint,faceVisibleFrom,hitBlock} from '../physics';
 import {HOSTILE_INK,type InkPalette} from '../ink-palette';
-import {BombPreview} from '../bomb-preview';
 import {SplatBombModel} from '../splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from '../cuttle-weapons';
 import {combatPose} from '../input';
@@ -18,22 +17,16 @@ import {mawsCanCatchBomb,SCRAPPER_STUN,shielded as shieldFaces} from '../enemy-t
 import {bossCannons,enemyMuzzle} from '../enemy-motion';
 import {toast,physicsConsole} from './page';
 import {type Shot,p,type Enemy,game} from './state';
-import {scene,damageVeil,rand,modelLook} from './stage';
+import {scene,damageVeil,rand,modelLook,bombPreview} from './stage';
 import {runoff,friendlyPalette} from './paint';
 import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
-import {room,spawnShield,courseProps,exitGoal,goals,unlockBombMarker} from './level';
-import {exitReady} from './launch';
-import {playDepth,drawDepth,cameraView} from './view';
+import {room,spawnShield,courseProps,exitGoal,exitReady,goals,unlockBombMarker,playDepth,protectedBySpawn} from './arena';
+import {bs,shotBlocks} from './contacts';
+import {drawDepth,cameraView} from './camera';
 
-export let bs:Block[]=[];
-let shotCandidates:Block[]=[];
-const shotTargets=new Map<number,Block[]>();
 export let shots:Shot[]=[];
 let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
-export const bombPreview=new BombPreview();
-bombPreview.group.position.z=-3.3;
-scene.add(bombPreview.group);
 export function clearProjectiles(){
  for(const s of shots)if(s.mesh)scene.remove(s.mesh);shots=[];
  for(const b of bombs)removeBomb(b);bombs=[];
@@ -57,21 +50,6 @@ export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,dr
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,z,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
-}
-export function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-room.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
-export function updateContacts(withProps=true){
- const props=withProps?courseProps.bodies(room.z):[];
- bs=[...room.blocks(true,p),...props];
- shotCandidates=p.ground?[...room.blocks(true,p,false),...props]:bs;
- shotTargets.clear();
-}
-function shotBlocks(z=playDepth()){
- let blocks=shotTargets.get(z);
- if(!blocks){
-  blocks=room.inkTargets(shotCandidates,z);
-  shotTargets.set(z,blocks);
- }
- return blocks;
 }
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
  if(courseProps.isCrate(hit.b)){

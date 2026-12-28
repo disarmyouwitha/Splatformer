@@ -3,7 +3,8 @@ import {coatShape,type CoatShape} from './ink-coating';
 import {CELL,facePoint,faceCellCenter} from './physics';
 import {clipTriangles,heldStretches,type Stretch} from './ink-clip';
 import {fanReach,strokeFans} from './ink-stroke';
-import {INK_OWNERS,quarterTurn,type Room,type Splat} from './room';
+import {INK_OWNERS,type Room,type Splat} from './room';
+import {quarterTurn} from './quarter-turn';
 
 type Paint=(owner:number)=>T.Material;
 /** One stroke, its triangles before any are cut away, and where the rest sit in its layer. */

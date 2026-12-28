@@ -19,9 +19,10 @@ import {course} from './campaign';
 import {modelLook,group,rand} from './stage';
 import {salmonInkMat,hostileInkMat,runoff} from './paint';
 import {burst,enemyFlash} from './effects';
-import {inkBlast,damage,bs,protectedBySpawn,spawnShot,fire} from './weapons';
-import {room,courseProps,spawnShield} from './level';
-import {sideSight,flatSide,cameraOrbit} from './view';
+import {inkBlast,damage,spawnShot,fire} from './weapons';
+import {room,courseProps,spawnShield,protectedBySpawn} from './arena';
+import {bs} from './contacts';
+import {sideSight,flatSide,cameraOrbit} from './camera';
 
 const droneMat=droneArt();
 export function makeEnemy(spawn:ReturnType<typeof course>['enemies'][number]):Enemy{

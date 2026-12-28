@@ -1,6 +1,7 @@
 // Where monsters stand in a Four Corners room, so they turn with their platforms.
 import type {Course,DrainSpawn,PatrolLimits} from './maps.ts';
-import {quarterTurn,deckAt,roomPlatform} from './room.ts';
+import {deckAt,roomPlatform} from './room.ts';
+import {quarterTurn} from './quarter-turn.ts';
 
 /** A point as the current view sees it: x runs across the screen, z toward the camera. */
 export type RoomSpot={x:number;z:number};

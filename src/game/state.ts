@@ -12,7 +12,6 @@ import * as T from 'three';
 import {player,type State} from '../physics';
 import {type EnemyKind,type PatrolLimits} from '../maps';
 import {createEnemyVisual} from '../enemy-visual';
-import {selectedMap,courses} from './campaign';
 
 export let p:State=player();
 /** The player is replaced, not reset, at every respawn. */
@@ -41,7 +40,7 @@ export const game={
  drains:[] as SewerDrain[],
  turnedDrains:false,
  // session
- courseIndex:Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length?selectedMap:0,
+ courseIndex:0,
  elapsed:0,
  active:false,
  complete:false,

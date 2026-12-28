@@ -3,7 +3,7 @@ import * as T from 'three';
 import type {ModelLook} from './model-look.ts';
 import {SALMON_INK} from './ink-palette.ts';
 import {drainSpot,type RoomSpot} from './room-spots.ts';
-import {quarterTurn} from './room.ts';
+import {quarterTurn} from './quarter-turn.ts';
 import type {Course,DrainSpawn} from './maps.ts';
 
 /** Seconds of warning before the first monster, and between monsters. */

@@ -1,5 +1,6 @@
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import {InkBurial} from './ink-burial.ts';
+import {quarterTurn} from './quarter-turn.ts';
 import {HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
@@ -30,15 +31,6 @@ export const INK_OWNERS=4;
 export const MOST_SPLATS=640;
 type Newest=Partial<Record<Face,number[]>>;
 type RimBlock=Block&{newest:Newest};
-
-export function quarterTurn(x:number,z:number,turn:number){
- switch((turn%4+4)%4){
-  case 1:return {x:-z,z:x};
-  case 2:return {x:-x,z:-z};
-  case 3:return {x:z,z:-x};
-  default:return {x,z};
- }
-}
 
 // Shared by the four game views and the level editor.
 export function roomPlatform(course:Course,index:number){

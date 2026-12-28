@@ -2,7 +2,7 @@ import * as T from 'three';
 import {HALF,block,type Block} from './physics.ts';
 import {gateWidth,type Course} from './maps.ts';
 import type {ModelLook} from './model-look.ts';
-import {quarterTurn} from './room.ts';
+import {quarterTurn} from './quarter-turn.ts';
 import {roomSpot,type RoomSpot} from './room-spots.ts';
 import {woodenCrate,CrateBreakup,type WoodCrate} from './wooden-crate.ts';
 

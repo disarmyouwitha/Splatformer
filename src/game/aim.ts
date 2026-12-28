@@ -6,11 +6,12 @@ import {FRIENDLY_INK} from '../ink-palette';
 import {padAimDirection} from '../gamepad';
 import {p,game} from './state';
 import {actors,scene} from './stage';
-import {directionalInput,bombInput} from './controls';
-import {camera,playDepth,cameraForward} from './view';
+import {playDepth} from './arena';
+import {directionalInput,bombInput,pointer} from './input';
+import {camera,cameraForward} from './camera';
 
 const pointerRay=new T.Vector3();
-export const pointer=new T.Vector2(.65,0),aim=new T.Vector2(1,0),target=new T.Vector3();
+export const aim=new T.Vector2(1,0),target=new T.Vector3();
 export function updateAim(){
  const directional=directionalInput();
  const rollAim=isSquidRolling(p)?p.rollDirection:null;

@@ -8,12 +8,11 @@ import {enemyStats} from '../combat-art';
 import {el,physicsConsole} from './page';
 import {p,game} from './state';
 import {course} from './campaign';
-import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bombInput,touchControls} from './controls';
+import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bombInput,touchControls} from './input';
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
 import {friendAlias} from './look';
-import {protectedBySpawn} from './weapons';
-import {goals,exitGoal} from './level';
-import {exitReady,jumpPadControl} from './launch';
+import {goals,exitGoal,exitReady,protectedBySpawn} from './arena';
+import {jumpPadControl} from './launch';
 import {toggle} from './session';
 
 el('ink').style.backgroundColor=FRIENDLY_INK.top;

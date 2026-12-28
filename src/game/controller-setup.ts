@@ -2,7 +2,7 @@
 import {connectSwitch2,type Switch2Usb} from '../switch2-usb';
 import {el} from './page';
 import {game} from './state';
-import {clearInput} from './controls';
+import {clearInput} from './input';
 
 export const connectButton=el('padstatus') as HTMLButtonElement;
 export let connectingController=false;

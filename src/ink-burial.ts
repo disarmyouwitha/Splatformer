@@ -1,7 +1,8 @@
 // Finds strokes that newer ink of the same colour has covered completely. Taking one away changes neither what the
 // player sees nor which cells can be swum.
 import {fanReach,strokeFans,type Fan} from './ink-stroke.ts';
-import {quarterTurn,type Splat} from './room.ts';
+import type {Splat} from './room.ts';
+import {quarterTurn} from './quarter-turn.ts';
 
 /** A solid in the first view. */
 export type InkBox={x:number;w:number;y:number;h:number;z:number;depth:number};

@@ -2,7 +2,8 @@
 import type {Course,EnemySpawn} from './maps.ts';
 import {patrolLimits} from './maps.ts';
 import {enemyDeck,patrolEndpoints} from './level-data.ts';
-import {quarterTurn,roomPlatform} from './room.ts';
+import {roomPlatform} from './room.ts';
+import {quarterTurn} from './quarter-turn.ts';
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 const tidy=(n:number)=>Math.round(n*1000)/1000+0;

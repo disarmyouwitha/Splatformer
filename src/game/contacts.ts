@@ -1,0 +1,23 @@
+/** The blocks that the runner and the shots can touch in this view. */
+import {type Block} from '../physics';
+import {p} from './state';
+import {room,courseProps,playDepth} from './arena';
+
+export let bs:Block[]=[];
+let shotCandidates:Block[]=[];
+const shotTargets=new Map<number,Block[]>();
+export function updateContacts(withProps=true){
+ const props=withProps?courseProps.bodies(room.z):[];
+ bs=[...room.blocks(true,p),...props];
+ shotCandidates=p.ground?[...room.blocks(true,p,false),...props]:bs;
+ shotTargets.clear();
+}
+/** What a shot at this depth can hit. */
+export function shotBlocks(z=playDepth()){
+ let blocks=shotTargets.get(z);
+ if(!blocks){
+  blocks=room.inkTargets(shotCandidates,z);
+  shotTargets.set(z,blocks);
+ }
+ return blocks;
+}
