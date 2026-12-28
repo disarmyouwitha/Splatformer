@@ -673,13 +673,17 @@ function grabAt(x:number,y:number){
 }
 const onto=(erase:boolean)=>erase||MARKERS.includes(tool);
 
-let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolean;from?:Spot;to?:Spot;plane?:T.Plane;done:Set<string>}|
+let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolean;select?:boolean;from?:Spot;to?:Spot;plane?:T.Plane;done:Set<string>}|
  undefined;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
  if(gizmo.dragging)return;
  canvas.setPointerCapture(e.pointerId);
- if(tool==='select'&&e.button===0){cursor.visible=false;selectFace(e.clientX,e.clientY,e.shiftKey);return;}
+ if(tool==='select'&&e.button===0){
+  cursor.visible=false;
+  drag={button:0,x:e.clientX,y:e.clientY,moved:false,erase:false,box:e.shiftKey,select:true,done:new Set()};
+  return;
+ }
  if(e.button===0&&!e.altKey&&!e.shiftKey){
   if(tool==='erase'?removeAt(e.clientX,e.clientY):grabAt(e.clientX,e.clientY))return;
   if(chosen>=0||picked){deselect();showMonsters();showObjects();}
@@ -704,7 +708,7 @@ canvas.addEventListener('pointermove',e=>{
  if(hauling)haulMonster(e.clientX,e.clientY);
  else if(carrying)carryObject(e.clientX,e.clientY);
  else if(!drag)hover(e.clientX,e.clientY);
- else if(drag.button===0)paint(e.clientX,e.clientY);
+ else if(drag.button===0&&!drag.select)paint(e.clientX,e.clientY);
  else moveView(e.clientX,e.clientY);
 });
 canvas.addEventListener('pointerleave',()=>{$('depth').textContent='';});
@@ -745,12 +749,17 @@ function moveView(x:number,y:number){
  const per=(flat?zoom:distance*.73)/canvas.clientHeight,angle=heading();
  target.x-=Math.cos(angle)*dx*per;target.z+=Math.sin(angle)*dx*per;target.y+=dy*per;
 }
-canvas.addEventListener('lostpointercapture',()=>{if(hauling)dropMonster();if(carrying)dropObject();});
+canvas.addEventListener('lostpointercapture',()=>{
+ if(hauling)dropMonster();
+ if(carrying)dropObject();
+ drag=undefined;
+});
 canvas.addEventListener('pointerup',e=>{
  if(hauling){dropMonster();return;}
  if(carrying){dropObject();return;}
  const d=drag;drag=undefined;
  if(!d)return;
+ if(d.select){if(!d.moved)selectFace(d.x,d.y,d.box);return;}
  if(d.button===0&&d.box&&d.from&&d.to){
   const [low,high]=[Math.min,Math.max].map(end=>d.from!.map((n,axis)=>end(n,d.to![axis])));
   for(let i=low[0];i<=high[0];i++)
@@ -794,7 +803,7 @@ addEventListener('keydown',e=>{
  if(MOVES.includes(e.code)){
   e.preventDefault();
   // Flat views only turn in quarters; in 3D the held key is read every frame.
-  if(flat&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){if(!e.repeat)turnFlat(e.code==='ArrowLeft'?-1:1);}
+  if(flat&&(e.code==='KeyA'||e.code==='KeyD')){if(!e.repeat)turnFlat(e.code==='KeyA'?-1:1);}
   else held.add(e.code);
   return;
  }
@@ -817,7 +826,7 @@ addEventListener('keydown',e=>{
  refresh();
 });
 
-// ---- camera: arrows or right stick turn, WASD or left stick pan, triggers zoom ----
+// ---- camera: WASD or right stick turn, arrows or left stick pan, triggers zoom ----
 const MOVES=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 const held=new Set<string>();
 addEventListener('keyup',e=>held.delete(e.code));
@@ -827,8 +836,8 @@ function moveCamera(dt:number){
  let pad:PadInput|undefined;
  try{if(document.hasFocus()&&$('playtest').hidden)pad=decodePad(preferredGamepad(navigator.getGamepads?.()??[]));}catch{/* no controller */}
  const key=(code:string)=>held.has(code)?1:0;
- const turn=key('ArrowRight')-key('ArrowLeft')+(pad?.aimX??0),tilt=key('ArrowUp')-key('ArrowDown')+(pad?.aimY??0);
- const right=key('KeyD')-key('KeyA')+(pad?.move??0),up=key('KeyW')-key('KeyS')+(pad?.forward??0);
+ const turn=key('KeyD')-key('KeyA')+(pad?.aimX??0),tilt=key('KeyW')-key('KeyS')+(pad?.aimY??0);
+ const right=key('ArrowRight')-key('ArrowLeft')+(pad?.move??0),up=key('ArrowUp')-key('ArrowDown')+(pad?.forward??0);
  if(flat){
   // A right-stick flick steps to the next side.
   const flick=(x:number)=>Math.abs(x)>.6?Math.sign(x):0;

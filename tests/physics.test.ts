@@ -620,3 +620,28 @@ test('top-only walls require upward swim input and friendly ink, and release on 
   }
  }
 });
+
+test('a passing squid can grab a painted top-only side and charge and release with a neutral stick',()=>{
+ const tuning={...DEFAULT_PHYSICS,climbTopOnly:1};
+ for(const dir of [1,-1]){
+  const floor=block(-10,-1,24,1),roof=block(0,0,4,7);
+  roof.topOnly=true;
+  paint(floor,'top',10,24);
+  paint(roof,dir===1?'left':'right',3.5,8);
+  const p=player(dir===1?-1:5,0);
+  p.ground=floor;
+  const tick=(input:Partial<Parameters<typeof step>[1]>)=>step(p,{...neutral,fluid:true,...input},[floor,roof],1/120,tuning);
+  for(let i=0;i<120&&Math.abs(p.x-(dir===1?0:4))>HALF/2;i++)tick({move:dir});
+  assert.equal(p.wall,null);
+  tick({up:true});
+  assert.equal(p.wall?.b,roof);
+  for(let i=0;i<20;i++)tick({up:true});
+  for(let i=0;i<64;i++)tick({jump:true,jumpPressed:i===0});
+  assert.ok(p.charge>.7);
+  tick({jumpReleased:true});
+  assert.equal(p.surgeCrest,7);
+  for(let i=0;i<60;i++)tick({});
+  assert.ok(p.y>7);
+  assert.ok(p.surgeArmor>0);
+ }
+});

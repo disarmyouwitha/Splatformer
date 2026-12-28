@@ -107,13 +107,14 @@ function touchesWall(p:State,height:number){
  return Math.abs(p.x-wallX)<=WALL_CONTACT_EPSILON
   &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y+.001;
 }
-function wallInkOwner(p:State,height:number){
- const wall=p.wall;
- if(!wall||!touchesWall(p,height))return 0;
+function contactInk(p:State,height:number,wall:WallContact){
  // Sample the midpoint of actual overlap to distinguish touching ink from
  // moving near the end of a painted wall.
  const bottom=Math.max(p.y,wall.b.y),top=Math.min(p.y+height,wall.b.y+wall.b.h);
  return sample(wall.b,wall.face,(bottom+top)*.5-wall.b.y);
+}
+function wallInkOwner(p:State,height:number){
+ return p.wall&&touchesWall(p,height)?contactInk(p,height,p.wall):0;
 }
 export function friendlyWallContact(p:State,height=p.swimHeight??SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
 export const isHostileInk=(owner:number)=>owner===2||owner===SALMON_INK_OWNER;
@@ -370,6 +371,26 @@ function moveFreely(p:State,input:Input,bs:Block[],groundInk:number,grip:Grip,dt
  if(input.jumpPressed&&(p.ground||(p.fluid&&p.rollInput.ledgeTime>0&&!grip.away)))jumpOff(p,groundInk,tuning,input.up);
  p.vy-=tuning.gravity*dt;
 }
+// Up can catch a face already crossing the squid's body, from either direction.
+function grabTopOnly(p:State,bs:Block[],height:number){
+ let nearest=HALF+WALL_CONTACT_EPSILON;
+ let target:WallContact|undefined;
+ for(const b of bs){
+  if(!b.topOnly||p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
+  const face=p.x<b.x+b.w/2?'left':'right';
+  const distance=Math.abs(p.x-(face==='left'?b.x:b.x+b.w));
+  if(distance>nearest||contactInk(p,height,{b,face})!==1)continue;
+  const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
+  if(bs.some(other=>!other.topOnly&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
+   &&p.y+height>other.y+.015&&p.y<other.y+other.h-.015))continue;
+  nearest=distance;
+  target={b,face};
+ }
+ if(!target)return;
+ p.x=target.face==='left'?target.b.x-HALF:target.b.x+target.b.w+HALF;
+ p.wall=target;
+ p.vx=0;
+}
 function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean){
  const oldX=p.x;
  p.x+=p.vx*dt;p.wall=null;
@@ -377,9 +398,8 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
   if(b.topOnly){
    if(!climbTopOnly)continue;
-   const contact=(Math.max(p.y,b.y)+Math.min(p.y+height,b.y+b.h))*.5-b.y;
    const face=oldX+HALF<=b.x+.02?'left':oldX-HALF>=b.x+b.w-.02?'right':undefined;
-   if(!face||sample(b,face,contact)!==1)continue;
+   if(!face||contactInk(p,height,{b,face})!==1)continue;
   }
   if(oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
   if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
@@ -465,11 +485,13 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  const groundInk=groundInkOwner(p),swim=p.fluid&&groundInk===1,r=p.rollInput;
  if(p.fluid&&p.ground){r.ledgeTime=LEDGE_JUMP_GRACE;r.ledgeInk=groundInk;}
  else r.ledgeTime=Math.max(0,r.ledgeTime-dt);
- // Top-only sides are a voluntary grip. Let go as soon as Up is released.
- const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&input.up&&!p.dropFrom;
- if(p.wall?.b.topOnly&&!climbTopOnly)p.wall=null;
- const grip=gripWall(p,input,height,bs),{wall,painted}=grip;
  const surge={held:input.surgeHeld??input.jump,released:input.surgeReleased??input.jumpReleased};
+ // An existing grip stays through the charge and launch even with a neutral stick.
+ const charging=!!p.wall?.b.topOnly&&(surge.held||surge.released||p.surgeCrest!==null);
+ const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&!p.dropFrom&&(input.up||charging);
+ if(p.wall?.b.topOnly&&!climbTopOnly)p.wall=null;
+ if(climbTopOnly&&!p.wall&&p.rollTime<=0&&p.surgeFlight<=0&&p.wallCoatDelay<=.12)grabTopOnly(p,bs,height);
+ const grip=gripWall(p,input,height,bs),{wall,painted}=grip;
  const roll:RollStart={
   speed:rollMomentum(p,input,swim,dt,tuning.rollMinSpeed),
   reverseSurge:p.fluid&&painted&&!!wall&&p.charge>=SURGE_CHARGE_MIN
