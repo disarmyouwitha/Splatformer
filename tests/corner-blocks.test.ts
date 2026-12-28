@@ -210,31 +210,22 @@ test('reopening a baked roof allows one block to be removed without losing the o
  assert.equal(reopened.cells[key],undefined);
 });
 
-test('a runner can cross under successive roofs and land at their depths',()=>{
- const oneWay={baked:true,topOnly:true} as const;
+test('a tall top-only roof leaves normal jump height unchanged',()=>{
  const course:Course={name:'Steps',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
-  platforms:[[-1,0,12,1,null,null,0,2],[5,2,4,2,null,null,-2,2,oneWay],
-   [9,2,4,3,null,null,-3,4,oneWay],[9,4,4,2,null,null,-4,2,oneWay],
-   [13,4,4,5,null,null,-5,4,oneWay],[13,9,4,5,null,null,-6,2,oneWay]]};
- for(const single of [false,true]){
+  platforms:[[-1,0,4,1,null,null,0,2],[-1,2,4,2,null,null,-2,2,{baked:true,topOnly:true}]]};
+ for(const up of [false,true]){
   const room=new Room(course);
-  room.setSingleView(single);
   const p=player(room.start.x,0);
-  room.moveTo(room.start.z);
-  const tick=(move=0,jumpPressed=false,up=false)=>{
-   const blocks=room.blocks(true,p);
-   step(p,{move,jumpPressed,up,fluid:false,down:false,jump:jumpPressed,jumpReleased:false},
-    blocks,1/120,undefined,room.landingRoofs(p,blocks));
-   room.followSupport(p);
-  };
-  for(const [x,y,z] of [[6,2,-2],[10,4,-4],[14,9,-6]]){
-   for(let i=0;i<300&&p.x<room.start.x+x;i++)tick(1);
-   for(let i=0;i<25;i++)tick();
-   assert.equal(room.z,z+2);
-   tick(0,true,y===9);
-   for(let i=0;i<200&&!p.ground;i++)tick();
-   assert.equal(p.y,y);
-   assert.equal(room.z,z);
+  const blocks=room.blocks(true,p);
+  const input={move:0,up,fluid:false,down:false,jump:false,jumpPressed:false,jumpReleased:false};
+  step(p,input,blocks,1/120);
+  step(p,{...input,jump:true,jumpPressed:true},blocks,1/120);
+  let peak=p.y;
+  for(let i=0;i<120;i++){
+   step(p,input,blocks,1/120);
+   peak=Math.max(peak,p.y);
   }
+  assert.ok(Math.abs(peak-1.4)<.05);
+  assert.equal(p.y,0);
  }
 });

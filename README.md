@@ -27,7 +27,7 @@ A/D to move; arrow keys aim in eight directions like the right stick; Left Shift
 Inkling Girl uses her own skinned model and squid form. Inkling-Native.clip holds the baked joint poses, Inkling-Weapons.glb holds the rifle and weapon sockets, and the workshop clips drive running and enemy ink. Tune has a checkbox for the 2D FriendAlias character.
 
 ## Level editor
-Open **Editor** in the game toolbar. It opens the level you are playing in the block editor. Place and drag blocks, monsters and objects; use Select to click a face and set its inkability. In Blocks, select individual grid cells. Surfaces and saving automatically join compatible adjacent cells without filling gaps. Shift-click to select more shapes. Jump through a top-only roof up to 2 m above you, or hold Up and jump for rises up to 5 m. Drag a monster's arrows to set how far it patrols, and click an object for its settings. A level holds one locked door and one key, which sits in a crate.
+Open **Editor** in the game toolbar. It opens the level you are playing in the block editor. Place and drag blocks, monsters and objects; use Select to click a face and set its inkability. In Blocks, select individual grid cells. Surfaces and saving automatically join compatible adjacent cells without filling gaps. Shift-click to select more shapes. Top-only surfaces allow side passage and landing from above. Drag a monster's arrows to set how far it patrols, and click an object for its settings. A level holds one locked door and one key, which sits in a crate.
 
 **Save as…** creates a named copy in this browser, available in both level pickers. **Playtest** previews the current draft privately. **Save to World** publishes just the selected level. Fresh game and editor tabs load the published world.
 
