@@ -2,7 +2,7 @@ import {SALMON_INK_OWNER} from './ink-palette.ts';
 import {DEFAULT_PHYSICS,jumpVelocity,type PhysicsTuning} from './physics-tuning.ts';
 export type Face='top'|'left'|'right'|'bottom';
 export type Block={x:number,y:number,w:number,h:number,paintable:boolean,ink:Record<Face,number[]>;
- sealed?:Face[];
+ sealed?:Face[];topOnly?:true;
  trail?:Partial<Record<Face,Set<number>>>};
 export const CELL=.4, HALF=.39, HEIGHT=1.15, SWIM_HEIGHT=.62;
 // A squid can flatten into a half-height ledge opening. Ink resolution is unrelated.
@@ -102,7 +102,7 @@ const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d)
 // A wall attachment has to be physically supported by the side of the block.
 function touchesWall(p:State,height:number){
  const wall=p.wall;
- if(!wall)return false;
+ if(!wall||wall.b.topOnly)return false;
  const wallX=wall.face==='left'?wall.b.x-HALF:wall.b.x+wall.b.w+HALF;
  return Math.abs(p.x-wallX)<=WALL_CONTACT_EPSILON
   &&p.y<wall.b.y+wall.b.h&&p.y+height>wall.b.y+.001;
@@ -177,6 +177,7 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
   ||p.vy>0||p.vy< -2.9||Math.abs(p.vx)>2.65||p.wallCoatDelay>.12)return;
  let best:{b:Block;face:'left'|'right';x:number;gap:number}|undefined;
  for(const b of blocks){
+  if(b.topOnly)continue;
   const top=b.y+b.h;
   if(p.y>=top-.015||p.y+(p.swimHeight??SWIM_HEIGHT)<=b.y+.015)continue;
   if(top-p.y>1.22&&p.wallCoatDelay<=0)continue;
@@ -188,7 +189,7 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
   if(gap<-.001||gap>.24||input.move*outside>.10||best&&gap>=best.gap)continue;
   const contact=(Math.max(p.y,b.y)+Math.min(p.y+(p.swimHeight??SWIM_HEIGHT),top))*.5-b.y;
   if(sample(b,face,contact)!==1)continue;
-  if(blocks.some(other=>other!==b&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
+  if(blocks.some(other=>!other.topOnly&&other!==b&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
    &&p.y+(p.swimHeight??SWIM_HEIGHT)>other.y+.015&&p.y<other.y+other.h-.015))continue;
   best={b,face,x,gap};
  }
@@ -235,7 +236,7 @@ function runTimers(p:State,dt:number){
 /** Squid or Inkling, and which way she faces. She stays a squid where there is no room to stand up. Returns her height. */
 function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
  let height=input.fluid||p.dropFrom&&p.fluid?SWIM_HEIGHT:HEIGHT;
- if(!input.fluid&&p.fluid&&bs.some(b=>p.x+HALF>b.x&&p.x-HALF<b.x+b.w&&p.y+HEIGHT>b.y&&p.y<b.y+b.h))height=SWIM_HEIGHT;
+ if(!input.fluid&&p.fluid&&bs.some(b=>!b.topOnly&&p.x+HALF>b.x&&p.x-HALF<b.x+b.w&&p.y+HEIGHT>b.y&&p.y<b.y+b.h))height=SWIM_HEIGHT;
  p.fluid=height===SWIM_HEIGHT;
  if(moveFacing!==null&&!isSquidRolling(p)){
   p.facing=moveFacing;
@@ -249,6 +250,7 @@ function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
  // end exactly at the next ledge, leaving a clear route down to the floor.
  if(p.fluid){
   for(const b of bs){
+   if(b.topOnly)continue;
    const gap=b.y-p.y;
    // A painted step can meet a low ceiling exactly at its lip. Make room
    // for the crest before the next vertical step would hit that ceiling.
@@ -371,7 +373,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number){
  const oldX=p.x;
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
-  if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
+  if(b.topOnly||p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
   if(oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
   if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
@@ -397,7 +399,7 @@ function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:n
  p.y+=p.vy*dt;p.ground=null;
  for(const b of bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
+  if(!b.topOnly&&p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }
  if(p.vy>0)return;
  let support:Block|undefined;

@@ -121,7 +121,7 @@ export class Room{
     const center=project(solid.x,solid.z);
     const span=turn%2?solid.depth:solid.width;
     const authored=course.platforms[i];
-    return [center.x-span/2,authored[1],span,solid.height,solid.coat,authored[5]];
+    return [center.x-span/2,authored[1],span,solid.height,solid.coat,authored[5],null,null,authored[8]];
    });
    const blocks=courseBlocks({...course,platforms});
    inkOpenSides(blocks,course,solids,solids.map(({x,z,width,depth})=>{
@@ -194,10 +194,11 @@ export class Room{
    // even when the camera is centred on the entire room.
    if(player&&this.containsDepth(surface,this.z))return true;
    const {block:b}=surface;
+   if(b.topOnly)return true;
    // A side contact belongs to the first solid at the contact height.
    // Test the edge itself, including partially overlapping footprints.
    if(!surface.invisible&&aligned.some(other=>{
-    if(other===surface)return false;
+    if(other===surface||other.block.topOnly)return false;
     const a=other.block;
     if(a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
     if(!player)return this.inPlane(other)&&a.x===b.x&&a.w===b.w;
@@ -249,7 +250,7 @@ export class Room{
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
    const z=clamp(this.z,target.z-half,target.z+half);
-   const blocked=(b:Block)=>overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
+   const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
    this.z=z;
@@ -276,7 +277,7 @@ export class Room{
 
  private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
   const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
-  return surfaces.filter(s=>s!==track&&this.solid(s)&&
+  return surfaces.filter(s=>s!==track&&!s.block.topOnly&&this.solid(s)&&
    (this.singleView||Math.abs(s.z-z)<s.depth/2+HALF)&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }

@@ -3,7 +3,7 @@ import type {Platform,SurfaceFace} from './maps.ts';
 
 // A union is a box only when two axes match and the third meets exactly.
 function join(a:Platform,b:Platform):Platform|undefined{
- if(a[4]!==b[4]||a[5]!==b[5]||JSON.stringify(a[8]?.uninkableFaces)!==JSON.stringify(b[8]?.uninkableFaces))return;
+ if(a[4]!==b[4]||a[5]!==b[5]||a[8]?.topOnly!==b[8]?.topOnly||JSON.stringify(a[8]?.uninkableFaces)!==JSON.stringify(b[8]?.uninkableFaces))return;
  const bounds=([x,y,w,h,,,z=0,d=6]:Platform)=>[[x,x+w],[y-h,y],[(z??0)-(d??6)/2,(z??0)+(d??6)/2]];
  const first=bounds(a),second=bounds(b);
  const same=(x:number,y:number)=>Math.abs(x-y)<1e-6;
@@ -34,7 +34,7 @@ export function mergeShapes(shapes:Platform[]){
 }
 
 // Freeze only selected shapes. Unselected grid cells stay editable.
-export function bake(drawing:Drawing,selected:Platform[],face?:{side:SurfaceFace;inkable:boolean}){
+export function bake(drawing:Drawing,selected:Platform[],face?:{side:SurfaceFace;inkable:boolean},topOnly?:boolean){
  const course=toCourse(drawing);
  const keep=drawing.keep??={name:course.name,start:course.start,puzzles:course.puzzles,enemies:[]};
  const fixed=keep.fixed??=[];
@@ -52,7 +52,7 @@ export function bake(drawing:Drawing,selected:Platform[],face?:{side:SurfaceFace
    if(face.inkable)sealed.delete(face.side);
    else sealed.add(face.side);
   }
-  box[8]={baked:true,...(sealed.size?{uninkableFaces:[...sealed].sort()}:{})};
+  box[8]={baked:true,...((topOnly??p[8]?.topOnly)&&{topOnly:true}),...(sealed.size?{uninkableFaces:[...sealed].sort()}:{})};
   return box;
  });
  keep.fixed.push(...pieces);

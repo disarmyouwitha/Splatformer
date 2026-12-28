@@ -4,11 +4,13 @@ import {p} from './state';
 import {room,courseProps,playDepth} from './arena';
 
 export let bs:Block[]=[];
+export let walls:Block[]=[];
 let shotCandidates:Block[]=[];
 const shotTargets=new Map<number,Block[]>();
 export function updateContacts(withProps=true){
  const props=withProps?courseProps.bodies(room.z):[];
  bs=[...room.blocks(true,p),...props];
+ walls=bs.filter(b=>!b.topOnly);
  shotCandidates=p.ground?[...room.blocks(true,p,false),...props]:bs;
  shotTargets.clear();
 }

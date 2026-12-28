@@ -575,3 +575,21 @@ test('a squid swims through a painted low opening in either direction',()=>{
   assert.equal(p.y,0);
  }
 });
+
+test('top-only shapes let both forms cross painted sides and jump through to land',()=>{
+ for(const fluid of [true,false]){
+  const floor=block(-10,-1,30,1),roof=block(0,0,12,1);
+  roof.topOnly=true;
+  paint(roof,'left',.5,1);
+  const p=player(-1,0);
+  p.ground=floor;
+  run(p,[floor,roof],.8,{...neutral,move:1,fluid});
+  assert.ok(p.x>0);
+  assert.equal(p.wall,null);
+  assert.equal(p.ground,floor);
+  step(p,{...neutral,fluid,jumpPressed:true},[floor,roof],1/120);
+  run(p,[floor,roof],.9,{...neutral,fluid});
+  assert.equal(p.ground,roof);
+  assert.equal(p.y,1);
+ }
+});

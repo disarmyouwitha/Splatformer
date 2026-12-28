@@ -92,15 +92,20 @@ const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-blockHeight(t
 let picks:T.Mesh[]=[];
 let selected:Platform[]=[];
 let side:SurfaceFace='top';
+const topLook=new T.MeshBasicMaterial({color:'#fbe28d'});
 const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacity:.65,depthWrite:false});
 const sealedLook=new T.MeshBasicMaterial({color:'#f9ac68',transparent:true,opacity:.55,depthWrite:false});
 const inkable=$<HTMLInputElement>('inkable');
+const topOnly=$<HTMLInputElement>('top-only');
 function showSelection(){
  $('selection').hidden=!selected.length;
  if(!selected.length)return;
  $('selected').textContent=selected.length+' selected';
  $<HTMLButtonElement>('bake').disabled=selected.length<2;
  const box=selected[0];
+ topOnly.disabled=selected.some(p=>p[4]==='glass');
+ topOnly.checked=selected.every(p=>p[8]?.topOnly);
+ topOnly.indeterminate=!topOnly.checked&&selected.some(p=>p[8]?.topOnly);
  inkable.disabled=selected.length!==1||['glass','sealed','invisible'].includes(box[4]??'');
  inkable.checked=!inkable.disabled&&!box[8]?.uninkableFaces?.includes(side);
  $('face').textContent=side[0].toUpperCase()+side.slice(1)+' face inkable';
@@ -122,6 +127,9 @@ function bakeSelection(toggle=false){
 }
 $('bake').onclick=()=>bakeSelection();
 inkable.onchange=()=>bakeSelection(true);
+topOnly.onchange=()=>{
+ change(()=>{selected=bake(drawing,selected,undefined,topOnly.checked);});
+};
 /** A block or platform on screen, which the pointer can find. */
 function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
  const mesh=new T.Mesh<T.BoxGeometry,T.Material|T.Material[]>(cube,looks[type]);
@@ -153,6 +161,12 @@ function build(){
   const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&(!BLOCKS[t].thin||BLOCKS[t].thin===height))??'stone';
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
   mesh.userData.piece=index;mesh.userData.box=box;
+  if(box[8]?.topOnly){
+   const rim=new T.Mesh(cube,topLook);
+   rim.scale.set(1.01,.035/height,1.01);
+   rim.position.y=.5;
+   mesh.add(rim);
+  }
   const marked=selected.includes(box);
   if(marked||box[8]?.uninkableFaces?.length){
    mesh.material=faces.map(face=>marked&&(selected.length>1||side===face)?highlight:
@@ -799,16 +813,19 @@ async function fetchPublished(){
  if(!response.ok||!validCourse(course))throw new Error('Could not read the saved '+TITLE+'.');
  return cloneCourse(course);
 }
-$('save-as').onclick=()=>{
- const name=prompt('Name for the new level on this device',TITLE+' copy')?.trim();
+function createLevel(copy:boolean){
+ const name=prompt('Name for the new level on this device',copy?TITLE+' copy':'')?.trim();
  if(!name)return;
  try{
-  const course={...toCourse(drawing,NAME),name};
+  const blank:Drawing={cells:{'0,-1,0':'floor'},spawn:[0,-1,0],checkpoints:[]};
+  const course=copy?{...toCourse(drawing,NAME),name}:toCourse(blank,name);
   if(!validCourse(course))throw new Error('Use a name of up to 140 characters.');
   const index=saveLocal(course);
   location.search='?level='+index;
  }catch(error){$('status').textContent=(error as Error).message;}
-};
+}
+$('new-level').onclick=()=>createLevel(false);
+$('save-as').onclick=()=>createLevel(true);
 discard.onclick=async()=>{
  if(!confirm('Discard unsaved edits to '+TITLE+' and reload the saved level?'))return;
  const expected=draftText;

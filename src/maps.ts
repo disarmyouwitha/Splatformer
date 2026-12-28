@@ -23,7 +23,7 @@ export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;gu
 export const faces=['east','west','top','bottom','south','north'] as const;
 export type SurfaceFace=typeof faces[number];
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null,
- lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;uninkableFaces?:SurfaceFace[]}];
+ lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;topOnly?:true;uninkableFaces?:SurfaceFace[]}];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};
@@ -51,6 +51,7 @@ export function courseBlocks(course:Course):Block[]{
  const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass');
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
+  if(platform[8]?.topOnly)b.topOnly=true;
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
   const neighbors=lane?blocks.filter((_,

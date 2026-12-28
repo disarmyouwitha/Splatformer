@@ -13,8 +13,8 @@ export function cloneCourse(course:Course):Course{
  for(const platform of cloned.platforms){
   // Keep the current face and bake settings, dropping obsolete appearance data.
   const settings=platform[8];
-  if(settings?.baked||settings?.uninkableFaces?.length)platform[8]={
-   ...(settings.baked&&{baked:true}),...(settings.uninkableFaces?.length&&{uninkableFaces:settings.uninkableFaces})
+  if(settings?.baked||settings?.topOnly||settings?.uninkableFaces?.length)platform[8]={
+   ...(settings.baked&&{baked:true}),...(settings.topOnly&&{topOnly:true}),...(settings.uninkableFaces?.length&&{uninkableFaces:settings.uninkableFaces})
   };
   else platform.splice(8);
   while(platform.length>4&&platform.at(-1)==null)platform.pop();
@@ -25,6 +25,7 @@ function validPlatformDepth(p:Platform){
  const settings=p[8],sealed=settings?.uninkableFaces;
  if(settings!=null&&(typeof settings!=='object'||Array.isArray(settings)||
   settings.baked!==undefined&&settings.baked!==true||
+  settings.topOnly!==undefined&&settings.topOnly!==true||
   sealed!==undefined&&(!Array.isArray(sealed)||sealed.length>6||new Set(sealed).size!==sealed.length||!sealed.every(f=>faces.includes(f)))))return false;
  return (p[5]==null||p[5]===-1||p[5]===1)&&(p[6]==null||finite(p[6]))&&(p[7]==null||(finite(p[7])&&p[7]>=.8&&p[7]<=150));
 }

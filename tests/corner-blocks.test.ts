@@ -174,3 +174,22 @@ test('up swims onto the painted lower step even with the next step overhead',()=
   assert.equal(p.y,1);
  }
 });
+
+test('top-only collision survives baking, face edits, a saved level and all four turns',()=>{
+ const drawing=starterDrawing();
+ const box=toCourse(drawing).platforms.find(p=>p[1]===8)!;
+ const [selected]=bake(drawing,[box],undefined,true);
+ bake(drawing,[selected],{side:'east',inkable:false});
+ const saved=JSON.parse(JSON.stringify(toCourse(drawing)));
+ assert.equal(courseProblem(saved),null);
+ const course=toCourse(fromCourse(saved)!);
+ const index=course.platforms.findIndex(p=>p[8]?.topOnly);
+ assert.ok(index>=0);
+ assert.deepEqual(course.platforms[index][8]?.uninkableFaces,['east']);
+ const room=new Room(course);
+ const p=player();
+ for(let turn=0;turn<4;turn++){
+  assert.ok(room.surfaces[index].block.topOnly);
+  room.rotate(p,1);
+ }
+});
