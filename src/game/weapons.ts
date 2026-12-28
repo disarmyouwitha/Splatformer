@@ -4,7 +4,7 @@ import {enemyBulletHits} from '../enemy';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from '../ink-flight';
 import * as T from 'three';
 import {mesh} from '../actors';
-import {facePoint,faceVisibleFrom,hitBlock} from '../physics';
+import {facePoint,faceVisibleFrom,hitBlock,type Block} from '../physics';
 import {HOSTILE_INK,type InkPalette} from '../ink-palette';
 import {SplatBombModel} from '../splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from '../cuttle-weapons';
@@ -68,10 +68,14 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   if(rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
  }
 }
+function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth()){
+ const skip=physicsConsole.settings.inkPastLedges?(block:Block)=>room.offDepth(block,z):undefined;
+ return hitBlock(shotBlocks(z),x,y,nx,ny,skip);
+}
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
  const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
- const blocked=hitBlock(shotBlocks(),p.x,p.y+.73,origin.x,origin.y);
+ const blocked=playerInkHit(p.x,p.y+.73,origin.x,origin.y);
  if(blocked)paintImpact(blocked,false,false,weapon.damage);
  else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage);
 }
@@ -206,7 +210,8 @@ export function updateShots(dt:number){
  const nx=next.x,ny=next.y;
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
- let kill=s.life<=0;const hit=hitBlock(shotBlocks(s.z),s.x,s.y,nx,ny);
+ let kill=s.life<=0;
+ const hit=s.enemy?hitBlock(shotBlocks(s.z),s.x,s.y,nx,ny):playerInkHit(s.x,s.y,nx,ny,s.z);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){
   spawnShield.flash(shield.x,shield.y);

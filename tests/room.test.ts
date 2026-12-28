@@ -613,3 +613,18 @@ test('a held charge slides past projected roofs and rests on a roof in the wall 
   assert.ok(sameLane?p.y===2:Math.abs(p.y-1.7625)<.001);
  }
 });
+
+test('upward ink can pass a projected underside but still hit a wall and a ceiling in its own lane',()=>{
+ const room=new Room({name:'Ledges',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[-3,3,6,1,null,null,-2,2], [2,6,2,6,null,null,0,2]]});
+ room.setSingleView(true);
+ const blocks=room.blocks(true);
+ const ledge=room.surfaces[1].block,wall=room.surfaces[2].block;
+ const hit=(depth:number)=>hitBlock(blocks,0,1,3,4,b=>room.offDepth(b,depth));
+ assert.equal(hitBlock(blocks,0,1,3,4)?.b,ledge);
+ assert.equal(hit(0)?.b,wall);
+ assert.equal(hit(0)?.face,'left');
+ assert.equal(hit(-2)?.b,ledge);
+ assert.equal(hitBlock(blocks,-4,2.5,0,2.5,b=>room.offDepth(b,0))?.b,ledge);
+ assert.equal(hitBlock(blocks,0,4,0,1,b=>room.offDepth(b,0))?.face,'top');
+});

@@ -84,6 +84,7 @@ export class RoomInkRender{
  private course:Room|undefined;
  private view=-1;
  private revision=-1;
+ private hideFacing=false;
  readonly rims=new T.Group();
  private readonly layers=new Map<number,InkLayer>();
  private readonly strokes=new Map<number,Stroke>();
@@ -139,6 +140,7 @@ export class RoomInkRender{
  private drawStrokes(arena:Room,material:Paint){
   const ink=arena.rimInk(),facing=arena.facingInk(),gone=new Map(this.strokes);
   for(const mark of arena.splats){
+   if(this.hideFacing&&arena.facingWall(mark))continue;
    gone.delete(mark.id);
    let stroke=this.strokes.get(mark.id);
    const fresh=!stroke;
@@ -225,10 +227,11 @@ export class RoomInkRender{
   this.group.clear();this.rims.clear();
  }
 
- update(arena:Room|undefined,material:Paint){
+ update(arena:Room|undefined,material:Paint,hideFacing=false){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
   if(this.course!==arena||this.view!==view)this.clear();
-  if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision)){
+  if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision||this.hideFacing!==hideFacing)){
+   this.hideFacing=hideFacing;
    this.drawStrokes(arena,material);
    this.drawRims(arena,material);
   }

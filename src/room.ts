@@ -411,6 +411,12 @@ export class Room{
   return Math.abs(depth-surface.z)<=surface.depth/2+.0001;
  }
 
+ /** Shots can pass under a projected ledge while still striking its side. */
+ offDepth(block:Block,depth:number){
+  const surface=this.surfaces.find(s=>s.block===block);
+  return !!surface&&!this.containsDepth(surface,depth);
+ }
+
  shotBlocks(depth:number){
   if(this.singleView)return this.inkTargets(this.blocks(true),depth);
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
