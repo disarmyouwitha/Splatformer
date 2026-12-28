@@ -242,3 +242,5 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #runner-colors small{display:block;margin-top:9px;font-size:11px;line-height:1.4;color:#b7c8c6}
 .runner-color input:disabled{opacity:.45;cursor:default}
 #runner-reset{margin-top:9px;width:100%}
+
+#view-current-zoom{grid-column:1/-1;margin:4px 0}

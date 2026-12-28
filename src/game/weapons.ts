@@ -41,7 +41,7 @@ export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
   const distance=Math.hypot(x-point.x,y-point.y);
   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
   const span=Math.sqrt(radius**2-distance**2)*.83;
-  room.splat(block,face,at,z,span,span*.78,owner);
+  if(!room.splat(block,face,at,z,span,span*.78,owner))continue;
   const rim=room.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
@@ -60,12 +60,12 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   return;
  }
  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
- room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1,false,!enemy&&!physicsConsole.settings.frontPlaneInk);
+ const mark=room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1,false,!enemy&&!physicsConsole.settings.frontPlaneInk);
  if(!droplet){
   burst(hit.x,hit.y,enemy,friendlyPalette,room.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
   const rim=room.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
-  if(rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
+  if(mark&&rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
  }
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth()){

@@ -34,7 +34,7 @@ levelZoom.oninput=()=>{
 try{pivotSelect.value=localStorage.getItem(pivotKey)==='level'?'level':'runner';}catch{}
 export const levelPivot=()=>pivotSelect.value==='level';
 function syncPivotControls(){
- followToggle.disabled=levelPivot();
+
  el('view-level-zoom-row').hidden=!levelPivot();
 }
 syncPivotControls();
@@ -55,6 +55,7 @@ export function setCameraView(view:CameraView){
 const shoulderToggle=el('view-shoulder') as HTMLInputElement;
 /** How far the D-pad has zoomed the side view, and the views from above. */
 const zoom={side:1,above:1};
+const levelScale=()=>zoom.side*levelZoom.valueAsNumber/100;
 const zoomRange={side:[.6,2.5],above:[.8,6]} as const;
 function zoomView(dir:number,dt:number){
  const kind=cameraView==='side'?'side':'above',[least,most]=zoomRange[kind];
@@ -165,9 +166,9 @@ function frameOverview(yaw:number,tilt:number,runner:{x:number;y:number;z:number
  const width=wholeOrbit?diameter:cos*roomSize.x+sin*roomSize.z;
  const height=Math.sin(tilt)*(sin*roomSize.x+cos*roomSize.z)+Math.cos(tilt)*roomSize.y;
  const aspect=viewW/viewH;
- const scale=wholeOrbit?zoom.side*levelZoom.valueAsNumber/100:zoom.above;
+ const scale=wholeOrbit?levelScale():zoom.above;
  const halfHeight=.56*Math.max(height,width/aspect)/scale;
- const framing=T.MathUtils.smoothstep(scale,1,2.25);
+ const framing=wholeOrbit&&followToggle.checked?1:T.MathUtils.smoothstep(scale,1,wholeOrbit?2:2.25);
  const dx=runner.x-roomCenter.x,dy=runner.y+.85-roomCenter.y,dz=runner.z-roomCenter.z;
  // Shift the orthographic frame toward the runner. The camera itself
  // keeps its position and look-at pivot on the room's orbit.
@@ -193,6 +194,10 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
  const fromShoulder=overShoulder();
  if(shoulderToggle.checked!==!!physicsConsole.settings.shoulderCamera)shoulderToggle.checked=!shoulderToggle.checked;
  const roomSide=cameraView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;
+ const scale=cameraView!=='side'?zoom.above:roomSide?levelScale():zoom.side;
+ const label=fromShoulder?'—':Math.round(scale*100)+'%';
+ const current=el('view-zoom-value');
+ if(current.textContent!==label)current.textContent=label;
  if(fromShoulder){
   // Only what stands at the runner's depth can get between them and the camera.
   camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,physicsConsole.settings.cameraEaseTime,room.blocks(),

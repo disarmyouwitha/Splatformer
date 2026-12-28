@@ -648,3 +648,30 @@ test('lane-only ink uses the shot depth even when Level center projects the whol
  room.splat(far,'right',2,4,1,.8,1,false,true);
  assert.equal(room.splats.length,1);
 });
+
+test('Runner grid favors a clear spot in front of a wall on the same deck',()=>{
+ for(const width of [4,12]){
+  const room=new Room({name:'Track',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-width/2,0,width,1,null,null,0,8],[.5,4,1.5,4,null,null,0,2]]});
+  const p=player(-1.6,0);
+  p.ground=room.surfaces[0].block;
+  room.z=.1;
+  room.rotate(p,1);
+  assert.equal(p.x,-.1);
+  if(width===12)assert.ok(room.z>=2+.39);
+  else assert.equal(room.z,-1.6);
+ }
+});
+
+test('projected paint cannot coat an internal seam but can hit an exposed strip',()=>{
+ const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:4},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,4,4,4,null,null,-2,2]]});
+ room.setSingleView(true);
+ const wall=room.surfaces[1].block;
+ room.splat(wall,'right',2,4,1,.8,1);
+ assert.equal(room.splats.length,0);
+ assert.equal(sample(wall,'right',2),0);
+ room.splat(wall,'left',2,4,1,.8,1);
+ assert.equal(room.splats.length,1);
+ assert.equal(sample(wall,'left',2),1);
+});

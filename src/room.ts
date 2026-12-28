@@ -348,6 +348,20 @@ export class Room{
    if(x>b.x&&x<b.x+b.w&&Math.abs(lane-z)<depth/2&&this.clearTrack(player,track,x,lane,surfaces))
     return {x,z:lane,centered:true};
   }
+  // A clear lane behind a wall can still hide the runner. Prefer the front
+  // of the same deck if it reaches past the wall at this exact screen x.
+  if(!this.singleView&&!center){
+   const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
+   const front=surfaces.reduce((nearest,s)=>{
+    const wall=s.block;
+    if(s===track||!this.solid(s)||s.glass||s.invisible||wall.topOnly||
+     point.x+HALF<=wall.x||point.x-HALF>=wall.x+wall.w||
+     wall.y>=player.y+height-.015||wall.y+wall.h<=player.y+.015)return nearest;
+    return Math.max(nearest,s.z+s.depth/2+HALF);
+   },point.z);
+   if(front>point.z&&front<=z+depth/2-HALF&&this.clearTrack(player,track,point.x,front,surfaces))
+    return {x:point.x,z:front};
+  }
   if(this.clearTrack(player,track,point.x,point.z,surfaces))return point;
   const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges.map(n=>clamp(n,lo,hi)),lo,hi];
   const blockers=this.blockers(player,track,point.z,surfaces);
@@ -437,6 +451,27 @@ export class Room{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
+ /** A projected wall can receive ink only where its face opens into space. */
+ private exposedDepth(surface:Surface,face:Face,at:number,preferred:number,projected:boolean){
+  const {block,z,depth}=surface;
+  const lo=z-depth/2,hi=z+depth/2;
+  const covers=joinSpans(this.surfaces.filter(s=>s!==surface&&!s.ghost&&!s.glass&&
+   s.z+s.depth/2>lo&&s.z-s.depth/2<hi&&!faceExposed(block,face,at,[s.block]))
+   .map(s=>({lo:Math.max(lo,s.z-s.depth/2),hi:Math.min(hi,s.z+s.depth/2)})));
+  if(!covers.some(span=>preferred>=span.lo&&preferred<=span.hi))return preferred;
+  if(!projected)return;
+  // A partial overlap can leave an exposed strip along either end.
+  let start=lo,best:number|undefined;
+  for(const span of [...covers,{lo:hi,hi}]){
+   if(span.lo-start>.002){
+    const candidate=clamp(preferred,start+.001,span.lo-.001);
+    if(best===undefined||Math.abs(candidate-preferred)<Math.abs(best-preferred))best=candidate;
+   }
+   start=span.hi;
+  }
+  return best;
+ }
+
  splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,laneOnly=false){
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!takesInk(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
@@ -447,7 +482,10 @@ export class Room{
   // hit across a depth gap lands on the camera-facing edge of that solid.
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:this.faceDepth(block,depth),radius,width,owner,trail,...(laneOnly&&{laneOnly:true as const})};
+  const impact=this.faceDepth(block,depth);
+  const open=face==='left'||face==='right'?this.exposedDepth(surface,face,at,impact,!laneOnly&&!this.containsDepth(surface,z)):impact;
+  if(open===undefined)return;
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:open,radius,width,owner,trail,...(laneOnly&&{laneOnly:true as const})};
   this.splats.push(mark);
   const {block:box,z:middle,depth:deep}=this.views[0].surfaces[platform];
   for(const id of this.burial.add(mark,{x:box.x,w:box.w,y:box.y,h:box.h,z:middle,depth:deep}))this.drop(id);
@@ -461,6 +499,7 @@ export class Room{
   if(this.facing)this.addFacing(this.facing,mark);
   if(this.sampledDepth!==this.z)this.syncInk();
   else{this.sampleSplat(mark);this.inkRevision++;}
+  return mark;
  }
 
  private drop(id:number){this.splats.splice(this.splats.findIndex(s=>s.id===id),1);}
@@ -527,13 +566,17 @@ export class Room{
    const overlaps=horizontal
     ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w
     :Math.abs(edge.x-center.x)<.001&&mark.y+projectedRadius>=s.block.y&&mark.y-projectedRadius<=s.block.y+s.block.h;
-   return overlaps?[rims?.[i]??s.block]:[];
+   return overlaps?[{surface:s,target:rims?.[i]??s.block}]:[];
   });
-  for(const target of targets){
+  for(const {surface,target} of targets){
    const cells=target.ink[face];
+   const depth=clamp(center.z,surface.z-surface.depth/2,surface.z+surface.depth/2);
+   const neighbors=horizontal?[]:this.surfaces.filter(s=>!s.ghost&&!s.glass&&s!==surface&&
+    this.containsDepth(s,depth)).map(s=>s.block);
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
     if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
+    if(!horizontal&&!faceExposed(surface.block,face,y-target.y,neighbors))continue;
     cells[i]=mark.owner;
     if(rims){
      const newest=(target as RimBlock).newest;
