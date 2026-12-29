@@ -277,6 +277,18 @@ export class Room{
   }).map(({block})=>block);
  }
 
+ /** Minimum camera-side depth that clears the swept area. */
+ private foregroundClearance(left:number,right:number,bottom:number,top:number,except?:Surface){
+  let front=-Infinity;
+  for(const s of this.surfaces){
+   const b=s.block;
+   if(s===except||s.ghost||s.glass||s.invisible||b.x>=right||b.x+b.w<=left||
+    b.y+b.h<=bottom+.001||b.y>=top-.001)continue;
+   front=Math.max(front,s.z+s.depth/2+HALF);
+  }
+  return front;
+ }
+
  /** Only the current entry needs clearance. The next edge is tested when reached. */
  passInFront(player:State,wall:Block,height:number){
   const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
@@ -284,13 +296,8 @@ export class Room{
   const fromLeft=player.x<wall.x+wall.w/2;
   const edge=fromLeft?wall.x:wall.x+wall.w;
   const left=edge-HALF,right=edge+HALF;
-  let front=surface.z+surface.depth/2+HALF;
-  for(const s of this.surfaces){
-   const b=s.block;
-   if(s.ghost||s.glass||s.invisible||b.x>=right||b.x+b.w<=left||
-    b.y+b.h<=player.y+.001||b.y>=player.y+height-.001)continue;
-   front=Math.max(front,s.z+s.depth/2+HALF);
-  }
+  const front=Math.max(surface.z+surface.depth/2+HALF,
+   this.foregroundClearance(left,right,player.y,player.y+height));
   const grounded=!!player.ground;
   const entry=edge+(fromLeft?.025:-.025);
   const hasFloor=(depth:number)=>this.surfaces.some(s=>{
@@ -327,23 +334,21 @@ export class Room{
   for(const target of below){
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
-   let z=clamp(this.z,target.z-half,target.z+half);
-   // Choose the landing lane before the fall. The wall of the departing
-   // tower can hide the entire descent, even when its top is passable.
-   let front=z;
-   for(const s of this.surfaces){
-    const b=s.block;
-    if(s===target||s.ghost||s.glass||s.invisible||!overlaps(b)||
-     top(b)<=y+.001||b.y>=player.y+height-.001)continue;
-    front=Math.max(front,s.z+s.depth/2+HALF);
-   }
-   const clear=front<=target.z+half+.001;
+   const lo=target.z-half,hi=target.z+half;
+   let z=clamp(this.z,lo,hi);
    // Standing still needs headroom under a solid ledge in the current lane.
    if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;
-   // Keep an open drop in front. If already hidden, stay behind the wall.
-   if(stayOnWallSide&&!hiding.length&&!clear)continue;
    if(hiding.some(s=>z+HALF>s.z-s.depth/2+.001))continue;
-   if(clear&&!hiding.length)z=front;
+   if(!hiding.length){
+    const clearDepth=this.foregroundClearance(player.x-HALF+.015,player.x+HALF-.015,y,player.y+height,source);
+    const front=Math.max(z,clearDepth,source.z+source.depth/2+HALF);
+    const back=Math.min(z,source.z-source.depth/2-HALF);
+    // The departure ledge has two edges. Either can lead to a floor on
+    // the camera side of every wall along the fall.
+    if(front<=hi+.001)z=front;
+    else if(back>=Math.max(lo,clearDepth)-.001)z=back;
+    else if(stayOnWallSide)continue;
+   }
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;

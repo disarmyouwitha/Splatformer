@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
@@ -954,10 +955,10 @@ test('swimming cannot latch through a top-only block flush with a painted off-de
  }
 });
 
-test('side entry requires a floor on the far side of the wall edge when walking',()=>{
- for(const direction of [-1,1])for(const depth of [0,2]){
-  const approach:Course['platforms'][number]=[direction===1?-4:0,0,4,1,null,null,0,8];
-  const wall:Course['platforms'][number]=[direction===1?0:-3,3,3,3,null,null,0,2];
+test('side entry requires a floor on the far side of the wall edge when walking or swimming',()=>{
+ for(const direction of [-1,1])for(const depth of [0,2])for(const fluid of [false,true]){
+  const approach:Course['platforms'][number]=[direction===1?-4:0,0,4,1,'friendly',null,0,8];
+  const wall:Course['platforms'][number]=[direction===1?0:-3,3,3,3,'friendly',null,0,2];
   // The first deck supplies the room origin, even when it is only the approach.
   const room=new Room({name:'Edge',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[approach,wall]});
@@ -966,13 +967,14 @@ test('side entry requires a floor on the far side of the wall edge when walking'
   const p=player(edge-direction*.39,0);
   p.ground=floor;
   room.moveTo(depth);
-  const input:Input={move:direction,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+  const input:Input={move:direction,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false};
   const tuning={...DEFAULT_PHYSICS,frontSidesOnly:1};
   for(let frame=0;frame<24;frame++){
    step(p,input,room.blocks(true,p),1/120,tuning,[],(b,height)=>room.passInFront(p,b,height));
    room.followSupport(p);
   }
   assert.equal(p.ground,floor);
+  assert.equal(p.y,0);
   assert.ok(Math.abs(p.x-(edge-direction*.39))<.001);
   assert.equal(room.z,depth);
  }
@@ -995,5 +997,31 @@ test('explicit upward swim catches friendly walls before taking a side passage',
   assert.equal(squid.wall?.b,wall);
   assert.ok(squid.y>0);
   assert.equal(room.z,0);
+ }
+});
+
+test('Four Corners can drop from the outer walkway to the floor between it and the tower',()=>{
+ const course=JSON.parse(readFileSync(new URL('../levels/8.json',import.meta.url),'utf8')) as Course;
+ for(const single of [false,true])for(const x of [-5,0]){
+  const room=new Room(course);
+  room.setSingleView(single);
+  room.rotate(player(),1);
+  room.rotate(player(),1);
+  const [floor,,tower,,walkway]=room.surfaces;
+  const p=player(x,6);
+  p.ground=walkway.block;
+  room.moveTo(walkway.z);
+  assert.ok(room.tryDrop(p,false,[],true));
+  const lane=room.z;
+  assert.ok(lane>tower.z+tower.depth/2);
+  assert.ok(lane<walkway.z-walkway.depth/2);
+  for(let frame=0;frame<120&&!p.ground;frame++){
+   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+   assert.equal(room.z,lane);
+  }
+  assert.equal(p.ground,floor.block);
  }
 });

@@ -536,7 +536,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
  const climbing=!p.dropFrom&&p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
-  &&(p.rollWall||towardWall||(wall?.b.topOnly?topOnlyUp:climbUp)||input.down||p.charge>0||surge.held);
+  &&(p.rollWall||towardWall&&!tuning.frontSidesOnly||(wall?.b.topOnly?topOnlyUp:climbUp)||input.down||p.charge>0||surge.held);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(roll.speed>0||roll.offWall||roll.reverseSurge)startRoll(p,input,roll,dt,tuning);
  else if(p.rollTime>0){
