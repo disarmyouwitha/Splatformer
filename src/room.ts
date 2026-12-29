@@ -290,7 +290,7 @@ export class Room{
 
  /** A single down press drops to the highest open landing under the feet.
   * A solid column cannot be tunneled through to its own base. */
- tryDrop(player:State,swimming:boolean,props:readonly Block[]=[],frontOnly=false){
+ tryDrop(player:State,swimming:boolean,props:readonly Block[]=[],stayOnWallSide=false){
   const from=player.ground;
   if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
   const source=this.surfaces.find(s=>s.block===from);
@@ -301,7 +301,7 @@ export class Room{
   // Take the next step down first. Depth only breaks ties between roofs.
   const distance=(s:Surface)=>Math.max(0,Math.abs(s.z-this.z)-s.depth/2);
   const below=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
-   .sort((a,b)=>top(b.block)-top(a.block)||(!frontOnly?distance(a)-distance(b):0)||b.z+b.depth/2-a.z-a.depth/2);
+   .sort((a,b)=>top(b.block)-top(a.block)||(!stayOnWallSide?distance(a)-distance(b):0)||b.z+b.depth/2-a.z-a.depth/2);
   // A wall already hiding the runner prevents changing to a lane in front
   // of it. A lower surface on the same side is still reachable.
   const hiding=this.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
@@ -322,7 +322,8 @@ export class Room{
    const clear=front<=target.z+half+.001;
    // Standing still needs headroom under a solid ledge in the current lane.
    if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;
-   if(frontOnly&&(!clear||hiding.length))continue;
+   // Keep an open drop in front. If already hidden, stay behind the wall.
+   if(stayOnWallSide&&!hiding.length&&!clear)continue;
    if(hiding.some(s=>z+HALF>s.z-s.depth/2+.001))continue;
    if(clear&&!hiding.length)z=front;
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;

@@ -691,28 +691,25 @@ test('wall ink checks coverage at the impact depth in both camera modes',()=>{
  assert.equal(sample(wall,'right',1),1);
 });
 
-test('hidden runners cannot cross a foreground wall to drop, even on a wide roof',()=>{
- for(const single of [false,true])for(const depth of [2,12]){
+test('a hidden runner drops behind the wall even with a higher foreground ledge',()=>{
+ for(const single of [false,true])for(const stayOnWallSide of [false,true])for(const depth of [2,12]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
-   platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2]]});
+   platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
   room.setSingleView(single);
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
   room.moveTo(0);
   room.followSupport(p);
-  assert.equal(room.tryDrop(p,false,[],true),false);
-  assert.equal(p.ground,room.surfaces[1].block);
-  assert.equal(room.z,0);
-  assert.ok(room.tryDrop(p,false));
+  assert.ok(room.tryDrop(p,false,[],stayOnWallSide));
   assert.equal(room.z,0);
   for(let i=0;i<120&&!p.ground;i++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
    step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
     bs,1/120,undefined,room.landingRoofs(p,bs));
    room.followSupport(p);
+   assert.equal(room.z,0);
   }
   assert.equal(p.ground,room.surfaces[0].block);
-  assert.equal(room.z,0);
   assert.equal(p.frontDrop,false);
  }
 });
