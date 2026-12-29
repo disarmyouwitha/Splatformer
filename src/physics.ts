@@ -394,19 +394,23 @@ function grabTopOnly(p:State,bs:Block[],height:number){
  p.wall=target;
  p.vx=0;
 }
-function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean){
+type SidePassage=(block:Block,height:number)=>boolean;
+function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,pass?:SidePassage){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
  p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
-  if(b.topOnly){
-   if(!climbTopOnly)continue;
-   const face=oldX+HALF<=b.x+.02?'left':oldX-HALF>=b.x+b.w-.02?'right':undefined;
-   if(!face||contactInk(p,height,{b,face})!==1)continue;
+  const face=oldX+HALF<=b.x+.02?'left':oldX-HALF>=b.x+b.w-.02?'right':undefined;
+  const grabbing=!!(b.topOnly&&climbTopOnly&&face&&contactInk(p,height,{b,face})===1);
+  if(b.topOnly&&!grabbing&&!pass)continue;
+  const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
+  if(crossing&&face){
+   if(pass&&!grabbing&&pass(b,height))continue;
+   p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
+   p.vx=0;
+   p.wall={b,face};
   }
-  if(oldX+HALF<=b.x+.02&&p.x+HALF>=b.x){p.x=b.x-HALF;p.vx=0;p.wall={b,face:'left'};}
-  if(oldX-HALF>=b.x+b.w-.02&&p.x-HALF<=b.x+b.w){p.x=b.x+b.w+HALF;p.vx=0;p.wall={b,face:'right'};}
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
   if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
  }
@@ -485,7 +489,7 @@ function settle(p:State,input:Input,bs:Block[],height:number){
 }
 
 /** Moves the runner on by one step of the clock. */
-export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS,roofs:Block[]=[]){
+export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS,roofs:Block[]=[],pass?:SidePassage){
  const wasFluid=p.fluid;
  // Latch the stride through a reversal, even as horizontal speed crosses zero.
  p.stride=input.move!==0||(!p.ground&&p.stride);
@@ -526,7 +530,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Coasting out of ink with a neutral stick keeps the direction of travel,
  // even if a brief reversal changed the facing before momentum reversed.
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
- moveSideways(p,bs,height,dt,climbTopOnly);
+ moveSideways(p,bs,height,dt,climbTopOnly,tuning.frontSidesOnly&&!p.charge?pass:undefined);
  moveVertically(p,bs,height,moveFacing,dt,roofs);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;

@@ -19,7 +19,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,groupSurfaces,extrudeSurface,moveSurface,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,groupSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -122,19 +122,20 @@ gizmo.enabled=false;
 gizmo.attach(pivot);
 const origin=new T.Vector3();
 let moving:T.Mesh|undefined;
+const moveOrigins=new Map<T.Mesh,T.Vector3>();
 let extension:{axis:0|1|2;steps:number}|undefined;
 function moveSelected(value:number,dx=0,dz=0){
  const box=selected[0];
- if(!box||selected.length!==1||!surfaces)return;
+ if(!box||!surfaces)return;
  const top=Math.round(value*1e6)/1e6;
  elevation.value=String(box[1]);
  if(!Number.isFinite(top)||(!dx&&!dz&&top===box[1]))return;
  const before=JSON.stringify(drawing);
- const moved=moveSurface(drawing,box,top,NAME,dx,dz);
+ const moved=moveSurfaces(drawing,selected,top-box[1],NAME,dx,dz);
  if(!moved){$('status').textContent='That position overlaps another surface.';return;}
  $('status').textContent='';
  remember(before);
- selected=[moved];
+ selected=moved;
  update();
  return true;
 }
@@ -143,6 +144,8 @@ $('lower').onclick=()=>moveSelected(selected[0][1]-.1);
 $('raise').onclick=()=>moveSelected(selected[0][1]+.1);
 gizmo.addEventListener('mouseDown',()=>{
  moving=picks.find(mesh=>mesh.userData.box===selected[0]);
+ moveOrigins.clear();
+ for(const mesh of picks)if(selected.includes(mesh.userData.box))moveOrigins.set(mesh,mesh.position.clone());
  origin.copy(pivot.position);
  extension=undefined;
 });
@@ -169,13 +172,14 @@ gizmo.addEventListener('objectChange',()=>{
   const top=selected[0][1];
   delta.y=Math.round(top+delta.y)-top;
  }
- moving.position.copy(origin).add(delta);
+ for(const [mesh,start] of moveOrigins)mesh.position.copy(start).add(delta);
  elevation.value=String(Math.round((selected[0][1]+delta.y)*1e6)/1e6);
 });
 gizmo.addEventListener('mouseUp',()=>{
  if(!moving)return;
  const delta=moving.position.clone().sub(origin);
  moving=undefined;
+ moveOrigins.clear();
  pivot.position.copy(origin);
  if(extrude.checked){
   const before=JSON.stringify(drawing);
@@ -195,25 +199,25 @@ gizmo.addEventListener('mouseUp',()=>{
 });
 function showSelection(){
  $('selection').hidden=!selected.length;
- const mesh=surfaces&&!flat&&selected.length===1?picks.find(m=>m.userData.box===selected[0]):undefined;
+ const buildings=new Set(selected.map(p=>surfaces&&p[8]?.building||p));
+ const mesh=surfaces&&!flat&&buildings.size===1?picks.find(m=>m.userData.box===selected[0]):undefined;
  gizmo.enabled=handles.visible=!!mesh;
  if(mesh)pivot.position.copy(mesh.position);
  if(!selected.length)return;
- $('selected').textContent=selected.length+' selected';
  $('delete-selection').textContent=surfaces||selected.some(p=>drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';
  const box=selected[0];
- $('elevation').hidden=!surfaces||selected.length!==1;
- $('grouping').hidden=selected.some(p=>drawing.keep?.fixed?.includes(p));
- $<HTMLButtonElement>('combine').disabled=selected.length<2;
+ $('selected').textContent=buildings.size+' selected';
+ $('elevation').hidden=!surfaces||buildings.size!==1;
+ $<HTMLButtonElement>('combine').disabled=buildings.size<2;
  elevation.value=String(box[1]);
- extrude.disabled=!mesh||!!drawing.keep?.fixed?.includes(box);
+ extrude.disabled=!mesh||selected.length!==1||!!drawing.keep?.fixed?.includes(box);
  if(extrude.disabled)extrude.checked=false;
  snap.disabled=extrude.checked;
  gizmo.showY=!extrude.checked||Number.isInteger(box[3]);
  topOnly.disabled=selected.some(p=>p[4]==='glass');
  topOnly.checked=selected.every(p=>p[8]?.topOnly);
  topOnly.indeterminate=!topOnly.checked&&selected.some(p=>p[8]?.topOnly);
- inkable.disabled=selected.length!==1||['glass','sealed','invisible'].includes(box[4]??'');
+ inkable.disabled=buildings.size!==1||['glass','sealed','invisible'].includes(box[4]??'');
  inkable.checked=!inkable.disabled&&!box[8]?.uninkableFaces?.includes(side);
  $('face').textContent=side[0].toUpperCase()+side.slice(1)+' face inkable';
 }
@@ -223,28 +227,26 @@ function selectFace(x:number,y:number,add:boolean){
  if(!hit){selected=[];refresh();return;}
  const box=hit.object.userData.box as Platform;
  deselect();
- if(add)selected=selected.includes(box)?selected.filter(p=>p!==box):[...selected,box];
- else selected=[box];
+ const building=box[8]?.building;
+ const group=surfaces&&building?picks.map(m=>m.userData.box as Platform).filter(p=>p[8]?.building===building):[box];
+ if(add)selected=selected.includes(box)?selected.filter(p=>!group.includes(p)):[...selected,...group];
+ else selected=[box,...group.filter(p=>p!==box)];
  side=faces[hit.face!.materialIndex];
  refresh();
 }
 function groupSelection(combine:boolean){
  const before=JSON.stringify(drawing);
  const result=groupSurfaces(drawing,selected,combine);
- if(!result){
-  $('status').textContent='Select a solid box of matching blocks with the same collision and ink settings.';
-  return;
- }
  remember(before);
  selected=surfaces?result:[];
- $('status').textContent=combine?'Combined into one surface.':'Marked as separate surfaces.';
+ $('status').textContent=combine?'Combined into one building.':'Marked as separate surfaces.';
  update();
 }
 $('combine').onclick=()=>groupSelection(true);
 $('separate').onclick=()=>groupSelection(false);
 function editFace(){
  if(!selected.length)return;
- change(()=>{selected=bake(drawing,selected,{side,inkable:inkable.checked});});
+ change(()=>{selected[0]=bake(drawing,[selected[0]],{side,inkable:inkable.checked})[0];});
  $('status').textContent='Face updated.';
 }
 inkable.onchange=editFace;
@@ -300,7 +302,11 @@ function build(){
  }
  if(selected.length){
   const boxes=picks.map(mesh=>mesh.userData.box as Platform);
-  selected=selected.flatMap(old=>{const box=boxes.find(p=>p===old||JSON.stringify(p)===JSON.stringify(old));return box?[box]:[];});
+  selected=selected.flatMap(old=>{
+   const box=boxes.find(p=>p===old||JSON.stringify(p)===JSON.stringify(old)||
+    p[8]?.building===old[8]?.building&&p.slice(0,8).every((n,i)=>n===old[i]));
+   return box?[box]:[];
+  });
  }
  for(const mesh of picks){
   const box=mesh.userData.box as Platform;
@@ -314,7 +320,7 @@ function build(){
    mesh.add(rim);
   }
   if(marked||box[8]?.uninkableFaces?.length){
-   mesh.material=faces.map(face=>marked&&(selected.length>1||side===face)?highlight:
+   mesh.material=faces.map(face=>marked&&(box!==selected[0]||side===face)?highlight:
     box[8]?.uninkableFaces?.includes(face)?sealedLook:base);
   }
   mesh.updateMatrixWorld();
@@ -770,7 +776,7 @@ canvas.addEventListener('pointerdown',e=>{
   const type=tool as Block;
   apply(found.spot,false);
   if(!drawing.cells[key])return;
-  selected=groupSurfaces(drawing,[cellBox(found.spot,type)],false)!;
+  selected=groupSurfaces(drawing,[cellBox(found.spot,type)],false);
   remember(before);
   tool='select';
   side='top';

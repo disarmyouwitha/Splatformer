@@ -4,6 +4,7 @@ import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
 import {player,step,hitBlock,sample,friendlyWallContact,type Input} from '../src/physics.ts';
 import {Room,roomPlatform} from '../src/room.ts';
+import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {quarterTurn} from '../src/quarter-turn.ts';
 import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
 
@@ -760,4 +761,36 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
    assert.equal(p.ground,room.surfaces[0].block);
   }
  }
+});
+
+test('side passage requires a continuous foreground floor independently of Down drops',()=>{
+ for(const single of [false,true])for(const topOnly of [false,true])for(const fluid of [false,true]){
+  for(const depth of [2,8])for(const frontSidesOnly of [0,1]){
+   const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+    platforms:[[-6,0,12,1,null,null,0,depth],[-1,3,2,3,null,null,0,2,topOnly?{topOnly:true}:undefined]]});
+   room.setSingleView(single);
+   const p=player(-2,0);
+   p.ground=room.surfaces[0].block;
+   const tuning={...DEFAULT_PHYSICS,frontSidesOnly,frontDropsOnly:1-frontSidesOnly};
+   for(let n=0;n<120;n++){
+    step(p,{move:1,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false},
+     room.blocks(true,p),1/120,tuning,[],(wall,height)=>room.passInFront(p,wall,height));
+    room.followSupport(p);
+   }
+   const pass=frontSidesOnly?depth===8:topOnly;
+   assert.equal(p.x>0,pass);
+   if(frontSidesOnly&&pass)assert.ok(room.z>1);
+   else assert.equal(room.z,0);
+  }
+ }
+});
+
+test('a break in the foreground floor prevents walking through a projected wall',()=>{
+ const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-6,0,12,1,null,null,0,2],[-1,3,2,3,null,null,0,2,{topOnly:true}],
+   [-2,0,1.5,1,null,null,2,2],[.5,0,1.5,1,null,null,2,2]]});
+ const p=player(-1.4,0);
+ p.ground=room.surfaces[0].block;
+ assert.equal(room.passInFront(p,room.surfaces[1].block,1.15),false);
+ assert.equal(room.z,0);
 });

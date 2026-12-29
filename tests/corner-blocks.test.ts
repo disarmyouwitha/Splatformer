@@ -6,7 +6,7 @@ import {testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,fromCourse,extrudeSurface,groupSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,fromCourse,extrudeSurface,groupSurfaces,moveSurface,moveSurfaces,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -279,4 +279,21 @@ test('extruding in six directions adds editable cells with the original face and
   key[axis]+=steps;
   assert.equal(restored.cells[key.join(',')],'stone');
  }
+});
+
+test('a stepped building with different face and collision settings moves as one object',()=>{
+ const drawing=fromCourse({name:'Steps',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-1,0,2,1,null,null,0,2],[1,1,2,2,null,null,0,2,{topOnly:true,uninkableFaces:['east']}]]})!;
+ const group=groupSurfaces(drawing,toCourse(drawing).platforms,true)!;
+ assert.equal(group.length,2);
+ assert.equal(group[0][8]?.building,group[1][8]?.building);
+ const restored=fromCourse(cloneCourse(toCourse(drawing)))!;
+ const parts=toCourse(restored).platforms;
+ assert.equal(parts[0][8]?.building,parts[1][8]?.building);
+ assert.ok(moveSurfaces(restored,parts,1,'Steps',2,0));
+ const saved=toCourse(restored);
+ assert.equal(saved.platforms.length,2);
+ assert.deepEqual(saved.start,{x:2,y:1,z:0});
+ assert.deepEqual(saved.platforms[1][8]?.uninkableFaces,['east']);
+ assert.equal(saved.platforms[1][8]?.topOnly,true);
 });

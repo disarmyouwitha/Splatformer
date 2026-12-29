@@ -165,31 +165,21 @@ export function removeSurface(drawing:Drawing,box:Platform){
  }
 }
 
-function nextBuildingId(settings:Record<string,CellSettings>){
- return Object.values(settings).reduce((max,value)=>Math.max(max,value.building??0),0)+1;
+function nextBuildingId(drawing:Drawing){
+ const settings=Object.values(drawing.settings??{});
+ for(const box of drawing.keep?.fixed??[])if(box[8])settings.push(box[8]);
+ return settings.reduce((max,value)=>Math.max(max,value.building??0),0)+1;
 }
 
-/** Store deliberate boundaries on the cells so they survive saving and reopening. */
+/** Group the selection without filling gaps or changing individual face settings. */
 export function groupSurfaces(drawing:Drawing,selected:Platform[],combine:boolean){
- const groups=selected.map(box=>cellsInBox(drawing,box));
- if(!groups.length||groups.some((keys,i)=>!keys.length||drawing.keep?.fixed?.includes(selected[i])))return;
- const keys=groups.flat();
- if(combine){
-  const subset:Drawing['cells']={};
-  const options=selected[0][8];
-  const signature=boxAttributes({...options,building:undefined});
-  for(const key of keys){
-   subset[key]=drawing.cells[key];
-   if(boxAttributes({...drawing.settings?.[key],building:undefined})!==signature)return;
-  }
-  if(boxes(subset).length!==1)return;
- }
  const settings=drawing.settings??={};
- let id=nextBuildingId(settings);
+ let id=nextBuildingId(drawing);
  const ids=new Set<number>();
- for(const group of groups){
+ for(const box of selected){
   ids.add(id);
-  for(const key of group)settings[key]={...settings[key],building:id};
+  if(drawing.keep?.fixed?.includes(box))box[8]={...box[8],building:id};
+  else for(const key of cellsInBox(drawing,box))settings[key]={...settings[key],building:id};
   if(!combine)id++;
  }
  return toCourse(drawing).platforms.filter(box=>ids.has(box[8]?.building??0));
@@ -219,7 +209,7 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
  }
  // Give a legacy, automatically baked surface its own identity on first extrusion.
  const settings=drawing.settings??={};
- const building=box[8]?.building??nextBuildingId(settings);
+ const building=box[8]?.building??nextBuildingId(drawing);
  const options={...box[8],building};
  for(const key of [...keys,...added]){
   drawing.cells[key]=type;
@@ -240,42 +230,48 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
 
 /** Move the whole footprint. Fractional elevations use the exact platform format. */
 export function moveSurface(drawing:Drawing,box:Platform,top:number,name:string,dx=0,dz=0){
- const [left,old,width,h,,,z,depth]=box;
+ return moveSurfaces(drawing,[box],top-box[1],name,dx,dz)?.[0];
+}
+
+export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:string,dx=0,dz=0){
  const course=toCourse(drawing,name);
- const overlap=course.platforms.some((other,n)=>{
-  if(other===box||JSON.stringify(other)===JSON.stringify(box)||(n===0&&course.ghostFloor))return false;
-  const [x,y,w,thick,,,mid,span]=other;
-  return x<left+dx+width-1e-6&&x+w>left+dx+1e-6&&Math.abs((z??0)+dz-(mid??0))<((depth??6)+(span??6))/2-1e-6
-   &&y>top-h+1e-6&&y-thick<top-1e-6;
+ const outside=course.platforms.filter((other,n)=>!(n===0&&course.ghostFloor)&&
+  !selected.some(box=>box===other||JSON.stringify(box)===JSON.stringify(other)));
+ const moved=selected.map((box):Platform=>{
+  const next:Platform=[...box];
+  next[0]+=dx;
+  next[1]=Math.round((box[1]+dy)*1e6)/1e6;
+  if(dz)next[6]=(box[6]??0)+dz;
+  next[8]={...box[8],baked:true};
+  return next;
  });
- if(overlap)return;
+ for(const [left,top,width,h,,,z,depth] of moved){
+  if(outside.some(([x,y,w,thick,,,mid,span])=>
+   x<left+width-1e-6&&x+w>left+1e-6&&Math.abs((z??0)-(mid??0))<((depth??6)+(span??6))/2-1e-6
+   &&y>top-h+1e-6&&y-thick<top-1e-6))return;
+ }
  const keep=drawing.keep??={name,start:course.start,puzzles:course.puzzles,enemies:[]};
- const on=(x:number,y:number,at?:number)=>Math.abs(y-old)<1e-6&&x>=left&&x<=left+width&&
-  (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
+ const on=(x:number,y:number,at?:number)=>selected.some(([left,old,width,,,,z,depth])=>
+  Math.abs(y-old)<1e-6&&x>=left&&x<=left+width&&(at===undefined||Math.abs(at-(z??0))<=(depth??6)/2));
  for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
   if(on(spot[0]*CELL_WIDE,spot[1]+1,spot[2]*CELL_WIDE)){
    spot[0]+=dx/CELL_WIDE;
-   spot[1]=top-1;
+   spot[1]=Math.round((spot[1]+dy)*1e6)/1e6;
    spot[2]+=dz/CELL_WIDE;
   }
  }
  for(const item of [keep.start,...keep.puzzles,...keep.enemies,...(keep.eggs??[]),...(keep.crates??[]),keep.gate,...(keep.targets??[])]){
   if(item&&on(item.x,item.y,'z' in item?item.z:undefined)){
    item.x+=dx;
-   item.y=top;
+   item.y=Math.round((item.y+dy)*1e6)/1e6;
    if('z' in item&&item.z!==undefined)item.z+=dz;
   }
  }
- removeSurface(drawing,box);
- const next:Platform=[...box];
- next[0]+=dx;
- next[1]=top;
- if(dz)next[6]=(z??0)+dz;
- next[8]={...box[8],baked:true};
- if(!expand(next,drawing.cells,drawing.settings??={})){
-  (keep.fixed??=[]).push(next);
+ for(const box of selected)removeSurface(drawing,box);
+ for(const next of moved){
+  if(!expand(next,drawing.cells,drawing.settings??={})) (keep.fixed??=[]).push(next);
  }
- return next;
+ return moved;
 }
 
 function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,CellSettings>){
