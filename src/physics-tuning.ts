@@ -1,7 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  dropThrough:1,
- frontDropsOnly:0,
+ frontDropsOnly:1,
  frontSidesOnly:0,
  dropHold:0.3,
  blockCoveredInk:1,
@@ -33,7 +33,7 @@ export const DEFAULT_PHYSICS={
  rollJumpHeight:1.35,
  wallRollJumpHeight:1.45,
  rollMinSpeed:5.5,
- rollVelocity:13*.96,
+ rollVelocity:12.48,
  wallRollVelocity:6.6,
  surgeSpeed:21,
  bombThrowSpeed:7,

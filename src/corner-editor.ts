@@ -29,7 +29,10 @@ const LEVELS=courses.map((_,index)=>index);
 const asked=Number(new URLSearchParams(location.search).get('level')??LEVELS[0]);
 const MAP=LEVELS.includes(asked)?asked:LEVELS[0];
 const NAME=courses[MAP].name,TITLE=NAME.split('· ')[1]??NAME;
-const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===BONUS?'':'.'+MAP+'.exact');
+const isLocal=MAP>=campaign.length;
+// Keep old browser drafts attached to their local slot when a shared level is added.
+const draftSlot=isLocal?MAP-campaign.length+BONUS+1:MAP;
+const DRAFT='splatformer.corner-editor.draft.v1'+(MAP===BONUS?'':isLocal||MAP<BONUS?'.'+draftSlot+'.exact':'.shared.'+MAP+'.exact');
 // The campaign rooms used to come after the bonus level. Bring drafts along to their new numbers.
 if(MAP<BONUS)try{
  const old='splatformer.corner-editor.draft.v1.'+(MAP+BONUS+1)+'.exact',text=localStorage.getItem(old);
@@ -1048,7 +1051,7 @@ $('play').onclick=()=>{
 $('stop').onclick=stopPlaying;
 
 async function fetchPublished(){
- if(MAP>BONUS){
+ if(isLocal){
   const saved=localCourses()[MAP-campaign.length];
   if(!saved)throw new Error('Could not read the local copy.');
   return cloneCourse(saved);
@@ -1089,23 +1092,23 @@ discard.onclick=async()=>{
  }catch(error){$('status').textContent=(error as Error).message;}
  finally{discard.disabled=false;}
 };
-if(MAP>BONUS)$('save').textContent='Save locally';
+if(isLocal)$('save').textContent='Save locally';
 $('save').onclick=async()=>{
  const course=toCourse(drawing,NAME),expected=draftText;
  try{
-  if(MAP>BONUS){
+  if(isLocal){
    if(JSON.stringify(localCourses()[MAP-campaign.length])!==published)throw new Error('This copy changed. Reload before saving.');
    saveLocal(course,MAP);
   }else await publishCourse(MAP,course,published);
   published=JSON.stringify(cloneCourse(course));
   if(expected!==draftText){$('status').textContent='Saved. Newer edits are still in your draft.';return;}
   clearDraft(expected);
-  $('status').textContent=MAP>BONUS?'Saved on this device.':'Saved. '+TITLE+' in the game now uses this layout.';
+  $('status').textContent=isLocal?'Saved on this device.':'Saved. '+TITLE+' in the game now uses this layout.';
  }catch(error){$('status').textContent=(error as Error).message;}
 };
 
 const picker=$<HTMLSelectElement>('level');
-for(const index of LEVELS)picker.add(new Option(courses[index].name,String(index)));
+for(const index of LEVELS)picker.add(new Option(courses[index].name+(index>=campaign.length?' (local)':''),String(index)));
 picker.value=String(MAP);
 picker.onchange=()=>{location.search='?level='+picker.value;};
 $<HTMLAnchorElement>('open').href='/?map='+MAP;

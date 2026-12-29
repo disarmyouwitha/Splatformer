@@ -7,6 +7,7 @@ import level5 from '../levels/5.json' with {type:'json'};
 import level6 from '../levels/6.json' with {type:'json'};
 import level7 from '../levels/7.json' with {type:'json'};
 import level8 from '../levels/8.json' with {type:'json'};
+import level9 from '../levels/9.json' with {type:'json'};
 import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'|'cohock'|'goldie'|'maws'|'scrapper';
@@ -37,9 +38,9 @@ export const drainKinds=['smallfry','chum','cohock','goldie','scrapper','rival']
 export type DrainSpawn={x:number;y:number;z:number;kind:typeof drainKinds[number];count:number};
 export type Course={square:true;ghostFloor?:true;name:string;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];
  enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
-/** The campaign, then the bonus level, from the files in `levels`. Rooms count x from their middle, and a hidden floor comes first in their platforms.
+/** The campaign, bonus, and shared free-play levels, from the files in `levels`. Rooms count x from their middle, and a hidden floor comes first in their platforms.
  * Save to World on this computer writes those same files. */
-export const courses=[level0,level1,level2,level3,level4,level5,level6,level7,level8] as unknown as Course[];
+export const courses=[level0,level1,level2,level3,level4,level5,level6,level7,level8,level9] as unknown as Course[];
 /** The bonus level, after the eight of the campaign. */
 export const BONUS=8;
 /** How far left of its painted backdrop each campaign room stands. */

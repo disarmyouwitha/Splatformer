@@ -4,7 +4,7 @@ An original 2.5D fluid-traversal platformer prototype. All meshes, level layouts
 ## Current build
 - FriendAlias 2D uses the intact original frames and weapon poses, with corrected frame bounds. Turn her on with the checkbox in Tune.
 - Bombs inherit horizontal movement velocity. Hostile surface ink slows the player and can lower health to 70 HP. At or below 70 HP, surface ink deals no further damage.
-- A campaign of eight levels, each built as a 3D room you can turn in quarter turns, then the Four Corners bonus level.
+- A campaign of eight levels, each built as a 3D room you can turn in quarter turns, then the Four Corners bonus level. FEZ follows Four Corners in the shared level picker.
 - A 3D block editor for every level, with monsters, crates, doors, eggs, bomb targets, sewer drains, shared server saves and playtesting.
 - Friendly-ink swim form ducks incoming projectiles; drones remember the last visible position for 2.5 seconds and then lose track.
 - Ink travels briefly in a straight line, slows into a falling arc, and sheds droplets to paint a swimmable path.
@@ -31,7 +31,7 @@ Open **Editor** in the game toolbar. It opens the level you are playing in the b
 
 **Save as…** creates a named copy in this browser, available in both level pickers. **Playtest** previews the current draft privately. **Save to World** publishes just the selected level. Fresh game and editor tabs load the published world.
 
-Each level is one JSON file, numbered 0 to 8, served directly by Nginx. Only authenticated PUT requests can replace it. Initialize a new server with `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`, grant the Nginx worker write access to that directory, create `/etc/nginx/splatformer.htpasswd` with htpasswd, and include `server/world-route.conf` in the HTTPS site. The seed script leaves existing levels alone. A server set up before the side-scrolling levels were retired needs `scripts/renumber-world.mjs` once, before the seed script: it backs up the old files and moves the rooms to their new numbers. The files are outside the build directory and survive deployments. The game's own copies are in `levels`. **Save to World** on the local dev server writes there, so commit those files to share a level. Deployed servers keep their own copies, and the game uses the ones it was built with if they can't be reached.
+Each level is one JSON file, numbered 0 to 9, served directly by Nginx. Only authenticated PUT requests can replace it. Initialize a new server with `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`, grant the Nginx worker write access to that directory, create `/etc/nginx/splatformer.htpasswd` with htpasswd, and include `server/world-route.conf` in the HTTPS site. The seed script leaves existing levels alone. A server set up before the side-scrolling levels were retired needs `scripts/renumber-world.mjs` once, before the seed script: it backs up the old files and moves the rooms to their new numbers. The files are outside the build directory and survive deployments. The game's own copies are in `levels`. **Save to World** on the local dev server writes there, so commit those files to share a level. Deployed servers keep their own copies, and the game uses the ones it was built with if they can't be reached.
 
 ## Architecture
 - `src/physics.ts`: deterministic 120 Hz AABB collision solver, 0.4-world-unit paint cells on each physical face, acceleration, momentum, wall charge, paint sampling and ray/face intersection.

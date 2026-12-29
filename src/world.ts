@@ -68,7 +68,8 @@ export function saveLocal(course:Course,index?:number){
  const copies=localCourses();
  const slot=index===undefined?copies.length:index-courses.length;
  if(slot<0||slot>copies.length)throw new Error('Reload the editor to find this level.');
- if([...courses,...copies].some((c,i)=>i!==slot+courses.length&&c.name.toLowerCase()===course.name.toLowerCase()))
+ if(copies[slot]?.name.toLowerCase()!==course.name.toLowerCase()&&
+  [...courses,...copies].some(c=>c.name.toLowerCase()===course.name.toLowerCase()))
   throw new Error('Choose a different level name.');
  copies[slot]=cloneCourse(course);
  localStorage.setItem(copiesKey,JSON.stringify(copies));

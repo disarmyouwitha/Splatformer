@@ -153,7 +153,9 @@ test('the campaign runs through eight rooms and ends with the Four Corners bonus
   assert.equal(nextCampaignCourse(courses,level),level+1);
  }
  assert.equal(nextCampaignCourse(courses,BONUS),-1);
- assert.equal(courses.length,BONUS+1);
+ assert.equal(courses[BONUS+1].name,'FEZ');
+ assert.equal(courseProblem(courses[BONUS+1]),null);
+ assert.equal(nextCampaignCourse(courses,BONUS+1),-1);
  const {square:_,...sideScroller}=cloneCourse(courses[1]);
  assert.equal(validCourse(sideScroller),false,'levels of the old game no longer load');
 });

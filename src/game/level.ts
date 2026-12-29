@@ -10,7 +10,7 @@ import {mesh,cube} from '../actors';
 import {type Block} from '../physics';
 import {CourseProps} from '../course-props';
 import {CourseLaunchPad} from '../course-launch';
-import {BONUS,panelTexture} from '../maps';
+import {BONUS,panelTexture,courses as campaignCourses} from '../maps';
 import {BOMB_MARK_HALF_WIDTH} from '../bomb';
 import {goldenEgg} from '../enemy-model';
 import {el} from './page';
@@ -26,7 +26,7 @@ import {makeEnemy} from './enemies';
 import {levelPivot,setCameraView,resize,loadLevelZoom} from './camera';
 
 export const mapSelect=el('mapSelect') as HTMLSelectElement;
-mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':i>BONUS?' (local)':''),String(i))));
+mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':i>=campaignCourses.length?' (local)':''),String(i))));
 
 function textSprite(text:string,color='#fff7df',size=1.25){
  const c=document.createElement('canvas');

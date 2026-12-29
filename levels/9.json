@@ -1,0 +1,110 @@
+{
+  "name": "FEZ",
+  "square": true,
+  "start": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      1,
+      0,
+      16,
+      1,
+      null,
+      null,
+      -1,
+      4,
+      {
+        "panelIndex": 0,
+        "baked": true,
+        "building": 5
+      }
+    ],
+    [
+      -1,
+      0,
+      2,
+      1,
+      null,
+      null,
+      -2,
+      2,
+      {
+        "panelIndex": 0,
+        "building": 7
+      }
+    ],
+    [
+      -1,
+      0,
+      2,
+      1,
+      "friendly",
+      null,
+      0,
+      2
+    ],
+    [
+      9,
+      1,
+      4,
+      1,
+      null,
+      null,
+      -6,
+      2,
+      {
+        "baked": true,
+        "building": 6,
+        "topOnly": true
+      }
+    ],
+    [
+      13,
+      9,
+      4,
+      9,
+      null,
+      null,
+      -5,
+      4,
+      {
+        "building": 4
+      }
+    ],
+    [
+      9,
+      4,
+      4,
+      4,
+      null,
+      null,
+      -4,
+      2,
+      {
+        "baked": true,
+        "building": 2,
+        "topOnly": true
+      }
+    ],
+    [
+      5,
+      2,
+      8,
+      2,
+      null,
+      null,
+      -2,
+      2,
+      {
+        "baked": true,
+        "building": 1,
+        "topOnly": true
+      }
+    ]
+  ],
+  "puzzles": [],
+  "enemies": []
+}
