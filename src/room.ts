@@ -281,7 +281,8 @@ export class Room{
  passInFront(player:State,wall:Block,height:number){
   const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
   if(!surface||player.dropFrom)return false;
-  const edge=player.x<wall.x+wall.w/2?wall.x:wall.x+wall.w;
+  const fromLeft=player.x<wall.x+wall.w/2;
+  const edge=fromLeft?wall.x:wall.x+wall.w;
   const left=edge-HALF,right=edge+HALF;
   let front=surface.z+surface.depth/2+HALF;
   for(const s of this.surfaces){
@@ -290,14 +291,17 @@ export class Room{
     b.y+b.h<=player.y+.001||b.y>=player.y+height-.001)continue;
    front=Math.max(front,s.z+s.depth/2+HALF);
   }
-  // Already in the foreground, including a jump or roll over a gap.
-  if(this.z>=front-.001)return true;
-  // A surface at the entrance can provide a nearer lane. Do not invent
-  // depth beyond the edge of the room or require a floor along the wall.
-  const floor=this.surfaces.some(s=>this.solid(s)&&!s.glass&&s.block.x<right&&s.block.x+s.block.w>left&&
-   s.block.y+s.block.h<=player.y+.025&&(!player.ground||Math.abs(s.block.y+s.block.h-player.y)<.025)&&
-   front<=s.z+s.depth/2-HALF+.001&&front>=s.z-s.depth/2+HALF-.001);
-  if(!floor)return false;
+  const grounded=!!player.ground;
+  const entry=edge+(fromLeft?.025:-.025);
+  const hasFloor=(depth:number)=>this.surfaces.some(s=>{
+   if(!this.solid(s)||s.glass||depth>s.z+s.depth/2-HALF+.001||depth<s.z-s.depth/2+HALF-.001)return false;
+   const b=s.block,top=b.y+b.h;
+   // The departing ledge alone cannot support a step through the edge.
+   return grounded?b.x<=entry&&b.x+b.w>=entry&&Math.abs(top-player.y)<.025
+    :b.x<right&&b.x+b.w>left&&top<=player.y+.025;
+  });
+  if(this.z>=front-.001)return !grounded||hasFloor(this.z);
+  if(!hasFloor(front))return false;
   this.z=front;
   return true;
  }

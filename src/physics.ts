@@ -418,7 +418,8 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
   if(crossing&&face){
    const rollCatch=grip&&offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
-   if(pass&&!grabbing&&!rollCatch&&pass(b,height))continue;
+   const wantsClimb=!b.topOnly&&p.fluid&&!skip&&climbUp&&contactInk(p,height,{b,face})===1;
+   if(pass&&!grabbing&&!rollCatch&&!wantsClimb&&pass(b,height))continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
    if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};

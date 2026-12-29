@@ -47,7 +47,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
   {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Hold Down to reach a lower surface. The highest reachable ledge below you comes first.'},
   {section:'Jumps',key:'frontDropsOnly',label:'Drop on your side of walls',tip:'Hold Down to drop onto a reachable floor on your side of the wall. If you start behind the wall, you stay behind it.'},
-  {section:'Jumps',key:'frontSidesOnly',label:'Side entry only in front of objects',tip:'Require space on the camera side at the point of entry, including top-only walls.'},
+  {section:'Jumps',key:'frontSidesOnly',label:'Side entry only in front of objects',tip:'Require space on the camera side to pass a wall, plus a floor in that lane when walking or swimming along the ground.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();

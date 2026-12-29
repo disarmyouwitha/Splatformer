@@ -953,3 +953,47 @@ test('swimming cannot latch through a top-only block flush with a painted off-de
   assert.ok(room.canGrip(wall,'left',player(-.39,2.1),.62),'the projected grip is available above the obstruction');
  }
 });
+
+test('side entry requires a floor on the far side of the wall edge when walking',()=>{
+ for(const direction of [-1,1])for(const depth of [0,2]){
+  const approach:Course['platforms'][number]=[direction===1?-4:0,0,4,1,null,null,0,8];
+  const wall:Course['platforms'][number]=[direction===1?0:-3,3,3,3,null,null,0,2];
+  // The first deck supplies the room origin, even when it is only the approach.
+  const room=new Room({name:'Edge',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[approach,wall]});
+  const [floor,target]=room.surfaces.map(s=>s.block);
+  const edge=direction===1?target.x:target.x+target.w;
+  const p=player(edge-direction*.39,0);
+  p.ground=floor;
+  room.moveTo(depth);
+  const input:Input={move:direction,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+  const tuning={...DEFAULT_PHYSICS,frontSidesOnly:1};
+  for(let frame=0;frame<24;frame++){
+   step(p,input,room.blocks(true,p),1/120,tuning,[],(b,height)=>room.passInFront(p,b,height));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,floor);
+  assert.ok(Math.abs(p.x-(edge-direction*.39))<.001);
+  assert.equal(room.z,depth);
+ }
+});
+
+test('explicit upward swim catches friendly walls before taking a side passage',()=>{
+ for(const topOnly of [false,true]){
+  const room=new Room({name:'Climb',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,0,8],[0,4,3,4,null,null,0,2,topOnly?{topOnly:true}:undefined]]});
+  const [floor,wall]=room.surfaces.map(s=>s.block);
+  room.splat(wall,'left',2,0,2,.8,1);
+  const squid=player(-1,0);
+  squid.ground=floor;
+  const input:Input={move:1,up:true,climbUp:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false,
+   canGrip:(b,face,height)=>room.canGrip(b,face,squid,height)};
+  const tuning={...DEFAULT_PHYSICS,frontSidesOnly:1};
+  for(let frame=0;frame<48;frame++){
+   step(squid,input,room.blocks(true,squid),1/120,tuning,[],(b,height)=>room.passInFront(squid,b,height));
+  }
+  assert.equal(squid.wall?.b,wall);
+  assert.ok(squid.y>0);
+  assert.equal(room.z,0);
+ }
+});
