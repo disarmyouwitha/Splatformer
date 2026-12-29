@@ -1,6 +1,6 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
 import {CELL_WIDE} from './quarter-turn.ts';
-import type {Course,DrainSpawn,Platform,Puzzle} from './maps.ts';
+import {panelTexture,type Course,type DrainSpawn,type Platform,type Puzzle} from './maps.ts';
 
 /** A cell is 2 m wide and deep, 1 m tall. Cell (i,j,k) is centred on x=2i, z=2k with its top at y=j+1. */
 export {CELL_WIDE} from './quarter-turn.ts';
@@ -34,8 +34,8 @@ export const spotKey=(s:Spot)=>s.join();
 export const spotOf=(key:string)=>key.split(',').map(Number) as Spot;
 
 function boxAttributes(options?:CellSettings){
- if(!options?.building&&!options?.topOnly&&!options?.uninkableFaces?.length)return;
- return JSON.stringify([options.building,!!options.topOnly,[...options.uninkableFaces??[]].sort()]);
+ if(options?.panelIndex===undefined&&!options?.building&&!options?.topOnly&&!options?.uninkableFaces?.length)return;
+ return JSON.stringify([options.building,options.panelIndex,!!options.topOnly,[...options.uninkableFaces??[]].sort()]);
 }
 
 /** Merge same-kind cells into as few boxes as possible; the game allows 120. */
@@ -169,6 +169,27 @@ function nextBuildingId(drawing:Drawing){
  const settings=Object.values(drawing.settings??{});
  for(const box of drawing.keep?.fixed??[])if(box[8])settings.push(box[8]);
  return settings.reduce((max,value)=>Math.max(max,value.building??0),0)+1;
+}
+
+/** Copy the appearance only. Keep the source and its targets separate and stable. */
+export function cloneTexture(drawing:Drawing,source:Platform,targets:Platform[],scenic:boolean){
+ const course=toCourse(drawing);
+ const index=course.platforms.findIndex(p=>p===source||JSON.stringify(p)===JSON.stringify(source));
+ if(index<0||!targets.length)return;
+ const texture=panelTexture(source,index,scenic);
+ const settings=drawing.settings??={};
+ let building=nextBuildingId(drawing);
+ return [source,...targets].map(box=>{
+  const options={...box[8],panelIndex:texture,building:box[8]?.building??building++};
+  if(drawing.keep?.fixed?.includes(box)){
+   box[8]=options;
+   return box;
+  }
+  for(const key of cellsInBox(drawing,box))settings[key]=options;
+  const copy:Platform=[...box];
+  copy[8]=options;
+  return copy;
+ });
 }
 
 /** A fusion is one actual platform, including its single set of outside faces. */

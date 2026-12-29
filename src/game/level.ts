@@ -10,7 +10,7 @@ import {mesh,cube} from '../actors';
 import {type Block} from '../physics';
 import {CourseProps} from '../course-props';
 import {CourseLaunchPad} from '../course-launch';
-import {BONUS} from '../maps';
+import {BONUS,panelTexture} from '../maps';
 import {BOMB_MARK_HALF_WIDTH} from '../bomb';
 import {goldenEgg} from '../enemy-model';
 import {el} from './page';
@@ -98,7 +98,8 @@ function makeBlock(b:Block,index:number,z:number,depth:number,glass=false){
   return;
  }
  // A campaign room's hidden floor comes first, so its textures count from the platform after it.
- const panels=terrainMaterials(scenic()?index-1:index,b.w,b.h,depth,!b.paintable,areaTheme(game.courseIndex));
+ const texture=panelTexture(course().platforms[index],index,scenic());
+ const panels=terrainMaterials(texture,b.w,b.h,depth,texture<0,areaTheme(game.courseIndex));
  // Only opaque terrain can reveal a hidden character or ledge.
  for(const material of panels.unique){
   material.stencilWrite=true;

@@ -673,3 +673,21 @@ test('a shallow upward stick can pass a top-only wall without grabbing it',()=>{
  assert.equal(p.wall?.b,wall);
  assert.ok(p.y>0);
 });
+
+test('holding Up while moving away cannot grab or retain a top-only wall',()=>{
+ for(const dir of [-1,1]){
+  const floor=block(-10,-1,24,1),wall=block(0,0,4,6);
+  wall.topOnly=true;
+  const face=dir===1?'left':'right';
+  wall.ink[face].fill(1);
+  const p=player(dir===1?-.2:4.2,0);
+  p.ground=floor;
+  const input={...neutral,fluid:true,up:true,move:-dir};
+  step(p,input,[floor,wall],1/120);
+  assert.equal(p.wall,null);
+  step(p,{...input,move:0},[floor,wall],1/120);
+  assert.equal(p.wall?.b,wall);
+  step(p,input,[floor,wall],1/120);
+  assert.equal(p.wall,null);
+ }
+});

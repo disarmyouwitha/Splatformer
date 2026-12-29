@@ -274,7 +274,15 @@ export class Room{
   const top=(b:Block)=>b.y+b.h;
   const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
   const below=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
-   .sort((a,b)=>top(b.block)-top(a.block)||b.z+b.depth/2-a.z-a.depth/2);
+   .sort((a,b)=>{
+    const nearer=b.z+b.depth/2-a.z-a.depth/2;
+    const higher=top(b.block)-top(a.block);
+    return frontOnly?higher||nearer:b.z-a.z||higher||nearer;
+   });
+  // A wall already hiding the runner prevents changing to a lane in front
+  // of it. A lower surface on the same side is still reachable.
+  const hiding=this.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
+   overlaps(s.block)&&s.z-s.depth/2>this.z+.001&&s.block.y<player.y+height-.001&&top(s.block)>player.y+.001);
   for(const target of below){
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
@@ -291,14 +299,17 @@ export class Room{
    const clear=front<=target.z+half+.001;
    // Standing still needs headroom under a solid ledge in the current lane.
    if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;
-   if(!clear&&frontOnly)continue;
-   if(clear)z=front;
+   if(frontOnly&&(!clear||hiding.length))continue;
+   if(hiding.some(s=>z+HALF>s.z-s.depth/2+.001))continue;
+   if(clear&&!hiding.length)z=front;
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
    this.z=z;
    player.dropFrom=from;
-   player.frontDrop=clear;
+   // Keep the chosen depth through the fall, even when the unrestricted
+   // drop is behind a wall. A projected roof cannot replace that landing.
+   player.frontDrop=true;
    player.ground=null;
    player.wall=player.ledgeHang=player.rollWall=null;
    player.rollInput.ledgeTime=player.rollInput.lipTime=0;
@@ -517,19 +528,29 @@ export class Room{
  // A projected edge can be open at the impact depth even when another
  // block fills the same space on screen.
  private wallNeighbors(block:Block,depth:number,view=this.view){
-  return this.views[view].surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&
-   Math.abs(s.z-depth)<s.depth/2-.0001).map(s=>s.block);
+  const surfaces=this.views[view].surfaces;
+  const surface=surfaces.find(s=>s.block===block)!;
+  return surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&
+   Math.abs(s.z-surface.z)<(s.depth+surface.depth)/2-.0001&&
+   Math.abs(s.z-depth)<=s.depth/2+.0001).map(s=>s.block);
  }
 
- /** Clip a splat that straddles the end of a covered wall. */
- openWallSpans(mark:Splat):[number,number][]|undefined{
-  if(mark.allowCovered||mark.face==='top'||mark.face==='bottom')return;
-  const {block}=this.views[mark.view].surfaces[mark.platform];
+ /** A neighboring block can cover only part of the height and depth of a face. */
+ private wallCover(mark:Splat){
+  if(mark.allowCovered||mark.face==='top'||mark.face==='bottom')return [];
+  const surfaces=this.views[mark.view].surfaces;
+  const {block,z,depth}=surfaces[mark.platform];
   const edge=facePoint(block,mark.face,0);
   const x=edge.x+edge.nx*.001;
-  const covered=joinSpans(this.wallNeighbors(block,mark.z,mark.view)
-   .filter(b=>x>b.x&&x<b.x+b.w&&b.y<block.y+block.h&&b.y+b.h>block.y)
-   .map(b=>({lo:b.y,hi:b.y+b.h})));
+  return surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&Math.abs(s.z-z)<(s.depth+depth)/2-.0001&&
+   x>s.block.x&&x<s.block.x+s.block.w&&s.block.y<block.y+block.h&&s.block.y+s.block.h>block.y);
+ }
+
+ /** Open heights at the impact point, or at another depth across the same stroke. */
+ openWallSpans(mark:Splat,depth=mark.z):[number,number][]|undefined{
+  const {block}=this.views[mark.view].surfaces[mark.platform];
+  const covered=joinSpans(this.wallCover(mark).filter(s=>Math.abs(s.z-depth)<=s.depth/2+.0001)
+   .map(({block:b})=>({lo:b.y,hi:b.y+b.h})));
   if(!covered.length)return;
   const spans:[number,number][]=[];
   let start=block.y;
@@ -539,6 +560,21 @@ export class Room{
   }
   if(start<block.y+block.h)spans.push([start,block.y+block.h]);
   return spans;
+ }
+
+ /** Split a wall stroke where the covering geometry changes across its width. */
+ wallBands(mark:Splat){
+  const cover=this.wallCover(mark);
+  if(!cover.length)return;
+  const {z,depth}=this.views[mark.view].surfaces[mark.platform];
+  const back=z-depth/2,front=z+depth/2;
+  const cuts=new Set([back,front]);
+  for(const s of cover){
+   cuts.add(Math.max(back,s.z-s.depth/2));
+   cuts.add(Math.min(front,s.z+s.depth/2));
+  }
+  const edges=[...cuts].sort((a,b)=>a-b);
+  return edges.slice(1).map((end,i)=>({start:edges[i],end,spans:this.openWallSpans(mark,(edges[i]+end)/2)}));
  }
 
  splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,blockCovered=true){
@@ -606,7 +642,11 @@ export class Room{
   const {block}=this.surfaces[mark.platform],count=block.ink.left.length;
   let newest=walls.get(key);
   if(!newest)walls.set(key,newest=Array(count*INK_OWNERS).fill(-1));
-  for(let i=0;i<count;i++)if(Math.abs(block.y+faceCellCenter(block,'left',i)-mark.y)<=mark.radius)newest[i*INK_OWNERS+mark.owner]=mark.id;
+  const exposed=this.openWallSpans(mark);
+  for(let i=0;i<count;i++){
+   const y=block.y+faceCellCenter(block,'left',i);
+   if(Math.abs(y-mark.y)<=mark.radius&&(!exposed||exposed.some(([lo,hi])=>y>=lo&&y<=hi)))newest[i*INK_OWNERS+mark.owner]=mark.id;
+  }
  }
  /** Names the wall a stroke is on, if this view sees that wall face on. */
  facingWall(mark:Splat){
@@ -634,7 +674,8 @@ export class Room{
   });
   for(const {surface,target} of targets){
    const cells=target.ink[face];
-   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block,this.faceDepth(surface.block,center.z));
+   const depth=rims?surface.z+surface.depth/2:this.faceDepth(surface.block,center.z);
+   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block,depth);
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
     if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;

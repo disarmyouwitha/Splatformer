@@ -44,7 +44,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Hold Up or diagonally up in squid form to climb friendly ink. Swim horizontally to pass through.'},
   {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Shots pass through internal seams and paint exposed faces at the impact depth.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
-  {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Hold Down for the selected duration. Release before dropping again.'},
+  {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Hold Down to reach a lower surface. With front-only drops off, the nearest lane to the camera comes first.'},
   {section:'Jumps',key:'frontDropsOnly',label:'Drop only in front of objects',tip:'Hold Down to drop only when the path and landing are clear on the camera side.'},
   {section:'Jumps',key:'frontSidesOnly',label:'Side entry only in front of objects',tip:'Require space on the camera side at the point of entry, including top-only walls.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}

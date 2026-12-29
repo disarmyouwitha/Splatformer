@@ -20,7 +20,7 @@ export function heldStretches(later:readonly number[],owners:number,cell:number,
 }
 
 /** Keep the parts of some triangles (nine numbers each) that lie within the stretches along one axis. */
-export function clipTriangles(points:readonly number[],axis:0|1,stretches:readonly Stretch[]):number[]{
+export function clipTriangles(points:readonly number[],axis:0|1|2,stretches:readonly Stretch[]):number[]{
  const out:number[]=[];
  const cut=(shape:number[][],edge:number,side:1|-1)=>shape.flatMap((a,i)=>{
   const b=shape[(i+1)%shape.length],da=(a[axis]-edge)*side,db=(b[axis]-edge)*side;

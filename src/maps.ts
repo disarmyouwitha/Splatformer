@@ -23,7 +23,11 @@ export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;gu
 export const faces=['east','west','top','bottom','south','north'] as const;
 export type SurfaceFace=typeof faces[number];
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null,
- lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;building?:number;topOnly?:true;uninkableFaces?:SurfaceFace[]}];
+ lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;building?:number;panelIndex?:number;topOnly?:true;uninkableFaces?:SurfaceFace[]}];
+/** A copied panel keeps its original artwork even when the platform order changes. */
+export function panelTexture(platform:Platform,index:number,scenic:boolean){
+ return platform[8]?.panelIndex??(platform[4]==='sealed'?-1:Math.max(0,index-(scenic?1:0)));
+}
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};

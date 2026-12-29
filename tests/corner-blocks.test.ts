@@ -6,7 +6,7 @@ import {testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,fromCourse,extrudeSurface,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,fromCourse,cloneTexture,extrudeSurface,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -309,4 +309,18 @@ test('fusion cannot absorb unselected geometry',()=>{
  const pieces=toCourse(drawing).platforms;
  assert.ok(planFusion(drawing,[pieces[0],pieces[2]]).error);
  assert.equal(toCourse(drawing).platforms.length,3);
+});
+
+test('cloning the panel preserves two platforms and their independent collision and face settings',()=>{
+ const drawing=fromCourse({name:'Copy',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-1,0,4,1,null,null,0,2],[3,0,2,1,null,null,0,2,{topOnly:true,uninkableFaces:['west']}]]})!;
+ const [source,target]=toCourse(drawing).platforms;
+ const copied=cloneTexture(drawing,source,[target],false)!;
+ bake(drawing,[copied[1]],{side:'east',inkable:false});
+ const saved=cloneCourse(toCourse(drawing));
+ assert.equal(saved.platforms.length,2);
+ assert.deepEqual(saved.platforms.map(p=>p[8]?.panelIndex),[0,0]);
+ assert.deepEqual(saved.platforms[1][8]?.uninkableFaces,['east','west']);
+ assert.ok(saved.platforms[1][8]?.topOnly);
+ assert.deepEqual(toCourse(fromCourse(saved)!),saved);
 });

@@ -689,7 +689,7 @@ test('wall ink checks coverage at the impact depth in both camera modes',()=>{
  assert.equal(sample(wall,'right',1),1);
 });
 
-test('front-only drops reject hidden landings and choose a clear front lane on a wide roof',()=>{
+test('hidden runners cannot cross a foreground wall to drop, even on a wide roof',()=>{
  for(const single of [false,true])for(const depth of [2,12]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2]]});
@@ -698,14 +698,11 @@ test('front-only drops reject hidden landings and choose a clear front lane on a
   p.ground=room.surfaces[1].block;
   room.moveTo(0);
   room.followSupport(p);
-  assert.equal(room.tryDrop(p,false,[],true),depth===12);
-  if(depth===2){
-   assert.equal(p.ground,room.surfaces[1].block);
-   assert.equal(room.z,0);
-   assert.ok(room.tryDrop(p,false));
-   continue;
-  }
-  assert.ok(room.z>=4.39);
+  assert.equal(room.tryDrop(p,false,[],true),false);
+  assert.equal(p.ground,room.surfaces[1].block);
+  assert.equal(room.z,0);
+  assert.ok(room.tryDrop(p,false));
+  assert.equal(room.z,0);
   for(let i=0;i<120&&!p.ground;i++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
    step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
@@ -713,7 +710,7 @@ test('front-only drops reject hidden landings and choose a clear front lane on a
    room.followSupport(p);
   }
   assert.equal(p.ground,room.surfaces[0].block);
-  assert.ok(room.z>=4.39);
+  assert.equal(room.z,0);
   assert.equal(p.frontDrop,false);
  }
 });
@@ -823,4 +820,65 @@ test('side entry also checks the camera side in the air',()=>{
   assert.equal(room.passInFront(p,room.surfaces[1].block,1.15),depth===8);
   if(depth===8)assert.ok(room.z>1);
  }
+});
+
+test('a Down drop picks the camera-nearest lower ledge even when a taller roof is behind it',()=>{
+ for(const single of [false,true]){
+  const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,0,10],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,-2,2],[-2,1,4,1,null,null,3,2]]});
+  room.setSingleView(single);
+  const p=player(0,5);
+  p.ground=room.surfaces[1].block;
+  room.followSupport(p);
+  assert.ok(room.tryDrop(p,false));
+  assert.ok(room.z>2);
+  for(let n=0;n<120&&!p.ground;n++){
+   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,room.surfaces[3].block);
+ }
+});
+
+test('a silhouette cannot drop through the wall to a nearer ledge until it moves out',()=>{
+ for(const single of [false,true])for(const frontOnly of [false,true]){
+  const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,4,2],[-4,3,8,1,null,null,0,2],[-2,5,4,4,null,null,2,2,{topOnly:true}]]});
+  room.setSingleView(single);
+  const p=player(0,3);
+  p.ground=room.surfaces[1].block;
+  room.moveTo(-4);
+  assert.equal(room.tryDrop(p,false,[],frontOnly),false);
+  assert.equal(room.z,-4);
+  p.x=3;
+  assert.ok(room.tryDrop(p,false,[],frontOnly));
+  assert.ok(room.z>-.99);
+ }
+});
+
+test('an upward roll catches a painted projected wall even when starting with the leading edge overlapping',()=>{
+ for(const single of [false,true])for(const topOnly of [false,true]){
+  const room=new Room({name:'Roll',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-6,0,12,1,'friendly',null,0,8],[0,5,2,5,'wall',null,3,2,topOnly?{topOnly:true}:undefined]]});
+  room.setSingleView(single);
+  const p=player(-.22,0);
+  p.fluid=true;p.vx=-13;p.ground=room.surfaces[0].block;
+  const wall=room.surfaces[1].block;
+  step(p,{move:1,up:true,climbUp:true,fluid:true,down:false,jump:true,jumpPressed:true,jumpReleased:false,
+   offDepth:b=>room.offDepth(b,room.z)},room.blocks(true,p),1/120);
+  assert.equal(p.rollWall,wall);
+ }
+});
+
+test('the outside of a splat cannot extend around a covered corner into a neighboring lane',()=>{
+ const room=new Room({name:'Corner',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,0,4],[0,4,4,2,null,null,1,2]]});
+ const wall=room.surfaces[1].block;
+ const mark=room.splat(wall,'right',2.1,-.15,1,.85,1)!;
+ assert.deepEqual(room.wallBands(mark),[{start:-2,end:0,spans:undefined},{start:0,end:2,spans:[[0,2]]}]);
+ assert.equal(room.rimInk()[1].ink.right[6],0);
+ assert.equal(room.splat(wall,'right',2.4,0,1,.85,1),undefined);
+ assert.ok(room.splat(wall,'right',2.4,0,1,.85,1,false,false));
 });

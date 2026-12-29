@@ -4,6 +4,7 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import './corner-editor.css';
 import {faces,type Platform,type SurfaceFace,courses as campaign,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
 import {bake} from './bake.ts';
+import {areaTheme,chamberPanel} from './chamber-art.ts';
 import {cloneCourse,courseProblem,enemyDeck,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse,localCourses,saveLocal} from './world.ts';
 import {deckAt,roomPlatform} from './room.ts';
@@ -19,7 +20,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -92,8 +93,19 @@ cursor.renderOrder=5;cursor.visible=false;scene.add(cursor);
 const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-blockHeight(t)/2,CELL_WIDE*k);
 let picks:T.Mesh[]=[];
 let selected:Platform[]=[];
+let textureSource:Platform|undefined;
+const texturePreviews=new Map<number,T.Material>();
+function previewTexture(index:number){
+ let material=texturePreviews.get(index);
+ if(!material){
+  material=chamberPanel(index,3.7,3.15,index<0,areaTheme(MAP));
+  texturePreviews.set(index,material);
+ }
+ return material;
+}
 let surfaces=true;
 function setMode(on:boolean){
+ textureSource=undefined;
  surfaces=on;
  selected=[];
  deselect();
@@ -199,9 +211,13 @@ gizmo.addEventListener('mouseUp',()=>{
 });
 function showSelection(){
  $('selection').hidden=!selected.length;
+ const clone=$<HTMLButtonElement>('clone-texture');
+ clone.hidden=!surfaces;
+ clone.disabled=selected.some(p=>p[4]==='glass'||p[4]==='invisible');
+ clone.textContent=textureSource?'Cancel clone':'Clone texture';
  const buildings=new Set(selected.map(p=>surfaces&&p[8]?.building||p));
  const mesh=surfaces&&!flat&&buildings.size===1?picks.find(m=>m.userData.box===selected[0]):undefined;
- gizmo.enabled=handles.visible=!!mesh;
+ gizmo.enabled=handles.visible=!!mesh&&!textureSource;
  if(mesh)pivot.position.copy(mesh.position);
  if(!selected.length)return;
  $('delete-selection').textContent=surfaces||selected.some(p=>drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';
@@ -224,8 +240,12 @@ function showSelection(){
 function selectFace(x:number,y:number,add:boolean){
  aim(x,y);
  const hit=ray.intersectObjects(picks,false)[0];
- if(!hit){selected=[];refresh();return;}
+ if(!hit){textureSource=undefined;selected=[];refresh();return;}
  const box=hit.object.userData.box as Platform;
+ if(textureSource){
+  if(box!==textureSource&&box[4]!=='glass'&&box[4]!=='invisible')copyTexture(textureSource,[box]);
+  return;
+ }
  deselect();
  const building=box[8]?.building;
  const group=surfaces&&building?picks.map(m=>m.userData.box as Platform).filter(p=>p[8]?.building===building):[box];
@@ -234,6 +254,25 @@ function selectFace(x:number,y:number,add:boolean){
  side=faces[hit.face!.materialIndex];
  refresh();
 }
+function copyTexture(source:Platform,targets:Platform[]){
+ const before=JSON.stringify(drawing);
+ const copied=cloneTexture(drawing,source,targets,MAP<BONUS);
+ if(!copied)return;
+ textureSource=undefined;
+ remember(before);
+ selected=copied.slice(1);
+ $('status').textContent='Texture copied.';
+ update();
+}
+$('clone-texture').onclick=()=>{
+ if(textureSource){textureSource=undefined;$('status').textContent='';}
+ else if(selected.length>1)return copyTexture(selected[0],selected.slice(1));
+ else{
+  textureSource=selected[0];
+  $('status').textContent='Click the surface that should match this texture.';
+ }
+ showSelection();
+};
 $('combine').onclick=()=>{
  const plan=planFusion(drawing,selected);
  if(!plan.box){$('status').textContent=plan.error;return;}
@@ -286,6 +325,7 @@ function build(){
  $('surfaces').setAttribute('aria-pressed',String(surfaces));
  $('add-block').hidden=!surfaces;
  if(tool!=='select')selected=[];
+ if(!selected.length)textureSource=undefined;
  if(!surfaces)for(const [key,type] of Object.entries(drawing.cells)){
   const spot=spotOf(key);
   if(spot[1]>cut&&!flat)continue;
@@ -306,6 +346,7 @@ function build(){
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
   if(!surfaces||drawing.keep?.fixed?.includes(box))mesh.userData.piece=drawing.keep?.fixed?.indexOf(box);
   mesh.userData.box=box;
+  if(box[8]?.panelIndex!==undefined)mesh.material=previewTexture(box[8].panelIndex);
   mesh.updateMatrixWorld();
  }
  if(selected.length){
@@ -907,7 +948,7 @@ addEventListener('keydown',e=>{
  else if(remove&&selected.length){e.preventDefault();return deleteSelected();}
  else if(remove&&chosen>=0&&!hauling)return removeMonster(chosen);
  else if(remove&&picked&&!carrying)return dropObjectAway(picked);
- else if(e.code==='Escape'){deselect();selected=[];}
+ else if(e.code==='Escape'){deselect();selected=[];textureSource=undefined;}
  else if(e.code==='KeyX')tool='erase';
  else if(e.code==='KeyF'){if(!flat)return setFlat(view);flat=false;}
  else if(e.code==='KeyQ'||e.code==='KeyE'){
