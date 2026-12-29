@@ -106,7 +106,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const roofs=room.landingRoofs(p,contacts);
  const inLane=input.fluid&&input.surgeHeld&&p.wall&&friendlyWallContact(p)?room.chargeLane(p.wall.b):undefined;
  step(p,input,inLane?contacts.filter(inLane):contacts,dt,physicsConsole.settings,inLane?roofs.filter(inLane):roofs,
-  (wall,height,allowDepthShift)=>room.passInFront(p,wall,height,allowDepthShift));
+  (wall,height)=>room.passInFront(p,wall,height));
  room.followSupport(p);
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);
