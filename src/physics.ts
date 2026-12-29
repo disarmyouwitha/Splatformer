@@ -521,7 +521,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  const rollSpeed=rollMomentum(p,input,swim,dt,tuning.rollMinSpeed);
  const strictTopOnlyClimb=!!tuning.strictTopOnlyClimb;
  const topOnlyUp=strictTopOnlyClimb?climbUp:input.up;
- const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&!p.dropFrom&&(topOnlyUp||charging);
+ const climbTopOnly=p.fluid&&!p.dropFrom&&(topOnlyUp||charging);
  if(p.wall?.b.topOnly&&(!climbTopOnly||strictTopOnlyClimb&&!charging&&input.move*(p.wall.face==='left'?1:-1)<=0))p.wall=null;
  if(!rollSpeed&&climbTopOnly&&!p.wall&&p.rollTime<=0&&p.surgeFlight<=0&&p.wallCoatDelay<=.12)
   grabTopOnly(p,bs,height,input,strictTopOnlyClimb);

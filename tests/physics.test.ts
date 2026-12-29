@@ -600,7 +600,7 @@ test('top-only walls require upward swim input and friendly ink, and release on 
   roof.topOnly=true;
   paint(floor,'top',10,24);
   const face=dir===1?'left':'right';
-  const tuning={...DEFAULT_PHYSICS,climbTopOnly:1,strictTopOnlyClimb:1};
+  const tuning={...DEFAULT_PHYSICS,strictTopOnlyClimb:1};
   for(const owner of [0,2,1]){
    if(owner)paint(roof,face,2.5,6,owner);
    const p=player(dir===1?-1:5,0);
@@ -623,7 +623,6 @@ test('top-only walls require upward swim input and friendly ink, and release on 
 });
 
 test('a passing squid can grab a painted top-only side and charge and release with a neutral stick',()=>{
- const tuning={...DEFAULT_PHYSICS,climbTopOnly:1};
  for(const dir of [1,-1]){
   const floor=block(-10,-1,24,1),roof=block(0,0,4,7);
   roof.topOnly=true;
@@ -631,7 +630,7 @@ test('a passing squid can grab a painted top-only side and charge and release wi
   paint(roof,dir===1?'left':'right',3.5,8);
   const p=player(dir===1?-1:5,0);
   p.ground=floor;
-  const tick=(input:Partial<Parameters<typeof step>[1]>)=>step(p,{...neutral,fluid:true,...input},[floor,roof],1/120,tuning);
+  const tick=(input:Partial<Parameters<typeof step>[1]>)=>step(p,{...neutral,fluid:true,...input},[floor,roof],1/120);
   for(let i=0;i<120&&Math.abs(p.x-(dir===1?0:4))>HALF/2;i++)tick({move:dir});
   assert.equal(p.wall,null);
   tick({up:true,move:dir});
@@ -666,7 +665,7 @@ test('the strict top-only climb setting requires the upward stick threshold',()=
  paint(wall,'left',2,4);
  const p=player(-HALF,0);
  p.ground=floor;
- const tuning={...DEFAULT_PHYSICS,climbTopOnly:1,strictTopOnlyClimb:1};
+ const tuning={...DEFAULT_PHYSICS,strictTopOnlyClimb:1};
  const input={...neutral,fluid:true,up:true,move:.9,climbUp:false};
  step(p,input,[floor,wall],1/120,tuning);
  assert.equal(p.wall,null);
