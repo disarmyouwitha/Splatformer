@@ -10,7 +10,6 @@ type Paint=(owner:number)=>T.Material;
 /** One stroke, its triangles before any are cut away, and where the rest sit in its layer. */
 type Stroke={owner:number;shape:Float64Array;low:number;high:number;cut:string;points:Float64Array;at:number};
 const rimFaces=['top','left','right'] as const;
-const MUTED_RIM=INK_OWNERS;
 
 /** All strokes of one owner in one mesh. New strokes go on the end; the rest of the buffer is left alone. */
 class InkLayer{
@@ -86,8 +85,6 @@ export class RoomInkRender{
  private view=-1;
  private revision=-1;
  private hideFacing=false;
- private dimOffLaneInk=false;
- private readonly mutedRimMaterial=new T.MeshBasicMaterial({color:0x526773,toneMapped:false});
  readonly rims=new T.Group();
  private readonly layers=new Map<number,InkLayer>();
  private readonly strokes=new Map<number,Stroke>();
@@ -183,10 +180,8 @@ export class RoomInkRender{
      const {x,y,nx,ny}=facePoint(b,face,faceCellCenter(b,face,k));
      return Number(arena.visibleRim(b,x-nx*.035,y-ny*.035)!==undefined);
     }))};
-   const owners=rimFaces.map((face,f)=>Array.from(ink[index].ink[face],(owner,k)=>{
-    if(!owner||!edge.seen[f][k]||ink[index].trail?.[face]?.has(k))return 0;
-    return this.dimOffLaneInk&&owner===1&&face!=='top'&&!arena.laneWallInk(b,face,k)?MUTED_RIM:owner;
-   }));
+   const owners=rimFaces.map((face,f)=>Array.from(ink[index].ink[face],(owner,k)=>
+    owner&&edge.seen[f][k]&&!ink[index].trail?.[face]?.has(k)?owner:0));
    const now=Uint8Array.from(owners.flat());
    if(now.length===edge.drawn.length&&now.every((owner,i)=>owner===edge.drawn[i]))continue;
    edge.drawn=now;
@@ -226,7 +221,7 @@ export class RoomInkRender{
     geometry.setAttribute('position',new T.BufferAttribute(positions,3));
     geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
     geometry.setIndex(new T.BufferAttribute(indices,1));
-    const mesh=new T.Mesh(geometry,owner===MUTED_RIM?this.mutedRimMaterial:material(owner));
+    const mesh=new T.Mesh(geometry,material(owner));
     mesh.userData.owner=owner;
     edge.meshes.push(mesh);this.rims.add(mesh);
    }
@@ -240,17 +235,16 @@ export class RoomInkRender{
   this.group.clear();this.rims.clear();
  }
 
- update(arena:Room|undefined,material:Paint,hideFacing=false,dimOffLaneInk=false){
+ update(arena:Room|undefined,material:Paint,hideFacing=false){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
   if(this.course!==arena||this.view!==view)this.clear();
-  if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision||this.hideFacing!==hideFacing||this.dimOffLaneInk!==dimOffLaneInk)){
+  if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision||this.hideFacing!==hideFacing)){
    this.hideFacing=hideFacing;
-   this.dimOffLaneInk=dimOffLaneInk;
    this.drawStrokes(arena,material);
    this.drawRims(arena,material);
   }
   this.course=arena;this.view=view;this.revision=revision;
   for(const [owner,{mesh}] of this.layers)mesh.material=material(owner);
-  for(const child of this.rims.children)(child as T.Mesh).material=child.userData.owner===MUTED_RIM?this.mutedRimMaterial:material(child.userData.owner);
+  for(const child of this.rims.children)(child as T.Mesh).material=material(child.userData.owner);
  }
 }

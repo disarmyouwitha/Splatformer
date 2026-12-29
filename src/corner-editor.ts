@@ -920,7 +920,7 @@ canvas.addEventListener('wheel',e=>{
  zoomBy(Math.exp(T.MathUtils.clamp(pixels*.001,-.12,.12)));
 },{passive:false});
 
-function setFlat(v:number,depth?:number){
+function setFlat(v:number){
  flat=true;view=v;
  // Start on the depth that holds the most blocks above the floor.
  const count=new Map<number,number>();
@@ -928,7 +928,7 @@ function setFlat(v:number,depth?:number){
   const depth=depthOf(spot);
   count.set(depth,(count.get(depth)??0)+1);
  }
- slice=depth??[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
+ slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
  refresh();
 }
 /** Turn a flat view by quarters. */
@@ -987,8 +987,9 @@ function moveCamera(dt:number){
  if(pad?.cameraReset&&!previous?.cameraReset){
   const [i,j,k]=drawing.spawn;
   target.set(i*CELL_WIDE,j+1+2.25,k*CELL_WIDE);
-  yaw=.65;pitch=.6;distance=62;zoom=30;
-  setFlat(0,k);
+  yaw=.65;pitch=.6;distance=framingDistance();zoom=30;
+  flat=false;view=0;
+  refresh();
   return;
  }
  const quarter=Number(!!pad?.resetView&&!previous?.resetView)-Number(!!pad?.dpadLeft&&!previous?.dpadLeft);
@@ -1149,10 +1150,13 @@ function showDrawing(next:Drawing){
  restoreBlocks(next);
  drawing=next;
  if(drawing.keep)drawing.keep.name=NAME;
+ distance=framingDistance();
+ refresh();
+}
+function framingDistance(){
  // Step back far enough to see a long level.
  const reach=Math.max(16,...toCourse(drawing).platforms.flatMap(([left,,width])=>[Math.abs(left),Math.abs(left+width)]));
- distance=Math.min(260,Math.max(62,reach*2.4));
- refresh();
+ return Math.min(260,Math.max(62,reach*2.4));
 }
 
 function aimFlat(aspect:number){
