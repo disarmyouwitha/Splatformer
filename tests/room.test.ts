@@ -629,26 +629,6 @@ test('upward ink can pass a projected underside but still hit a wall and a ceili
  assert.equal(hitBlock(blocks,0,4,0,1,b=>room.offDepth(b,0))?.face,'top');
 });
 
-test('lane-only ink uses the shot depth even when Level center projects the whole room',()=>{
- const room=new Room({name:'Lanes',square:true,start:{x:2,y:0,z:4},enemies:[],puzzles:[],
-  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[-4,4,4,4,null,null,4,2]]});
- const far=room.surfaces[1].block,near=room.surfaces[2].block;
- for(const single of [false,true]){
-  room.setSingleView(single);
-  assert.equal(hitBlock(room.shotBlocks(4,false),2,1,-1,3)?.b,near);
-  assert.equal(hitBlock(room.shotBlocks(-2,false),2,1,-1,3)?.b,far);
-  assert.equal(hitBlock(room.shotBlocks(0,false),2,1,-1,3),null);
- }
- assert.ok(hitBlock(room.shotBlocks(0),2,1,-1,3));
- room.splat(near,'right',2,4,1,.8,1,false,true);
- assert.equal(room.splats[0].z,4);
- assert.equal(sample(near,'right',2),1);
- assert.equal(sample(far,'right',2),0);
- assert.equal(sample(room.rimInk()[1],'right',2),0);
- room.splat(far,'right',2,4,1,.8,1,false,true);
- assert.equal(room.splats.length,1);
-});
-
 test('Runner grid favors a clear spot in front of a wall on the same deck',()=>{
  for(const width of [4,12]){
   const room=new Room({name:'Track',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -688,6 +668,44 @@ test('the covered-edge switch rejects projected seams even across different dept
  assert.deepEqual(room.openWallSpans(mark),[[2,4]]);
  assert.equal(sample(wall,'right',1.8),0);
  assert.equal(sample(wall,'right',2.2),1);
- room.splat(wall,'right',1,4,1,.8,1,false,false,false);
+ room.splat(wall,'right',1,4,1,.8,1,false,false);
  assert.equal(sample(wall,'right',1),1);
+});
+
+test('front-only drops reject hidden landings and choose a clear front lane on a wide roof',()=>{
+ for(const single of [false,true])for(const depth of [2,12]){
+  const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2]]});
+  room.setSingleView(single);
+  const p=player(0,5);
+  p.ground=room.surfaces[1].block;
+  room.moveTo(0);
+  room.followSupport(p);
+  assert.equal(room.tryDrop(p,false,[],true),depth===12);
+  if(depth===2){
+   assert.equal(p.ground,room.surfaces[1].block);
+   assert.equal(room.z,0);
+   assert.ok(room.tryDrop(p,false));
+   continue;
+  }
+  assert.ok(room.z>=4.39);
+  for(let i=0;i<120&&!p.ground;i++){
+   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,room.surfaces[0].block);
+  assert.ok(room.z>=4.39);
+  assert.equal(p.frontDrop,false);
+ }
+});
+
+test('front-only drops can land on the exposed roof of a floating platform',()=>{
+ const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+  platforms:[[-4,0,8,1,null,null,0,2],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,3,2]]});
+ const p=player(0,5);
+ p.ground=room.surfaces[1].block;
+ assert.ok(room.tryDrop(p,false,[],true));
+ assert.ok(room.z>2&&room.z<4);
 });

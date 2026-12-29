@@ -24,7 +24,7 @@ function joinSpans(spans:Span[]){
 type Point={x:number;y:number;z:number};
 type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
 export type Splat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
- radius:number;width:number;owner:number;trail:boolean;laneOnly?:true;allowCovered?:true};
+ radius:number;width:number;owner:number;trail:boolean;allowCovered?:true};
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
 /** The most strokes a room keeps. Buried ones are dropped long before this. */
@@ -190,6 +190,7 @@ export class Room{
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
+   if(player?.frontDrop&&!this.containsDepth(surface,this.z))return false;
    if(this.inPlane(surface))return true;
    if(surface.glass)return false;
    // A nearby lip must remain available for both swimming and climbing
@@ -239,7 +240,7 @@ export class Room{
 
  /** A single down press drops to the highest open landing under the feet.
   * A solid column cannot be tunneled through to its own base. */
- tryDrop(player:State,swimming:boolean,props:readonly Block[]=[]){
+ tryDrop(player:State,swimming:boolean,props:readonly Block[]=[],frontOnly=false){
   const from=player.ground;
   if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
   if(!this.surfaces.some(s=>s.block===from))return false;
@@ -251,12 +252,24 @@ export class Room{
   for(const target of below){
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
-   const z=clamp(this.z,target.z-half,target.z+half);
+   let z=clamp(this.z,target.z-half,target.z+half);
+   if(frontOnly){
+    // A hidden landing or a wall crossing the descent must not put the
+    // runner behind the scenery. The roof being left is the exception.
+    for(const s of this.surfaces){
+     const b=s.block;
+     if(s===target||b===from||s.ghost||s.glass||s.invisible||!overlaps(b)||
+      top(b)<=y+.001||b.y>=player.y+height-.001)continue;
+     z=Math.max(z,s.z+s.depth/2+HALF);
+    }
+    if(z>target.z+half+.001)continue;
+   }
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
    this.z=z;
    player.dropFrom=from;
+   player.frontDrop=frontOnly;
    player.ground=null;
    player.wall=player.ledgeHang=player.rollWall=null;
    player.rollInput.ledgeTime=player.rollInput.lipTime=0;
@@ -281,7 +294,7 @@ export class Room{
  landingRoofs(player:State,contacts:Block[]){
   if(player.vy>=0)return [];
   return this.surfaces.filter(s=>this.solid(s)&&!s.glass&&!contacts.includes(s.block)&&
-   s.block!==player.dropFrom&&s.block.y+s.block.h<=player.y+.025)
+   s.block!==player.dropFrom&&(!player.frontDrop||this.containsDepth(s,this.z))&&s.block.y+s.block.h<=player.y+.025)
    .sort((a,b)=>a.z+a.depth/2-b.z-b.depth/2)
    .map(s=>s.block);
  }
@@ -302,6 +315,11 @@ export class Room{
   if(!surface)return;
   const top=surface.block.y+surface.block.h,previous=this.level;
   this.level=top;
+  // Keep the validated landing lane instead of reselecting a projected roof.
+  if(player.frontDrop&&!player.dropFrom){
+   player.frontDrop=false;
+   return;
+  }
   // Arriving at a new height moves to the ground nearest the camera, so a
   // visit to a tower does not leave the runner stranded at its depth.
   const landed=previous!==undefined&&Math.abs(previous-top)>.01;
@@ -431,8 +449,8 @@ export class Room{
   return !!surface&&!this.containsDepth(surface,depth);
  }
 
- shotBlocks(depth:number,frontPlane=true){
-  if(frontPlane&&this.singleView)return this.inkTargets(this.blocks(true),depth);
+ shotBlocks(depth:number){
+  if(this.singleView)return this.inkTargets(this.blocks(true),depth);
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
@@ -452,10 +470,8 @@ export class Room{
  }
 
  // Projected ink sees the silhouette of all the solids in the current view.
- // Lane-only shots only see the solids intersecting the impact depth.
- private wallNeighbors(block:Block,depth?:number,view=this.view){
-  return this.views[view].surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&
-   (depth===undefined||this.containsDepth(s,depth))).map(s=>s.block);
+ private wallNeighbors(block:Block,view=this.view){
+  return this.views[view].surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block).map(s=>s.block);
  }
 
  /** Clip a splat that straddles the end of a covered wall. */
@@ -464,7 +480,7 @@ export class Room{
   const {block}=this.views[mark.view].surfaces[mark.platform];
   const edge=facePoint(block,mark.face,0);
   const x=edge.x+edge.nx*.001;
-  const covered=joinSpans(this.wallNeighbors(block,mark.laneOnly?mark.z:undefined,mark.view)
+  const covered=joinSpans(this.wallNeighbors(block,mark.view)
    .filter(b=>x>b.x&&x<b.x+b.w&&b.y<block.y+block.h&&b.y+b.h>block.y)
    .map(b=>({lo:b.y,hi:b.y+b.h})));
   if(!covered.length)return;
@@ -478,20 +494,19 @@ export class Room{
   return spans;
  }
 
- splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,laneOnly=false,blockCovered=true){
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,blockCovered=true){
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!takesInk(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
   const surface=this.surfaces[platform];
-  if(laneOnly&&!this.containsDepth(surface,z))return;
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const impact=this.faceDepth(block,depth);
   if(blockCovered&&(face==='left'||face==='right')&&
-   !faceExposed(block,face,at,this.wallNeighbors(block,laneOnly?impact:undefined)))return;
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail,...(laneOnly&&{laneOnly:true as const}),...(!blockCovered&&{allowCovered:true as const})};
+   !faceExposed(block,face,at,this.wallNeighbors(block)))return;
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail,...(!blockCovered&&{allowCovered:true as const})};
   this.splats.push(mark);
   const {block:box,z:middle,depth:deep}=this.views[0].surfaces[platform];
   for(const id of this.burial.add(mark,{x:box.x,w:box.w,y:box.y,h:box.h,z:middle,depth:deep}))this.drop(id);
@@ -566,8 +581,6 @@ export class Room{
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=this.surfaces.flatMap((s,i)=>{
    if(s.ghost||!takesInk(s.block,face))return [];
-   // Physical splats can span a seam, but cannot paint a second lane.
-   if(mark.laneOnly&&!this.containsDepth(s,center.z))return [];
    const edge=facePoint(s.block,face,0);
    const overlaps=horizontal
     ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w
@@ -576,7 +589,7 @@ export class Room{
   });
   for(const {surface,target} of targets){
    const cells=target.ink[face];
-   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block,mark.laneOnly?center.z:undefined);
+   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block);
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
     if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
@@ -618,6 +631,7 @@ export class Room{
   player.vx=0;
   player.ground=this.surfaces[ground]?.block??null;
   player.dropFrom=undefined;
+  player.frontDrop=false;
   player.wall=null;
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;

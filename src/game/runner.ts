@@ -35,14 +35,13 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
 function inkWallAhead(input:Input){
  if(!input.climbUp||input.down||!p.wall)return;
- const {blockCoveredInk,frontPlaneInk}=physicsConsole.settings;
- const wallNeighbors=!blockCoveredInk?[]:frontPlaneInk?room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block)
-  :room.physicalNeighbors(p.wall.b);
+ const {blockCoveredInk}=physicsConsole.settings;
+ const wallNeighbors=blockCoveredInk?room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block):[];
  const newWallInk=advanceWallCoat(p,wallNeighbors);
  if(newWallInk){
   if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true,!frontPlaneInk,!!blockCoveredInk);
+   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true,!!blockCoveredInk);
   }
   burst(p.x,p.y+.32);
  }
@@ -91,7 +90,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
   p.downTime=(p.downTime??0)+dt;
   if(p.downTime+1e-8>=physicsConsole.settings.dropHold){
    p.downHeld=true;
-   room.tryDrop(p,input.fluid,courseProps.bodies(room.z));
+   room.tryDrop(p,input.fluid,courseProps.bodies(room.z),!!physicsConsole.settings.frontDropsOnly);
   }
  }
  room.syncInk();updateContacts();
