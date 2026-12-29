@@ -75,6 +75,9 @@ scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks,monste
 const grid=new T.GridHelper(160,40,'#5d8b90','#4a7480');scene.add(grid);
 const orbit=new T.PerspectiveCamera(40,1,.1,900),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,900);
 const target=new T.Vector3(0,4,0);
+const orbitScale=2*Math.tan(T.MathUtils.degToRad(orbit.fov/2));
+let orthographicOrbit=false;
+const activeCamera=()=>flat||orthographicOrbit?ortho:orbit;
 let yaw=.65,pitch=.6,distance=62,zoom=30;
 /** Which way the camera looks, in 3D or from the side being edited. */
 const heading=()=>flat?view*Math.PI/2:yaw;
@@ -739,7 +742,7 @@ function pieceAt([i,j,k]:Spot){
 const ray=new T.Raycaster();
 function aim(x:number,y:number){
  const r=canvas.getBoundingClientRect();
- ray.setFromCamera(new T.Vector2((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2),flat?ortho:orbit);
+ ray.setFromCamera(new T.Vector2((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2),activeCamera());
 }
 const up=new T.Vector3(0,1,0);
 /** The cell a point is in. */
@@ -987,8 +990,9 @@ function moveCamera(dt:number){
  if(pad?.cameraReset&&!previous?.cameraReset){
   const [i,j,k]=drawing.spawn;
   target.set(i*CELL_WIDE,j+1+2.25,k*CELL_WIDE);
-  yaw=.65;pitch=.6;distance=framingDistance();zoom=30;
-  flat=false;view=0;
+  yaw=0;pitch=0;distance=framingDistance();zoom=30;
+  // Use a flat projection while keeping the orbit controls available.
+  orthographicOrbit=true;flat=false;view=0;
   refresh();
   return;
  }
@@ -1010,8 +1014,10 @@ function moveCamera(dt:number){
  }else{
   yaw+=turn*1.8*dt;tiltTo(pitch+tilt*1.4*dt);
   const speed=distance*.6*dt;
-  target.x+=(Math.cos(yaw)*right-Math.sin(yaw)*up)*speed;
-  target.z+=(-Math.sin(yaw)*right-Math.cos(yaw)*up)*speed;
+  const alongGround=orthographicOrbit?up*Math.sin(pitch):up;
+  target.x+=(Math.cos(yaw)*right-Math.sin(yaw)*alongGround)*speed;
+  target.z+=(-Math.sin(yaw)*right-Math.cos(yaw)*alongGround)*speed;
+  if(orthographicOrbit)target.y+=Math.cos(pitch)*up*speed;
  }
  const out=Number(!!(pad?.fluid||pad?.zoomOut))-Number(!!(pad?.fire||pad?.zoomIn));
  if(out)zoomBy(Math.pow(2.5,out*dt));
@@ -1159,17 +1165,24 @@ function framingDistance(){
  return Math.min(260,Math.max(62,reach*2.4));
 }
 
+function sizeOrtho(height:number,aspect:number){
+ ortho.top=height/2;ortho.bottom=-height/2;
+ ortho.left=-height*aspect/2;ortho.right=height*aspect/2;
+ ortho.updateProjectionMatrix();
+}
 function aimFlat(aspect:number){
  const angle=heading();
- ortho.top=zoom/2;ortho.bottom=-zoom/2;ortho.left=-zoom*aspect/2;ortho.right=zoom*aspect/2;ortho.updateProjectionMatrix();
+ sizeOrtho(zoom,aspect);
  ortho.position.set(target.x+Math.sin(angle)*300,target.y,target.z+Math.cos(angle)*300);ortho.lookAt(target);
  return ortho;
 }
 function aimOrbit(aspect:number){
- orbit.aspect=aspect;orbit.updateProjectionMatrix();
- orbit.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
- orbit.position.multiplyScalar(distance).add(target);orbit.lookAt(target);
- return orbit;
+ const camera=activeCamera();
+ if(camera===ortho)sizeOrtho(distance*orbitScale,aspect);
+ else{orbit.aspect=aspect;orbit.updateProjectionMatrix();}
+ camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+ camera.position.multiplyScalar(distance).add(target);camera.lookAt(target);
+ return camera;
 }
 let before=performance.now();
 function frame(now:number){
@@ -1178,7 +1191,9 @@ function frame(now:number){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  if(w&&h){
   fitCanvas(renderer);
-  renderer.render(scene,flat?aimFlat(w/h):aimOrbit(w/h));
+  const camera=flat?aimFlat(w/h):aimOrbit(w/h);
+  gizmo.camera=camera;
+  renderer.render(scene,camera);
  }
  requestAnimationFrame(frame);
 }
