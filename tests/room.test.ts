@@ -675,3 +675,19 @@ test('projected paint cannot coat an internal seam but can hit an exposed strip'
  assert.equal(room.splats.length,1);
  assert.equal(sample(wall,'left',2),1);
 });
+
+test('the covered-edge switch rejects projected seams even across different depths',()=>{
+ const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:4},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,2,4,2,null,null,2,2]]});
+ const wall=room.surfaces[1].block;
+ for(const single of [false,true]){
+  room.setSingleView(single);
+  assert.equal(room.splat(wall,'right',1,4,1,.8,1),undefined);
+ }
+ const mark=room.splat(wall,'right',2.1,4,1,.8,1)!;
+ assert.deepEqual(room.openWallSpans(mark),[[2,4]]);
+ assert.equal(sample(wall,'right',1.8),0);
+ assert.equal(sample(wall,'right',2.2),1);
+ room.splat(wall,'right',1,4,1,.8,1,false,false,false);
+ assert.equal(sample(wall,'right',1),1);
+});

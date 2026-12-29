@@ -24,7 +24,7 @@ function joinSpans(spans:Span[]){
 type Point={x:number;y:number;z:number};
 type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
 export type Splat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
- radius:number;width:number;owner:number;trail:boolean;laneOnly?:true};
+ radius:number;width:number;owner:number;trail:boolean;laneOnly?:true;allowCovered?:true};
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
 /** The most strokes a room keeps. Buried ones are dropped long before this. */
@@ -451,28 +451,34 @@ export class Room{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
- /** A projected wall can receive ink only where its face opens into space. */
- private exposedDepth(surface:Surface,face:Face,at:number,preferred:number,projected:boolean){
-  const {block,z,depth}=surface;
-  const lo=z-depth/2,hi=z+depth/2;
-  const covers=joinSpans(this.surfaces.filter(s=>s!==surface&&!s.ghost&&!s.glass&&
-   s.z+s.depth/2>lo&&s.z-s.depth/2<hi&&!faceExposed(block,face,at,[s.block]))
-   .map(s=>({lo:Math.max(lo,s.z-s.depth/2),hi:Math.min(hi,s.z+s.depth/2)})));
-  if(!covers.some(span=>preferred>=span.lo&&preferred<=span.hi))return preferred;
-  if(!projected)return;
-  // A partial overlap can leave an exposed strip along either end.
-  let start=lo,best:number|undefined;
-  for(const span of [...covers,{lo:hi,hi}]){
-   if(span.lo-start>.002){
-    const candidate=clamp(preferred,start+.001,span.lo-.001);
-    if(best===undefined||Math.abs(candidate-preferred)<Math.abs(best-preferred))best=candidate;
-   }
-   start=span.hi;
-  }
-  return best;
+ // Projected ink sees the silhouette of all the solids in the current view.
+ // Lane-only shots only see the solids intersecting the impact depth.
+ private wallNeighbors(block:Block,depth?:number,view=this.view){
+  return this.views[view].surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&
+   (depth===undefined||this.containsDepth(s,depth))).map(s=>s.block);
  }
 
- splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,laneOnly=false){
+ /** Clip a splat that straddles the end of a covered wall. */
+ openWallSpans(mark:Splat):[number,number][]|undefined{
+  if(mark.allowCovered||mark.face==='top'||mark.face==='bottom')return;
+  const {block}=this.views[mark.view].surfaces[mark.platform];
+  const edge=facePoint(block,mark.face,0);
+  const x=edge.x+edge.nx*.001;
+  const covered=joinSpans(this.wallNeighbors(block,mark.laneOnly?mark.z:undefined,mark.view)
+   .filter(b=>x>b.x&&x<b.x+b.w&&b.y<block.y+block.h&&b.y+b.h>block.y)
+   .map(b=>({lo:b.y,hi:b.y+b.h})));
+  if(!covered.length)return;
+  const spans:[number,number][]=[];
+  let start=block.y;
+  for(const span of covered){
+   if(span.lo>start)spans.push([start,span.lo]);
+   start=Math.max(start,span.hi);
+  }
+  if(start<block.y+block.h)spans.push([start,block.y+block.h]);
+  return spans;
+ }
+
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false,laneOnly=false,blockCovered=true){
   const platform=this.surfaces.findIndex(s=>s.block===block);
   if(platform<0||!takesInk(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
   const {x,y}=facePoint(block,face,at);
@@ -483,9 +489,9 @@ export class Room{
   const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const impact=this.faceDepth(block,depth);
-  const open=face==='left'||face==='right'?this.exposedDepth(surface,face,at,impact,!laneOnly&&!this.containsDepth(surface,z)):impact;
-  if(open===undefined)return;
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:open,radius,width,owner,trail,...(laneOnly&&{laneOnly:true as const})};
+  if(blockCovered&&(face==='left'||face==='right')&&
+   !faceExposed(block,face,at,this.wallNeighbors(block,laneOnly?impact:undefined)))return;
+  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail,...(laneOnly&&{laneOnly:true as const}),...(!blockCovered&&{allowCovered:true as const})};
   this.splats.push(mark);
   const {block:box,z:middle,depth:deep}=this.views[0].surfaces[platform];
   for(const id of this.burial.add(mark,{x:box.x,w:box.w,y:box.y,h:box.h,z:middle,depth:deep}))this.drop(id);
@@ -570,9 +576,7 @@ export class Room{
   });
   for(const {surface,target} of targets){
    const cells=target.ink[face];
-   const depth=clamp(center.z,surface.z-surface.depth/2,surface.z+surface.depth/2);
-   const neighbors=horizontal?[]:this.surfaces.filter(s=>!s.ghost&&!s.glass&&s!==surface&&
-    this.containsDepth(s,depth)).map(s=>s.block);
+   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block,mark.laneOnly?center.z:undefined);
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
     if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;

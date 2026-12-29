@@ -43,8 +43,9 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   {section:'Room turn',key:'centerOnTurn',label:'Center on block during turns',tip:'Ease toward the nearest clear block center on grounded turns.'},
   {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Hold Up or diagonally up in squid form to climb friendly ink. Swim horizontally to pass through.'},
   {section:'Movement',key:'frontPlaneInk',label:'Front-plane ink',tip:'On: shots can paint projected surfaces. Off: player shots only hit surfaces at the shot’s depth.'},
+  {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Prevent wall ink on seams covered by another solid in the side view.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
-  {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Press down once per drop. A lower landing must be available.'},
+  {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Hold Down for the selected duration. Release before dropping again.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();

@@ -243,4 +243,4 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 .runner-color input:disabled{opacity:.45;cursor:default}
 #runner-reset{margin-top:9px;width:100%}
 
-#view-current-zoom{grid-column:1/-1;margin:4px 0}
+#save-level-zoom{grid-column:1/-1;margin-top:5px}

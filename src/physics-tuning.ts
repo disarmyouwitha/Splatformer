@@ -1,10 +1,12 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  dropThrough:1,
+ dropHold:0.3,
+ blockCoveredInk:1,
  upJumpAssist:0,
- centerOnTurn:0,
- climbTopOnly:0,
- inkPastLedges:0,
+ centerOnTurn:1,
+ climbTopOnly:1,
+ inkPastLedges:1,
  frontPlaneInk:1,
  shoulderCamera:0,
  friendAlias:0,
@@ -38,7 +40,7 @@ export const DEFAULT_PHYSICS={
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 /** Checkboxes, saved as 0 or 1 with the rest. */
-const tuningSwitches=['shoulderCamera','friendAlias','dropThrough','upJumpAssist','centerOnTurn','climbTopOnly','inkPastLedges','frontPlaneInk'] as const;
+const tuningSwitches=['shoulderCamera','friendAlias','dropThrough','upJumpAssist','centerOnTurn','climbTopOnly','inkPastLedges','frontPlaneInk','blockCoveredInk'] as const;
 export type TuningSwitch=typeof tuningSwitches[number];
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
@@ -57,6 +59,7 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
   {key:'squidTilt',label:'Squid tilt (0° = flat, 90° = camera)',unit:'°',min:0,max:90,step:1}
  ]},
  {name:'Jumps',controls:[
+  {key:'dropHold',label:'Hold Down to drop',unit:'s',min:0,max:1.5,step:.05},
   {key:'jumpHeight',label:'Normal jump height',unit:'m',min:.7,max:5,step:.01},
   {key:'swimJumpHeight',label:'Swim jump height (at rest)',unit:'m',min:.7,max:6,step:.01},
   {key:'swimMomentumLift',label:'Swim momentum lift',unit:'',min:0,max:.5,step:.01},

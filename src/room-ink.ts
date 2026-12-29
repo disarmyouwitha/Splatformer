@@ -145,7 +145,9 @@ export class RoomInkRender{
    let stroke=this.strokes.get(mark.id);
    const fresh=!stroke;
    if(!stroke){
-    const shape=this.stamp(arena,mark),axis=mark.face==='top'||mark.face==='bottom'?0:1;
+    const raw=this.stamp(arena,mark),axis=mark.face==='top'||mark.face==='bottom'?0:1;
+    const exposed=arena.openWallSpans(mark);
+    const shape=exposed?Float64Array.from(clipTriangles(Array.from(raw),1,exposed)):raw;
     let low=Infinity,high=-Infinity;
     for(let i=axis;i<shape.length;i+=3){low=Math.min(low,shape[i]);high=Math.max(high,shape[i]);}
     this.strokes.set(mark.id,stroke={owner:mark.owner,shape,low,high,cut:'',points:shape,at:0});

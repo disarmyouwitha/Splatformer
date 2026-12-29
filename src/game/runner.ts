@@ -34,12 +34,15 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
 }
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
 function inkWallAhead(input:Input){
- const wallNeighbors=p.wall?room.physicalNeighbors(p.wall.b):bs;
- const newWallInk=input.climbUp&&!input.down?advanceWallCoat(p,wallNeighbors):null;
+ if(!input.climbUp||input.down||!p.wall)return;
+ const {blockCoveredInk,frontPlaneInk}=physicsConsole.settings;
+ const wallNeighbors=!blockCoveredInk?[]:frontPlaneInk?room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block)
+  :room.physicalNeighbors(p.wall.b);
+ const newWallInk=advanceWallCoat(p,wallNeighbors);
  if(newWallInk){
   if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
+   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true,!frontPlaneInk,!!blockCoveredInk);
   }
   burst(p.x,p.y+.32);
  }
@@ -81,10 +84,15 @@ function aimAhead(before:Before){
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const input=readMoves(bomb);
  const down=pad.down||pressed('KeyS','ArrowDown');
- const pressedDown=down&&!p.downHeld;
- p.downHeld=down;
- if(pressedDown&&physicsConsole.settings.dropThrough&&!input.jump&&!input.jumpPressed&&!input.up){
-  room.tryDrop(p,input.fluid,courseProps.bodies(room.z));
+ const canDrop=down&&physicsConsole.settings.dropThrough&&!input.jump&&!input.jumpPressed&&!input.up;
+ if(!down)p.downHeld=false;
+ if(!canDrop||p.downHeld||!p.ground)p.downTime=0;
+ else{
+  p.downTime=(p.downTime??0)+dt;
+  if(p.downTime+1e-8>=physicsConsole.settings.dropHold){
+   p.downHeld=true;
+   room.tryDrop(p,input.fluid,courseProps.bodies(room.z));
+  }
  }
  room.syncInk();updateContacts();
  p.spawnInk=protectedBySpawn();
