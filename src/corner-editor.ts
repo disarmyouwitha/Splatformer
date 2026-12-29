@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import './corner-editor.css';
-import {faces,type Platform,type SurfaceFace,courses as campaign,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
+import {faces,panelTexture,type Platform,type SurfaceFace,courses as campaign,drainKinds,type Course,BONUS,type DrainSpawn,type EnemyKind,type EnemySpawn} from './maps.ts';
 import {bake} from './bake.ts';
 import {areaTheme,chamberPanel} from './chamber-art.ts';
 import {cloneCourse,courseProblem,enemyDeck,validCourse} from './level-data.ts';
@@ -346,7 +346,9 @@ function build(){
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
   if(!surfaces||drawing.keep?.fixed?.includes(box))mesh.userData.piece=drawing.keep?.fixed?.indexOf(box);
   mesh.userData.box=box;
-  if(box[8]?.panelIndex!==undefined)mesh.material=previewTexture(box[8].panelIndex);
+  if(surfaces&&coat!=='glass'&&coat!=='invisible'){
+   mesh.material=previewTexture(panelTexture(box,course.platforms.indexOf(box),MAP<BONUS));
+  }
   mesh.updateMatrixWorld();
  }
  if(selected.length){

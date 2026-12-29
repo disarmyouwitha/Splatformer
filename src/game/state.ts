@@ -22,7 +22,7 @@ export type Enemy={z:number;deck:number;home:RoomSpot;range:PatrolLimits;kind:En
  direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;
  speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
 export type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;
- deflected?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
+ deflected?:boolean;stayInLane?:boolean;distance:number;nextDrip:number;mesh:T.Mesh|null};
 export const keys=new Set<string>();
 
 export const game={

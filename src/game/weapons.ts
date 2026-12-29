@@ -40,16 +40,18 @@ export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
   const point=facePoint(block,face,at);
   const distance=Math.hypot(x-point.x,y-point.y);
   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
+  if(room.offDepth(block,z)&&(room.hiddenAt(x,y,z)||
+   room.hiddenAt(point.x-point.nx*.015,point.y-point.ny*.015,z,block)))continue;
   const span=Math.sqrt(radius**2-distance**2)*.83;
   if(!room.splat(block,face,at,z,span,span*.78,owner,false,!!physicsConsole.settings.blockCoveredInk))continue;
   const rim=room.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
 }
-export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1,z=playDepth()){
+export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1,z=playDepth(),stayInLane=room.hiddenAt(x,y,z)){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
- shots.push({x,y,z,vx,vy,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
+ shots.push({x,y,z,vx,vy,stayInLane,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});
 }
 function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=playDepth()){
  if(courseProps.isCrate(hit.b)){
@@ -68,16 +70,18 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   if(mark&&rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
  }
 }
-function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth()){
+function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane=false){
  return room.inkHit(shotBlocks(z),x,y,nx,ny,z,!!physicsConsole.settings.inkPastLedges,
-  !!physicsConsole.settings.blockCoveredInk);
+  !!physicsConsole.settings.blockCoveredInk,stayInLane);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
  const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
- const blocked=playerInkHit(p.x,p.y+.73,origin.x,origin.y);
- if(blocked)paintImpact(blocked,false,false,weapon.damage);
- else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage);
+ const z=playDepth();
+ const stayInLane=room.hiddenAt(p.x,p.y+.73,z)||room.hiddenAt(origin.x,origin.y,z);
+ const blocked=playerInkHit(p.x,p.y+.73,origin.x,origin.y,z,stayInLane);
+ if(blocked)paintImpact(blocked,false,false,weapon.damage,z);
+ else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage,z,stayInLane);
 }
 export function fire(x:number,y:number,dx:number,dy:number,enemy=false){
  const speed=enemy?11:INK_SPEED;
@@ -89,7 +93,7 @@ function shedInk(s:Shot,nx:number,ny:number){
  const end=s.distance+length;
  while(s.nextDrip<=end&&length>0){
   const t=(s.nextDrip-s.distance)/length;
-  spawnShot(s.x+(nx-s.x)*t,s.y+(ny-s.y)*t,s.vx*.035,Math.min(0,s.vy*.15),false,true,.7,false,1,s.z);
+  spawnShot(s.x+(nx-s.x)*t,s.y+(ny-s.y)*t,s.vx*.035,Math.min(0,s.vy*.15),false,true,.7,false,1,s.z,s.stayInLane);
   s.nextDrip+=INK_DRIP_SPACING;
  }
  s.distance=end;
@@ -211,8 +215,8 @@ export function updateShots(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const hit=s.enemy?room.inkHit(shotBlocks(s.z),s.x,s.y,nx,ny,s.z,false,!!physicsConsole.settings.blockCoveredInk)
-  :playerInkHit(s.x,s.y,nx,ny,s.z);
+ const hit=s.enemy?room.inkHit(shotBlocks(s.z),s.x,s.y,nx,ny,s.z,false,!!physicsConsole.settings.blockCoveredInk,s.stayInLane)
+  :playerInkHit(s.x,s.y,nx,ny,s.z,s.stayInLane);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){
   spawnShield.flash(shield.x,shield.y);

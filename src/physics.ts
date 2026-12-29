@@ -90,7 +90,7 @@ export type State={dropFrom?:Block;frontDrop?:boolean;downHeld?:boolean;downTime
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- climbUp?:boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
+ climbUp?:boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -183,7 +183,7 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
   if(p.y>=top-.015||p.y+(p.swimHeight??SWIM_HEIGHT)<=b.y+.015)continue;
   if(top-p.y>1.22&&p.wallCoatDelay<=0)continue;
   const face=p.x<b.x?'left':p.x>b.x+b.w?'right':null;
-  if(!face)continue;
+  if(!face||input.canGrip?.(b,face,p.swimHeight??SWIM_HEIGHT)===false)continue;
   const outside=face==='left'?-1:1;
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
   const gap=(p.x-x)*outside;
@@ -262,8 +262,8 @@ function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
     if(clearance>=MIN_SWIM_CLEARANCE&&clearance<SWIM_HEIGHT)height=MIN_SWIM_CLEARANCE;
    }
    if(input.up&&p.ground&&!p.wall&&gap>0&&gap<SWIM_HEIGHT){
-    if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
-    if(Math.abs(p.x-HALF-b.x-b.w)<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
+    if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON&&input.canGrip?.(b,'left',height)!==false)p.wall={b,face:'left'};
+    if(Math.abs(p.x-HALF-b.x-b.w)<=WALL_CONTACT_EPSILON&&input.canGrip?.(b,'right',height)!==false)p.wall={b,face:'right'};
    }
    if(gap<MIN_SWIM_CLEARANCE-.001||gap>=height)continue;
    const inside=p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001;
@@ -375,13 +375,14 @@ function moveFreely(p:State,input:Input,bs:Block[],groundInk:number,grip:Grip,dt
  p.vy-=tuning.gravity*dt;
 }
 // Up can catch a face already crossing the squid's body, from either direction.
-function grabTopOnly(p:State,bs:Block[],height:number,move:number){
+function grabTopOnly(p:State,bs:Block[],height:number,input:Input){
  let nearest=HALF+WALL_CONTACT_EPSILON;
  let target:WallContact|undefined;
  for(const b of bs){
   if(!b.topOnly||p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
   const face=p.x<b.x+b.w/2?'left':'right';
-  if(move*(face==='left'?1:-1)<0)continue;
+  const toward=face==='left'?1:-1;
+  if(input.move*toward<=0||p.vx*toward<0||input.canGrip?.(b,face,height)===false)continue;
   const distance=Math.abs(p.x-(face==='left'?b.x:b.x+b.w));
   if(distance>nearest||contactInk(p,height,{b,face})!==1)continue;
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
@@ -408,20 +409,23 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   const reach=offDepth&&climbUp&&p.rollTime>0?HALF:.02;
   const face=oldX+HALF<=b.x+reach?'left':oldX-HALF>=b.x+b.w-reach?'right':undefined;
   const toward=face==='left'?1:-1;
-  const grabbing=!!(b.topOnly&&climbTopOnly&&face&&input.move*toward>=0&&contactInk(p,height,{b,face})===1);
+  const grip=face&&input.canGrip?.(b,face,height)!==false;
+  const approaching=input.move*toward>0&&p.vx*toward>=0;
+  const grabbing=!!(b.topOnly&&climbTopOnly&&face&&grip&&(approaching||chargingWall?.b===b)&&
+   contactInk(p,height,{b,face})===1);
   if(b.topOnly&&!grabbing&&!pass)continue;
-  const skip=offDepth&&!climbUp;
+  const skip=!grip||offDepth&&!climbUp;
   const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
   if(crossing&&face){
-   const rollCatch=offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
+   const rollCatch=grip&&offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
    if(pass&&!grabbing&&!rollCatch&&pass(b,height))continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
-   if(!skip)p.wall={b,face};
+   if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};
   }
-  if(skip)continue;
-  if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON&&(!b.topOnly||input.move>=0))p.wall={b,face:'left'};
-  if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON&&(!b.topOnly||input.move<=0))p.wall={b,face:'right'};
+  if(skip||b.topOnly&&!grabbing)continue;
+  if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
+  if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON&&input.canGrip?.(b,'right',height)!==false)p.wall={b,face:'right'};
  }
  // Several walls can share a projected edge. Keep the original grip until
  // the squid leaves its painted face, regardless of contact iteration order.
@@ -444,7 +448,7 @@ function land(p:State,b:Block,moveFacing:Heading){
   p.rollDirection=null;
  }
 }
-function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[]){
+function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[],canLand?:Input['canLand']){
  const oldY=p.y;
  p.y+=p.vy*dt;p.ground=null;
  for(const b of bs){
@@ -456,7 +460,7 @@ function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:n
  for(const b of roofs.length?roofs.concat(bs):bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
   const top=b.y+b.h;
-  if(oldY>=top-.025&&p.y<=top&&(!support||top>=support.y+support.h))support=b;
+  if(oldY>=top-.025&&p.y<=top&&(!support||top>=support.y+support.h)&&canLand?.(b)!==false)support=b;
  }
  if(support)land(p,support,moveFacing);
 }
@@ -515,8 +519,9 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Resolve the reversal before a nearby top-only face can zero the swim speed.
  const rollSpeed=rollMomentum(p,input,swim,dt,tuning.rollMinSpeed);
  const climbTopOnly=!!tuning.climbTopOnly&&p.fluid&&!p.dropFrom&&(climbUp||charging);
- if(p.wall?.b.topOnly&&(!climbTopOnly||!charging&&input.move*(p.wall.face==='left'?1:-1)<0))p.wall=null;
- if(!rollSpeed&&climbTopOnly&&!p.wall&&p.rollTime<=0&&p.surgeFlight<=0&&p.wallCoatDelay<=.12)grabTopOnly(p,bs,height,input.move);
+ if(p.wall?.b.topOnly&&(!climbTopOnly||!charging&&input.move*(p.wall.face==='left'?1:-1)<=0))p.wall=null;
+ if(!rollSpeed&&climbTopOnly&&!p.wall&&p.rollTime<=0&&p.surgeFlight<=0&&p.wallCoatDelay<=.12)grabTopOnly(p,bs,height,input);
+ if(p.wall&&input.canGrip?.(p.wall.b,p.wall.face,height)===false)p.wall=null;
  const grip=gripWall(p,input,height,bs),{wall,painted}=grip;
  const roll:RollStart={
   speed:rollSpeed,
@@ -544,7 +549,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // A roll can hit a projected solid without latching onto its ink. Keep
  // the restriction through the falling part of the roll until landing.
  moveSideways(p,bs,height,dt,climbTopOnly,input,tuning.frontSidesOnly&&!p.charge?pass:undefined);
- moveVertically(p,bs,height,moveFacing,dt,roofs);
+ moveVertically(p,bs,height,moveFacing,dt,roofs,input.canLand);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
 }

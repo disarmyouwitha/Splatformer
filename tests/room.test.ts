@@ -822,23 +822,32 @@ test('side entry also checks the camera side in the air',()=>{
  }
 });
 
-test('a Down drop picks the camera-nearest lower ledge even when a taller roof is behind it',()=>{
+test('a Down drop reaches the highest open ledge first and then the ground',()=>{
  for(const single of [false,true]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-5,0,10,1,null,null,0,10],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,-2,2],[-2,1,4,1,null,null,3,2]]});
+   platforms:[[-5,0,10,1,null,null,0,6],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,-2,2],[-2,0,4,1,null,null,4,2]]});
   room.setSingleView(single);
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
   room.followSupport(p);
   assert.ok(room.tryDrop(p,false));
-  assert.ok(room.z>2);
+  assert.ok(room.z< -1);
   for(let n=0;n<120&&!p.ground;n++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
    step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
     bs,1/120,undefined,room.landingRoofs(p,bs));
    room.followSupport(p);
   }
-  assert.equal(p.ground,room.surfaces[3].block);
+  assert.equal(p.ground,room.surfaces[2].block);
+  assert.ok(room.tryDrop(p,false));
+  assert.ok(room.z<0,'a same-height tie stays near the runner’s lane');
+  for(let n=0;n<120&&!p.ground;n++){
+   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,room.surfaces[0].block);
  }
 });
 
@@ -881,4 +890,42 @@ test('the outside of a splat cannot extend around a covered corner into a neighb
  assert.equal(room.rimInk()[1].ink.right[6],0);
  assert.equal(room.splat(wall,'right',2.4,0,1,.85,1),undefined);
  assert.ok(room.splat(wall,'right',2.4,0,1,.85,1,false,false));
+});
+
+test('ink fired behind a silhouette stays in its lane even after leaving the silhouette',()=>{
+ const room=new Room({name:'Cover',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-6,0,12,1,null,null,0,12],[-4,3,3,3,null,null,2,2],[0,3,1,3,null,null,4,2],[2,3,1,3,null,null,0,2]]});
+ const blocks=room.surfaces.map(s=>s.block);
+ const [,cover,projected,local]=blocks;
+ const hidden=room.hiddenAt(-2,1,0);
+ assert.ok(hidden);
+ assert.equal(room.inkHit(blocks,-2,1,3,1,0,true,true)?.b,local);
+ assert.equal(room.inkHit(blocks,-.5,1,3,1,0,true,true,hidden)?.b,local);
+ assert.equal(room.inkHit(blocks,-.5,1,3,1,0,true,true)?.b,projected);
+ assert.equal(room.inkHit(blocks,-5,1,-2,1,2,true,true)?.b,cover);
+});
+
+test('an overlapping foreground wall hides a projected climb and a background jump landing',()=>{
+ for(const single of [false,true]){
+  const room=new Room({name:'Cover',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-6,0,12,1,null,null,0,12],[-1,2,4,2,null,null,2,2,{topOnly:true}],[-.5,1,2,1,'friendly',null,-2,2]]});
+  room.setSingleView(single);
+  const [floor,,hidden]=room.surfaces.map(s=>s.block);
+  const p=player(-.89,0);
+  assert.equal(room.canGrip(hidden,'left',p,.62),false);
+  assert.equal(room.canLand(hidden,p),false);
+  p.x=0;p.ground=floor;
+  room.followSupport(p);
+  for(let n=0;n<120;n++){
+   const bs=room.blocks(true,p);
+   step(p,{move:0,up:false,down:false,fluid:false,jump:n===0,jumpPressed:n===0,jumpReleased:n===1,
+    canLand:b=>room.canLand(b,p)},bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+  }
+  assert.equal(p.ground,floor);
+  assert.equal(room.z,0);
+  room.z=-2;
+  assert.ok(room.canLand(hidden,p));
+  assert.ok(room.canGrip(hidden,'left',p,.62));
+ }
 });

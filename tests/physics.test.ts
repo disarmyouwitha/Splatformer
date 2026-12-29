@@ -616,7 +616,8 @@ test('top-only walls require upward swim input and friendly ink, and release on 
    const straight=player(dir===1?-HALF:4+HALF,0);
    straight.ground=floor;
    for(let i=0;i<60;i++)step(straight,{...input,move:0},[floor,roof],1/120,tuning);
-   assert.ok(straight.y>2);
+   assert.equal(straight.y,0);
+   assert.equal(straight.wall,null);
   }
  }
 });
@@ -633,9 +634,9 @@ test('a passing squid can grab a painted top-only side and charge and release wi
   const tick=(input:Partial<Parameters<typeof step>[1]>)=>step(p,{...neutral,fluid:true,...input},[floor,roof],1/120,tuning);
   for(let i=0;i<120&&Math.abs(p.x-(dir===1?0:4))>HALF/2;i++)tick({move:dir});
   assert.equal(p.wall,null);
-  tick({up:true});
+  tick({up:true,move:dir});
   assert.equal(p.wall?.b,roof);
-  for(let i=0;i<20;i++)tick({up:true});
+  for(let i=0;i<20;i++)tick({up:true,move:dir});
   for(let i=0;i<64;i++)tick({jump:true,jumpPressed:i===0});
   assert.ok(p.charge>.7);
   tick({jumpReleased:true});
@@ -686,6 +687,8 @@ test('holding Up while moving away cannot grab or retain a top-only wall',()=>{
   step(p,input,[floor,wall],1/120);
   assert.equal(p.wall,null);
   step(p,{...input,move:0},[floor,wall],1/120);
+  assert.equal(p.wall,null);
+  step(p,{...input,move:dir},[floor,wall],1/120);
   assert.equal(p.wall?.b,wall);
   step(p,input,[floor,wall],1/120);
   assert.equal(p.wall,null);
