@@ -20,7 +20,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,LIMIT,cellWidth,cellIndex,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -45,19 +45,21 @@ const MOST_MONSTERS=60;
 const MOST_DRAINS=20,MOST_CHECKPOINTS=3;
 /** The brushes that are not blocks. */
 const OTHER_TOOLS:Record<Exclude<Tool,Block>,{label:string;help?:string;color?:string}>={
- spawn:{label:'Spawn'},
- checkpoint:{label:'Checkpoint'},
- monster:{label:'Monster',color:markColors.monster},
- object:{label:'Object',color:markColors.object},
+ spawn:{label:'Spawn',help:'Place the player’s starting point'},
+ checkpoint:{label:'Checkpoint',help:'Place a checkpoint. The last checkpoint is the exit.'},
+ monster:{label:'Monster',help:'Place an enemy on a surface',color:markColors.monster},
+ object:{label:'Object',help:'Place an egg, crate, door, or bomb target',color:markColors.object},
  drain:{label:'Sewer drain',help:'drops monsters here after a turn',color:markColors.drain},
  select:{label:'Select',help:'Click a face. Shift-click to add shapes.'},
- erase:{label:'Erase'}
+ erase:{label:'Erase',help:'Remove blocks or whole surfaces, depending on the editor mode'}
 };
 const BLOCK_KINDS=Object.keys(BLOCKS) as Block[];
 const TOOLS:Tool[]=[...BLOCK_KINDS,...Object.keys(OTHER_TOOLS) as (keyof typeof OTHER_TOOLS)[]];
 const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 
 let drawing:Drawing=starterDrawing();
+const unit=()=>cellWidth(drawing);
+const cubeBlocks=$<HTMLInputElement>('cube-blocks');
 let published='';
 let tool:Tool='select',flat=false,view=0,slice=0,cut=99;
 const undo:string[]=[],redo:string[]=[];
@@ -96,7 +98,7 @@ const friendly=solid(FRIENDLY_INK.top),hostile=solid(HOSTILE_INK.top);
 const cursor=new T.LineSegments(edgeGeometry,new T.LineBasicMaterial({color:'#ffffff',depthTest:false}));
 cursor.renderOrder=5;cursor.visible=false;scene.add(cursor);
 
-const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-blockHeight(t)/2,CELL_WIDE*k);
+const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(unit()*i,j+1-blockHeight(t)/2,unit()*k);
 let picks:T.Mesh[]=[];
 let selected:Platform[]=[];
 let textureSource:Platform|undefined;
@@ -151,7 +153,6 @@ function moveSelected(value:number,dx=0,dz=0){
  if(!Number.isFinite(top)||(!dx&&!dz&&top===box[1]))return;
  const before=JSON.stringify(drawing);
  const moved=moveSurfaces(drawing,selected,top-box[1],NAME,dx,dz);
- if(!moved){$('status').textContent='That position overlaps another surface.';return;}
  $('status').textContent='';
  remember(before);
  selected=moved;
@@ -174,18 +175,18 @@ gizmo.addEventListener('objectChange',()=>{
  if(extrude.checked){
   const axis=gizmo.axis==='X'?0:gizmo.axis==='Y'?1:gizmo.axis==='Z'?2:undefined;
   if(axis===undefined)return;
-  const unit=axis===1?1:CELL_WIDE;
-  const steps=Math.round(delta.getComponent(axis)/unit);
+  const increment=axis===1?1:unit();
+  const steps=Math.round(delta.getComponent(axis)/increment);
   extension={axis,steps};
   const box=selected[0];
   moving.scale.set(box[2],box[3],box[7]??6);
-  moving.scale.setComponent(axis,moving.scale.getComponent(axis)+Math.abs(steps)*unit);
-  moving.position.copy(origin).setComponent(axis,origin.getComponent(axis)+steps*unit/2);
+  moving.scale.setComponent(axis,moving.scale.getComponent(axis)+Math.abs(steps)*increment);
+  moving.position.copy(origin).setComponent(axis,origin.getComponent(axis)+steps*increment/2);
   elevation.value=String(box[1]+(axis===1?Math.max(0,steps):0));
   return;
  }
  // Free height never changes the horizontal lanes.
- const horizontalStep=halfSnap.checked?CELL_WIDE/2:CELL_WIDE;
+ const horizontalStep=halfSnap.checked?unit()/2:unit();
  delta.x=Math.round(delta.x/horizontalStep)*horizontalStep;
  delta.z=Math.round(delta.z/horizontalStep)*horizontalStep;
  if(snap.checked&&gizmo.axis?.includes('Y')){
@@ -325,7 +326,7 @@ function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
  return mesh;
 }
 function cellBox([i,j,k]:Spot,type:Block):Platform{
- return [i*CELL_WIDE-1,j+1,CELL_WIDE,blockHeight(type),BLOCKS[type].coat,null,k*CELL_WIDE,CELL_WIDE];
+ return [(i-.5)*unit(),j+1,unit(),blockHeight(type),BLOCKS[type].coat,null,k*unit(),unit()];
 }
 function build(){
  blocks.clear();marks.clear();picks=[];
@@ -338,7 +339,7 @@ function build(){
  if(!surfaces)for(const [key,type] of Object.entries(drawing.cells)){
   const spot=spotOf(key);
   if(spot[1]>cut&&!flat)continue;
-  const mesh=addSolid(type,centre(spot,type),[CELL_WIDE,blockHeight(type),CELL_WIDE]);
+  const mesh=addSolid(type,centre(spot,type),[unit(),blockHeight(type),unit()]);
   mesh.userData.spot=spot;
   const box=cellBox(spot,type);
   if(drawing.settings?.[key])box[8]=drawing.settings[key];
@@ -399,15 +400,15 @@ function showCoat([i,j,k]:Spot,type:Block){
   const mesh=new T.Mesh(cube,type==='hostile'?hostile:friendly);
   mesh.position.set(x,y,z);mesh.scale.set(w,h,d);blocks.add(mesh);
  };
- const x=CELL_WIDE*i,z=CELL_WIDE*k;
- if(!drawing.cells[spotKey([i,j+1,k])])strip(x,j+1.02,z,CELL_WIDE*.98,.08,CELL_WIDE*.98);
+ const x=unit()*i,z=unit()*k;
+ if(!drawing.cells[spotKey([i,j+1,k])])strip(x,j+1.02,z,unit()*.98,.08,unit()*.98);
  if(type==='hostile')return;
  for(const [di,dk] of [[1,0],[-1,0],[0,1],[0,-1]])
-  if(!drawing.cells[spotKey([i+di,j,k+dk])])strip(x+di*1.02,j+.5,z+dk*1.02,di?.08:CELL_WIDE*.9,.98,dk?.08:CELL_WIDE*.9);
+  if(!drawing.cells[spotKey([i+di,j,k+dk])])strip(x+di*(unit()/2+.02),j+.5,z+dk*(unit()/2+.02),di?.08:unit()*.9,.98,dk?.08:unit()*.9);
 }
 function showFlag([i,j,k]:Spot,color:string,height:number){
  const flag=new T.Mesh(new T.ConeGeometry(.55,height,5),new T.MeshBasicMaterial({color}));
- flag.position.set(CELL_WIDE*i,j+1+height/2,CELL_WIDE*k);marks.add(flag);
+ flag.position.set(unit()*i,j+1+height/2,unit()*k);marks.add(flag);
 }
 /** Drains hang where the game puts them, with a line down to the landing spot. */
 function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
@@ -442,6 +443,7 @@ function refresh(){
  const pictures=[0,1,2,3].map(v=>$<HTMLCanvasElement>('preview'+v));
  drawPreviews(pictures,drawing);
  pictures.forEach((picture,v)=>picture.classList.toggle('on',flat&&v===view));
+ cubeBlocks.checked=drawing.blockSize===1;
  const course=toCourse(drawing),wrong=problem(course);
  $('report').textContent=wrong
   ??`Ready · ${Object.keys(drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
@@ -477,7 +479,9 @@ function change(edit:()=>void){remember();edit();update();}
 function step(from:string[],to:string[]){
  const text=from.pop();if(!text)return;
  selected=[];
- to.push(JSON.stringify(drawing));drawing=JSON.parse(text);update();
+ to.push(JSON.stringify(drawing));
+ const depth=slice*unit();
+ drawing=JSON.parse(text);slice=cellIndex(depth,unit());update();
 }
 
 // ---- monsters: drag one to move it, drag its arrows to set how far it patrols ----
@@ -665,14 +669,14 @@ $<HTMLSelectElement>('object-goal').onchange=e=>{
 $('object-remove').onclick=()=>{if(picked)dropObjectAway(picked);};
 
 // ---- editing ----
-function depthOf([i,,k]:Spot){return Math.round(quarterTurn(i,k,view).z);}
+function depthOf([i,,k]:Spot){return cellIndex(quarterTurn(i,k,view).z*unit(),unit());}
 /** The spot at column u (in cells) of the current depth slice. */
 function sliceSpot(u:number,j:number):Spot{
  const p=quarterTurn(u,slice,(4-view)%4);return [p.x+0,j,p.z+0];
 }
 function apply(spot:Spot,erase:boolean){
  const [i,j,k]=spot,key=spotKey(spot);
- if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high)return;
+ if(Math.abs(i*unit())>LIMIT.side*2||Math.abs(k*unit())>LIMIT.side*2||j<LIMIT.low||j>LIMIT.high)return;
  if(erase){
   const piece=drawing.cells[key]?-1:pieceAt(spot);
   if(piece<0){delete drawing.cells[key];if(drawing.settings)delete drawing.settings[key];}else drawing.keep!.fixed!.splice(piece,1);
@@ -705,7 +709,7 @@ function addMonster(spot:Spot){
  const at=landingNear(spot),list=monsterList();
  if(!at||list.length>=MOST_MONSTERS)return;
  const course=toCourse(drawing),kind=$<HTMLSelectElement>('monster-kind').value as EnemyKind;
- const fresh={kind,x:CELL_WIDE*at[0],y:topOf(at),z:CELL_WIDE*at[2]},deck=enemyDeck(course,fresh);
+ const fresh={kind,x:unit()*at[0],y:topOf(at),z:unit()*at[2]},deck=enemyDeck(course,fresh);
  if(deck<0)return;
  list.push(standOn(course,fresh,deck,fresh.x,fresh.z));
  chosen=list.length-1;picked=undefined;
@@ -715,7 +719,7 @@ function placeObject(spot:Spot){
  if(!at)return;
  monsterList();
  const course=toCourse(drawing),kind=$<HTMLSelectElement>('object-kind').value as ObjectKind;
- const x=CELL_WIDE*at[0],z=CELL_WIDE*at[2],deck=deckAt(course,x,topOf(at),z);
+ const x=unit()*at[0],z=unit()*at[2],deck=deckAt(course,x,topOf(at),z);
  if(deck<0)return;
  const added=addObject(drawing,course,kind,settle(course,kind,deck,x,z));
  if(typeof added==='string'){$('status').textContent=added;return;}
@@ -734,7 +738,7 @@ function toggleDrain(spot:Spot){
 
 /** The exact platform filling a spot, or -1. */
 function pieceAt([i,j,k]:Spot){
- const x=CELL_WIDE*i,y=j+.5,z=CELL_WIDE*k;
+ const x=unit()*i,y=j+.5,z=unit()*k;
  return drawing.keep?.fixed?.findIndex(([left,top,width,height,,,mid,depth])=>
   x>=left&&x<=left+width&&y<=top&&y>=top-height&&Math.abs(z-(mid??0))<=(depth??6)/2)??-1;
 }
@@ -746,12 +750,12 @@ function aim(x:number,y:number){
 }
 const up=new T.Vector3(0,1,0);
 /** The cell a point is in. */
-const cellAt=(x:number,y:number,z:number):Spot=>[Math.round(x/CELL_WIDE),Math.floor(y),Math.round(z/CELL_WIDE)];
+const cellAt=(x:number,y:number,z:number):Spot=>[cellIndex(x,unit()),Math.floor(y),cellIndex(z,unit())];
 /** The spot under the pointer, and the plane a drag from there stays on. `onto` means the block itself, not the space against it. */
 function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|undefined{
  aim(x,y);
  if(flat){
-  const o=ray.ray.origin,u=Math.round(quarterTurn(o.x,o.z,view).x/CELL_WIDE);
+  const o=ray.ray.origin,u=cellIndex(quarterTurn(o.x,o.z,view).x,unit());
   return {spot:sliceSpot(u,Math.floor(o.y)),plane:new T.Plane()};
  }
  const hit=ray.intersectObjects(picks,false)[0];
@@ -763,8 +767,10 @@ function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|undefine
  const n=hit.face!.normal,p=hit.point,{piece}=hit.object.userData;
  if(piece!==undefined){
   // An exact platform: markers sit on its top, and new blocks go against the face clicked.
-  const top=drawing.keep!.fixed![piece][1],spot=cellAt(p.x+n.x,p.y+n.y*.5,p.z+n.z);
-  return {spot:onto?[Math.round(p.x/CELL_WIDE),top-1,Math.round(p.z/CELL_WIDE)]:spot,plane:new T.Plane(up,-p.y)};
+  const top=drawing.keep!.fixed![piece][1],cubes=unit()===1;
+  const spot=cellAt(p.x+n.x*(cubes?.01:1),p.y+n.y*(cubes?.01:.5),p.z+n.z*(cubes?.01:1));
+  const marker:Spot=[cubes?p.x:Math.round(p.x/unit()),top-1,cubes?p.z:Math.round(p.z/unit())];
+  return {spot:onto?marker:spot,plane:new T.Plane(up,-p.y)};
  }
  if(surfaces){
   const spot=cellAt(p.x+n.x*.01,p.y+n.y*.01,p.z+n.z*.01);
@@ -775,14 +781,14 @@ function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|undefine
  const spot:Spot=onto?[i,j,k]:[i+n.x,j+n.y,k+n.z];
  // A drag keeps painting on the layer of the face that was clicked.
  const axis=new T.Vector3(Math.abs(n.x),Math.abs(n.y),Math.abs(n.z));
- const middle=new T.Vector3(CELL_WIDE*spot[0],spot[1]+.5,CELL_WIDE*spot[2]);
+ const middle=new T.Vector3(unit()*spot[0],spot[1]+.5,unit()*spot[2]);
  return {spot,plane:new T.Plane().setFromNormalAndCoplanarPoint(axis,middle)};
 }
 /** Show the outline around every cell from one spot to another. */
 function outline(a:Spot,b=a){
  cursor.visible=true;
- cursor.position.set((a[0]+b[0])*CELL_WIDE/2,(a[1]+b[1])/2+.5,(a[2]+b[2])*CELL_WIDE/2);
- cursor.scale.set((Math.abs(a[0]-b[0])+1)*CELL_WIDE,Math.abs(a[1]-b[1])+1,(Math.abs(a[2]-b[2])+1)*CELL_WIDE);
+ cursor.position.set((a[0]+b[0])*unit()/2,(a[1]+b[1])/2+.5,(a[2]+b[2])*unit()/2);
+ cursor.scale.set((Math.abs(a[0]-b[0])+1)*unit(),Math.abs(a[1]-b[1])+1,(Math.abs(a[2]-b[2])+1)*unit());
 }
 /** Remove the monster or object under the pointer, if there is one. */
 function removeAt(x:number,y:number){
@@ -864,7 +870,7 @@ function hover(x:number,y:number){
  aim(x,y);
  const hit=ray.intersectObjects(picks,false)[0];
  const point=hit?.point??ray.ray.intersectPlane(new T.Plane(up,0),new T.Vector3());
- const depth=flat?slice*CELL_WIDE:point?.z;
+ const depth=flat?slice*unit():point?.z;
  $('depth').textContent=depth===undefined?'':'Depth '+depth.toFixed(2)+' m';
  if(tool==='select'){canvas.style.cursor=hit?'pointer':'';return;}
  if(monster||object)return;
@@ -931,7 +937,7 @@ function setFlat(v:number){
   const depth=depthOf(spot);
   count.set(depth,(count.get(depth)??0)+1);
  }
- slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
+ slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??cellIndex(0,unit());
  refresh();
 }
 /** Turn a flat view by quarters. */
@@ -989,7 +995,7 @@ function moveCamera(dt:number){
  lastPad=pad;
  if(pad?.cameraReset&&!previous?.cameraReset){
   const [i,j,k]=drawing.spawn;
-  target.set(i*CELL_WIDE,j+1+2.25,k*CELL_WIDE);
+  target.set(i*unit(),j+1+2.25,k*unit());
   yaw=0;pitch=0;distance=framingDistance();zoom=30;
   // Use a flat projection while keeping the orbit controls available.
   orthographicOrbit=true;flat=false;view=0;
@@ -1037,6 +1043,18 @@ for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('mons
  kind==='smallfry'));
 for(const [kind,name] of Object.entries(objectKinds))$<HTMLSelectElement>('object-kind').add(new Option(name,kind));
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
+cubeBlocks.onchange=()=>{
+ const width=cubeBlocks.checked?1:2;
+ const next=Object.keys(drawing.cells).length||drawing.keep?.fixed?.length
+  ?fromCourse(toCourse(drawing),width,true)
+  :{...drawing,blockSize:width===1?1 as const:undefined};
+ if(!next){
+  $('status').textContent='Put the spawn on a surface before changing the block size.';
+  cubeBlocks.checked=drawing.blockSize===1;
+  return;
+ }
+ change(()=>{drawing=next;selected=[];if(flat)slice=depthOf(drawing.spawn);});
+};
 for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
 $('free').onclick=()=>{flat=false;refresh();};
 $('undo').onclick=()=>step(undo,redo);
@@ -1045,7 +1063,13 @@ $<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElem
 /** Start again from another drawing, keeping the monsters and objects. */
 function startOver(question:string,next:Drawing){
  if(!confirm(question))return;
- change(()=>{selected=[];drawing={...next,keep:drawing.keep&&{...drawing.keep,fixed:[]}};});
+ change(()=>{
+  selected=[];
+  const keep=drawing.keep&&{...drawing.keep,fixed:[]};
+  const blockSize=drawing.blockSize;
+  drawing=blockSize&&Object.keys(next.cells).length?fromCourse(toCourse({...next,keep}),blockSize,true)??next
+   :{...next,keep,blockSize};
+ });
 }
 $('clear').onclick=()=>startOver('Remove every block? Undo brings them back until you reload.',
  {cells:{},spawn:[0,-1,0],checkpoints:[]});
@@ -1088,7 +1112,8 @@ function createLevel(copy:boolean){
  const name=prompt('Name for the new level on this device',copy?TITLE+' copy':'')?.trim();
  if(!name)return;
  try{
-  const blank:Drawing={cells:{'0,-1,0':'floor'},spawn:[0,-1,0],checkpoints:[]};
+  const center=cellIndex(0,unit()),spawn:Spot=[center,-1,center];
+  const blank:Drawing={blockSize:drawing.blockSize,cells:{[spotKey(spawn)]:'floor'},spawn,checkpoints:[]};
   const course=copy?{...toCourse(drawing,NAME),name}:toCourse(blank,name);
   if(!validCourse(course))throw new Error('Use a name of up to 140 characters.');
   const index=saveLocal(course);

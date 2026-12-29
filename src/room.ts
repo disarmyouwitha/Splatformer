@@ -98,6 +98,7 @@ function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coa
 
 export class Room{
  private index=0;
+ private readonly turnCellWidth:number;
  private readonly gridOrigin:{x:number;z:number};
  private level:number|undefined;
  private singleView=false;
@@ -114,7 +115,9 @@ export class Room{
 
  constructor(course:Course){
   const deck=roomPlatform(course,0);
-  this.gridOrigin={x:-deck.x,z:-deck.z};
+  this.turnCellWidth=course.blockSize??CELL_WIDE;
+  const center=course.blockSize===1?.5:0;
+  this.gridOrigin={x:center-deck.x,z:center-deck.z};
   const solids=course.platforms.map((_,index)=>roomPlatform(course,index));
   const spawn=resolveSpawn(course);
   this.views=Array.from({length:4},(_,turn)=>{
@@ -460,7 +463,7 @@ export class Room{
   if(center){
    // The room origin is the first deck's center, which can be between grid cells.
    const origin=quarterTurn(this.gridOrigin.x,this.gridOrigin.z,this.index+dir);
-   const snap=(n:number,offset:number)=>offset+Math.round((n-offset)/CELL_WIDE)*CELL_WIDE;
+   const snap=(n:number,offset:number)=>offset+Math.round((n-offset)/this.turnCellWidth)*this.turnCellWidth;
    const x=snap(point.x,origin.x),lane=snap(point.z,origin.z);
    if(x>b.x&&x<b.x+b.w&&Math.abs(lane-z)<depth/2&&this.clearTrack(player,track,x,lane,surfaces))
     return {x,z:lane,centered:true};

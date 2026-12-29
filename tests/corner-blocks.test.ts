@@ -235,8 +235,6 @@ test('moving a surface keeps its shape, face settings and attached markers throu
   platforms:[[-1,0,2,1,null,null,0,2],[3,2,4,1,null,null,0,2,{topOnly:true,baked:true,uninkableFaces:['west']}]]};
  const drawing=fromCourse(course)!;
  const box=toCourse(drawing).platforms[1];
- assert.equal(moveSurface(drawing,box,0,course.name,-4),undefined);
- assert.deepEqual(toCourse(drawing).platforms[1],box);
  moveSurface(drawing,box,1.35,course.name,2,-2);
  const saved=toCourse(drawing);
  assert.equal(courseProblem(saved),null);
@@ -331,7 +329,6 @@ test('an inset ledge stays separate from its top-only building after save and re
    platforms:[[-3,0,10,1,null,null,0,2],[-1,4,2,4,null,null,0,2,{topOnly:true,building:1}],
     [1,2,4,1,null,null,0,2,{building:2}]]})!;
   const [,building,ledge]=toCourse(drawing).platforms;
-  assert.equal(moveSurface(drawing,ledge,.5,'Inset ledge',offset),undefined,'a solid floor still blocks a solid ledge');
   const moved=moveSurface(drawing,ledge,2,'Inset ledge',offset)!;
   assert.equal(moved[0],ledge[0]+offset);
   const restored=fromCourse(cloneCourse(toCourse(drawing)))!;
@@ -353,4 +350,41 @@ test('a half-offset ledge can extrude in whole blocks and retain its collision a
  assert.equal(extrudeSurface(drawing,pulled,0,1),undefined,'another solid blocks the extension');
  const saved=toCourse(drawing);
  assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
+});
+
+test('all-sides surfaces can overlap as separate pieces without erasing cells',()=>{
+ const drawing=fromCourse({name:'Overlap',square:true,start:{x:-2,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-3,0,10,1,null,null,0,2],[-1,4,2,4,null,null,0,2,{building:1}],
+   [1,2,4,1,null,null,0,2,{building:2}]]})!;
+ const [,tower,ledge]=toCourse(drawing).platforms;
+ const inset=moveSurface(drawing,ledge,2,'Overlap',-2);
+ const saved=toCourse(drawing);
+ assert.equal(inset[0],tower[0]);
+ assert.ok(drawing.keep?.fixed?.includes(inset));
+ assert.deepEqual(saved.platforms.find(box=>box[8]?.building===1),tower);
+ assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
+});
+
+test('cube cells subdivide old surfaces without moving geometry, and bake again on save',()=>{
+ const original=toCourse(starterDrawing());
+ const drawing=fromCourse(cloneCourse(original),1,true)!;
+ const cubes=toCourse(drawing);
+ assert.equal(cubes.blockSize,1);
+ assert.equal(Object.keys(drawing.cells).length,Object.keys(starterDrawing().cells).length*4);
+ assert.deepEqual(cubes.start,original.start);
+ assert.deepEqual(cubes.platforms,original.platforms);
+ assert.equal(courseProblem(cubes),null);
+ const loaded=fromCourse(cloneCourse(cubes))!;
+ assert.equal(loaded.blockSize,1);
+ assert.deepEqual(loaded.cells,drawing.cells);
+ const added=extrudeSurface(loaded,toCourse(loaded).platforms[0],0,1)!;
+ assert.equal(added[2],cubes.platforms[0][2]+1);
+});
+
+test('a single cube placed off the old grid remains individually editable after saving',()=>{
+ const drawing={blockSize:1 as const,cells:{'0.5,-1,0.5':'stone' as const},spawn:[.5,-1,.5] as [number,number,number],checkpoints:[]};
+ const saved=toCourse(drawing);
+ assert.deepEqual(saved.platforms,[[0,0,1,1,null,null,.5,1]]);
+ assert.equal(courseProblem(saved),null);
+ assert.deepEqual(fromCourse(cloneCourse(saved))!.cells,drawing.cells);
 });

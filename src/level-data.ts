@@ -39,7 +39,7 @@ export function validCourse(value:unknown):value is Course{
   ||c.platforms.length>120||
     !Array.isArray(c.puzzles)||c.puzzles.length>3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
  // Levels of the old side-scrolling game have no `square`. They no longer load.
- if(c.square!==true||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass')return false;
+ if(c.square!==true||(c.blockSize!==undefined&&c.blockSize!==1)||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass')return false;
  if(!c.platforms.every(p=>Array.isArray(p)&&(p as unknown[]).length<=9&&validPlatformDepth(p)&&p.slice(0,4).length===4
   &&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4])||p[4]==='glass')))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,

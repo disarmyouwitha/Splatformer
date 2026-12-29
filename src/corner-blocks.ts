@@ -1,17 +1,19 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
 import {CELL_WIDE} from './quarter-turn.ts';
+export {CELL_WIDE} from './quarter-turn.ts';
 import {panelTexture,type Course,type DrainSpawn,type Platform,type Puzzle} from './maps.ts';
 
-/** A cell is 2 m wide and deep, 1 m tall. Cell (i,j,k) is centred on x=2i, z=2k with its top at y=j+1. */
-export {CELL_WIDE} from './quarter-turn.ts';
+/** Cells are 1 m tall. Cube centers use half-integer grid indices so old walls keep their edges. */
+export const cellWidth=(drawing:Drawing)=>drawing.blockSize??CELL_WIDE;
+export const cellIndex=(world:number,width:number)=>width===1?Math.floor(world)+.5:Math.round(world/width);
 export const LIMIT={side:40,low:-6,high:40,platforms:120};
 export const BLOCKS={
  stone:{label:'Stone',coat:null,thin:0,color:'#8d99a8',help:'blank, takes ink'},
  floor:{label:'Friendly ink',coat:'friendly',thin:0,color:'#5f7d8c',help:'starts with your ink on top and on every open side'},
- wall:{label:'Inked wall',coat:'wall',thin:0,color:'#a9826a',help:'starts with your ink on its sides'},
+ wall:{label:'Inked wall',coat:'wall',thin:0,color:'#a9826a',help:'starts with friendly ink on top and patches on exposed sides'},
  hostile:{label:'Enemy ink',coat:'hostile',thin:0,color:'#7952bc',help:'starts with enemy ink on top'},
  steel:{label:'Steel',coat:'sealed',thin:0,color:'#4a5261',help:'never takes ink'},
- glass:{label:'Glass',coat:'glass',thin:0,color:'#65d9ee',help:'see and walk through'},
+ glass:{label:'Glass',coat:'glass',thin:0,color:'#65d9ee',help:'see-through and uninkable, with collision in its own lane in Runner grid'},
  ledge:{label:'Ledge',coat:null,thin:.5,color:'#c9a57a',help:'half-height, takes ink'},
  ghost:{label:'Hidden ledge',coat:'invisible',thin:.6,color:'#e59ee8',help:'invisible in game'},
 } as const;
@@ -21,7 +23,7 @@ export type Spot=[i:number,j:number,k:number];
 /** A sewer drain, by the block its monsters land on. */
 export type Drain={at:Spot;kind:DrainSpawn['kind'];count:number};
 export type CellSettings=NonNullable<Platform[8]>;
-export interface Drawing{cells:Record<string,Block>;settings?:Record<string,CellSettings>;spawn:Spot;checkpoints:Spot[];drains?:Drain[];keep?:Kept}
+export interface Drawing{blockSize?:1;cells:Record<string,Block>;settings?:Record<string,CellSettings>;spawn:Spot;checkpoints:Spot[];drains?:Drain[];keep?:Kept}
 /** What a course holds besides blocks. The editor shows or ignores it, and saves it back. */
 export interface Kept{name:string;floor?:Platform;
  /** Platforms that are off the block grid. They are kept exactly, and only removed whole. */
@@ -72,10 +74,10 @@ export function boxes(cells:Drawing['cells'],settings:Drawing['settings']={}){
 
 const NAMES=['CHECKPOINT ONE','CHECKPOINT TWO','LAUNCH PAD'];
 export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
- const kept=drawing.keep;
+ const kept=drawing.keep,width=cellWidth(drawing);
  const built=boxes(drawing.cells,drawing.settings).map(({type,i,j,k,w,h,d,settings}):Platform=>{
   const {coat,thin}=BLOCKS[type];
-  const platform:Platform=[CELL_WIDE*i-1,j+(thin?1:h),CELL_WIDE*w,thin||h,coat,null,CELL_WIDE*k+d-1,CELL_WIDE*d];
+  const platform:Platform=[width*(i-.5),j+(thin?1:h),width*w,thin||h,coat,null,width*(k+(d-1)/2),width*d];
   if(settings)platform[8]=settings;
   return platform;
  });
@@ -98,18 +100,19 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
    Math.abs(top-at.y)<1e-6&&at.x>=left&&at.x<=left+width);
   return block<0?{}:{ink:{block,at:Math.round((at.x-platforms[block][0])*1e6)/1e6}};
  };
- return {name:kept?.name??name,square:true,...(kept?.floor?{ghostFloor:true as const}:{}),
-  start:{x:exact(CELL_WIDE*si,height(sj),kept?.start),y:height(sj),z:CELL_WIDE*sk},platforms,
+ return {name:kept?.name??name,square:true,...(drawing.blockSize?{blockSize:drawing.blockSize}:{}),...(kept?.floor?{ghostFloor:true as const}:{}),
+  start:{x:exact(width*si,height(sj),kept?.start),y:height(sj),z:width*sk},platforms,
   puzzles:drawing.checkpoints.map(([i,j],n)=>{
    const old=kept?.puzzles[n],guard=old?.guard===undefined?-1:enemies.indexOf(kept!.enemies[old.guard]);
-   return {x:exact(CELL_WIDE*i,height(j),old),y:height(j),
+   return {x:exact(width*i,height(j),old),y:height(j),
     name:old?.name??`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]}`,
     tip:old?.tip??'Paint a way up, and turn the room to find it.',...(old?.stealth?{stealth:true}:{}),...(guard<0?{}:{guard}),...target(n)};
   }),
   enemies,...props,...drainsOf(drawing)};
 }
 function drainsOf(drawing:Drawing):Pick<Course,'drains'>{
- const drains=keptDrains(drawing).map(({at:[i,j,k],kind,count}):DrainSpawn=>({x:CELL_WIDE*i,y:height(j),z:CELL_WIDE*k,kind,count}));
+ const width=cellWidth(drawing);
+ const drains=keptDrains(drawing).map(({at:[i,j,k],kind,count}):DrainSpawn=>({x:width*i,y:height(j),z:width*k,kind,count}));
  return drains.length?{drains}:{};
 }
 /** The drains that still have a clear block under them. */
@@ -118,8 +121,14 @@ export const keptDrains=(drawing:Drawing)=>(drawing.drains??[]).filter(({at})=>l
 export function landing(drawing:Drawing,[i,j,k]:Spot){
  const type=drawing.cells[spotKey([i,j,k])];
  if(type)return type!=='glass'&&!drawing.cells[spotKey([i,j+1,k])];
+ const width=cellWidth(drawing);
+ if(width===1&&Object.keys(drawing.cells).some(key=>{
+  const [x,y,z]=spotOf(key);
+  return j===y&&Math.abs(i-x)<=.5&&Math.abs(k-z)<=.5&&
+   drawing.cells[key]!=='glass'&&!drawing.cells[spotKey([x,y+1,z])];
+ }))return true;
  return !!drawing.keep?.fixed?.some(([left,top,width,,coat,,z,depth])=>coat!=='glass'&&Math.abs(top-height(j))<1e-6&&
-  CELL_WIDE*i>=left&&CELL_WIDE*i<=left+width&&Math.abs(CELL_WIDE*k-(z??0))<=(depth??6)/2);
+  cellWidth(drawing)*i>=left&&cellWidth(drawing)*i<=left+width&&Math.abs(cellWidth(drawing)*k-(z??0))<=(depth??6)/2);
 }
 
 /** The course's monsters that still have a block to stand on. */
@@ -128,7 +137,8 @@ export function keptEnemies(drawing:Drawing){
 }
 export const standing=(drawing:Drawing,
  {x,y,z}:{x:number;y:number;z?:number})=>pieceUnder(drawing,x,y,z)||Object.keys(drawing.cells).some(key=>{
- const [i,j,k]=spotOf(key);return j+1===y&&Math.abs(CELL_WIDE*i-x)<=1&&(z===undefined||Math.abs(CELL_WIDE*k-z)<=1);
+ const [i,j,k]=spotOf(key),width=cellWidth(drawing);
+ return j+1===y&&Math.abs(width*i-x)<=width/2&&(z===undefined||Math.abs(width*k-z)<=width/2);
 });
 /** The eggs, crates and locked door that still have a block. A door goes when its key does. */
 export function keptProps(drawing:Drawing):Pick<Course,'eggs'|'crates'|'gate'>{
@@ -144,13 +154,13 @@ const height=(j:number)=>Math.round((j+1)*1e6)/1e6;
 const pieceUnder=(drawing:Drawing,x:number,y:number,z?:number)=>!!drawing.keep?.fixed?.some(([left,top,width,,,,middle,depth])=>
  Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6&&(z===undefined||Math.abs(z-(middle??0))<=(depth??6)/2));
 /** Whether a spawn or checkpoint still has something to stand on. */
-export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||pieceUnder(drawing,CELL_WIDE*spot[0],height(spot[1]),CELL_WIDE*spot[2]);
+export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||standing(drawing,{x:cellWidth(drawing)*spot[0],y:height(spot[1]),z:cellWidth(drawing)*spot[2]});
 
 /** Returns nothing when a course was not built from blocks, rather than distorting it. */
 export function cellsInBox(drawing:Drawing,box:Platform){
  const [left,top,width,height,,,mid,depth]=box;
  return Object.keys(drawing.cells).filter(key=>{
-  const [i,j,k]=spotOf(key),x=i*CELL_WIDE,y=j+1,z=k*CELL_WIDE;
+  const [i,j,k]=spotOf(key),unit=cellWidth(drawing),x=i*unit,y=j+1,z=k*unit;
   return x>left&&x<left+width&&y<=top&&y>top-height&&Math.abs(z-(mid??0))<(depth??6)/2;
  });
 }
@@ -226,15 +236,15 @@ export function fuseSurfaces(drawing:Drawing,selected:Platform[],box:Platform){
   (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
  // Markers on a lower piece move to the new roof when the seam disappears.
  for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
-  if(on(spot[0]*CELL_WIDE,spot[1]+1,spot[2]*CELL_WIDE))spot[1]=top-1;
+  if(on(spot[0]*cellWidth(drawing),spot[1]+1,spot[2]*cellWidth(drawing)))spot[1]=top-1;
  }
  const keep=drawing.keep;
  if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...(keep.eggs??[]),...(keep.crates??[]),keep.gate,...(keep.targets??[])]){
   if(item&&on(item.x,item.y,'z' in item?item.z:undefined))item.y=top;
  }
  for(const piece of selected)removeSurface(drawing,piece);
- if(!expand(box,drawing.cells,drawing.settings??={})){
-  const data=drawing.keep??={name:toCourse(drawing).name,start:{x:drawing.spawn[0]*CELL_WIDE,y:drawing.spawn[1]+1},puzzles:[],enemies:[]};
+ if(!expand(box,drawing.cells,drawing.settings??={},cellWidth(drawing))){
+  const data=drawing.keep??={name:toCourse(drawing).name,start:{x:drawing.spawn[0]*cellWidth(drawing),y:drawing.spawn[1]+1},puzzles:[],enemies:[]};
   (data.fixed??=[]).push(box);
  }
  return box;
@@ -266,7 +276,7 @@ function raiseExtrudedMarkers(drawing:Drawing,box:Platform,meters:number){
  const onRoof=(x:number,y:number,at?:number)=>y===top&&x>=left&&x<=left+width&&
   (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
  for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
-  if(onRoof(spot[0]*CELL_WIDE,height(spot[1]),spot[2]*CELL_WIDE))spot[1]+=meters;
+  if(onRoof(spot[0]*cellWidth(drawing),height(spot[1]),spot[2]*cellWidth(drawing)))spot[1]+=meters;
  }
  const keep=drawing.keep;
  if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...keep.eggs??[],...keep.crates??[],keep.gate,...keep.targets??[]]){
@@ -276,7 +286,7 @@ function raiseExtrudedMarkers(drawing:Drawing,box:Platform,meters:number){
 
 function extrudeExact(drawing:Drawing,box:Platform,fixed:Platform[],index:number,axis:0|1|2,steps:number){
  const next:Platform=[...box];
- const extension=steps*(axis===1?1:CELL_WIDE),length=Math.abs(extension);
+ const extension=steps*(axis===1?1:cellWidth(drawing)),length=Math.abs(extension);
  if(axis===0){next[0]+=Math.min(0,extension);next[2]+=length;}
  else if(axis===1){next[1]+=Math.max(0,extension);next[3]+=length;}
  else{next[6]=(box[6]??0)+extension/2;next[7]=(box[7]??6)+length;}
@@ -300,7 +310,7 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
  const keys=cellsInBox(drawing,box);
  const type=drawing.cells[keys[0]];
  if(!type||axis===1&&BLOCKS[type].thin)return;
- const cells=keys.map(spotOf);
+ const width=cellWidth(drawing),cells=keys.map(spotOf);
  const edge=cells.reduce((n,spot)=>steps>0?Math.max(n,spot[axis]):Math.min(n,spot[axis]),cells[0][axis]);
  const added:string[]=[];
  for(const spot of cells){
@@ -309,10 +319,10 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
    const next:Spot=[...spot];
    next[axis]+=Math.sign(steps)*n;
    const [i,j,k]=next,key=spotKey(next);
-   if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high||
+   if(Math.abs(i*width)>LIMIT.side*CELL_WIDE||Math.abs(k*width)>LIMIT.side*CELL_WIDE||j<LIMIT.low||j>LIMIT.high||
     drawing.cells[key]||drawing.keep?.fixed?.some(([x,y,w,h,,,z,d])=>
-     i*CELL_WIDE+1>x&&i*CELL_WIDE-1<x+w&&j+1>y-h&&j+1-blockHeight(type)<y&&
-     Math.abs(k*CELL_WIDE-(z??0))<((d??6)+CELL_WIDE)/2))return;
+     (i+.5)*width>x&&(i-.5)*width<x+w&&j+1>y-h&&j+1-blockHeight(type)<y&&
+     Math.abs(k*width-(z??0))<((d??6)+width)/2))return;
    added.push(key);
   }
  }
@@ -330,13 +340,11 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
 
 /** Move the whole footprint. Fractional elevations use the exact platform format. */
 export function moveSurface(drawing:Drawing,box:Platform,top:number,name:string,dx=0,dz=0){
- return moveSurfaces(drawing,[box],top-box[1],name,dx,dz)?.[0];
+ return moveSurfaces(drawing,[box],top-box[1],name,dx,dz)[0];
 }
 
 export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:string,dx=0,dz=0){
  const course=toCourse(drawing,name);
- const outside=course.platforms.filter((other,n)=>!(n===0&&course.ghostFloor)&&
-  !selected.some(box=>box===other||JSON.stringify(box)===JSON.stringify(other)));
  const moved=selected.map((box):Platform=>{
   const next:Platform=[...box];
   next[0]+=dx;
@@ -345,15 +353,14 @@ export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:
   next[8]={...box[8],baked:true};
   return next;
  });
- if(moved.some(next=>outside.some(other=>blocksPlacement(next,other))))return;
  const keep=drawing.keep??={name,start:course.start,puzzles:course.puzzles,enemies:[]};
  const on=(x:number,y:number,at?:number)=>selected.some(([left,old,width,,,,z,depth])=>
   Math.abs(y-old)<1e-6&&x>=left&&x<=left+width&&(at===undefined||Math.abs(at-(z??0))<=(depth??6)/2));
  for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
-  if(on(spot[0]*CELL_WIDE,spot[1]+1,spot[2]*CELL_WIDE)){
-   spot[0]+=dx/CELL_WIDE;
+  if(on(spot[0]*cellWidth(drawing),spot[1]+1,spot[2]*cellWidth(drawing))){
+   spot[0]+=dx/cellWidth(drawing);
    spot[1]=Math.round((spot[1]+dy)*1e6)/1e6;
-   spot[2]+=dz/CELL_WIDE;
+   spot[2]+=dz/cellWidth(drawing);
   }
  }
  for(const item of [keep.start,...keep.puzzles,...keep.enemies,...(keep.eggs??[]),...(keep.crates??[]),keep.gate,...(keep.targets??[])]){
@@ -365,25 +372,26 @@ export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:
  }
  for(const box of selected)removeSurface(drawing,box);
  for(const next of moved){
-  if(!expand(next,drawing.cells,drawing.settings??={})) (keep.fixed??=[]).push(next);
+  if(!expand(next,drawing.cells,drawing.settings??={},cellWidth(drawing))) (keep.fixed??=[]).push(next);
  }
  return moved;
 }
 
-function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,CellSettings>){
+function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,CellSettings>,unit:number){
  const whole=(n:number)=>Math.abs(n-Math.round(n))<1e-6;
  const [left,top,width,height,coat,,z,depth]=platform;
  if(z==null||depth==null){return false;}
  const type=(Object.keys(BLOCKS) as Block[]).find(t=>BLOCKS[t].coat===(coat??null)&&
   (BLOCKS[t].thin?Math.abs(BLOCKS[t].thin-height)<1e-6:whole(height)));
- const i=(left+1)/CELL_WIDE,w=width/CELL_WIDE,d=depth/CELL_WIDE,k=(z-depth/2+1)/CELL_WIDE;
- if(!type||![i,w,d,k,top].every(whole)){
+ const i=left/unit+.5,w=width/unit,d=depth/unit,k=(z-depth/2)/unit+.5;
+ const offset=unit===1?.5:0;
+ if(!type||![i-offset,w,d,k-offset,top].every(whole)){
   return false;
  }
  const h=BLOCKS[type].thin?1:Math.round(height);
  const keys:string[]=[];
  for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let n=0;n<d;n++){
-  const key=spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n]);
+  const key=spotKey([Math.round(i-offset)+offset+x,Math.round(top)-h+y,Math.round(k-offset)+offset+n]);
   if(cells[key])return false;
   keys.push(key);
  }
@@ -397,24 +405,25 @@ function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,
 // Older drafts stored edited boxes separately from the grid.
 export function restoreBlocks(drawing:Drawing){
  const kept=drawing.keep;
- if(kept?.fixed)kept.fixed=kept.fixed.filter(p=>!p[8]?.baked||!expand(p,drawing.cells,drawing.settings??={}));
+ if(kept?.fixed)kept.fixed=kept.fixed.filter(p=>!p[8]?.baked||!expand(p,drawing.cells,drawing.settings??={},cellWidth(drawing)));
 }
 
-export function fromCourse(course:Course):Drawing|undefined{
+export function fromCourse(course:Course,width=course.blockSize??CELL_WIDE,converting=false):Drawing|undefined{
  const cells:Drawing['cells']={},settings:Record<string,CellSettings>={};
  const floor=course.ghostFloor?course.platforms[0]:undefined,fixed:Platform[]=[];
  for(const platform of course.platforms.slice(floor?1:0)){
-  if(expand(platform,cells,settings))continue;
-  if(!floor&&!platform[8])return;
-  fixed.push(platform);
+  if(expand(platform,cells,settings,width))continue;
+  if(!converting&&width!==1&&!floor&&!platform[8])return;
+  if(converting&&!platform[8]){const exact:Platform=[...platform];exact[8]={baked:true};fixed.push(exact);}
+  else fixed.push(platform);
  }
  const under=(p:{x:number;y:number},near:number):Spot|undefined=>{
-  const found=Object.keys(cells).map(spotOf).filter(([i,j])=>j+1===p.y&&Math.abs(CELL_WIDE*i-p.x)<=1).filter(([i,j,
-   k])=>!cells[spotKey([i,j+1,k])]);
+  const found=Object.keys(cells).map(spotOf).filter(([i,j,k])=>j+1===p.y&&Math.abs(width*i-p.x)<=width/2&&
+   (width!==1||Math.abs(width*k-near)<=width/2)&&!cells[spotKey([i,j+1,k])]);
   const exactPiece=fixed.some(([left,top,width,,,,z,depth])=>top===p.y&&p.x>=left&&p.x<=left+width&&Math.abs(near-(z??0))<=(depth??6)/2);
-  if(exactPiece)return [p.x/CELL_WIDE,p.y-1,near/CELL_WIDE];
+  if(exactPiece||(width===1||converting)&&found.some(([, ,k])=>Math.abs(width*k-near)<=width/2))return [p.x/width,p.y-1,near/width];
   return found.sort((a,
-   b)=>Math.abs(CELL_WIDE*a[0]-p.x)-Math.abs(CELL_WIDE*b[0]-p.x)||Math.abs(CELL_WIDE*a[2]-near)-Math.abs(CELL_WIDE*b[2]-near))[0];
+   b)=>Math.abs(width*a[0]-p.x)-Math.abs(width*b[0]-p.x)||Math.abs(width*a[2]-near)-Math.abs(width*b[2]-near))[0];
  };
  const spawn=under(course.start,course.start.z??0);
  if(!spawn)return;
@@ -430,8 +439,8 @@ export function fromCourse(course:Course):Drawing|undefined{
   const deck=ink&&course.platforms[ink.block];
   return deck?{x:deck[0]+ink.at,y:deck[1],...(deck[6]==null?{}:{z:deck[6]})}:null;
  });
- const drains=course.drains?.map(({x,y,z,kind,count}):Drain=>({at:[x/CELL_WIDE,y-1,z/CELL_WIDE],kind,count}));
- return {cells,settings,spawn,checkpoints,...(drains&&{drains}),keep:{name,floor,fixed,start,puzzles,enemies,
+ const drains=course.drains?.map(({x,y,z,kind,count}):Drain=>({at:[x/width,y-1,z/width],kind,count}));
+ return {...(width===1&&{blockSize:1 as const}),cells,settings,spawn,checkpoints,...(drains&&{drains}),keep:{name,floor,fixed,start,puzzles,enemies,
   ...(eggs&&{eggs}),...(crates&&{crates}),...(gate&&{gate}),...(targets.some(Boolean)&&{targets})}};
 }
 
