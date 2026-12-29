@@ -656,9 +656,25 @@ test('projected paint cannot coat an internal seam but can hit an exposed strip'
  assert.equal(sample(wall,'left',2),1);
 });
 
-test('the covered-edge switch rejects projected seams even across different depths',()=>{
+test('a foreground block leaves the tower paintable behind it',()=>{
+ for(const single of [false,true]){
+  const room=new Room({name:'Steps',square:true,start:{x:-2,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,0,10],[-4,2,4,2,null,null,2,2],[0,4,4,4,null,null,0,2]]});
+  room.setSingleView(single);
+  const tower=room.surfaces[2].block;
+  const hit=hitBlock(room.inkTargets(room.blocks(true),0),-2,1,1,1)!;
+  assert.equal(hit.b,tower);
+  assert.equal(hit.face,'left');
+  const mark=room.splat(hit.b,hit.face,hit.at,0,1,.8,1)!;
+  assert.equal(mark.z,0);
+  assert.equal(room.openWallSpans(mark),undefined);
+  assert.equal(sample(tower,'left',1),1);
+ }
+});
+
+test('wall ink checks coverage at the impact depth in both camera modes',()=>{
  const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:4},enemies:[],puzzles:[],
-  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,2,4,2,null,null,2,2]]});
+  platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,2,4,2,null,null,-2,2]]});
  const wall=room.surfaces[1].block;
  for(const single of [false,true]){
   room.setSingleView(single);

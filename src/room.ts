@@ -469,9 +469,11 @@ export class Room{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
- // Projected ink sees the silhouette of all the solids in the current view.
- private wallNeighbors(block:Block,view=this.view){
-  return this.views[view].surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block).map(s=>s.block);
+ // A projected edge can be open at the impact depth even when another
+ // block fills the same space on screen.
+ private wallNeighbors(block:Block,depth:number,view=this.view){
+  return this.views[view].surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&
+   Math.abs(s.z-depth)<s.depth/2-.0001).map(s=>s.block);
  }
 
  /** Clip a splat that straddles the end of a covered wall. */
@@ -480,7 +482,7 @@ export class Room{
   const {block}=this.views[mark.view].surfaces[mark.platform];
   const edge=facePoint(block,mark.face,0);
   const x=edge.x+edge.nx*.001;
-  const covered=joinSpans(this.wallNeighbors(block,mark.view)
+  const covered=joinSpans(this.wallNeighbors(block,mark.z,mark.view)
    .filter(b=>x>b.x&&x<b.x+b.w&&b.y<block.y+block.h&&b.y+b.h>block.y)
    .map(b=>({lo:b.y,hi:b.y+b.h})));
   if(!covered.length)return;
@@ -505,7 +507,7 @@ export class Room{
    ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
   const impact=this.faceDepth(block,depth);
   if(blockCovered&&(face==='left'||face==='right')&&
-   !faceExposed(block,face,at,this.wallNeighbors(block)))return;
+   !faceExposed(block,face,at,this.wallNeighbors(block,impact)))return;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail,...(!blockCovered&&{allowCovered:true as const})};
   this.splats.push(mark);
   const {block:box,z:middle,depth:deep}=this.views[0].surfaces[platform];
@@ -589,7 +591,7 @@ export class Room{
   });
   for(const {surface,target} of targets){
    const cells=target.ink[face];
-   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block);
+   const neighbors=horizontal||mark.allowCovered?[]:this.wallNeighbors(surface.block,this.faceDepth(surface.block,center.z));
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
     if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
