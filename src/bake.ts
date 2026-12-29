@@ -3,7 +3,7 @@ import type {Platform,SurfaceFace} from './maps.ts';
 
 // A union is a box only when two axes match and the third meets exactly.
 function join(a:Platform,b:Platform):Platform|undefined{
- if(a[4]!==b[4]||a[5]!==b[5]||a[8]?.topOnly!==b[8]?.topOnly||JSON.stringify(a[8]?.uninkableFaces)!==JSON.stringify(b[8]?.uninkableFaces))return;
+ if(a[8]?.building!==b[8]?.building||a[4]!==b[4]||a[5]!==b[5]||a[8]?.topOnly!==b[8]?.topOnly||JSON.stringify(a[8]?.uninkableFaces)!==JSON.stringify(b[8]?.uninkableFaces))return;
  const bounds=([x,y,w,h,,,z=0,d=6]:Platform)=>[[x,x+w],[y-h,y],[(z??0)-(d??6)/2,(z??0)+(d??6)/2]];
  const first=bounds(a),second=bounds(b);
  const same=(x:number,y:number)=>Math.abs(x-y)<1e-6;
@@ -46,7 +46,7 @@ export function bake(drawing:Drawing,selected:Platform[],face?:{side:SurfaceFace
    else sealed.add(face.side);
   }
   const only=topOnly??p[8]?.topOnly;
-  const options=box[8]={baked:true,...(only&&{topOnly:true}),...(sealed.size?{uninkableFaces:[...sealed].sort()}:{})};
+  const options=box[8]={baked:true,...(p[8]?.building&&{building:p[8].building}),...(only&&{topOnly:true}),...(sealed.size?{uninkableFaces:[...sealed].sort()}:{})};
   const index=fixed.indexOf(p);
   if(index>=0)fixed[index]=box;
   else for(const key of cellsInBox(drawing,p))settings[key]=options;

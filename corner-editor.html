@@ -16,14 +16,20 @@
  <div id="stage"><canvas id="screen"></canvas><output id="depth"></output><div id="mode"></div></div>
  <aside>
   <div class="row" id="edit-mode">
-   <button id="blocks" aria-pressed="true">Blocks</button>
-   <button id="surfaces" aria-pressed="false">Surfaces</button>
+   <button id="blocks" aria-pressed="false">Blocks</button>
+   <button id="surfaces" aria-pressed="true">Surfaces</button>
   </div>
+  <button id="add-block">Add block</button>
   <h2>Brush</h2>
   <div id="tools"></div>
   <div id="selection" hidden>
    <div class="row"><b id="selected"></b><button id="delete-selection">Delete</button></div>
+   <div class="row" id="grouping">
+    <button id="combine">Combine</button>
+    <button id="separate">Keep separate</button>
+   </div>
    <div id="elevation" hidden>
+    <label class="row"><input id="extrude" type="checkbox">Extrude in whole blocks</label>
     <label class="row"><input id="snap" type="checkbox" checked>Snap arrows to grid</label>
     <label for="surface-y">Top height (m)</label>
     <div class="row">

@@ -69,8 +69,8 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  }
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth()){
- const skip=physicsConsole.settings.inkPastLedges?(block:Block)=>room.offDepth(block,z):undefined;
- return hitBlock(shotBlocks(z),x,y,nx,ny,skip);
+ return room.inkHit(shotBlocks(z),x,y,nx,ny,z,!!physicsConsole.settings.inkPastLedges,
+  !!physicsConsole.settings.blockCoveredInk);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
@@ -211,7 +211,8 @@ export function updateShots(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const hit=s.enemy?hitBlock(shotBlocks(s.z),s.x,s.y,nx,ny):playerInkHit(s.x,s.y,nx,ny,s.z);
+ const hit=s.enemy?room.inkHit(shotBlocks(s.z),s.x,s.y,nx,ny,s.z,false,!!physicsConsole.settings.blockCoveredInk)
+  :playerInkHit(s.x,s.y,nx,ny,s.z);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){
   spawnShield.flash(shield.x,shield.y);

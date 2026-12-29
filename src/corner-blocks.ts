@@ -33,9 +33,18 @@ export interface Kept{name:string;floor?:Platform;
 export const spotKey=(s:Spot)=>s.join();
 export const spotOf=(key:string)=>key.split(',').map(Number) as Spot;
 
+function boxAttributes(options?:CellSettings){
+ if(!options?.building&&!options?.topOnly&&!options?.uninkableFaces?.length)return;
+ return JSON.stringify([options.building,!!options.topOnly,[...options.uninkableFaces??[]].sort()]);
+}
+
 /** Merge same-kind cells into as few boxes as possible; the game allows 120. */
 export function boxes(cells:Drawing['cells'],settings:Drawing['settings']={}){
- const attributes=new Map(Object.keys(settings).map(key=>[key,JSON.stringify(settings[key])]));
+ // The baked flag records edit history. Only gameplay settings and deliberate boundaries split a box.
+ const attributes=new Map(Object.keys(settings).map(key=>{
+  const options=settings[key];
+  return [key,boxAttributes(options)];
+ }));
  const left=new Set(Object.keys(cells));
  const order=[...left].map(spotOf).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[0]-b[0]);
  const out:{type:Block;settings?:CellSettings;i:number;j:number;k:number;w:number;h:number;d:number}[]=[];
@@ -52,7 +61,8 @@ export function boxes(cells:Drawing['cells'],settings:Drawing['settings']={}){
   while(row(j,k+d))d++;
   if(!BLOCKS[type].thin)while(Array.from({length:d},(_,n)=>row(j+h,k+n)).every(Boolean))h++;
   for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let z=0;z<d;z++)left.delete((i+x)+','+(j+y)+','+(k+z));
-  out.push({type,i,j,k,w,h,d,settings:settings[key]});
+  const options=settings[key];
+  out.push({type,i,j,k,w,h,d,settings:boxAttributes(options)?options:undefined});
  }
  // The game turns the room around its first platform: the broadest of the lowest solids.
  const deck=out.filter(b=>b.type!=='glass'&&b.type!=='ghost'&&!b.settings?.topOnly).sort((a,b)=>a.j-b.j||b.w*b.d-a.w*a.d)[0];
@@ -153,6 +163,79 @@ export function removeSurface(drawing:Drawing,box:Platform){
   delete drawing.cells[key];
   if(drawing.settings)delete drawing.settings[key];
  }
+}
+
+function nextBuildingId(settings:Record<string,CellSettings>){
+ return Object.values(settings).reduce((max,value)=>Math.max(max,value.building??0),0)+1;
+}
+
+/** Store deliberate boundaries on the cells so they survive saving and reopening. */
+export function groupSurfaces(drawing:Drawing,selected:Platform[],combine:boolean){
+ const groups=selected.map(box=>cellsInBox(drawing,box));
+ if(!groups.length||groups.some((keys,i)=>!keys.length||drawing.keep?.fixed?.includes(selected[i])))return;
+ const keys=groups.flat();
+ if(combine){
+  const subset:Drawing['cells']={};
+  const options=selected[0][8];
+  const signature=boxAttributes({...options,building:undefined});
+  for(const key of keys){
+   subset[key]=drawing.cells[key];
+   if(boxAttributes({...drawing.settings?.[key],building:undefined})!==signature)return;
+  }
+  if(boxes(subset).length!==1)return;
+ }
+ const settings=drawing.settings??={};
+ let id=nextBuildingId(settings);
+ const ids=new Set<number>();
+ for(const group of groups){
+  ids.add(id);
+  for(const key of group)settings[key]={...settings[key],building:id};
+  if(!combine)id++;
+ }
+ return toCourse(drawing).platforms.filter(box=>ids.has(box[8]?.building??0));
+}
+
+/** Extend a surface by complete layers of its original cells. */
+export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:number){
+ if(!Number.isInteger(steps)||!steps||drawing.keep?.fixed?.includes(box))return;
+ const keys=cellsInBox(drawing,box);
+ const type=drawing.cells[keys[0]];
+ if(!type||axis===1&&BLOCKS[type].thin)return;
+ const cells=keys.map(spotOf);
+ const edge=cells.reduce((n,spot)=>steps>0?Math.max(n,spot[axis]):Math.min(n,spot[axis]),cells[0][axis]);
+ const added:string[]=[];
+ for(const spot of cells){
+  if(spot[axis]!==edge)continue;
+  for(let n=1;n<=Math.abs(steps);n++){
+   const next:Spot=[...spot];
+   next[axis]+=Math.sign(steps)*n;
+   const [i,j,k]=next,key=spotKey(next);
+   if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high||
+    drawing.cells[key]||drawing.keep?.fixed?.some(([x,y,w,h,,,z,d])=>
+     i*CELL_WIDE+1>x&&i*CELL_WIDE-1<x+w&&j+1>y-h&&j+1-blockHeight(type)<y&&
+     Math.abs(k*CELL_WIDE-(z??0))<((d??6)+CELL_WIDE)/2))return;
+   added.push(key);
+  }
+ }
+ // Give a legacy, automatically baked surface its own identity on first extrusion.
+ const settings=drawing.settings??={};
+ const building=box[8]?.building??nextBuildingId(settings);
+ const options={...box[8],building};
+ for(const key of [...keys,...added]){
+  drawing.cells[key]=type;
+  settings[key]=options;
+ }
+ if(axis===1&&steps>0){
+  for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
+   if(keys.includes(spotKey(spot))&&spot[1]===edge)spot[1]+=steps;
+  }
+  const keep=drawing.keep;
+  if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...keep.eggs??[],...keep.crates??[],keep.gate,...keep.targets??[]]){
+   if(item&&item.y===box[1]&&item.x>=box[0]&&item.x<=box[0]+box[2]&&
+    (!('z' in item)||item.z==null||Math.abs(item.z-(box[6]??0))<=(box[7]??6)/2))item.y+=steps;
+  }
+ }
+ return toCourse(drawing).platforms.find(p=>p[8]?.building===building&&cellsInBox(drawing,p).includes(added[0]));
 }
 
 /** Move the whole footprint. Fractional elevations use the exact platform format. */

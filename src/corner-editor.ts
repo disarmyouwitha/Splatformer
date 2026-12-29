@@ -19,7 +19,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,moveSurface,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,groupSurfaces,extrudeSurface,moveSurface,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -55,7 +55,7 @@ const $=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 
 let drawing:Drawing=starterDrawing();
 let published='';
-let tool:Tool='stone',flat=false,view=0,slice=0,cut=99;
+let tool:Tool='select',flat=false,view=0,slice=0,cut=99;
 const undo:string[]=[],redo:string[]=[];
 
 // ---- scene ----
@@ -92,7 +92,7 @@ cursor.renderOrder=5;cursor.visible=false;scene.add(cursor);
 const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(CELL_WIDE*i,j+1-blockHeight(t)/2,CELL_WIDE*k);
 let picks:T.Mesh[]=[];
 let selected:Platform[]=[];
-let surfaces=false;
+let surfaces=true;
 function setMode(on:boolean){
  surfaces=on;
  selected=[];
@@ -102,6 +102,7 @@ function setMode(on:boolean){
 }
 $('blocks').onclick=()=>setMode(false);
 $('surfaces').onclick=()=>setMode(true);
+$('add-block').onclick=()=>{tool='stone';refresh();};
 let side:SurfaceFace='top';
 const topLook=new T.MeshBasicMaterial({color:'#fbe28d'});
 const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacity:.65,depthWrite:false});
@@ -110,6 +111,8 @@ const inkable=$<HTMLInputElement>('inkable');
 const topOnly=$<HTMLInputElement>('top-only');
 const elevation=$<HTMLInputElement>('surface-y');
 const snap=$<HTMLInputElement>('snap');
+const extrude=$<HTMLInputElement>('extrude');
+extrude.onchange=()=>showSelection();
 const gizmo=new TransformControls(orbit,canvas);
 const pivot=new T.Object3D();
 const handles=gizmo.getHelper();
@@ -119,6 +122,7 @@ gizmo.enabled=false;
 gizmo.attach(pivot);
 const origin=new T.Vector3();
 let moving:T.Mesh|undefined;
+let extension:{axis:0|1|2;steps:number}|undefined;
 function moveSelected(value:number,dx=0,dz=0){
  const box=selected[0];
  if(!box||selected.length!==1||!surfaces)return;
@@ -140,10 +144,24 @@ $('raise').onclick=()=>moveSelected(selected[0][1]+.1);
 gizmo.addEventListener('mouseDown',()=>{
  moving=picks.find(mesh=>mesh.userData.box===selected[0]);
  origin.copy(pivot.position);
+ extension=undefined;
 });
 gizmo.addEventListener('objectChange',()=>{
  if(!moving)return;
  const delta=pivot.position.clone().sub(origin);
+ if(extrude.checked){
+  const axis=gizmo.axis==='X'?0:gizmo.axis==='Y'?1:gizmo.axis==='Z'?2:undefined;
+  if(axis===undefined)return;
+  const unit=axis===1?1:CELL_WIDE;
+  const steps=Math.round(delta.getComponent(axis)/unit);
+  extension={axis,steps};
+  const box=selected[0];
+  moving.scale.set(box[2],box[3],box[7]??6);
+  moving.scale.setComponent(axis,moving.scale.getComponent(axis)+Math.abs(steps)*unit);
+  moving.position.copy(origin).setComponent(axis,origin.getComponent(axis)+steps*unit/2);
+  elevation.value=String(box[1]+(axis===1?Math.max(0,steps):0));
+  return;
+ }
  // Free height never changes the horizontal lanes.
  delta.x=Math.round(delta.x/CELL_WIDE)*CELL_WIDE;
  delta.z=Math.round(delta.z/CELL_WIDE)*CELL_WIDE;
@@ -159,6 +177,20 @@ gizmo.addEventListener('mouseUp',()=>{
  const delta=moving.position.clone().sub(origin);
  moving=undefined;
  pivot.position.copy(origin);
+ if(extrude.checked){
+  const before=JSON.stringify(drawing);
+  const next=extension?.steps&&extrudeSurface(drawing,selected[0],extension.axis,extension.steps);
+  if(next){
+   remember(before);
+   selected=[next];
+   $('status').textContent='';
+   update();
+  }else{
+   if(extension?.steps)$('status').textContent='Extrusion needs empty grid cells within the level.';
+   refresh();
+  }
+  return;
+ }
  if(!moveSelected(selected[0][1]+delta.y,delta.x,delta.z))build();
 });
 function showSelection(){
@@ -171,7 +203,13 @@ function showSelection(){
  $('delete-selection').textContent=surfaces||selected.some(p=>drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';
  const box=selected[0];
  $('elevation').hidden=!surfaces||selected.length!==1;
+ $('grouping').hidden=selected.some(p=>drawing.keep?.fixed?.includes(p));
+ $<HTMLButtonElement>('combine').disabled=selected.length<2;
  elevation.value=String(box[1]);
+ extrude.disabled=!mesh||!!drawing.keep?.fixed?.includes(box);
+ if(extrude.disabled)extrude.checked=false;
+ snap.disabled=extrude.checked;
+ gizmo.showY=!extrude.checked||Number.isInteger(box[3]);
  topOnly.disabled=selected.some(p=>p[4]==='glass');
  topOnly.checked=selected.every(p=>p[8]?.topOnly);
  topOnly.indeterminate=!topOnly.checked&&selected.some(p=>p[8]?.topOnly);
@@ -190,6 +228,20 @@ function selectFace(x:number,y:number,add:boolean){
  side=faces[hit.face!.materialIndex];
  refresh();
 }
+function groupSelection(combine:boolean){
+ const before=JSON.stringify(drawing);
+ const result=groupSurfaces(drawing,selected,combine);
+ if(!result){
+  $('status').textContent='Select a solid box of matching blocks with the same collision and ink settings.';
+  return;
+ }
+ remember(before);
+ selected=surfaces?result:[];
+ $('status').textContent=combine?'Combined into one surface.':'Marked as separate surfaces.';
+ update();
+}
+$('combine').onclick=()=>groupSelection(true);
+$('separate').onclick=()=>groupSelection(false);
 function editFace(){
  if(!selected.length)return;
  change(()=>{selected=bake(drawing,selected,{side,inkable:inkable.checked});});
@@ -214,20 +266,22 @@ function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
  blocks.add(mesh);picks.push(mesh);
  return mesh;
 }
+function cellBox([i,j,k]:Spot,type:Block):Platform{
+ return [i*CELL_WIDE-1,j+1,CELL_WIDE,blockHeight(type),BLOCKS[type].coat,null,k*CELL_WIDE,CELL_WIDE];
+}
 function build(){
  blocks.clear();marks.clear();picks=[];
  const course=toCourse(drawing);
- if(tool!=='select')surfaces=false;
  $('blocks').setAttribute('aria-pressed',String(!surfaces));
  $('surfaces').setAttribute('aria-pressed',String(surfaces));
+ $('add-block').hidden=!surfaces;
  if(tool!=='select')selected=[];
  if(!surfaces)for(const [key,type] of Object.entries(drawing.cells)){
   const spot=spotOf(key);
   if(spot[1]>cut&&!flat)continue;
   const mesh=addSolid(type,centre(spot,type),[CELL_WIDE,blockHeight(type),CELL_WIDE]);
   mesh.userData.spot=spot;
-  const [i,j,k]=spot;
-  const box:Platform=[i*CELL_WIDE-1,j+1,CELL_WIDE,blockHeight(type),BLOCKS[type].coat,null,k*CELL_WIDE,CELL_WIDE];
+  const box=cellBox(spot,type);
   if(drawing.settings?.[key])box[8]=drawing.settings[key];
   mesh.userData.box=box;
   // In a flat view, shrink everything off the depth being edited.
@@ -236,11 +290,12 @@ function build(){
   if(tool!=='select')showCoat(spot,type);
  }
  const shapes=surfaces?course.platforms.slice(course.ghostFloor?1:0):drawing.keep?.fixed??[];
- for(const [index,box] of shapes.entries()){
+ for(const box of shapes){
   const [left,top,width,height,coat,,z,depth]=box;
   const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&(!BLOCKS[t].thin||BLOCKS[t].thin===height))??'stone';
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
-  mesh.userData.piece=index;mesh.userData.box=box;
+  if(!surfaces||drawing.keep?.fixed?.includes(box))mesh.userData.piece=drawing.keep?.fixed?.indexOf(box);
+  mesh.userData.box=box;
   mesh.updateMatrixWorld();
  }
  if(selected.length){
@@ -645,6 +700,11 @@ function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|undefine
   const top=drawing.keep!.fixed![piece][1],spot=cellAt(p.x+n.x,p.y+n.y*.5,p.z+n.z);
   return {spot:onto?[Math.round(p.x/CELL_WIDE),top-1,Math.round(p.z/CELL_WIDE)]:spot,plane:new T.Plane(up,-p.y)};
  }
+ if(surfaces){
+  const spot=cellAt(p.x+n.x*.01,p.y+n.y*.01,p.z+n.z*.01);
+  const on=cellAt(p.x-n.x*.01,p.y-n.y*.01,p.z-n.z*.01);
+  return {spot:onto?on:spot,plane:new T.Plane(up,-p.y)};
+ }
  const [i,j,k]=hit.object.userData.spot as Spot;
  const spot:Spot=onto?[i,j,k]:[i+n.x,j+n.y,k+n.z];
  // A drag keeps painting on the layer of the face that was clicked.
@@ -698,6 +758,25 @@ canvas.addEventListener('pointerdown',e=>{
   const type=on??(flat?undefined:drawing.cells[spotKey(pick(e.clientX,e.clientY,true)!.spot)]);
   if(type)tool=type;
   drag=undefined;refresh();return;
+ }
+ if(surfaces&&!erase&&tool in BLOCKS){
+  drag=undefined;
+  const key=spotKey(found.spot);
+  if(drawing.cells[key]||pieceAt(found.spot)>=0){
+   $('status').textContent='Choose an empty grid cell.';
+   return;
+  }
+  const before=JSON.stringify(drawing);
+  const type=tool as Block;
+  apply(found.spot,false);
+  if(!drawing.cells[key])return;
+  selected=groupSurfaces(drawing,[cellBox(found.spot,type)],false)!;
+  remember(before);
+  tool='select';
+  side='top';
+  $('status').textContent='';
+  update();
+  return;
  }
  remember();
  drag.from=drag.to=found.spot;drag.plane=found.plane;
@@ -792,7 +871,9 @@ function setFlat(v:number){
 /** Turn a flat view by quarters. */
 const turnFlat=(quarters:number)=>setFlat((view+quarters+4)%4);
 
+// Shift-click must reach the surface even when a handle overlaps it.
 addEventListener('keydown',e=>{
+ if(e.key==='Shift'&&!gizmo.dragging)gizmo.enabled=false;
  if(gizmo.dragging||e.target instanceof HTMLInputElement&&e.target.type!=='range')return;
  if((e.ctrlKey||e.metaKey)&&(e.code==='KeyZ'||e.code==='KeyY')){
   e.preventDefault();
@@ -829,8 +910,11 @@ addEventListener('keydown',e=>{
 // ---- camera: WASD or right stick turn, arrows or left stick pan, triggers zoom ----
 const MOVES=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 const held=new Set<string>();
-addEventListener('keyup',e=>held.delete(e.code));
-addEventListener('blur',()=>held.clear());
+addEventListener('keyup',e=>{
+ held.delete(e.code);
+ if(e.key==='Shift')gizmo.enabled=handles.visible;
+});
+addEventListener('blur',()=>{held.clear();gizmo.enabled=handles.visible;});
 let lastPad:PadInput|undefined;
 function moveCamera(dt:number){
  let pad:PadInput|undefined;

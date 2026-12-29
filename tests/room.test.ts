@@ -725,3 +725,39 @@ test('front-only drops can land on the exposed roof of a floating platform',()=>
  assert.ok(room.tryDrop(p,false,[],true));
  assert.ok(room.z>2&&room.z<4);
 });
+
+test('shots continue through the seam of touching blocks to the next exposed wall',()=>{
+ const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[-4,2,4,2,null,null,0,2],[0,2,2,2,null,null,0,2],[3,4,2,4,null,null,0,2]]});
+ for(const single of [false,true]){
+  room.setSingleView(single);
+  const blocks=room.inkTargets(room.blocks(true),0);
+  const hit=(covered:boolean)=>room.inkHit(blocks,-2,1,4,1,0,true,covered);
+  assert.equal(hit(false)?.b,room.surfaces[2].block);
+  assert.equal(hit(true)?.b,room.surfaces[3].block);
+  assert.equal(room.inkHit(blocks,-2,1,1,1,0,true,true),null);
+ }
+});
+
+test('a Down drop clears the departing tower before falling or refuses a hidden path',()=>{
+ for(const single of [false,true])for(const enabled of [false,true])for(const depth of [2,8]){
+  const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,0,depth],[-2,3,4,3,null,null,0,2,{topOnly:true}]]});
+  room.setSingleView(single);
+  const p=player(0,3);
+  p.ground=room.surfaces[1].block;
+  room.followSupport(p);
+  assert.equal(room.tryDrop(p,false,[],enabled),!enabled||depth===8);
+  if(depth===8){
+   assert.ok(room.z>1);
+   const lane=room.z;
+   for(let n=0;n<120&&!p.ground;n++){
+    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+    step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},bs,1/120,undefined,room.landingRoofs(p,bs));
+    room.followSupport(p);
+    assert.equal(room.z,lane);
+   }
+   assert.equal(p.ground,room.surfaces[0].block);
+  }
+ }
+});

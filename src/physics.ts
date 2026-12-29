@@ -531,11 +531,11 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
 }
-export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number,skipUnderside?:(block:Block)=>boolean){
+export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number,skipUnderside?:(block:Block)=>boolean,skipFace?:(block:Block,face:Face,at:number)=>boolean){
  let best:{b:Block,face:Face,t:number,at:number,x:number,y:number}|null=null;
  const dx=nx-x,dy=ny-y;
  function tryFace(b:Block,face:Face,t:number,at:number,len:number){
-  if(t<0||t>1||at<0||at>len||best&&best.t<=t)return;
+  if(t<0||t>1||at<0||at>len||best&&best.t<=t||skipFace?.(b,face,at))return;
   best={b,face,t,at,x:x+dx*t,y:y+dy*t};
  }
  for(const b of bs){

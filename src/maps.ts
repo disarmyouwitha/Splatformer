@@ -23,7 +23,7 @@ export type Puzzle={x:number;y:number;name:string;tip:string;stealth?:boolean;gu
 export const faces=['east','west','top','bottom','south','north'] as const;
 export type SurfaceFace=typeof faces[number];
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null,
- lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;topOnly?:true;uninkableFaces?:SurfaceFace[]}];
+ lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;building?:number;topOnly?:true;uninkableFaces?:SurfaceFace[]}];
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};

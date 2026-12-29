@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
-import {courseProblem} from '../src/level-data.ts';
+import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,fromCourse,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,fromCourse,extrudeSurface,groupSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -248,4 +248,35 @@ test('moving a surface keeps its shape, face settings and attached markers throu
  moveSurface(loaded,loaded.keep!.fixed![0],1,course.name);
  assert.equal(loaded.keep!.fixed!.length,0);
  assert.ok(loaded.cells['3,0,-1']);
+});
+
+test('bake history does not split a wall but explicit building boundaries survive reload',()=>{
+ const drawing=fromCourse({name:'Wall',square:true,start:{x:0,y:2,z:0},enemies:[],puzzles:[],
+  platforms:[[-1,0,4,1,null,null,0,2],[-1,2,4,1,null,null,0,2,{baked:true}],[-1,1,4,1,null,null,0,2]]})!;
+ const [merged]=toCourse(drawing).platforms;
+ assert.deepEqual(merged.slice(0,4),[-1,2,4,3]);
+ const parts=groupSurfaces(drawing,[[-1,2,2,3,null,null,0,2],[1,2,2,3,null,null,0,2]],false)!;
+ assert.equal(parts.length,2);
+ const restored=fromCourse(cloneCourse(toCourse(drawing)))!;
+ const split=toCourse(restored).platforms;
+ assert.equal(split.length,2);
+ assert.equal(groupSurfaces(restored,split,true)?.length,1);
+ assert.equal(toCourse(restored).platforms.length,1);
+});
+
+test('extruding in six directions adds editable cells with the original face and collision settings',()=>{
+ for(const axis of [0,1,2] as const)for(const steps of [-2,2]){
+  const drawing=fromCourse({name:'Wall',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-1,0,2,1,null,null,0,2,{topOnly:true,uninkableFaces:['east']}]]})!;
+  const box=toCourse(drawing).platforms[0];
+  const next=extrudeSurface(drawing,box,axis,steps)!;
+  assert.equal([next[2],next[3],next[7]][axis],axis===1?3:6);
+  assert.equal(Object.keys(drawing.cells).length,3);
+  const restored=fromCourse(toCourse(drawing))!;
+  assert.equal(Object.keys(restored.cells).length,3);
+  assert.ok(Object.values(restored.settings!).every(o=>o.topOnly&&o.uninkableFaces?.includes('east')));
+  const key=[0,-1,0];
+  key[axis]+=steps;
+  assert.equal(restored.cells[key.join(',')],'stone');
+ }
 });

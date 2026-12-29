@@ -1,7 +1,7 @@
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import {InkBurial} from './ink-burial.ts';
 import {CELL_WIDE,quarterTurn} from './quarter-turn.ts';
-import {MIN_SWIM_CLEARANCE,takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,type Block,type Face,type State} from './physics.ts';
+import {MIN_SWIM_CLEARANCE,takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
@@ -243,7 +243,8 @@ export class Room{
  tryDrop(player:State,swimming:boolean,props:readonly Block[]=[],frontOnly=false){
   const from=player.ground;
   if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
-  if(!this.surfaces.some(s=>s.block===from))return false;
+  const source=this.surfaces.find(s=>s.block===from);
+  if(!source)return false;
   const overlaps=(b:Block)=>player.x+HALF>b.x+.015&&player.x-HALF<b.x+b.w-.015;
   const top=(b:Block)=>b.y+b.h;
   const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
@@ -253,23 +254,26 @@ export class Room{
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
    let z=clamp(this.z,target.z-half,target.z+half);
-   if(frontOnly){
-    // A hidden landing or a wall crossing the descent must not put the
-    // runner behind the scenery. The roof being left is the exception.
-    for(const s of this.surfaces){
-     const b=s.block;
-     if(s===target||b===from||s.ghost||s.glass||s.invisible||!overlaps(b)||
-      top(b)<=y+.001||b.y>=player.y+height-.001)continue;
-     z=Math.max(z,s.z+s.depth/2+HALF);
-    }
-    if(z>target.z+half+.001)continue;
+   // Choose the landing lane before the fall. The wall of the departing
+   // tower can hide the entire descent, even when its top is passable.
+   let front=z;
+   for(const s of this.surfaces){
+    const b=s.block;
+    if(s===target||s.ghost||s.glass||s.invisible||!overlaps(b)||
+     top(b)<=y+.001||b.y>=player.y+height-.001)continue;
+    front=Math.max(front,s.z+s.depth/2+HALF);
    }
+   const clear=front<=target.z+half+.001;
+   // Standing still needs headroom under a solid ledge in the current lane.
+   if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;
+   if(!clear&&frontOnly)continue;
+   if(clear)z=front;
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
    this.z=z;
    player.dropFrom=from;
-   player.frontDrop=frontOnly;
+   player.frontDrop=clear;
    player.ground=null;
    player.wall=player.ledgeHang=player.rollWall=null;
    player.rollInput.ledgeTime=player.rollInput.lipTime=0;
@@ -469,6 +473,22 @@ export class Room{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
+ /** Ignore internal faces while tracing the shot, so it can reach the next open edge. */
+ inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,pastLedges:boolean,blockCovered:boolean){
+  const skipBottom=pastLedges?(b:Block)=>this.offDepth(b,z):undefined;
+  return hitBlock(blocks,x,y,nx,ny,skipBottom,blockCovered?(b,face,at)=>{
+   const surface=this.surfaces.find(s=>s.block===b);
+   if(!surface)return false;
+   const depth=this.impactDepth(surface,z);
+   return !faceExposed(b,face,at,this.wallNeighbors(b,depth));
+  }:undefined);
+ }
+
+ private impactDepth(surface:Surface,z:number,width=.6){
+  if(this.containsDepth(surface,z))return this.faceDepth(surface.block,z);
+  return this.singleView?surface.z:surface.z+surface.depth/2-Math.min(.15,width*.25);
+ }
+
  // A projected edge can be open at the impact depth even when another
  // block fills the same space on screen.
  private wallNeighbors(block:Block,depth:number,view=this.view){
@@ -503,9 +523,7 @@ export class Room{
   const surface=this.surfaces[platform];
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
-  const depth=this.singleView&&!this.containsDepth(surface,z)?surface.z:!this.containsDepth(surface,z)
-   ?surface.z+surface.depth/2-Math.min(.15,width*.25):z;
-  const impact=this.faceDepth(block,depth);
+  const impact=this.impactDepth(surface,z,width);
   if(blockCovered&&(face==='left'||face==='right')&&
    !faceExposed(block,face,at,this.wallNeighbors(block,impact)))return;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail,...(!blockCovered&&{allowCovered:true as const})};
