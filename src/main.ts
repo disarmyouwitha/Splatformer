@@ -8,7 +8,7 @@ import {launchChargeTime,launchLegTime} from './course-launch';
 import {cuttleWeapons} from './cuttle-weapons';
 import {backdropShift} from './maps';
 import {BOMB_COST} from './bomb';
-import {toast} from './game/page';
+import {physicsConsole,toast} from './game/page';
 import {p,game} from './game/state';
 import {course,scenic} from './game/campaign';
 import {damageVeil,deathEffect,chamber,surveyWater,hazard,floorHaz,overviewCamera,renderer,scene,bombPreview} from './game/stage';
@@ -115,7 +115,7 @@ function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){
  const muzzle=!p.dead&&!p.fluid&&game.muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
  updateLaneTint();
  roomInk.rims.visible=cameraView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
- roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible);
+ roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible,!!physicsConsole.settings.dimOffLaneInk);
  drawInkStreams(shots,roomSide?roomFraming.x:game.cameraX,
   roomSide?roomFraming.y:game.cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,
   roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle,playDepth());

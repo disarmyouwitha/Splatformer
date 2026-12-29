@@ -51,6 +51,7 @@ test('L3 and R3 have separate press edges on standard and raw Switch 2 controlle
   assert.ok(down.zoomOut&&!down.zoomIn);
   const left=tracker.update(controller([raw?10:14]));
   assert.equal(left.move,0);
+  assert.ok(left.dpadLeft&&!left.resetView);
   const right=tracker.update(controller([raw?9:15]));
   assert.equal(right.move,0);
   assert.ok(right.resetViewPressed&&!right.zoomIn&&!right.zoomOut);

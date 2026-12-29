@@ -341,3 +341,16 @@ test('an inset ledge stays separate from its top-only building after save and re
   assert.equal(saved.length,3);
  }
 });
+
+test('a half-offset ledge can extrude in whole blocks and retain its collision and height',()=>{
+ const drawing=fromCourse({name:'Ledge',square:true,start:{x:-2,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-3,0,10,1,null,null,0,2],[-1,4,2,4,null,null,0,2,{topOnly:true,building:1}],
+   [1,2,2,1,null,null,0,2,{building:2,uninkableFaces:['west']}],[5,2,2,1,null,null,0,2,{building:3}]]})!;
+ const ledge=toCourse(drawing).platforms.find(box=>box[8]?.building===2)!;
+ const inset=moveSurface(drawing,ledge,2.5,'Ledge',-1)!;
+ const pulled=extrudeSurface(drawing,inset,0,1)!;
+ assert.deepEqual(pulled.slice(0,4),[0,2.5,4,1]);
+ assert.equal(extrudeSurface(drawing,pulled,0,1),undefined,'another solid blocks the extension');
+ const saved=toCourse(drawing);
+ assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
+});

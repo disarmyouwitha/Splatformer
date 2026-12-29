@@ -197,6 +197,12 @@ export class Room{
   return !this.hiddenAt(x,y,surface.z,b)&&!this.hiddenAt(x,y,this.z,b);
  }
 
+ /** Marks wall ink in the runner's lane that the side view should emphasize. */
+ laneWallInk(block:Block,face:'left'|'right',cell:number){
+  return block.ink[face][cell]===1&&!this.offDepth(block,this.z)&&
+   faceExposed(block,face,faceCellCenter(block,face,cell),this.wallNeighbors(block,this.z));
+ }
+
  canGrip(block:Block,face:'left'|'right',player:State,height:number){
   const surface=this.surfaces.find(s=>s.block===block);
   if(!surface||this.containsDepth(surface,this.z))return true;

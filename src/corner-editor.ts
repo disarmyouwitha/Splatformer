@@ -232,10 +232,10 @@ function showSelection(){
  $('elevation').hidden=!surfaces||buildings.size!==1;
  $<HTMLButtonElement>('combine').disabled=!surfaces||selected.length<2;
  elevation.value=String(box[1]);
- extrude.disabled=!mesh||selected.length!==1||!!drawing.keep?.fixed?.includes(box);
+ extrude.disabled=!mesh||selected.length!==1;
  if(extrude.disabled)extrude.checked=false;
  snap.disabled=halfSnap.disabled=extrude.checked;
- gizmo.showY=!extrude.checked||Number.isInteger(box[3]);
+ gizmo.showY=!extrude.checked||Number.isInteger(box[3])||!!drawing.keep?.fixed?.includes(box);
  topOnly.disabled=selected.some(p=>p[4]==='glass');
  topOnly.checked=selected.every(p=>p[8]?.topOnly);
  topOnly.indeterminate=!topOnly.checked&&selected.some(p=>p[8]?.topOnly);
@@ -920,7 +920,7 @@ canvas.addEventListener('wheel',e=>{
  zoomBy(Math.exp(T.MathUtils.clamp(pixels*.001,-.12,.12)));
 },{passive:false});
 
-function setFlat(v:number){
+function setFlat(v:number,depth?:number){
  flat=true;view=v;
  // Start on the depth that holds the most blocks above the floor.
  const count=new Map<number,number>();
@@ -928,7 +928,7 @@ function setFlat(v:number){
   const depth=depthOf(spot);
   count.set(depth,(count.get(depth)??0)+1);
  }
- slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
+ slice=depth??[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
  refresh();
 }
 /** Turn a flat view by quarters. */
@@ -970,7 +970,7 @@ addEventListener('keydown',e=>{
  refresh();
 });
 
-// ---- camera: WASD or right stick turn, arrows or left stick pan, triggers zoom ----
+// ---- camera: WASD or right stick turn, arrows or left stick pan, D-pad and triggers zoom ----
 const MOVES=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 const held=new Set<string>();
 addEventListener('keyup',e=>{
@@ -982,6 +982,20 @@ let lastPad:PadInput|undefined;
 function moveCamera(dt:number){
  let pad:PadInput|undefined;
  try{if(document.hasFocus()&&$('playtest').hidden)pad=decodePad(preferredGamepad(navigator.getGamepads?.()??[]));}catch{/* no controller */}
+ const previous=lastPad;
+ lastPad=pad;
+ if(pad?.cameraReset&&!previous?.cameraReset){
+  const [i,j,k]=drawing.spawn;
+  target.set(i*CELL_WIDE,j+1+2.25,k*CELL_WIDE);
+  yaw=.65;pitch=.6;distance=62;zoom=30;
+  setFlat(0,k);
+  return;
+ }
+ const quarter=Number(!!pad?.resetView&&!previous?.resetView)-Number(!!pad?.dpadLeft&&!previous?.dpadLeft);
+ if(quarter){
+  if(flat)turnFlat(quarter);
+  else yaw+=quarter*Math.PI/2;
+ }
  const key=(code:string)=>held.has(code)?1:0;
  const turn=key('KeyD')-key('KeyA')+(pad?.aimX??0),tilt=key('KeyW')-key('KeyS')+(pad?.aimY??0);
  const right=key('ArrowRight')-key('ArrowLeft')+(pad?.move??0),up=key('ArrowUp')-key('ArrowDown')+(pad?.forward??0);
@@ -989,7 +1003,7 @@ function moveCamera(dt:number){
   // A right-stick flick steps to the next side.
   const flick=(x:number)=>Math.abs(x)>.6?Math.sign(x):0;
   const now=flick(pad?.aimX??0);
-  if(now&&!flick(lastPad?.aimX??0))turnFlat(now);
+  if(now&&!flick(previous?.aimX??0))turnFlat(now);
   const speed=zoom*.8*dt,angle=heading();
   target.x+=Math.cos(angle)*right*speed;target.z-=Math.sin(angle)*right*speed;target.y+=up*speed;
  }else{
@@ -998,9 +1012,8 @@ function moveCamera(dt:number){
   target.x+=(Math.cos(yaw)*right-Math.sin(yaw)*up)*speed;
   target.z+=(-Math.sin(yaw)*right-Math.cos(yaw)*up)*speed;
  }
- const out=(pad?.fluid?1:0)-(pad?.fire?1:0);
+ const out=Number(!!(pad?.fluid||pad?.zoomOut))-Number(!!(pad?.fire||pad?.zoomIn));
  if(out)zoomBy(Math.pow(2.5,out*dt));
- lastPad=pad;
 }
 
 // ---- panel ----

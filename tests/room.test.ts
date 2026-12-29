@@ -1045,3 +1045,16 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
   assert.equal(p.ground,room.surfaces[landing].block);
  }
 });
+
+test('the wall ink cue distinguishes same-lane, covered and off-lane edges',()=>{
+ const room=new Room({name:'Ink lanes',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-6,0,12,1,null,null,0,14],[-3,4,3,4,'friendly',null,0,4],[0,2,2,2,null,null,1,2]]});
+ const wall=room.surfaces[1].block;
+ room.moveTo(-1);
+ assert.ok(room.laneWallInk(wall,'right',2));
+ room.moveTo(1);
+ assert.equal(room.laneWallInk(wall,'right',2),false);
+ assert.ok(room.laneWallInk(wall,'right',7));
+ room.moveTo(5);
+ assert.equal(room.laneWallInk(wall,'right',7),false);
+});

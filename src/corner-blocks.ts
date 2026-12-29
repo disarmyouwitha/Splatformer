@@ -254,9 +254,49 @@ export function separateSurfaces(drawing:Drawing,selected:Platform[]){
  return toCourse(drawing).platforms.filter(box=>ids.has(box[8]?.building??0));
 }
 
+function blocksPlacement([left,top,width,h,,,z,depth,settings]:Platform,[x,y,w,thick,,,mid,span,other]:Platform){
+ // A protruding solid ledge can intersect a taller top-only building.
+ const inset=settings?.topOnly?!other?.topOnly&&top>y+1e-6:other?.topOnly&&y>top+1e-6;
+ return !inset&&x<left+width-1e-6&&x+w>left+1e-6&&
+  Math.abs((z??0)-(mid??0))<((depth??6)+(span??6))/2-1e-6&&y>top-h+1e-6&&y-thick<top-1e-6;
+}
+
+function raiseExtrudedMarkers(drawing:Drawing,box:Platform,meters:number){
+ const [left,top,width,,,,z,depth]=box;
+ const onRoof=(x:number,y:number,at?:number)=>y===top&&x>=left&&x<=left+width&&
+  (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
+ for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
+  if(onRoof(spot[0]*CELL_WIDE,height(spot[1]),spot[2]*CELL_WIDE))spot[1]+=meters;
+ }
+ const keep=drawing.keep;
+ if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...keep.eggs??[],...keep.crates??[],keep.gate,...keep.targets??[]]){
+  if(item&&onRoof(item.x,item.y,'z' in item?item.z:undefined))item.y+=meters;
+ }
+}
+
+function extrudeExact(drawing:Drawing,box:Platform,fixed:Platform[],index:number,axis:0|1|2,steps:number){
+ const next:Platform=[...box];
+ const extension=steps*(axis===1?1:CELL_WIDE),length=Math.abs(extension);
+ if(axis===0){next[0]+=Math.min(0,extension);next[2]+=length;}
+ else if(axis===1){next[1]+=Math.max(0,extension);next[3]+=length;}
+ else{next[6]=(box[6]??0)+extension/2;next[7]=(box[7]??6)+length;}
+ const [x,y,w,h,,,z,d]=next,span=d??6;
+ const bound=(LIMIT.side+.5)*CELL_WIDE;
+ if(x< -bound||x+w>bound||Math.abs(z??0)+span/2>bound||y-h<LIMIT.low||y>LIMIT.high+1||
+  w>150||h>100||span>150)return;
+ const course=toCourse(drawing);
+ if(course.platforms.some((other,i)=>other!==box&&!(i===0&&course.ghostFloor)&&blocksPlacement(next,other)))return;
+ next[8]={...box[8],baked:true};
+ if(axis===1&&extension>0)raiseExtrudedMarkers(drawing,box,extension);
+ fixed[index]=next;
+ return next;
+}
+
 /** Extend a surface by complete layers of its original cells. */
 export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:number){
- if(!Number.isInteger(steps)||!steps||drawing.keep?.fixed?.includes(box))return;
+ if(!Number.isInteger(steps)||!steps)return;
+ const fixed=drawing.keep?.fixed,index=fixed?.indexOf(box)??-1;
+ if(fixed&&index>=0)return extrudeExact(drawing,box,fixed,index,axis,steps);
  const keys=cellsInBox(drawing,box);
  const type=drawing.cells[keys[0]];
  if(!type||axis===1&&BLOCKS[type].thin)return;
@@ -284,16 +324,7 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
   drawing.cells[key]=type;
   settings[key]=options;
  }
- if(axis===1&&steps>0){
-  for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
-   if(keys.includes(spotKey(spot))&&spot[1]===edge)spot[1]+=steps;
-  }
-  const keep=drawing.keep;
-  if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...keep.eggs??[],...keep.crates??[],keep.gate,...keep.targets??[]]){
-   if(item&&item.y===box[1]&&item.x>=box[0]&&item.x<=box[0]+box[2]&&
-    (!('z' in item)||item.z==null||Math.abs(item.z-(box[6]??0))<=(box[7]??6)/2))item.y+=steps;
-  }
- }
+ if(axis===1&&steps>0)raiseExtrudedMarkers(drawing,box,steps);
  return toCourse(drawing).platforms.find(p=>p[8]?.building===building&&cellsInBox(drawing,p).includes(added[0]));
 }
 
@@ -314,14 +345,7 @@ export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:
   next[8]={...box[8],baked:true};
   return next;
  });
- for(const [left,top,width,h,,,z,depth,settings] of moved){
-  if(outside.some(([x,y,w,thick,,,mid,span,other])=>{
-   // A protruding ledge can intersect a taller top-only building.
-   const inset=settings?.topOnly?!other?.topOnly&&top>y+1e-6:other?.topOnly&&y>top+1e-6;
-   return !inset&&x<left+width-1e-6&&x+w>left+1e-6&&
-    Math.abs((z??0)-(mid??0))<((depth??6)+(span??6))/2-1e-6&&y>top-h+1e-6&&y-thick<top-1e-6;
-  }))return;
- }
+ if(moved.some(next=>outside.some(other=>blocksPlacement(next,other))))return;
  const keep=drawing.keep??={name,start:course.start,puzzles:course.puzzles,enemies:[]};
  const on=(x:number,y:number,at?:number)=>selected.some(([left,old,width,,,,z,depth])=>
   Math.abs(y-old)<1e-6&&x>=left&&x<=left+width&&(at===undefined||Math.abs(at-(z??0))<=(depth??6)/2));
