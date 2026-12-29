@@ -6,7 +6,7 @@ import {FRIENDLY_INK,type InkPalette} from './ink-palette';
 // The paint simulation supplies one position and velocity per shot. Render the
 // moving ink as a narrow, tapered liquid jet with a short-lived muzzle splash.
 const MAX_SHOTS=32;
-type MuzzleSplash={x:number;y:number;dx:number;dy:number;amount:number};
+export type MuzzleSplash={x:number;y:number;dx:number;dy:number;amount:number};
 
 const vertexShader=`
  varying vec2 world;

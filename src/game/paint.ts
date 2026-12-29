@@ -3,7 +3,8 @@ import {RoomInkRender} from '../room-ink';
 import {InkRunoff} from '../ink-runoff';
 import {faceInk,inkCoatMaterials,activeInkMaterial} from '../ink-coating';
 import {inkUniforms,styleInk} from '../ink-finish';
-import {InkStream} from '../ink-stream';
+import {InkStream,type MuzzleSplash} from '../ink-stream';
+import type {Shot} from './state';
 import * as T from 'three';
 import {CELL,type Block,type Face} from '../physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,playerInk,type InkPalette} from '../ink-palette';
@@ -22,8 +23,30 @@ export const inkMats=[null,...[friendlyInkMat,hostileInkMat,salmonInkMat].map(m=
 export const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map((palette,i)=>inkCoatMaterials(palette.top,i===0))];
 export const paintGroups=new Map<Block,T.Group>();
 export const inkGlow={value:0};
-export const inkStream=new InkStream(inkGlow);
-scene.add(inkStream.mesh);
+const inkStreams:InkStream[]=[];
+export function drawInkStreams(shots:readonly Shot[],cx:number,cy:number,width:number,height:number,muzzle:MuzzleSplash|null,depth:number){
+ const lanes=new Map<number,Shot[]>();
+ if(muzzle)lanes.set(depth,[]);
+ for(const shot of shots){
+  if(shot.enemy||shot.droplet)continue;
+  const lane=lanes.get(shot.z);
+  if(lane)lane.push(shot);
+  else lanes.set(shot.z,[shot]);
+ }
+ let index=0;
+ for(const [z,lane] of lanes){
+  let stream=inkStreams[index++];
+  if(!stream){
+   stream=new InkStream(inkGlow);
+   inkStreams.push(stream);
+   scene.add(stream.mesh);
+  }
+  stream.setPalette(friendlyPalette);
+  stream.update(lane,cx,cy,width,height,z===depth?muzzle:null);
+  stream.mesh.position.z=z;
+ }
+ for(;index<inkStreams.length;index++)inkStreams[index].mesh.visible=false;
+}
 export function clearPaint(group:T.Group){
  for(const obj of group.children){
   if(!(obj instanceof T.Mesh))continue;

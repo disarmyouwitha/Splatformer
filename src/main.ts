@@ -18,7 +18,7 @@ import {bs} from './game/contacts';
 import {bombInput,inputMode,touchControls,firing,clearInput} from './game/input';
 import {viewH,centerFrom,centerStart,centerEnd,playerDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
  roomFraming,drawDepth,updateLaneTint,viewW,resize} from './game/camera';
-import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,inkStream} from './game/paint';
+import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,drawInkStreams} from './game/paint';
 import {updateParticles,updateWake,kineticFX} from './game/effects';
 import {updateAim,placeReticle,playerShotDirection,playerMuzzle} from './game/aim';
 import {firePlayer,throwBomb,updateBombs,updateShots,aimedBomb,directBombHit,shots} from './game/weapons';
@@ -116,10 +116,9 @@ function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){
  updateLaneTint();
  roomInk.rims.visible=cameraView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
  roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible);
- inkStream.update(shots.filter(s=>!s.enemy&&!s.droplet&&(Math.abs(s.z-playDepth())<.12)),roomSide?roomFraming.x:game.cameraX,
+ drawInkStreams(shots,roomSide?roomFraming.x:game.cameraX,
   roomSide?roomFraming.y:game.cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,
-  roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle);
- inkStream.mesh.position.z=drawDepth();
+  roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle,playDepth());
 }
 /** One drawn frame. */
 function frame(now:number){

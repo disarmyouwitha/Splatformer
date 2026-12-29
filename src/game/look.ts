@@ -12,7 +12,7 @@ import {nextRenderPreset,presetLook,readGameLook,renderLooks,saveShownLook,watch
 import {RenderLookPass} from '../render-look-pass';
 import {el,toast,physicsConsole} from './page';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
-import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,inkStream,paintGroups,drawInk} from './paint';
+import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,paintGroups,drawInk} from './paint';
 import {wakeMats} from './effects';
 import {retMat} from './aim';
 import {resize} from './camera';
@@ -49,7 +49,6 @@ export function tintPlayerInk(){
  runoff.tint(playerInk.top);silhouette.recolor(playerInk.top);
  friendlyInkMat.color.set(playerInk.top);
  inkMats[1]!.color.set(playerInk.top).lerp(new T.Color(playerInk.light),.38*inkGlow.value);
- inkStream.setPalette(playerInk);
  retMat.color.set(playerInk.light);
  wakeMats.forEach((material,i)=>material.color.set(i?playerInk.light:playerInk.dark));
  el('ink').style.backgroundColor=playerInk.top;
