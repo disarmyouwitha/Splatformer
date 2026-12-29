@@ -314,10 +314,13 @@ export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:
   next[8]={...box[8],baked:true};
   return next;
  });
- for(const [left,top,width,h,,,z,depth] of moved){
-  if(outside.some(([x,y,w,thick,,,mid,span])=>
-   x<left+width-1e-6&&x+w>left+1e-6&&Math.abs((z??0)-(mid??0))<((depth??6)+(span??6))/2-1e-6
-   &&y>top-h+1e-6&&y-thick<top-1e-6))return;
+ for(const [left,top,width,h,,,z,depth,settings] of moved){
+  if(outside.some(([x,y,w,thick,,,mid,span,other])=>{
+   // A protruding ledge can intersect a taller top-only building.
+   const inset=settings?.topOnly?!other?.topOnly&&top>y+1e-6:other?.topOnly&&y>top+1e-6;
+   return !inset&&x<left+width-1e-6&&x+w>left+1e-6&&
+    Math.abs((z??0)-(mid??0))<((depth??6)+(span??6))/2-1e-6&&y>top-h+1e-6&&y-thick<top-1e-6;
+  }))return;
  }
  const keep=drawing.keep??={name,start:course.start,puzzles:course.puzzles,enemies:[]};
  const on=(x:number,y:number,at?:number)=>selected.some(([left,old,width,,,,z,depth])=>
@@ -354,8 +357,13 @@ function expand(platform:Platform,cells:Drawing['cells'],settings:Record<string,
   return false;
  }
  const h=BLOCKS[type].thin?1:Math.round(height);
+ const keys:string[]=[];
  for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let n=0;n<d;n++){
   const key=spotKey([Math.round(i)+x,Math.round(top)-h+y,Math.round(k)+n]);
+  if(cells[key])return false;
+  keys.push(key);
+ }
+ for(const key of keys){
   cells[key]=type;
   if(platform[8])settings[key]=platform[8];
  }

@@ -85,19 +85,34 @@ function aimAhead(before:Before){
   game.waitForStickNeutral=false;
  }
 }
+function handleDrop(input:Input,dt:number){
+ const {dropThrough,dropWithJump,dropHold,frontDropsOnly}=physicsConsole.settings;
+ const down=pad.down||pressed('KeyS','ArrowDown');
+ const tryDrop=()=>room.tryDrop(p,input.fluid,courseProps.bodies(room.z),!!frontDropsOnly);
+ const chord=dropThrough&&dropWithJump&&down&&!input.up&&p.ground&&input.jumpPressed;
+ if(chord){
+  p.dropJumpHeld=true;
+  tryDrop();
+ }
+ if(p.dropJumpHeld){
+  // Consume the bound jump through its release, including surge input.
+  p.dropJumpHeld=input.jump;
+  input.jump=input.jumpPressed=input.jumpReleased=input.surgeHeld=input.surgeReleased=false;
+ }
+ if(!down||dropWithJump)p.downHeld=false;
+ if(!dropThrough||dropWithJump||!down||input.jump||input.jumpPressed||input.up||p.downHeld||!p.ground){
+  p.downTime=0;
+  return;
+ }
+ p.downTime=(p.downTime??0)+dt;
+ if(p.downTime+1e-8>=dropHold){
+  p.downHeld=true;
+  tryDrop();
+ }
+}
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const input=readMoves(bomb);
- const down=pad.down||pressed('KeyS','ArrowDown');
- const canDrop=down&&physicsConsole.settings.dropThrough&&!input.jump&&!input.jumpPressed&&!input.up;
- if(!down)p.downHeld=false;
- if(!canDrop||p.downHeld||!p.ground)p.downTime=0;
- else{
-  p.downTime=(p.downTime??0)+dt;
-  if(p.downTime+1e-8>=physicsConsole.settings.dropHold){
-   p.downHeld=true;
-   room.tryDrop(p,input.fluid,courseProps.bodies(room.z),!!physicsConsole.settings.frontDropsOnly);
-  }
- }
+ handleDrop(input,dt);
  room.syncInk();updateContacts();
  p.spawnInk=protectedBySpawn();
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;

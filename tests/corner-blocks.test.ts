@@ -324,3 +324,20 @@ test('cloning the panel preserves two platforms and their independent collision 
  assert.ok(saved.platforms[1][8]?.topOnly);
  assert.deepEqual(toCourse(fromCourse(saved)!),saved);
 });
+
+test('an inset ledge stays separate from its top-only building after save and reload',()=>{
+ for(const offset of [-1,-2]){
+  const drawing=fromCourse({name:'Inset ledge',square:true,start:{x:-2,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-3,0,10,1,null,null,0,2],[-1,4,2,4,null,null,0,2,{topOnly:true,building:1}],
+    [1,2,4,1,null,null,0,2,{building:2}]]})!;
+  const [,building,ledge]=toCourse(drawing).platforms;
+  assert.equal(moveSurface(drawing,ledge,.5,'Inset ledge',offset),undefined,'a solid floor still blocks a solid ledge');
+  const moved=moveSurface(drawing,ledge,2,'Inset ledge',offset)!;
+  assert.equal(moved[0],ledge[0]+offset);
+  const restored=fromCourse(cloneCourse(toCourse(drawing)))!;
+  const saved=toCourse(restored).platforms;
+  assert.deepEqual(saved.find(box=>box[8]?.building===1),building);
+  assert.deepEqual(saved.find(box=>box[8]?.building===2),moved);
+  assert.equal(saved.length,3);
+ }
+});

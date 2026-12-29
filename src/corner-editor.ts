@@ -126,6 +126,7 @@ const inkable=$<HTMLInputElement>('inkable');
 const topOnly=$<HTMLInputElement>('top-only');
 const elevation=$<HTMLInputElement>('surface-y');
 const snap=$<HTMLInputElement>('snap');
+const halfSnap=$<HTMLInputElement>('half-snap');
 const extrude=$<HTMLInputElement>('extrude');
 extrude.onchange=()=>showSelection();
 const gizmo=new TransformControls(orbit,canvas);
@@ -181,11 +182,13 @@ gizmo.addEventListener('objectChange',()=>{
   return;
  }
  // Free height never changes the horizontal lanes.
- delta.x=Math.round(delta.x/CELL_WIDE)*CELL_WIDE;
- delta.z=Math.round(delta.z/CELL_WIDE)*CELL_WIDE;
+ const horizontalStep=halfSnap.checked?CELL_WIDE/2:CELL_WIDE;
+ delta.x=Math.round(delta.x/horizontalStep)*horizontalStep;
+ delta.z=Math.round(delta.z/horizontalStep)*horizontalStep;
  if(snap.checked&&gizmo.axis?.includes('Y')){
   const top=selected[0][1];
-  delta.y=Math.round(top+delta.y)-top;
+  const verticalStep=halfSnap.checked?.5:1;
+  delta.y=Math.round((top+delta.y)/verticalStep)*verticalStep-top;
  }
  for(const [mesh,start] of moveOrigins)mesh.position.copy(start).add(delta);
  elevation.value=String(Math.round((selected[0][1]+delta.y)*1e6)/1e6);
@@ -231,7 +234,7 @@ function showSelection(){
  elevation.value=String(box[1]);
  extrude.disabled=!mesh||selected.length!==1||!!drawing.keep?.fixed?.includes(box);
  if(extrude.disabled)extrude.checked=false;
- snap.disabled=extrude.checked;
+ snap.disabled=halfSnap.disabled=extrude.checked;
  gizmo.showY=!extrude.checked||Number.isInteger(box[3]);
  topOnly.disabled=selected.some(p=>p[4]==='glass');
  topOnly.checked=selected.every(p=>p[8]?.topOnly);
