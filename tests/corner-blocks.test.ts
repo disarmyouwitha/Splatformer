@@ -6,7 +6,7 @@ import {testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,fromCourse,extrudeSurface,groupSurfaces,moveSurface,moveSurfaces,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,fromCourse,extrudeSurface,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -255,12 +255,14 @@ test('bake history does not split a wall but explicit building boundaries surviv
   platforms:[[-1,0,4,1,null,null,0,2],[-1,2,4,1,null,null,0,2,{baked:true}],[-1,1,4,1,null,null,0,2]]})!;
  const [merged]=toCourse(drawing).platforms;
  assert.deepEqual(merged.slice(0,4),[-1,2,4,3]);
- const parts=groupSurfaces(drawing,[[-1,2,2,3,null,null,0,2],[1,2,2,3,null,null,0,2]],false)!;
+ const parts=separateSurfaces(drawing,[[-1,2,2,3,null,null,0,2],[1,2,2,3,null,null,0,2]]);
  assert.equal(parts.length,2);
  const restored=fromCourse(cloneCourse(toCourse(drawing)))!;
  const split=toCourse(restored).platforms;
  assert.equal(split.length,2);
- assert.equal(groupSurfaces(restored,split,true)?.length,1);
+ const plan=planFusion(restored,split);
+ assert.ok(plan.box&&!plan.fill&&!plan.different);
+ fuseSurfaces(restored,split,plan.box);
  assert.equal(toCourse(restored).platforms.length,1);
 });
 
@@ -281,19 +283,30 @@ test('extruding in six directions adds editable cells with the original face and
  }
 });
 
-test('a stepped building with different face and collision settings moves as one object',()=>{
+test('a stepped selection fuses into one collision box and preserves editable cells after saving',()=>{
  const drawing=fromCourse({name:'Steps',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-1,0,2,1,null,null,0,2],[1,1,2,2,null,null,0,2,{topOnly:true,uninkableFaces:['east']}]]})!;
- const group=groupSurfaces(drawing,toCourse(drawing).platforms,true)!;
- assert.equal(group.length,2);
- assert.equal(group[0][8]?.building,group[1][8]?.building);
- const restored=fromCourse(cloneCourse(toCourse(drawing)))!;
- const parts=toCourse(restored).platforms;
- assert.equal(parts[0][8]?.building,parts[1][8]?.building);
- assert.ok(moveSurfaces(restored,parts,1,'Steps',2,0));
- const saved=toCourse(restored);
- assert.equal(saved.platforms.length,2);
- assert.deepEqual(saved.start,{x:2,y:1,z:0});
- assert.deepEqual(saved.platforms[1][8]?.uninkableFaces,['east']);
- assert.equal(saved.platforms[1][8]?.topOnly,true);
+ const pieces=toCourse(drawing).platforms.reverse();
+ const plan=planFusion(drawing,pieces);
+ assert.ok(plan.box&&plan.fill&&plan.different);
+ fuseSurfaces(drawing,pieces,plan.box);
+ const saved=cloneCourse(toCourse(drawing));
+ assert.equal(saved.platforms.length,1);
+ assert.deepEqual(saved.platforms[0].slice(0,4),[-1,1,4,2]);
+ assert.deepEqual(saved.start,{x:0,y:1,z:0});
+ assert.deepEqual(saved.platforms[0][8]?.uninkableFaces,['east']);
+ assert.equal(saved.platforms[0][8]?.topOnly,true);
+ const restored=fromCourse(saved)!;
+ assert.equal(Object.keys(restored.cells).length,4);
+ assert.equal(new Room(toCourse(restored)).surfaces.length,1);
+ assert.ok(extrudeSurface(restored,toCourse(restored).platforms[0],0,1));
+ assert.equal(toCourse(restored).platforms[0][2],6);
+});
+
+test('fusion cannot absorb unselected geometry',()=>{
+ const drawing=fromCourse({name:'Gap',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-1,0,2,1,null,null,0,2],[1,0,2,1,'sealed',null,0,2],[3,0,2,1,null,null,0,2]]})!;
+ const pieces=toCourse(drawing).platforms;
+ assert.ok(planFusion(drawing,[pieces[0],pieces[2]]).error);
+ assert.equal(toCourse(drawing).platforms.length,3);
 });

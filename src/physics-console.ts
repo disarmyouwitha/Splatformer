@@ -41,12 +41,12 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  }
  const options=[
   {section:'Room turn',key:'centerOnTurn',label:'Center on block during turns',tip:'Ease toward the nearest clear block center on grounded turns.'},
-  {section:'Movement',key:'frontSidesOnly',label:'Pass only in front of objects',tip:'Run or swim past a wall only when a continuous floor and clear path extend in front of it.'},
   {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Hold Up or diagonally up in squid form to climb friendly ink. Swim horizontally to pass through.'},
   {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Shots pass through internal seams and paint exposed faces at the impact depth.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
   {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Hold Down for the selected duration. Release before dropping again.'},
   {section:'Jumps',key:'frontDropsOnly',label:'Drop only in front of objects',tip:'Hold Down to drop only when the path and landing are clear on the camera side.'},
+  {section:'Jumps',key:'frontSidesOnly',label:'Side entry only in front of objects',tip:'Require space on the camera side at the point of entry, including top-only walls.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();
@@ -72,7 +72,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   for(const control of section.controls){
    const row=document.createElement('div');row.className='physics-row';
    const label=document.createElement('label');label.htmlFor='tuning-'+control.key;label.textContent=control.label;
-   if(control.key==='climbThreshold')label.title='Minimum upward left-stick input to climb. Horizontal swimming still passes through top-only walls.';
+   if(control.key==='climbThreshold')label.title='Minimum upward left-stick input to climb. The same threshold applies to rolls catching walls at another depth.';
    const output=document.createElement('output');output.htmlFor=label.htmlFor;
    const input=document.createElement('input');input.type='range';input.id=label.htmlFor;
    input.min=String(control.min);input.max=String(control.max);input.step=String(control.step);

@@ -90,7 +90,7 @@ export type State={dropFrom?:Block;frontDrop?:boolean;downHeld?:boolean;downTime
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- climbUp?:boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
+ climbUp?:boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -178,7 +178,7 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
   ||p.vy>0||p.vy< -2.9||Math.abs(p.vx)>2.65||p.wallCoatDelay>.12)return;
  let best:{b:Block;face:'left'|'right';x:number;gap:number}|undefined;
  for(const b of blocks){
-  if(b.topOnly)continue;
+  if(b.topOnly||p.rollDirection!==null&&!(input.climbUp??input.up)&&input.offDepth?.(b))continue;
   const top=b.y+b.h;
   if(p.y>=top-.015||p.y+(p.swimHeight??SWIM_HEIGHT)<=b.y+.015)continue;
   if(top-p.y>1.22&&p.wallCoatDelay<=0)continue;
@@ -395,7 +395,7 @@ function grabTopOnly(p:State,bs:Block[],height:number){
  p.vx=0;
 }
 type SidePassage=(block:Block,height:number)=>boolean;
-function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,pass?:SidePassage){
+function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,pass?:SidePassage,skipGrip?:Input['offDepth']){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
  p.x+=p.vx*dt;p.wall=null;
@@ -404,13 +404,15 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   const face=oldX+HALF<=b.x+.02?'left':oldX-HALF>=b.x+b.w-.02?'right':undefined;
   const grabbing=!!(b.topOnly&&climbTopOnly&&face&&contactInk(p,height,{b,face})===1);
   if(b.topOnly&&!grabbing&&!pass)continue;
+  const skip=skipGrip?.(b);
   const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
   if(crossing&&face){
    if(pass&&!grabbing&&pass(b,height))continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
-   p.wall={b,face};
+   if(!skip)p.wall={b,face};
   }
+  if(skip)continue;
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
   if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON)p.wall={b,face:'right'};
  }
@@ -530,7 +532,10 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Coasting out of ink with a neutral stick keeps the direction of travel,
  // even if a brief reversal changed the facing before momentum reversed.
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
- moveSideways(p,bs,height,dt,climbTopOnly,tuning.frontSidesOnly&&!p.charge?pass:undefined);
+ // A roll can hit a projected solid without latching onto its ink. Keep
+ // the restriction through the falling part of the roll until landing.
+ const skipGrip=p.rollDirection!==null&&!climbUp?input.offDepth:undefined;
+ moveSideways(p,bs,height,dt,climbTopOnly,tuning.frontSidesOnly&&!p.charge?pass:undefined,skipGrip);
  moveVertically(p,bs,height,moveFacing,dt,roofs);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;

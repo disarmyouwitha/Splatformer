@@ -763,7 +763,7 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
  }
 });
 
-test('side passage requires a continuous foreground floor independently of Down drops',()=>{
+test('side entry requires foreground clearance independently of Down drops',()=>{
  for(const single of [false,true])for(const topOnly of [false,true])for(const fluid of [false,true]){
   for(const depth of [2,8])for(const frontSidesOnly of [0,1]){
    const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -785,12 +785,42 @@ test('side passage requires a continuous foreground floor independently of Down 
  }
 });
 
-test('a break in the foreground floor prevents walking through a projected wall',()=>{
+test('a break beyond the side entry does not prevent a clear crossing',()=>{
  const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-6,0,12,1,null,null,0,2],[-1,3,2,3,null,null,0,2,{topOnly:true}],
    [-2,0,1.5,1,null,null,2,2],[.5,0,1.5,1,null,null,2,2]]});
  const p=player(-1.4,0);
  p.ground=room.surfaces[0].block;
- assert.equal(room.passInFront(p,room.surfaces[1].block,1.15),false);
- assert.equal(room.z,0);
+ assert.equal(room.passInFront(p,room.surfaces[1].block,1.15),true);
+ assert.ok(room.z>1);
+});
+
+test('squid rolls require the climb threshold to catch an off-depth wall in either view',()=>{
+ for(const single of [false,true])for(const offDepth of [false,true])for(const climbUp of [false,true]){
+  const room=new Room({name:'Roll',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-10,0,20,1,'friendly',null,0,8],[2.5,6,2,6,'wall',null,offDepth?2:0,2]]});
+  room.setSingleView(single);
+  const p=player(0,0);
+  p.ground=room.surfaces[0].block;
+  p.fluid=true;p.vx=-13;
+  const wall=room.surfaces[1].block;
+  const input={move:1,up:true,climbUp,down:false,fluid:true,jump:true,jumpPressed:true,jumpReleased:false,
+   offDepth:(b:typeof wall)=>room.offDepth(b,room.z)};
+  for(let n=0;n<48&&!p.rollWall;n++){
+   step(p,input,room.blocks(true,p),1/120);
+   input.jump=input.jumpPressed=false;
+  }
+  assert.equal(p.rollWall,!offDepth||climbUp?wall:null);
+  if(offDepth&&!climbUp)assert.equal(p.wall,null);
+ }
+});
+
+test('side entry also checks the camera side in the air',()=>{
+ for(const depth of [2,8]){
+  const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-6,0,12,1,null,null,0,depth],[-1,3,2,3,null,null,0,2,{topOnly:true}]]});
+  const p=player(-1.38,1);
+  assert.equal(room.passInFront(p,room.surfaces[1].block,1.15),depth===8);
+  if(depth===8)assert.ok(room.z>1);
+ }
 });

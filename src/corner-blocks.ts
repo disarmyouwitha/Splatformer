@@ -171,8 +171,56 @@ function nextBuildingId(drawing:Drawing){
  return settings.reduce((max,value)=>Math.max(max,value.building??0),0)+1;
 }
 
-/** Group the selection without filling gaps or changing individual face settings. */
-export function groupSurfaces(drawing:Drawing,selected:Platform[],combine:boolean){
+/** A fusion is one actual platform, including its single set of outside faces. */
+export function planFusion(drawing:Drawing,selected:Platform[]){
+ const [first]=selected;
+ if(selected.length<2)return {error:'Select at least two objects to combine.'};
+ const left=Math.min(...selected.map(p=>p[0]));
+ const right=Math.max(...selected.map(p=>p[0]+p[2]));
+ const bottom=Math.min(...selected.map(p=>p[1]-p[3]));
+ const top=Math.max(...selected.map(p=>p[1]));
+ const back=Math.min(...selected.map(p=>(p[6]??0)-(p[7]??6)/2));
+ const front=Math.max(...selected.map(p=>(p[6]??0)+(p[7]??6)/2));
+ const width=right-left,height=top-bottom,depth=front-back;
+ if(width>150||height>100||depth>150)return {error:'The combined object exceeds the level size limit.'};
+ const course=toCourse(drawing);
+ const occupied=course.platforms.some((p,i)=>{
+  if(i===0&&course.ghostFloor||selected.includes(p)||selected.some(box=>JSON.stringify(p)===JSON.stringify(box)))return false;
+  return p[0]<right-1e-6&&p[0]+p[2]>left+1e-6&&p[1]>bottom+1e-6&&p[1]-p[3]<top-1e-6&&
+   (p[6]??0)+(p[7]??6)/2>back+1e-6&&(p[6]??0)-(p[7]??6)/2<front-1e-6;
+ });
+ if(occupied)return {error:'Another object occupies this space. Include it in the selection or move it first.'};
+ const box:Platform=[left,top,width,height,first[4],null,(front+back)/2,depth,
+  {...first[8],baked:true,building:nextBuildingId(drawing)}];
+ const volume=selected.reduce((sum,p)=>sum+p[2]*p[3]*(p[7]??6),0);
+ const fill=width*height*depth>volume+1e-6;
+ const different=selected.some(p=>p[4]!==first[4]||
+  boxAttributes({...p[8],building:undefined})!==boxAttributes({...first[8],building:undefined}));
+ return {box,fill,different};
+}
+
+export function fuseSurfaces(drawing:Drawing,selected:Platform[],box:Platform){
+ const [left,top,width,height,,,z,depth]=box;
+ const on=(x:number,y:number,at?:number)=>x>=left&&x<=left+width&&y>top-height&&y<top&&
+  (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
+ // Markers on a lower piece move to the new roof when the seam disappears.
+ for(const spot of [drawing.spawn,...drawing.checkpoints,...(drawing.drains??[]).map(d=>d.at)]){
+  if(on(spot[0]*CELL_WIDE,spot[1]+1,spot[2]*CELL_WIDE))spot[1]=top-1;
+ }
+ const keep=drawing.keep;
+ if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...(keep.eggs??[]),...(keep.crates??[]),keep.gate,...(keep.targets??[])]){
+  if(item&&on(item.x,item.y,'z' in item?item.z:undefined))item.y=top;
+ }
+ for(const piece of selected)removeSurface(drawing,piece);
+ if(!expand(box,drawing.cells,drawing.settings??={})){
+  const data=drawing.keep??={name:toCourse(drawing).name,start:{x:drawing.spawn[0]*CELL_WIDE,y:drawing.spawn[1]+1},puzzles:[],enemies:[]};
+  (data.fixed??=[]).push(box);
+ }
+ return box;
+}
+
+/** Keep an explicit boundary around each separate object. */
+export function separateSurfaces(drawing:Drawing,selected:Platform[]){
  const settings=drawing.settings??={};
  let id=nextBuildingId(drawing);
  const ids=new Set<number>();
@@ -180,7 +228,7 @@ export function groupSurfaces(drawing:Drawing,selected:Platform[],combine:boolea
   ids.add(id);
   if(drawing.keep?.fixed?.includes(box))box[8]={...box[8],building:id};
   else for(const key of cellsInBox(drawing,box))settings[key]={...settings[key],building:id};
-  if(!combine)id++;
+  id++;
  }
  return toCourse(drawing).platforms.filter(box=>ids.has(box[8]?.building??0));
 }

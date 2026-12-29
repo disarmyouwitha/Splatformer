@@ -238,38 +238,29 @@ export class Room{
   }).map(({block})=>block);
  }
 
- /** The first lane with room for the runner in front of the entire swept area. */
- private frontClearance(left:number,right:number,bottom:number,top:number){
-  let front=-Infinity;
+ /** Only the current entry needs clearance. The next edge is tested when reached. */
+ passInFront(player:State,wall:Block,height:number){
+  const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
+  if(!surface||player.dropFrom)return false;
+  const edge=player.x<wall.x+wall.w/2?wall.x:wall.x+wall.w;
+  const left=edge-HALF,right=edge+HALF;
+  let front=surface.z+surface.depth/2+HALF;
   for(const s of this.surfaces){
    const b=s.block;
    if(s.ghost||s.glass||s.invisible||b.x>=right||b.x+b.w<=left||
-    b.y+b.h<=bottom+.001||b.y>=top-.001)continue;
+    b.y+b.h<=player.y+.001||b.y>=player.y+height-.001)continue;
    front=Math.max(front,s.z+s.depth/2+HALF);
   }
-  return front;
- }
-
- /** A side crossing needs an uninterrupted floor at one clear depth. */
- passInFront(player:State,wall:Block,height:number){
-  if(!player.ground||player.dropFrom||!this.surfaces.some(s=>s.block===wall&&!s.glass&&!s.invisible))return false;
-  const left=Math.min(player.x,wall.x),right=Math.max(player.x,wall.x+wall.w),y=player.y;
-  const front=this.frontClearance(wall.x,wall.x+wall.w,y,y+height);
-  const floors=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&Math.abs(s.block.y+s.block.h-y)<.01&&
-   s.block.x<right&&s.block.x+s.block.w>left);
-  const lanes=new Set([Math.max(front,this.z)]);
-  for(const s of floors){
-   const half=s.depth/2-HALF;
-   if(s.z+half>=front)lanes.add(clamp(this.z,Math.max(front,s.z-half),s.z+half));
-  }
-  for(const z of [...lanes].sort((a,b)=>Math.abs(a-this.z)-Math.abs(b-this.z))){
-   const spans=joinSpans(floors.filter(s=>Math.abs(s.z-z)<=s.depth/2-HALF+.001)
-    .map(s=>({lo:s.block.x,hi:s.block.x+s.block.w})));
-   if(!spans.some(s=>s.lo<=left+.001&&s.hi>=right-.001))continue;
-   this.z=z;
-   return true;
-  }
-  return false;
+  // Already in the foreground, including a jump or roll over a gap.
+  if(this.z>=front-.001)return true;
+  // A surface at the entrance can provide a nearer lane. Do not invent
+  // depth beyond the edge of the room or require a floor along the wall.
+  const floor=this.surfaces.some(s=>this.solid(s)&&!s.glass&&s.block.x<right&&s.block.x+s.block.w>left&&
+   s.block.y+s.block.h<=player.y+.025&&(!player.ground||Math.abs(s.block.y+s.block.h-player.y)<.025)&&
+   front<=s.z+s.depth/2-HALF+.001&&front>=s.z-s.depth/2+HALF-.001);
+  if(!floor)return false;
+  this.z=front;
+  return true;
  }
 
  /** A single down press drops to the highest open landing under the feet.
@@ -290,7 +281,13 @@ export class Room{
    let z=clamp(this.z,target.z-half,target.z+half);
    // Choose the landing lane before the fall. The wall of the departing
    // tower can hide the entire descent, even when its top is passable.
-   const front=Math.max(z,this.frontClearance(player.x-HALF+.015,player.x+HALF-.015,y,player.y+height));
+   let front=z;
+   for(const s of this.surfaces){
+    const b=s.block;
+    if(s===target||s.ghost||s.glass||s.invisible||!overlaps(b)||
+     top(b)<=y+.001||b.y>=player.y+height-.001)continue;
+    front=Math.max(front,s.z+s.depth/2+HALF);
+   }
    const clear=front<=target.z+half+.001;
    // Standing still needs headroom under a solid ledge in the current lane.
    if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;

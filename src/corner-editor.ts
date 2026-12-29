@@ -19,7 +19,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,groupSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,CELL_WIDE,LIMIT,blockHeight,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -208,7 +208,7 @@ function showSelection(){
  const box=selected[0];
  $('selected').textContent=buildings.size+' selected';
  $('elevation').hidden=!surfaces||buildings.size!==1;
- $<HTMLButtonElement>('combine').disabled=buildings.size<2;
+ $<HTMLButtonElement>('combine').disabled=!surfaces||selected.length<2;
  elevation.value=String(box[1]);
  extrude.disabled=!mesh||selected.length!==1||!!drawing.keep?.fixed?.includes(box);
  if(extrude.disabled)extrude.checked=false;
@@ -234,16 +234,24 @@ function selectFace(x:number,y:number,add:boolean){
  side=faces[hit.face!.materialIndex];
  refresh();
 }
-function groupSelection(combine:boolean){
- const before=JSON.stringify(drawing);
- const result=groupSurfaces(drawing,selected,combine);
- remember(before);
- selected=surfaces?result:[];
- $('status').textContent=combine?'Combined into one building.':'Marked as separate surfaces.';
- update();
-}
-$('combine').onclick=()=>groupSelection(true);
-$('separate').onclick=()=>groupSelection(false);
+$('combine').onclick=()=>{
+ const plan=planFusion(drawing,selected);
+ if(!plan.box){$('status').textContent=plan.error;return;}
+ const changes=[];
+ if(plan.fill)changes.push('Fill the empty space inside the combined box and raise covered markers to its roof.');
+ if(plan.different)changes.push('Use the first selected object’s material, collision and ink settings throughout.');
+ if(changes.length&&!confirm('Fuse into one solid object?\n'+changes.join('\n')))return;
+ const box=plan.box;
+ change(()=>{selected=[fuseSurfaces(drawing,selected,box)];});
+ $('status').textContent='Fused into one solid object.';
+};
+$('separate').onclick=()=>{
+ change(()=>{
+  const result=separateSurfaces(drawing,selected);
+  selected=surfaces?result:[];
+ });
+ $('status').textContent='Marked as separate surfaces.';
+};
 function editFace(){
  if(!selected.length)return;
  change(()=>{selected[0]=bake(drawing,[selected[0]],{side,inkable:inkable.checked})[0];});
@@ -776,7 +784,7 @@ canvas.addEventListener('pointerdown',e=>{
   const type=tool as Block;
   apply(found.spot,false);
   if(!drawing.cells[key])return;
-  selected=groupSurfaces(drawing,[cellBox(found.spot,type)],false);
+  selected=separateSurfaces(drawing,[cellBox(found.spot,type)]);
   remember(before);
   tool='select';
   side='top';
