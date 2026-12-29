@@ -1025,3 +1025,27 @@ test('Four Corners can drop from the outer walkway to the floor between it and t
   assert.equal(p.ground,floor.block);
  }
 });
+
+test('FEZ drops to the foreground box first and keeps a silhouetted drop behind the wall',()=>{
+ const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
+ for(const single of [false,true])for(const [start,landing] of [[5,3],[6,0]]){
+  const room=new Room(course);
+  room.setSingleView(single);
+  room.rotate(player(),1);
+  room.rotate(player(),1);
+  const source=room.surfaces[start];
+  const p=player(-2,source.block.y+source.block.h);
+  p.ground=source.block;
+  room.moveTo(source.z);
+  assert.ok(room.tryDrop(p,false,[],true));
+  const lane=room.z;
+  for(let frame=0;frame<120&&!p.ground;frame++){
+   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+    bs,1/120,undefined,room.landingRoofs(p,bs));
+   room.followSupport(p);
+   assert.equal(room.z,lane);
+  }
+  assert.equal(p.ground,room.surfaces[landing].block);
+ }
+});

@@ -313,7 +313,7 @@ export class Room{
   return true;
  }
 
- /** A single down press drops to the highest open landing under the feet.
+ /** A single down press picks a reachable landing under the feet.
   * A solid column cannot be tunneled through to its own base. */
  tryDrop(player:State,swimming:boolean,props:readonly Block[]=[],stayOnWallSide=false){
   const from=player.ground;
@@ -323,7 +323,7 @@ export class Room{
   const overlaps=(b:Block)=>player.x+HALF>b.x+.015&&player.x-HALF<b.x+b.w-.015;
   const top=(b:Block)=>b.y+b.h;
   const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
-  // Take the next step down first. Depth only breaks ties between roofs.
+  // Within each route, try the highest roof first and use depth to break ties.
   const distance=(s:Surface)=>Math.max(0,Math.abs(s.z-this.z)-s.depth/2);
   const below=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
    .sort((a,b)=>top(b.block)-top(a.block)||(!stayOnWallSide?distance(a)-distance(b):0)||b.z+b.depth/2-a.z-a.depth/2);
@@ -331,6 +331,7 @@ export class Room{
   // of it. A lower surface on the same side is still reachable.
   const hiding=this.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
    overlaps(s.block)&&s.z-s.depth/2>this.z+.001&&s.block.y<player.y+height-.001&&top(s.block)>player.y+.001);
+  let landingDepth:number|undefined,backEdgeDepth:number|undefined;
   for(const target of below){
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
@@ -339,6 +340,7 @@ export class Room{
    // Standing still needs headroom under a solid ledge in the current lane.
    if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;
    if(hiding.some(s=>z+HALF>s.z-s.depth/2+.001))continue;
+   let exitsBackEdge=false;
    if(!hiding.length){
     const clearDepth=this.foregroundClearance(player.x-HALF+.015,player.x+HALF-.015,y,player.y+height,source);
     const front=Math.max(z,clearDepth,source.z+source.depth/2+HALF);
@@ -346,25 +348,37 @@ export class Room{
     // The departure ledge has two edges. Either can lead to a floor on
     // the camera side of every wall along the fall.
     if(front<=hi+.001)z=front;
-    else if(back>=Math.max(lo,clearDepth)-.001)z=back;
+    else if(back>=Math.max(lo,clearDepth)-.001){
+     z=back;
+     exitsBackEdge=true;
+    }
     else if(stayOnWallSide)continue;
    }
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
-   this.z=z;
-   player.dropFrom=from;
-   // Keep the chosen depth through the fall, even when the unrestricted
-   // drop is behind a wall. A projected roof cannot replace that landing.
-   player.frontDrop=true;
-   player.ground=null;
-   player.wall=player.ledgeHang=player.rollWall=null;
-   player.rollInput.ledgeTime=player.rollInput.lipTime=0;
-   player.rollInput.lip=null;
-   player.vy=-1;
-   return true;
+   // A drop behind the departure ledge is a fallback when the
+   // wall-side setting is on. Check lower foreground roofs first.
+   if(stayOnWallSide&&exitsBackEdge){
+    backEdgeDepth??=z;
+    continue;
+   }
+   landingDepth=z;
+   break;
   }
-  return false;
+  landingDepth??=backEdgeDepth;
+  if(landingDepth===undefined)return false;
+  this.z=landingDepth;
+  player.dropFrom=from;
+  // Keep the chosen depth through the fall, even when the unrestricted
+  // drop is behind a wall. A projected roof cannot replace that landing.
+  player.frontDrop=true;
+  player.ground=null;
+  player.wall=player.ledgeHang=player.rollWall=null;
+  player.rollInput.ledgeTime=player.rollInput.lipTime=0;
+  player.rollInput.lip=null;
+  player.vy=-1;
+  return true;
  }
 
  /** Only a roof in the gripped wall's lane can interrupt a downward charge. */
