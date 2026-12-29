@@ -278,7 +278,7 @@ export class Room{
  }
 
  /** Only the current entry needs clearance. The next edge is tested when reached. */
- passInFront(player:State,wall:Block,height:number){
+ passInFront(player:State,wall:Block,height:number,allowDepthShift=true){
   const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
   if(!surface||player.dropFrom)return false;
   const edge=player.x<wall.x+wall.w/2?wall.x:wall.x+wall.w;
@@ -292,6 +292,7 @@ export class Room{
   }
   // Already in the foreground, including a jump or roll over a gap.
   if(this.z>=front-.001)return true;
+  if(!allowDepthShift)return false;
   // A surface at the entrance can provide a nearer lane. Do not invent
   // depth beyond the edge of the room or require a floor along the wall.
   const floor=this.surfaces.some(s=>this.solid(s)&&!s.glass&&s.block.x<right&&s.block.x+s.block.w>left&&

@@ -41,7 +41,8 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  }
  const options=[
   {section:'Room turn',key:'centerOnTurn',label:'Center on block during turns',tip:'Ease toward the nearest clear block center on grounded turns.'},
-  {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Swim toward the wall and meet the upward stick threshold to climb friendly ink.'},
+  {section:'Movement',key:'climbTopOnly',label:'Swim up top-only walls',tip:'Press Up in squid form to climb friendly ink on a top-only wall.'},
+  {section:'Movement',key:'strictTopOnlyClimb',label:'Require steering into top-only climbs',tip:'Require swimming toward the wall and reaching the Wall climb · stick up threshold.'},
   {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Shots pass through internal seams and paint exposed faces at the impact depth.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
   {section:'Jumps',key:'dropThrough',label:'Down to drop to a lower surface',tip:'Hold Down to reach a lower surface. The highest reachable ledge below you comes first.'},

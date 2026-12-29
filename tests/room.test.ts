@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
@@ -770,7 +771,7 @@ test('side entry requires foreground clearance independently of Down drops',()=>
    const tuning={...DEFAULT_PHYSICS,frontSidesOnly,frontDropsOnly:1-frontSidesOnly};
    for(let n=0;n<120;n++){
     step(p,{move:1,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false},
-     room.blocks(true,p),1/120,tuning,[],(wall,height)=>room.passInFront(p,wall,height));
+     room.blocks(true,p),1/120,tuning,[],(wall,height,allowDepthShift)=>room.passInFront(p,wall,height,allowDepthShift));
     room.followSupport(p);
    }
    const pass=frontSidesOnly?depth===8:topOnly;
@@ -951,5 +952,27 @@ test('swimming cannot latch through a top-only block flush with a painted off-de
   assert.ok(tryClimb(side*5).vy>0,'the climb still works from the painted lane');
   room.moveTo(0);
   assert.ok(room.canGrip(wall,'left',player(-.39,2.1),.62),'the projected grip is available above the obstruction');
+ }
+});
+
+test('Four Corners allows walking in front of its solid tower in either turn mode',()=>{
+ const fourCorners=JSON.parse(readFileSync(new URL('../levels/8.json',import.meta.url),'utf8')) as Course;
+ for(const single of [false,true]){
+  const room=new Room(fourCorners);
+  room.setSingleView(single);
+  room.rotate(player(),1);
+  room.rotate(player(),1);
+  const tower=room.surfaces[2],walkway=room.surfaces[4];
+  const p=player(tower.block.x-.6,walkway.block.y+walkway.block.h);
+  p.ground=walkway.block;
+  room.moveTo(walkway.z);
+  const input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+  for(let i=0;i<80;i++){
+   step(p,input,room.blocks(true,p),1/120,undefined,[],(wall,height,allowDepthShift)=>room.passInFront(p,wall,height,allowDepthShift));
+   room.followSupport(p);
+  }
+  assert.ok(p.x>tower.block.x+1);
+  assert.equal(p.ground,walkway.block);
+  assert.equal(room.z,walkway.z);
  }
 });

@@ -37,7 +37,9 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
 }
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
 function inkWallAhead(input:Input){
- if(!input.climbUp||input.down||!p.wall)return;
+ if(input.down||!p.wall)return;
+ const climbUp=p.wall.b.topOnly&&!physicsConsole.settings.strictTopOnlyClimb?input.up:input.climbUp;
+ if(!climbUp)return;
  const {blockCoveredInk}=physicsConsole.settings;
  const wallNeighbors=blockCoveredInk?room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block):[];
  const newWallInk=advanceWallCoat(p,wallNeighbors);
@@ -104,7 +106,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const roofs=room.landingRoofs(p,contacts);
  const inLane=input.fluid&&input.surgeHeld&&p.wall&&friendlyWallContact(p)?room.chargeLane(p.wall.b):undefined;
  step(p,input,inLane?contacts.filter(inLane):contacts,dt,physicsConsole.settings,inLane?roofs.filter(inLane):roofs,
-  (wall,height)=>room.passInFront(p,wall,height));
+  (wall,height,allowDepthShift)=>room.passInFront(p,wall,height,allowDepthShift));
  room.followSupport(p);
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);
