@@ -27,8 +27,6 @@ export function clearInput(){
  jumpInput.cancel();
  shiftJumpInput.cancel();
  p.charge=0;
- p.downTime=0;
- p.downHeld=false;
  p.dropJumpHeld=false;
  p.rollInput.reverseTime=0;
  p.rollInput.wallJumpTime=0;

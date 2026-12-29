@@ -693,7 +693,7 @@ test('wall ink checks coverage at the impact depth in both camera modes',()=>{
 });
 
 test('a hidden runner drops behind the wall even with a higher foreground ledge',()=>{
- for(const single of [false,true])for(const stayOnWallSide of [false,true])for(const depth of [2,12]){
+ for(const single of [false,true])for(const depth of [2,12]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
   room.setSingleView(single);
@@ -701,7 +701,7 @@ test('a hidden runner drops behind the wall even with a higher foreground ledge'
   p.ground=room.surfaces[1].block;
   room.moveTo(0);
   room.followSupport(p);
-  assert.ok(room.tryDrop(p,false,[],stayOnWallSide));
+  assert.ok(room.tryDrop(p,false));
   assert.equal(room.z,0);
   for(let i=0;i<120&&!p.ground;i++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
@@ -720,7 +720,7 @@ test('front-only drops can land on the exposed roof of a floating platform',()=>
   platforms:[[-4,0,8,1,null,null,0,2],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,3,2]]});
  const p=player(0,5);
  p.ground=room.surfaces[1].block;
- assert.ok(room.tryDrop(p,false,[],true));
+ assert.ok(room.tryDrop(p,false));
  assert.ok(room.z>2&&room.z<4);
 });
 
@@ -738,14 +738,14 @@ test('shots continue through the seam of touching blocks to the next exposed wal
 });
 
 test('a Down drop clears the departing tower before falling or refuses a hidden path',()=>{
- for(const single of [false,true])for(const enabled of [false,true])for(const depth of [2,8]){
+ for(const single of [false,true])for(const depth of [2,8]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,3,4,3,null,null,0,2,{topOnly:true}]]});
   room.setSingleView(single);
   const p=player(0,3);
   p.ground=room.surfaces[1].block;
   room.followSupport(p);
-  assert.equal(room.tryDrop(p,false,[],enabled),!enabled||depth===8);
+  assert.equal(room.tryDrop(p,false),depth===8);
   if(depth===8){
    assert.ok(room.z>1);
    const lane=room.z;
@@ -762,21 +762,19 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
 
 test('side entry requires foreground clearance independently of Down drops',()=>{
  for(const single of [false,true])for(const topOnly of [false,true])for(const fluid of [false,true]){
-  for(const depth of [2,8])for(const frontSidesOnly of [0,1]){
+  for(const depth of [2,8]){
    const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
     platforms:[[-6,0,12,1,null,null,0,depth],[-1,3,2,3,null,null,0,2,topOnly?{topOnly:true}:undefined]]});
    room.setSingleView(single);
    const p=player(-2,0);
    p.ground=room.surfaces[0].block;
-   const tuning={...DEFAULT_PHYSICS,frontSidesOnly,frontDropsOnly:1-frontSidesOnly};
    for(let n=0;n<120;n++){
     step(p,{move:1,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false},
-     room.blocks(true,p),1/120,tuning,[],(wall,height)=>room.passInFront(p,wall,height));
+     room.blocks(true,p),1/120,undefined,[],(wall,height)=>room.passInFront(p,wall,height));
     room.followSupport(p);
    }
-   const pass=frontSidesOnly?depth===8:topOnly;
-   assert.equal(p.x>0,pass);
-   if(frontSidesOnly&&pass)assert.ok(room.z>1);
+   assert.equal(p.x>0,depth===8);
+   if(depth===8)assert.ok(room.z>1);
    else assert.equal(room.z,0);
   }
  }
@@ -825,13 +823,13 @@ test('side entry also checks the camera side in the air',()=>{
 test('a Down drop reaches the highest open ledge first and then the ground',()=>{
  for(const single of [false,true]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-5,0,10,1,null,null,0,6],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,-2,2],[-2,0,4,1,null,null,4,2]]});
+   platforms:[[-5,0,10,1,null,null,0,6],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,2,2],[-2,0,4,1,null,null,4,2]]});
   room.setSingleView(single);
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
   room.followSupport(p);
   assert.ok(room.tryDrop(p,false));
-  assert.ok(room.z< -1);
+  assert.ok(room.z>1);
   for(let n=0;n<120&&!p.ground;n++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
    step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
@@ -840,29 +838,29 @@ test('a Down drop reaches the highest open ledge first and then the ground',()=>
   }
   assert.equal(p.ground,room.surfaces[2].block);
   assert.ok(room.tryDrop(p,false));
-  assert.ok(room.z<0,'a same-height tie stays near the runner’s lane');
+  assert.ok(room.z>3,'the next drop reaches the foreground roof');
   for(let n=0;n<120&&!p.ground;n++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
    step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
     bs,1/120,undefined,room.landingRoofs(p,bs));
    room.followSupport(p);
   }
-  assert.equal(p.ground,room.surfaces[0].block);
+  assert.equal(p.ground,room.surfaces[3].block);
  }
 });
 
 test('a silhouette cannot drop through the wall to a nearer ledge until it moves out',()=>{
- for(const single of [false,true])for(const frontOnly of [false,true]){
+ for(const single of [false,true]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,4,2],[-4,3,8,1,null,null,0,2],[-2,5,4,4,null,null,2,2,{topOnly:true}]]});
   room.setSingleView(single);
   const p=player(0,3);
   p.ground=room.surfaces[1].block;
   room.moveTo(-4);
-  assert.equal(room.tryDrop(p,false,[],frontOnly),false);
+  assert.equal(room.tryDrop(p,false),false);
   assert.equal(room.z,-4);
   p.x=3;
-  assert.ok(room.tryDrop(p,false,[],frontOnly));
+  assert.ok(room.tryDrop(p,false));
   assert.ok(room.z>-.99);
  }
 });
@@ -968,9 +966,8 @@ test('side entry requires a floor on the far side of the wall edge when walking 
   p.ground=floor;
   room.moveTo(depth);
   const input:Input={move:direction,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false};
-  const tuning={...DEFAULT_PHYSICS,frontSidesOnly:1};
   for(let frame=0;frame<24;frame++){
-   step(p,input,room.blocks(true,p),1/120,tuning,[],(b,height)=>room.passInFront(p,b,height));
+   step(p,input,room.blocks(true,p),1/120,undefined,[],(b,height)=>room.passInFront(p,b,height));
    room.followSupport(p);
   }
   assert.equal(p.ground,floor);
@@ -990,9 +987,8 @@ test('explicit upward swim catches friendly walls before taking a side passage',
   squid.ground=floor;
   const input:Input={move:1,up:true,climbUp:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false,
    canGrip:(b,face,height)=>room.canGrip(b,face,squid,height)};
-  const tuning={...DEFAULT_PHYSICS,frontSidesOnly:1};
   for(let frame=0;frame<48;frame++){
-   step(squid,input,room.blocks(true,squid),1/120,tuning,[],(b,height)=>room.passInFront(squid,b,height));
+   step(squid,input,room.blocks(true,squid),1/120,undefined,[],(b,height)=>room.passInFront(squid,b,height));
   }
   assert.equal(squid.wall?.b,wall);
   assert.ok(squid.y>0);
@@ -1011,7 +1007,7 @@ test('Four Corners can drop from the outer walkway to the floor between it and t
   const p=player(x,6);
   p.ground=walkway.block;
   room.moveTo(walkway.z);
-  assert.ok(room.tryDrop(p,false,[],true));
+  assert.ok(room.tryDrop(p,false));
   const lane=room.z;
   assert.ok(lane>tower.z+tower.depth/2);
   assert.ok(lane<walkway.z-walkway.depth/2);
@@ -1037,7 +1033,7 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
   const p=player(-2,source.block.y+source.block.h);
   p.ground=source.block;
   room.moveTo(source.z);
-  assert.ok(room.tryDrop(p,false,[],true));
+  assert.ok(room.tryDrop(p,false));
   const lane=room.z;
   for(let frame=0;frame<120&&!p.ground;frame++){
    const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);

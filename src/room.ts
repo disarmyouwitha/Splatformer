@@ -313,9 +313,9 @@ export class Room{
   return true;
  }
 
- /** A single down press picks a reachable landing under the feet.
+ /** Down + Jump picks a reachable landing on the runner’s side of the wall.
   * A solid column cannot be tunneled through to its own base. */
- tryDrop(player:State,swimming:boolean,props:readonly Block[]=[],stayOnWallSide=false){
+ tryDrop(player:State,swimming:boolean,props:readonly Block[]=[]){
   const from=player.ground;
   if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
   const source=this.surfaces.find(s=>s.block===from);
@@ -324,9 +324,8 @@ export class Room{
   const top=(b:Block)=>b.y+b.h;
   const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
   // Within each route, try the highest roof first and use depth to break ties.
-  const distance=(s:Surface)=>Math.max(0,Math.abs(s.z-this.z)-s.depth/2);
   const below=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
-   .sort((a,b)=>top(b.block)-top(a.block)||(!stayOnWallSide?distance(a)-distance(b):0)||b.z+b.depth/2-a.z-a.depth/2);
+   .sort((a,b)=>top(b.block)-top(a.block)||b.z+b.depth/2-a.z-a.depth/2);
   // A wall already hiding the runner prevents changing to a lane in front
   // of it. A lower surface on the same side is still reachable.
   const hiding=this.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
@@ -352,14 +351,13 @@ export class Room{
      z=back;
      exitsBackEdge=true;
     }
-    else if(stayOnWallSide)continue;
+    else continue;
    }
    const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
    if(props.some(blocked))continue;
    if(this.surfaces.some(s=>s!==target&&this.solid(s)&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
-   // A drop behind the departure ledge is a fallback when the
-   // wall-side setting is on. Check lower foreground roofs first.
-   if(stayOnWallSide&&exitsBackEdge){
+   // Check lower foreground roofs before falling back to the back edge.
+   if(exitsBackEdge){
     backEdgeDepth??=z;
     continue;
    }
@@ -370,8 +368,7 @@ export class Room{
   if(landingDepth===undefined)return false;
   this.z=landingDepth;
   player.dropFrom=from;
-  // Keep the chosen depth through the fall, even when the unrestricted
-  // drop is behind a wall. A projected roof cannot replace that landing.
+  // Keep the chosen depth through the fall so a projected roof cannot replace the landing.
   player.frontDrop=true;
   player.ground=null;
   player.wall=player.ledgeHang=player.rollWall=null;

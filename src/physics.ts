@@ -84,7 +84,7 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={dropFrom?:Block;frontDrop?:boolean;downHeld?:boolean;downTime?:number;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
+export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
@@ -536,7 +536,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
  const climbing=!p.dropFrom&&p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
-  &&(p.rollWall||towardWall&&!tuning.frontSidesOnly||(wall?.b.topOnly?topOnlyUp:climbUp)||input.down||p.charge>0||surge.held);
+  &&(p.rollWall||towardWall&&!pass||(wall?.b.topOnly?topOnlyUp:climbUp)||input.down||p.charge>0||surge.held);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(roll.speed>0||roll.offWall||roll.reverseSurge)startRoll(p,input,roll,dt,tuning);
  else if(p.rollTime>0){
@@ -552,7 +552,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
  // A roll can hit a projected solid without latching onto its ink. Keep
  // the restriction through the falling part of the roll until landing.
- moveSideways(p,bs,height,dt,climbTopOnly,input,tuning,tuning.frontSidesOnly&&!p.charge?pass:undefined);
+ moveSideways(p,bs,height,dt,climbTopOnly,input,tuning,p.charge?undefined:pass);
  moveVertically(p,bs,height,moveFacing,dt,roofs,input.canLand);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
