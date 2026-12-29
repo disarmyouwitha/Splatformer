@@ -200,10 +200,24 @@ export class Room{
  canGrip(block:Block,face:'left'|'right',player:State,height:number){
   const surface=this.surfaces.find(s=>s.block===block);
   if(!surface||this.containsDepth(surface,this.z))return true;
-  const x=face==='left'?block.x+.015:block.x+block.w-.015;
+  const edge=face==='left'?block.x:block.x+block.w;
+  const outside=face==='left'?-1:1;
+  const x=edge-outside*.015;
   const y=(Math.max(block.y,player.y)+Math.min(block.y+block.h,player.y+height))/2;
-  return !this.hiddenAt(x,y,surface.z,block)&&!this.hiddenAt(x,y,this.z,block)&&
-   !this.hiddenAt(player.x,player.y+height/2,this.z,block);
+  if(this.hiddenAt(x,y,surface.z,block)||this.hiddenAt(x,y,this.z,block)||
+   this.hiddenAt(player.x,player.y+height/2,this.z,block))return false;
+
+  // A flush block can hide the approach without covering the face in the
+  // side view. Check the body space just outside the face across the gap.
+  const gripDepth=clamp(this.z,surface.z-surface.depth/2,surface.z+surface.depth/2);
+  const near=Math.min(this.z,gripDepth),far=Math.max(this.z,gripDepth);
+  const left=edge+(outside<0?-2*HALF:0),right=left+2*HALF;
+  return !this.surfaces.some(s=>{
+   if(s===surface||s.ghost||s.glass||s.invisible)return false;
+   const b=s.block;
+   return s.z-s.depth/2<far-.001&&s.z+s.depth/2>near+.001&&
+    b.x<right-.015&&b.x+b.w>left+.015&&b.y<player.y+height-.015&&b.y+b.h>player.y+.015;
+  });
  }
 
  blocks(projected=false,player?:State,passUnder=true){

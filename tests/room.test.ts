@@ -928,3 +928,28 @@ test('an overlapping foreground wall hides a projected climb and a background ju
   assert.ok(room.canGrip(hidden,'left',p,.62));
  }
 });
+
+test('swimming cannot latch through a top-only block flush with a painted off-depth wall',()=>{
+ for(const single of [false,true])for(const side of [-1,1]){
+  const room=new Room({name:'Covered climb',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-6,0,12,1,null,null,0,14],[0,5,3,5,null,null,side*5,4],[-3,2,3,2,null,null,side*2,2,{topOnly:true}]]});
+  room.setSingleView(single);
+  const [floor,wall]=room.surfaces.map(s=>s.block);
+  room.splat(wall,'left',.5,side*5,1,.8,1);
+  const input:Input={move:1,up:true,climbUp:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
+  const tryClimb=(depth:number)=>{
+   room.moveTo(depth);
+   room.syncInk();
+   const squid=player(-.39,0);
+   squid.ground=floor;
+   for(let frame=0;frame<12;frame++){
+    step(squid,{...input,canGrip:(b,face,height)=>room.canGrip(b,face,squid,height)},room.blocks(true,squid),1/120);
+   }
+   return squid;
+  };
+  assert.equal(tryClimb(0).y,0,'the projected climb cannot cross the intervening block');
+  assert.ok(tryClimb(side*5).vy>0,'the climb still works from the painted lane');
+  room.moveTo(0);
+  assert.ok(room.canGrip(wall,'left',player(-.39,2.1),.62),'the projected grip is available above the obstruction');
+ }
+});
