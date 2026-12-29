@@ -145,9 +145,9 @@ export class Room{
     return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,
      depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
    });
-   const point=({x,y}:{x:number;y:number}):Point=>{
-    const index=deckAt(course,x,y);
-    const z=index>0?solids[index].z:deck.z;
+   const point=({x,y,z:authoredDepth}:{x:number;y:number;z?:number}):Point=>{
+    const index=deckAt(course,x,y,authoredDepth);
+    const z=authoredDepth??(index>0?solids[index].z:deck.z);
     return {...project(x,z),y};
    };
    return {surfaces,start:{...project(spawn.x,spawn.z),y:spawn.y},puzzles:course.puzzles.map(goal=>{
@@ -401,10 +401,10 @@ export class Room{
    .map(s=>s.block);
  }
 
- private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
+ private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces,projected=this.singleView){
   const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
   return surfaces.filter(s=>s!==track&&!s.block.topOnly&&this.solid(s)&&
-   (this.singleView||Math.abs(s.z-z)<s.depth/2+HALF)&&
+   (projected||Math.abs(s.z-z)<s.depth/2+HALF)&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }
 
@@ -449,8 +449,8 @@ export class Room{
   }
  }
 
- private clearTrack(player:State,track:Surface,x:number,z:number,surfaces=this.surfaces){
-  return this.blockers(player,track,z,surfaces).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
+ private clearTrack(player:State,track:Surface,x:number,z:number,surfaces=this.surfaces,projected=this.singleView){
+  return this.blockers(player,track,z,surfaces,projected).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
  }
 
  private turnLanding(player:State,dir:-1|1,ground:number,center:boolean){
@@ -460,12 +460,15 @@ export class Room{
   const track=surfaces[ground];
   if(!track)return point;
   const {block:b,z,depth}=track;
+  // A cube can be clear in 3D even when a wall covers it in the new view.
+  const projected=this.singleView&&this.turnCellWidth!==1;
+  const clear=(x:number,z:number)=>this.clearTrack(player,track,x,z,surfaces,projected);
   if(center){
    // The room origin is the first deck's center, which can be between grid cells.
    const origin=quarterTurn(this.gridOrigin.x,this.gridOrigin.z,this.index+dir);
    const snap=(n:number,offset:number)=>offset+Math.round((n-offset)/this.turnCellWidth)*this.turnCellWidth;
    const x=snap(point.x,origin.x),lane=snap(point.z,origin.z);
-   if(x>b.x&&x<b.x+b.w&&Math.abs(lane-z)<depth/2&&this.clearTrack(player,track,x,lane,surfaces))
+   if(x>b.x&&x<b.x+b.w&&Math.abs(lane-z)<depth/2&&clear(x,lane))
     return {x,z:lane,centered:true};
   }
   // A clear lane behind a wall can still hide the runner. Prefer the front
@@ -479,17 +482,17 @@ export class Room{
      wall.y>=player.y+height-.015||wall.y+wall.h<=player.y+.015)return nearest;
     return Math.max(nearest,s.z+s.depth/2+HALF);
    },point.z);
-   if(front>point.z&&front<=z+depth/2-HALF&&this.clearTrack(player,track,point.x,front,surfaces))
+   if(front>point.z&&front<=z+depth/2-HALF&&clear(point.x,front))
     return {x:point.x,z:front};
   }
-  if(this.clearTrack(player,track,point.x,point.z,surfaces))return point;
+  if(clear(point.x,point.z))return point;
   const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges.map(n=>clamp(n,lo,hi)),lo,hi];
-  const blockers=this.blockers(player,track,point.z,surfaces);
+  const blockers=this.blockers(player,track,point.z,surfaces,projected);
   const xs=near(point.x,b.x,b.x+b.w,blockers.flatMap(s=>[s.block.x-HALF,s.block.x+s.block.w+HALF]));
   const zs=near(point.z,z-depth/2,z+depth/2,blockers.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]));
   return xs.flatMap(x=>zs.map(z=>({x,z})))
    .sort((a,b)=>Math.hypot(a.x-point.x,a.z-point.z)-Math.hypot(b.x-point.x,b.z-point.z))
-   .find(({x,z})=>this.clearTrack(player,track,x,z,surfaces))??point;
+   .find(({x,z})=>clear(x,z))??point;
  }
 
  faceDepth(block:Block,depth:number){

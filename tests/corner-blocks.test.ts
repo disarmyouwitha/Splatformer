@@ -1,12 +1,14 @@
 import {bake,mergeShapes} from '../src/bake.ts';
 import test from 'node:test';
+import {standOn} from '../src/monster-place.ts';
+import {settle} from '../src/placed-objects.ts';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,fromCourse,cloneTexture,extrudeSurface,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -387,4 +389,22 @@ test('a single cube placed off the old grid remains individually editable after 
  assert.deepEqual(saved.platforms,[[0,0,1,1,null,null,.5,1]]);
  assert.equal(courseProblem(saved),null);
  assert.deepEqual(fromCourse(cloneCourse(saved))!.cells,drawing.cells);
+});
+
+test('cube placement snaps to a complete footprint and saves the exact checkpoint lane',()=>{
+ const level:Course={name:'Cube markers',square:true,blockSize:1,start:{x:.5,y:0,z:.5},
+  platforms:[[0,0,2,1,null,null,1,2],[3.25,0,1,1,null,null,1,2,{baked:true}]],
+  enemies:[],puzzles:[{x:1.5,y:0,z:1.5,name:'Exit',tip:'Finish'}]};
+ assert.deepEqual(cubeRoofCenter(level,0,1.8,.2),{x:1.5,z:.5});
+ assert.equal(cubeRoofCenter(level,1,3.5,.5),undefined);
+ const lane=cubeRoofCenter(level,0,.2,1.8)!;
+ assert.deepEqual(settle(level,'crate',0,lane.x,lane.z),{x:.5,y:0,z:1.5});
+ const monster=standOn(level,{kind:'chum',x:0,y:0},0,lane.x,lane.z);
+ assert.equal(monster.x,.5);
+ assert.equal(monster.z,1.5);
+ const drawing=fromCourse(level)!;
+ const saved=toCourse(drawing);
+ assert.deepEqual(saved.puzzles,level.puzzles);
+ assert.equal(courseProblem(saved),null);
+ assert.deepEqual(new Room(saved).puzzles[0],{...level.puzzles[0],x:.5,z:.5});
 });

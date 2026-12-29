@@ -1045,3 +1045,17 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
   assert.equal(p.ground,room.surfaces[landing].block);
  }
 });
+
+test('cube turns center through a projected overlap and still reject physically blocked centers',()=>{
+ for(const single of [false,true])for(const near of [2,.82]){
+  const room=new Room({name:'Cube turn',square:true,blockSize:1,start:{x:.5,y:0,z:.5},puzzles:[],enemies:[],
+   platforms:[[0,0,1,1,null,null,.5,1],[near,3,1,3,null,null,.5,1]]});
+  room.setSingleView(single);
+  const p=player(-.3,0);
+  p.ground=room.surfaces[0].block;
+  room.moveTo(.24);
+  assert.equal(room.rotate(p,1,true),near===2);
+  assert.deepEqual({x:p.x+0,z:room.z+0},near===2?{x:0,z:0}:quarterTurn(-.3,.24,1));
+  assert.equal(p.ground,room.surfaces[0].block);
+ }
+});

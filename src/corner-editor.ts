@@ -20,7 +20,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,LIMIT,cellWidth,cellIndex,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,LIMIT,cellWidth,cellIndex,cubeRoofCenter,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -549,12 +549,18 @@ function grabMonster(hit:MonsterHit){
   before:JSON.stringify(drawing)};
  showMonsters(course);
 }
+function snapOnDeck(course:Course,index:number,x:number,z:number){
+ if(index<0)return;
+ const at=course.blockSize===1?cubeRoofCenter(course,index,x,z):{x:snapHalf(x),z:snapHalf(z)};
+ if(at)return {index,...at};
+}
 /** The platform the pointer means, and where on it, for something being dragged from a spot. Call aim() first. */
 function deckUnder(course:Course,from:{x:number;y:number},depth:number,now:number):{index:number;x:number;z:number}|undefined{
  if(flat){
   const {origin}=ray.ray,u=quarterTurn(origin.x,origin.z,view).x,here=quarterTurn(from.x,depth,view);
-  const index=platformInView(course,u,origin.y-.8,view,here.z),at=quarterTurn(snapHalf(u),here.z,(4-view)%4);
-  return index<0?undefined:{index,x:at.x,z:at.z};
+  const index=platformInView(course,u,origin.y-.8,view,here.z);
+  const at=quarterTurn(course.blockSize===1?u:snapHalf(u),here.z,(4-view)%4);
+  return course.blockSize===1?snapOnDeck(course,index,at.x,at.z):index<0?undefined:{index,x:at.x,z:at.z};
  }
  const hit=ray.intersectObjects(picks,false)[0];
  let index=-1,at:T.Vector3|undefined=hit?.point;
@@ -572,7 +578,7 @@ function deckUnder(course:Course,from:{x:number;y:number},depth:number,now:numbe
   index=now;
   at=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-from.y),new T.Vector3())??undefined;
  }
- return index<0||!at?undefined:{index,x:snapHalf(at.x),z:snapHalf(at.z)};
+ return at?snapOnDeck(course,index,at.x,at.z):undefined;
 }
 function haulMonster(x:number,y:number){
  const {course,enemy,side,grip}=hauling!;
@@ -675,6 +681,16 @@ function sliceSpot(u:number,j:number):Spot{
  const p=quarterTurn(u,slice,(4-view)%4);return [p.x+0,j,p.z+0];
 }
 function apply(spot:Spot,erase:boolean){
+ if(!erase&&drawing.blockSize===1&&MARKERS.includes(tool)){
+  const [x,j,z]=spot,course=toCourse(drawing),deck=deckAt(course,x,topOf(spot),z);
+  const center=deck<0?undefined:cubeRoofCenter(course,deck,x,z);
+  if(!center){
+   $('status').textContent='Choose a surface with room for a full 1 m cube footprint.';
+   return;
+  }
+  spot=[center.x,j,center.z];
+  $('status').textContent='';
+ }
  const [i,j,k]=spot,key=spotKey(spot);
  if(Math.abs(i*unit())>LIMIT.side*2||Math.abs(k*unit())>LIMIT.side*2||j<LIMIT.low||j>LIMIT.high)return;
  if(erase){

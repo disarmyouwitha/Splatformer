@@ -1,11 +1,23 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
 import {CELL_WIDE} from './quarter-turn.ts';
 export {CELL_WIDE} from './quarter-turn.ts';
+import {roomPlatform} from './room.ts';
 import {panelTexture,type Course,type DrainSpawn,type Platform,type Puzzle} from './maps.ts';
 
 /** Cells are 1 m tall. Cube centers use half-integer grid indices so old walls keep their edges. */
 export const cellWidth=(drawing:Drawing)=>drawing.blockSize??CELL_WIDE;
 export const cellIndex=(world:number,width:number)=>width===1?Math.floor(world)+.5:Math.round(world/width);
+/** Snap to a whole 1 m footprint that fits on the selected roof. */
+export function cubeRoofCenter(course:Course,index:number,x:number,z:number){
+ const deck=roomPlatform(course,index);
+ const snap=(n:number,center:number,span:number)=>{
+  const low=Math.ceil(center-span/2-.000001)+.5;
+  const high=Math.floor(center+span/2+.000001)-.5;
+  return low<=high?Math.max(low,Math.min(high,cellIndex(n,1))):undefined;
+ };
+ const at=snap(x,deck.x,deck.width),depth=snap(z,deck.z,deck.depth);
+ if(at!==undefined&&depth!==undefined)return {x:at,z:depth};
+}
 export const LIMIT={side:40,low:-6,high:40,platforms:120};
 export const BLOCKS={
  stone:{label:'Stone',coat:null,thin:0,color:'#8d99a8',help:'blank, takes ink'},
@@ -101,10 +113,11 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
   return block<0?{}:{ink:{block,at:Math.round((at.x-platforms[block][0])*1e6)/1e6}};
  };
  return {name:kept?.name??name,square:true,...(drawing.blockSize?{blockSize:drawing.blockSize}:{}),...(kept?.floor?{ghostFloor:true as const}:{}),
-  start:{x:exact(width*si,height(sj),kept?.start),y:height(sj),z:width*sk},platforms,
-  puzzles:drawing.checkpoints.map(([i,j],n)=>{
+  start:{x:drawing.blockSize===1?si:exact(width*si,height(sj),kept?.start),y:height(sj),z:width*sk},platforms,
+  puzzles:drawing.checkpoints.map(([i,j,k],n)=>{
    const old=kept?.puzzles[n],guard=old?.guard===undefined?-1:enemies.indexOf(kept!.enemies[old.guard]);
-   return {x:exact(width*i,height(j),old),y:height(j),
+   return {x:drawing.blockSize===1?i:exact(width*i,height(j),old),y:height(j),
+    ...(drawing.blockSize===1?{z:k}:old?.z!==undefined?{z:width*k}:{}),
     name:old?.name??`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]}`,
     tip:old?.tip??'Paint a way up, and turn the room to find it.',...(old?.stealth?{stealth:true}:{}),...(guard<0?{}:{guard}),...target(n)};
   }),
@@ -431,7 +444,7 @@ export function fromCourse(course:Course,width=course.blockSize??CELL_WIDE,conve
  for(const puzzle of course.puzzles){
   const deck=course.platforms.find(([left,top,width],n)=>n>(floor?0:-1)&&top===puzzle.y&&puzzle.x>=left&&puzzle.x<=left+width)
    ??course.platforms[0];
-  const spot=under(puzzle,deck[6]??0);
+  const spot=under(puzzle,puzzle.z??deck[6]??0);
   if(spot)checkpoints.push(spot);
  }
  const {name,start,puzzles,enemies,eggs,crates,gate}=course;

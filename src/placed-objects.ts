@@ -24,6 +24,7 @@ export function placedObjects(keep:Kept|undefined):(Placed&Place)[]{
 /** Where an object goes on a platform: inside its ends, and as deep as asked where there is room to choose. */
 export function settle(course:Course,kind:ObjectKind,deck:number,x:number,z:number):Place{
  const {z:middle,depth}=roomPlatform(course,deck),[left,top,width]=course.platforms[deck],half=Math.min(halfWidth[kind],width/2);
+ if(course.blockSize===1)return {x:tidy(x),y:top,z:tidy(z)};
  const at=tidy(Math.max(left+half,Math.min(left+width-half,x)));
  // A target always lies across the middle, and narrow paths are walked down the middle.
  const deep=kind==='target'||depth<=6?middle:Math.max(middle-depth/2+1,Math.min(middle+depth/2-1,z));
