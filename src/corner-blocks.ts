@@ -315,12 +315,49 @@ export function snapSurfaceToBlocks(drawing:Drawing,box:Platform){
  return next;
 }
 
-function extrudeExact(drawing:Drawing,box:Platform,fixed:Platform[],index:number,axis:0|1|2,steps:number){
+/** Move one face by whole grid steps, keeping its opposite face fixed. */
+export function resizedSurface(box:Platform,axis:0|1|2,face:-1|1,steps:number,unit:number){
  const next:Platform=[...box];
- const extension=steps*(axis===1?1:cellWidth(drawing)),length=Math.abs(extension);
- if(axis===0){next[0]+=Math.min(0,extension);next[2]+=length;}
- else if(axis===1){next[1]+=Math.max(0,extension);next[3]+=length;}
- else{next[6]=(box[6]??0)+extension/2;next[7]=(box[7]??6)+length;}
+ const increment=axis===1?1:unit;
+ const size=[box[2],box[3],box[7]??6][axis];
+ const removable=Math.max(0,Math.ceil(size/increment-1e-6)-1);
+ const change=Math.max(-removable,steps)*increment;
+ if(!change)return;
+ if(axis===0){if(face<0)next[0]-=change;next[2]+=change;}
+ else if(axis===1){if(face>0)next[1]+=change;next[3]+=change;}
+ else{next[6]=(box[6]??0)+face*change/2;next[7]=size+change;}
+ return next;
+}
+
+export function resizeSurface(drawing:Drawing,box:Platform,axis:0|1|2,face:-1|1,steps:number){
+ if(!Number.isInteger(steps)||!steps)return;
+ if(steps>0)return extrudeSurface(drawing,box,axis,steps*face);
+ const next=resizedSurface(box,axis,face,steps,cellWidth(drawing));
+ if(!next)return;
+ const fixed=drawing.keep?.fixed,index=fixed?.indexOf(box)??-1;
+ if(fixed&&index>=0){
+  shiftRoofMarkers(drawing,box,next[1]-box[1]);
+  if(expand(next,drawing.cells,drawing.settings??={},cellWidth(drawing)))fixed.splice(index,1);
+  else fixed[index]=next;
+  return next;
+ }
+ const keys=cellsInBox(drawing,box),remaining=new Set(cellsInBox(drawing,next));
+ if(!remaining.size||remaining.size===keys.length)return;
+ shiftRoofMarkers(drawing,box,next[1]-box[1]);
+ const settings=drawing.settings??={};
+ const building=box[8]?.building??nextBuildingId(drawing);
+ for(const key of keys){
+  if(remaining.has(key))settings[key]={...settings[key],building};
+  else{delete drawing.cells[key];delete settings[key];}
+ }
+ return toCourse(drawing).platforms.find(p=>p[8]?.building===building&&cellsInBox(drawing,p).some(key=>remaining.has(key)));
+}
+
+function extrudeExact(drawing:Drawing,box:Platform,fixed:Platform[],index:number,axis:0|1|2,steps:number){
+ const face=steps>0?1:-1;
+ const extension=steps*(axis===1?1:cellWidth(drawing));
+ const next=resizedSurface(box,axis,face,Math.abs(steps),cellWidth(drawing));
+ if(!next)return;
  const [x,y,w,h,,,z,d]=next,span=d??6;
  const bound=(LIMIT.side+.5)*CELL_WIDE;
  if(x< -bound||x+w>bound||Math.abs(z??0)+span/2>bound||y-h<LIMIT.low||y>LIMIT.high+1||

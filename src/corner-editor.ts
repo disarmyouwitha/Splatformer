@@ -20,7 +20,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,LIMIT,cellWidth,cellIndex,cubeRoofCenter,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,snapSurfaceToBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,LIMIT,cellWidth,cellIndex,cubeRoofCenter,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,resizedSurface,resizeSurface,moveSurfaces,removeSurface,restoreBlocks,snapSurfaceToBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -144,7 +144,7 @@ gizmo.attach(pivot);
 const origin=new T.Vector3();
 let moving:T.Mesh|undefined;
 const moveOrigins=new Map<T.Mesh,T.Vector3>();
-let extension:{axis:0|1|2;steps:number}|undefined;
+let resize:{axis:0|1|2;face:-1|1;steps:number}|undefined;
 function moveSelected(value:number,dx=0,dz=0){
  const box=selected[0];
  if(!box||!surfaces)return;
@@ -167,22 +167,27 @@ gizmo.addEventListener('mouseDown',()=>{
  moveOrigins.clear();
  for(const mesh of picks)if(selected.includes(mesh.userData.box))moveOrigins.set(mesh,mesh.position.clone());
  origin.copy(pivot.position);
- extension=undefined;
+ resize=undefined;
+ if(!extrude.checked)return;
+ const axis=gizmo.axis==='X'?0:gizmo.axis==='Y'?1:gizmo.axis==='Z'?2:undefined;
+ if(axis===undefined)return;
+ // TransformControls uses the same axis name for the two opposing arrows.
+ const {pointStart}=gizmo as TransformControls&{pointStart:T.Vector3};
+ resize={axis,face:pointStart.getComponent(axis)<0?-1:1,steps:0};
 });
 gizmo.addEventListener('objectChange',()=>{
  if(!moving)return;
  const delta=pivot.position.clone().sub(origin);
  if(extrude.checked){
-  const axis=gizmo.axis==='X'?0:gizmo.axis==='Y'?1:gizmo.axis==='Z'?2:undefined;
-  if(axis===undefined)return;
+  if(!resize)return;
+  const {axis,face}=resize;
   const increment=axis===1?1:unit();
-  const steps=Math.round(delta.getComponent(axis)/increment);
-  extension={axis,steps};
+  resize.steps=Math.round(face*delta.getComponent(axis)/increment);
   const box=selected[0];
-  moving.scale.set(box[2],box[3],box[7]??6);
-  moving.scale.setComponent(axis,moving.scale.getComponent(axis)+Math.abs(steps)*increment);
-  moving.position.copy(origin).setComponent(axis,origin.getComponent(axis)+steps*increment/2);
-  elevation.value=String(box[1]+(axis===1?Math.max(0,steps):0));
+  const next=resizedSurface(box,axis,face,resize.steps,unit())??box;
+  moving.scale.set(next[2],next[3],next[7]??6);
+  moving.position.set(next[0]+next[2]/2,next[1]-next[3]/2,next[6]??0);
+  elevation.value=String(next[1]);
   return;
  }
  // Free height never changes the horizontal lanes.
@@ -205,14 +210,14 @@ gizmo.addEventListener('mouseUp',()=>{
  pivot.position.copy(origin);
  if(extrude.checked){
   const before=JSON.stringify(drawing);
-  const next=extension?.steps&&extrudeSurface(drawing,selected[0],extension.axis,extension.steps);
+  const next=resize?.steps&&resizeSurface(drawing,selected[0],resize.axis,resize.face,resize.steps);
   if(next){
    remember(before);
    selected=[next];
    $('status').textContent='';
    update();
   }else{
-   if(extension?.steps)$('status').textContent='Extrusion needs empty grid cells within the level.';
+   if(resize&&resize.steps>0)$('status').textContent='Extrusion needs empty grid cells within the level.';
    refresh();
   }
   return;

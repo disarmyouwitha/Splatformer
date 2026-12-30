@@ -8,7 +8,7 @@ import {testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -283,6 +283,28 @@ test('extruding in six directions adds editable cells with the original face and
  }
 });
 
+test('pushing any face removes whole cube layers and leaves the opposite face fixed',()=>{
+ for(const axis of [0,1,2] as const)for(const face of [-1,1] as const){
+  const drawing=fromCourse({name:'Cubes',square:true,blockSize:1,start:{x:1.5,y:3,z:1.5},enemies:[],puzzles:[],
+   platforms:[[0,3,3,3,null,null,1.5,3,{building:2,topOnly:true,uninkableFaces:['east']}]]})!;
+  const box=toCourse(drawing).platforms[0];
+  const next=resizeSurface(drawing,box,axis,face,-1)!;
+  const mins=[next[0],next[1]-next[3],next[6]!-next[7]!/2];
+  assert.equal(mins[axis],face<0?1:0);
+  assert.equal([next[2],next[3],next[7]][axis],2);
+  const saved=toCourse(drawing);
+  const restored=fromCourse(saved)!;
+  assert.equal(Object.keys(restored.cells).length,18);
+  assert.equal(saved.platforms.length,1);
+  assert.equal(saved.platforms[0][8]?.building,2);
+  assert.ok(Object.values(restored.settings!).every(o=>o.topOnly&&o.uninkableFaces?.includes('east')));
+  assert.equal(saved.start.y,axis===1&&face===1?2:3);
+  const last=resizeSurface(drawing,next,axis,face,-20)!;
+  assert.equal([last[2],last[3],last[7]][axis],1);
+  assert.equal(resizeSurface(drawing,last,axis,face,-1),undefined);
+ }
+});
+
 test('a stepped selection fuses into one collision box and preserves editable cells after saving',()=>{
  const drawing=fromCourse({name:'Steps',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-1,0,2,1,null,null,0,2],[1,1,2,2,null,null,0,2,{topOnly:true,uninkableFaces:['east']}]]})!;
@@ -352,6 +374,9 @@ test('a half-offset ledge can extrude in whole blocks and retain its collision a
  assert.equal(extrudeSurface(drawing,pulled,0,1),undefined,'another solid blocks the extension');
  const saved=toCourse(drawing);
  assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
+ const pushed=resizeSurface(drawing,pulled,0,-1,-1)!;
+ assert.deepEqual(pushed.slice(0,4),[2,2.5,2,1]);
+ assert.deepEqual(pushed[8]?.uninkableFaces,['west']);
 });
 
 test('all-sides surfaces can overlap as separate pieces without erasing cells',()=>{
