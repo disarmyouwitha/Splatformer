@@ -98,6 +98,7 @@ function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coa
 
 export class Room{
  private index=0;
+ collapsedContacts=false;
  private readonly turnCellWidth:number;
  private readonly gridOrigin:{x:number;z:number};
  private level:number|undefined;
@@ -172,7 +173,7 @@ export class Room{
  }
 
  private inPlane(surface:Surface){
-  return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+  return (!this.collapsedContacts||surface.glass)&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
  /** Standing up checks the runner's physical body depth. */
@@ -221,9 +222,9 @@ export class Room{
  }
 
  blocks(projected=false,player?:State,passUnder=true){
-  if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
+  if(!projected&&!this.collapsedContacts)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
-  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&this.containsDepth(s,this.z));
+  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.collapsedContacts||this.containsDepth(s,this.z)));
   // Resolve each projected contact at the runner's height. A lower tower
   // can hide the base of a taller one without hiding its exposed upper edge.
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
@@ -232,6 +233,7 @@ export class Room{
    if(player?.frontDrop&&!this.containsDepth(surface,this.z))return false;
    if(this.inPlane(surface))return true;
    if(surface.glass)return false;
+   if(this.collapsedContacts&&player&&this.containsDepth(surface,this.z))return true;
    const {block:b}=surface;
    if(b.topOnly)return true;
    // A side contact belongs to the first solid at the contact height.
@@ -305,7 +307,7 @@ export class Room{
 
  /** Presentation depth for surfacing under a ledge. The gameplay lane stays put. */
  emergeDepth(player:State){
-  const cover=this.overheadLedges(player).filter(s=>!s.glass&&!s.invisible&&s.z+s.depth/2>this.z+.01);
+  const cover=this.overheadLedges(player).filter(s=>!s.block.topOnly&&!s.glass&&!s.invisible&&s.z+s.depth/2>this.z+.01);
   if(cover.length)return Math.max(...cover.map(s=>s.z+s.depth/2))+.26;
  }
 

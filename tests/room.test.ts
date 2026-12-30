@@ -380,6 +380,20 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
  assert.equal(room.z,7);
 });
 
+test('collapsed contacts prioritize the visible wall over a nearer lane with the same edge',()=>{
+ const room=new Room({name:'Contacts',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,12],[0,3,2,3,null,null,1.2,2],[0,3,2,3,null,null,4,2]]});
+ const p=player(-1,0);
+ const [floor,near,front]=room.surfaces.map(s=>s.block);
+ p.ground=floor;
+ assert.ok(room.blocks(true,p).includes(near));
+ assert.ok(!room.blocks(true,p).includes(front));
+ room.collapsedContacts=true;
+ assert.ok(!room.blocks(true,p).includes(near));
+ assert.ok(room.blocks(true,p).includes(front));
+ assert.equal(room.z,0);
+});
+
 test('surfacing in a collapsed gap keeps the floor and respects the ledge collision type at any depth',()=>{
  for(const depth of [-2,0,2])for(const topOnly of [false,true]){
   const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -391,7 +405,7 @@ test('surfacing in a collapsed gap keeps the floor and respects the ledge collis
   const input:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
    inStandingLane:b=>room.inStandingLane(b),hasLowCeiling:()=>room.hasLowCeiling(p)};
   const drawnDepth=room.emergeDepth(p);
-  if(depth>=0)assert.ok(drawnDepth!==undefined&&drawnDepth>depth+.5);
+  if(depth>=0&&!topOnly)assert.ok(drawnDepth!==undefined&&drawnDepth>depth+.5);
   else assert.equal(drawnDepth,undefined);
   for(let frame=0;frame<8;frame++){
    step(p,input,room.blocks(true,p),1/120);

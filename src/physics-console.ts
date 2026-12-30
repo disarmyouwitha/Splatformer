@@ -40,6 +40,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
  const options=[
+  {section:'Movement',key:'collapsedContacts',label:'Collapsed contacts',tip:'Use the old Level Center rules for overlapping platforms and walls. Screen alignment matters more than lane proximity.'},
   {section:'Movement',key:'strictTopOnlyClimb',label:'Require steering into top-only climbs',tip:'Require swimming toward the wall and reaching the Wall climb · stick up threshold.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
