@@ -380,47 +380,41 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
  assert.equal(room.z,7);
 });
 
-test('emerging from under a ledge moves in front before resolving floor and headroom',()=>{
- for(const ground of [true,false])for(const ceiling of ['open','solid','top-only']){
-  const room=new Room({name:'Emerge',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
-   platforms:[[-3,0,6,1,'friendly',null,0,ground?6:1],[0,1.75,2,1,null,null,1,1],
-    ...(ceiling==='open'?[]:[[0,1.8,2,1,null,null,1,5,{topOnly:ceiling==='top-only'}] as Course['platforms'][number]])]});
-  const p=player(1,0),floor=room.surfaces[0].block;
+test('surfacing in a collapsed gap keeps the floor and respects the ledge collision type at any depth',()=>{
+ for(const depth of [-2,0,2])for(const topOnly of [false,true]){
+  const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-3,0,6,1,'friendly',null,0,1],[-1,1.8,2,1,null,null,depth,1,{topOnly}]]});
+  const [floor]=room.surfaces.map(s=>s.block);
+  const p=player(0,0);
   p.ground=floor;
-  assert.equal(room.emergeInFront(p),false);
   p.fluid=true;
-  assert.equal(room.emergeInFront(p),true);
-  const lane=room.z;
-  assert.ok(lane>1.5);
   const input:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
-   inStandingLane:b=>room.inStandingLane(b)};
-  const contacts=room.blocks(true,p);
-  step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts));
-  room.followSupport(p);
-  assert.equal(p.fluid,ceiling==='solid');
-  assert.equal(p.ground,ground?floor:null);
-  assert.equal(room.z,lane);
-  if(!ground)assert.ok(p.y<0);
+   inStandingLane:b=>room.inStandingLane(b),hasLowCeiling:()=>room.hasLowCeiling(p)};
+  const drawnDepth=room.emergeDepth(p);
+  if(depth>=0)assert.ok(drawnDepth!==undefined&&drawnDepth>depth+.5);
+  else assert.equal(drawnDepth,undefined);
+  for(let frame=0;frame<8;frame++){
+   step(p,input,room.blocks(true,p),1/120);
+   room.followSupport(p);
+   assert.equal(p.fluid,!topOnly);
+   assert.equal(p.ground,floor);
+   assert.equal(p.y,0);
+   assert.equal(room.z,0);
+  }
  }
 });
 
-test('releasing squid form checks headroom in the runner’s lane',()=>{
- for(const depth of [-2,0,2])for(const topOnly of [false,true]){
-  const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-3,0,6,1,'friendly',null,0,6],[-1,1.8,2,1,null,null,depth,1,{topOnly}]]});
-  const [floor,ledge]=room.surfaces.map(s=>s.block);
-  const p=player(0,0);
-  p.ground=floor;
-  const input:Input={move:0,up:false,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false,
-   inStandingLane:b=>room.inStandingLane(b)};
-  step(p,input,room.blocks(true,p),1/120);
-  assert.equal(p.fluid,true);
-  const contacts=room.blocks(true,p);
-  assert.ok(contacts.includes(ledge));
-  step(p,{...input,fluid:false},contacts,1/120);
-  assert.equal(p.fluid,depth===0&&!topOnly);
-  assert.equal(p.ground,floor);
- }
+test('an off-depth wall that rises from the floor leaves standing room in front of it',()=>{
+ const room=new Room({name:'Wall frontage',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-3,0,6,1,'friendly',null,0,1],[-1,3,2,3,null,null,-2,1]]});
+ const p=player(0,0);
+ p.ground=room.surfaces[0].block;
+ p.fluid=true;
+ const input:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
+  inStandingLane:b=>room.inStandingLane(b),hasLowCeiling:()=>room.hasLowCeiling(p)};
+ step(p,input,room.blocks(true,p),1/120);
+ assert.equal(p.fluid,false);
+ assert.equal(room.z,0);
 });
 
 test('a projected overhead ledge does not block a runner following the floor',()=>{

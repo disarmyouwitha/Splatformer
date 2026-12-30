@@ -290,23 +290,23 @@ export class Room{
   return !!surface&&!player.dropFrom&&this.z>=surface.z+surface.depth/2+HALF-.001;
  }
 
- /** Release under a nearer ledge at its foreground edge, then resolve normal collisions there. */
- emergeInFront(player:State){
-  if(!player.fluid||player.dropFrom)return false;
-  const cover=this.surfaces.filter(s=>{
+ private overheadLedges(player:State){
+  return this.surfaces.filter(s=>{
    const b=s.block;
-   return this.solid(s)&&!s.glass&&!s.invisible&&s.z-s.depth/2>=this.z-.001&&
-    b.x<player.x+HALF-.015&&b.x+b.w>player.x-HALF+.015&&
-    b.y>player.y+.015&&b.y<player.y+HEIGHT-.015;
+   return this.solid(s)&&b.x<player.x+HALF-.015&&b.x+b.w>player.x-HALF+.015&&
+    b.y>player.y+.015&&b.y<player.y+HEIGHT-.001;
   });
-  if(!cover.length)return false;
-  this.z=Math.max(...cover.map(s=>s.z+s.depth/2+HALF));
-  const support=this.surfaces.find(s=>s.block===player.ground);
-  if(!support||!this.containsDepth(support,this.z))player.ground=null;
-  player.wall=player.ledgeHang=player.rollWall=null;
-  // Keep this depth through any fall, just as for a deliberate drop.
-  player.frontDrop=true;
-  return true;
+ }
+
+ /** Standing clearance uses the collapsed gap between the floor and the ledge. */
+ hasLowCeiling(player:State){
+  return this.overheadLedges(player).some(s=>!s.block.topOnly&&(!s.glass||this.inStandingLane(s.block)));
+ }
+
+ /** Presentation depth for surfacing under a ledge. The gameplay lane stays put. */
+ emergeDepth(player:State){
+  const cover=this.overheadLedges(player).filter(s=>!s.glass&&!s.invisible&&s.z+s.depth/2>this.z+.01);
+  if(cover.length)return Math.max(...cover.map(s=>s.z+s.depth/2))+.26;
  }
 
  /** Follow a connected floor around the camera side of a wall. */
@@ -467,10 +467,7 @@ export class Room{
  followSupport(player:State){
   const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
-  if(!surface){
-   if(support&&!player.dropFrom)player.frontDrop=false;
-   return;
-  }
+  if(!surface)return;
   const top=surface.block.y+surface.block.h,previous=this.level;
   this.level=top;
   // Keep the validated landing lane instead of reselecting a projected roof.
@@ -871,6 +868,7 @@ export class Room{
   player.frontDrop=false;
   player.wall=null;
   player.blockedSide=undefined;
+  player.emergeForeground=false;
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;

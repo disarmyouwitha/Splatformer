@@ -84,13 +84,13 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,blockedSide?:WallContact,
+export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,blockedSide?:WallContact,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- climbUp?:boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:SidePassage};
+ climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:SidePassage};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -244,8 +244,8 @@ function runTimers(p:State,dt:number){
 /** Squid or Inkling, and which way she faces. She stays a squid where there is no room to stand up. Returns her height. */
 function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
  let height=input.fluid||p.dropFrom&&p.fluid?SWIM_HEIGHT:HEIGHT;
- if(!input.fluid&&p.fluid&&bs.some(b=>!b.topOnly&&p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001&&
-  p.y+HEIGHT>b.y+.001&&p.y<b.y+b.h-.001&&input.inStandingLane?.(b)!==false))height=SWIM_HEIGHT;
+ if(!input.fluid&&p.fluid&&(input.hasLowCeiling?.()||bs.some(b=>!b.topOnly&&p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001&&
+  p.y+HEIGHT>b.y+.001&&p.y<b.y+b.h-.001&&input.inStandingLane?.(b)!==false)))height=SWIM_HEIGHT;
  p.fluid=height===SWIM_HEIGHT;
  if(moveFacing!==null&&!isSquidRolling(p)){
   p.facing=moveFacing;

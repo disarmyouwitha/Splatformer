@@ -30,6 +30,7 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
  return {move,climbUp,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
   offDepth:b=>room.offDepth(b,playDepth()),
   inStandingLane:b=>room.inStandingLane(b),
+  hasLowCeiling:()=>room.hasLowCeiling(p),
   canGrip:(b,face,height)=>room.canGrip(b,face,p,height),
   canLand:b=>room.canLand(b,p),
   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,
@@ -100,7 +101,8 @@ function handleDrop(input:Input){
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const input=readMoves(bomb);
  handleDrop(input);
- if(p.swimHeld&&!input.fluid&&!p.dropJumpHeld)room.emergeInFront(p);
+ if(input.fluid)p.emergeForeground=false;
+ else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=room.emergeDepth(p)!==undefined;
  p.swimHeld=input.fluid;
  room.syncInk();updateContacts();
  p.spawnInk=protectedBySpawn();
@@ -118,6 +120,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  }
  step(p,motion,contacts,dt,physicsConsole.settings,roofs,wall=>!wallContacts&&room.passInFront(p,wall));
  room.followSupport(p);
+ if(p.emergeForeground&&room.emergeDepth(p)===undefined)p.emergeForeground=false;
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);
  if(charge<1&&p.charge===1){

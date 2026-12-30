@@ -91,7 +91,8 @@ export function playerDepth(){
  const support=p.ground??p.wall?.b;
  const surface=room.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
- return surface?Math.max(playDepth(),room.faceDepth(surface.block,playDepth())):playDepth();
+ const supportDepth=surface?room.faceDepth(surface.block,playDepth()):playDepth();
+ return Math.max(playDepth(),supportDepth,p.emergeForeground?room.emergeDepth(p)??-Infinity:-Infinity);
 }
 /** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
 export function sideSight(){
