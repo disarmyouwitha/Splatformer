@@ -1,7 +1,7 @@
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import {InkBurial} from './ink-burial.ts';
 import {CELL_WIDE,quarterTurn} from './quarter-turn.ts';
-import {MIN_SWIM_CLEARANCE,takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
+import {friendlyWallContact,MIN_SWIM_CLEARANCE,takesInk,HALF,HEIGHT,SWIM_HEIGHT,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type Input,type State} from './physics.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
@@ -403,13 +403,18 @@ export class Room{
   return true;
  }
 
- /** Only a roof in the gripped wall's lane can interrupt a downward charge. */
- chargeLane(wall:Block){
-  const surface=this.surfaces.find(s=>s.block===wall);
-  if(!surface)return;
-  const depth=this.containsDepth(surface,this.z)?this.z:surface.z;
-  const projected=new Set(this.surfaces.filter(s=>!this.containsDepth(s,depth)).map(s=>s.block));
-  return (block:Block)=>!projected.has(block);
+ /** An attached squid uses the wall's lane while swimming or holding a charge. */
+ wallSwimContacts(player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[]){
+  const grip=player.wall;
+  if(!input.fluid||player.dropFrom||!grip||!friendlyWallContact(player)||
+   !(input.up||input.climbUp||input.down||(input.surgeHeld??input.jump)||player.rollWall))return;
+  const wall=this.surfaces.find(s=>s.block===grip.b);
+  if(!wall)return;
+  const depth=this.containsDepth(wall,this.z)?this.z:wall.z;
+  const contacts=this.surfaces.filter(s=>this.solid(s)&&Math.abs(depth-s.z)<s.depth/2+HALF-.001)
+   .map(s=>s.block);
+  // Where faces line up, prefer the wall the squid is already holding.
+  return [...contacts.filter(b=>b!==wall.block),...bodiesAtDepth(depth),wall.block];
  }
 
  // A tower hidden by a nearer wall still has a roof. Only test that roof

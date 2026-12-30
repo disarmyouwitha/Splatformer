@@ -607,14 +607,37 @@ test('a held charge slides past projected roofs and rests on a roof in the wall 
   const input:Input={move:0,up:false,down:false,fluid:true,jump:true,jumpPressed:false,jumpReleased:false,
    surgeHeld:true,projectedWall:room.isProjectedLedge(wall)?wall:undefined};
   for(let i=0;i<90;i++){
-   const contacts=room.blocks(true,p);
-   const inLane=room.chargeLane(wall)!;
-   step(p,input,contacts.filter(inLane),1/120,undefined,room.landingRoofs(p,contacts).filter(inLane));
+   const contacts=room.wallSwimContacts(p,input)??room.blocks(true,p);
+   step(p,input,contacts,1/120);
    room.followSupport(p);
   }
   assert.equal(p.charge,1);
   assert.equal(p.ground,sameLane?room.surfaces[2].block:null);
   assert.ok(sameLane?p.y===2:Math.abs(p.y-1.7625)<.001);
+ }
+});
+
+test('swimming in either direction stays on the painted wall lane across projected ledges',()=>{
+ for(const single of [false,true])for(const down of [false,true])for(const depth of [-3,.8,3]){
+  const room=new Room({name:'Wall lanes',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-5,0,10,1,null,null,0,10],[-4,6,4,6,null,null,0,2],[0,3,3,1,null,null,depth,1]]});
+  room.setSingleView(single);
+  const [floor,wall,ledge]=room.surfaces.map(s=>s.block);
+  wall.ink.right.fill(1);
+  const p=player(.39,down?4:1);
+  p.fluid=true;
+  p.wall={b:wall,face:'right'};
+  const input:Input={move:0,up:!down,down,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
+  for(let frame=0;frame<90&&!p.ground&&(down||p.y<3.5);frame++){
+   const contacts=room.wallSwimContacts(p,input);
+   assert.ok(contacts?.includes(wall));
+   assert.equal(contacts.includes(ledge),depth===.8);
+   step(p,input,contacts,1/120);
+   if(!p.ground)assert.equal(p.wall?.b,wall);
+  }
+  if(down)assert.equal(p.ground,depth===.8?ledge:floor);
+  else if(depth===.8)assert.ok(p.y<2&&p.vy===0);
+  else assert.ok(p.y>=3.5);
  }
 });
 
