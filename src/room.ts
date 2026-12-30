@@ -98,7 +98,7 @@ function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coa
 
 export class Room{
  private index=0;
- collapsedContacts=false;
+
  private readonly turnCellWidth:number;
  private readonly gridOrigin:{x:number;z:number};
  private level:number|undefined;
@@ -113,7 +113,9 @@ export class Room{
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  z=0;
 
- constructor(course:Course){
+ private readonly collapsedContacts:boolean;
+ constructor(course:Course,collapsedContacts=true){
+  this.collapsedContacts=collapsedContacts;
   const deck=roomPlatform(course,0);
   this.turnCellWidth=course.blockSize??CELL_WIDE;
   const center=course.blockSize===1?.5:0;

@@ -33,7 +33,7 @@ test('the square deck has four paintable towers and all views keep the same worl
 
 test('all four corner walls accept a squid climb in their own lane with or without projection',()=>{
  for(const projected of [false,true]){
-  const arena=new Room(course);
+  const arena=new Room(course,false);
   for(const surface of arena.surfaces.slice(1,5)){
    const {z}=surface;
    arena.z=z;
@@ -68,7 +68,7 @@ test('paint and deck contact survive repeated quarter turns',()=>{
 test('two screen-aligned ledges at separate depths can be crossed only in projected mode',()=>{
  const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(const projected of [false,true]){
-  const arena=new Room(course);
+  const arena=new Room(course,false);
   const original=arena.surfaces[5];
   const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
   p.ground=original.block;
@@ -386,9 +386,6 @@ test('collapsed contacts prioritize the visible wall over a nearer lane with the
  const p=player(-1,0);
  const [floor,near,front]=room.surfaces.map(s=>s.block);
  p.ground=floor;
- assert.ok(room.blocks(true,p).includes(near));
- assert.ok(!room.blocks(true,p).includes(front));
- room.collapsedContacts=true;
  assert.ok(!room.blocks(true,p).includes(near));
  assert.ok(room.blocks(true,p).includes(front));
  assert.equal(room.z,0);
@@ -435,7 +432,6 @@ test('jumping under an off-depth ceiling stops at the underside unless it is top
  for(const topOnly of [false,true]){
   const room=new Room({name:'Ceiling',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-4,0,8,1,null,null,0,2],[-1,3.5,2,1,null,null,3,1,{topOnly}]]});
-  room.collapsedContacts=true;
   const p=player(0,0);
   p.ground=room.surfaces[0].block;
   const input:Input={move:0,up:false,down:false,fluid:false,jump:true,jumpPressed:true,jumpReleased:false,

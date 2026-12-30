@@ -41,7 +41,7 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
 function inkWallAhead(input:Input){
  if(input.down||!p.wall)return;
- const climbUp=p.wall.b.topOnly&&!physicsConsole.settings.strictTopOnlyClimb?input.up:input.climbUp;
+ const climbUp=p.wall.b.topOnly?input.up:input.climbUp;
  if(!climbUp)return;
  const wallNeighbors=room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block);
  const newWallInk=advanceWallCoat(p,wallNeighbors);

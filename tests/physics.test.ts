@@ -600,24 +600,23 @@ test('top-only walls require upward swim input and friendly ink, and release on 
   roof.topOnly=true;
   paint(floor,'top',10,24);
   const face=dir===1?'left':'right';
-  const tuning={...DEFAULT_PHYSICS,strictTopOnlyClimb:1};
   for(const owner of [0,2,1]){
    if(owner)paint(roof,face,2.5,6,owner);
    const p=player(dir===1?-1:5,0);
    p.ground=floor;
    const input={...neutral,fluid:true,move:dir,up:true};
-   for(let i=0;i<60;i++)step(p,input,[floor,roof],1/120,tuning);
+   for(let i=0;i<60;i++)step(p,input,[floor,roof],1/120);
    if(owner!==1){assert.equal(p.y,0);assert.equal(p.wall,null);continue;}
    assert.ok(p.y>1);
    assert.equal(p.wall?.face,face);
-   for(let i=0;i<160;i++)step(p,{...input,up:false},[floor,roof],1/120,tuning);
+   for(let i=0;i<160;i++)step(p,{...input,up:false},[floor,roof],1/120);
    assert.equal(p.wall,null);
    assert.ok(dir===1?p.x>4:p.x<0);
    const straight=player(dir===1?-HALF:4+HALF,0);
    straight.ground=floor;
-   for(let i=0;i<60;i++)step(straight,{...input,move:0},[floor,roof],1/120,tuning);
-   assert.equal(straight.y,0);
-   assert.equal(straight.wall,null);
+   for(let i=0;i<60;i++)step(straight,{...input,move:0},[floor,roof],1/120);
+   assert.ok(straight.y>1);
+   assert.equal(straight.wall?.face,face);
   }
  }
 });
@@ -659,42 +658,6 @@ test('a charge retains its starting face across overlapping painted walls',()=>{
  step(p,{...input,jump:false,jumpReleased:true},[first,other],1/120);
  assert.equal(p.surgeCrest,6);
 });
-test('the strict top-only climb setting requires the upward stick threshold',()=>{
- const floor=block(-5,-1,10,1),wall=block(0,0,4,4);
- wall.topOnly=true;
- paint(wall,'left',2,4);
- const p=player(-HALF,0);
- p.ground=floor;
- const tuning={...DEFAULT_PHYSICS,strictTopOnlyClimb:1};
- const input={...neutral,fluid:true,up:true,move:.9,climbUp:false};
- step(p,input,[floor,wall],1/120,tuning);
- assert.equal(p.wall,null);
- step(p,{...input,climbUp:true},[floor,wall],1/120,tuning);
- assert.equal(p.wall?.b,wall);
- assert.ok(p.y>0);
-});
-
-test('strict top-only climbs require steering into the wall',()=>{
- for(const dir of [-1,1]){
-  const floor=block(-10,-1,24,1),wall=block(0,0,4,6);
-  wall.topOnly=true;
-  const face=dir===1?'left':'right';
-  wall.ink[face].fill(1);
-  const p=player(dir===1?-.2:4.2,0);
-  p.ground=floor;
-  const input={...neutral,fluid:true,up:true,move:-dir};
-  const tuning={...DEFAULT_PHYSICS,strictTopOnlyClimb:1};
-  step(p,input,[floor,wall],1/120,tuning);
-  assert.equal(p.wall,null);
-  step(p,{...input,move:0},[floor,wall],1/120,tuning);
-  assert.equal(p.wall,null);
-  step(p,{...input,move:dir},[floor,wall],1/120,tuning);
-  assert.equal(p.wall?.b,wall);
-  step(p,input,[floor,wall],1/120,tuning);
-  assert.equal(p.wall,null);
- }
-});
-
 test('default top-only climbs accept Up alone and shallow Up while moving away',()=>{
  for(const move of [0,-1]){
   const floor=block(-10,-1,24,1),wall=block(0,0,4,6);
