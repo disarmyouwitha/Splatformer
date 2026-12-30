@@ -290,6 +290,30 @@ export class Room{
   return !!surface&&!player.dropFrom&&this.z>=surface.z+surface.depth/2+HALF-.001;
  }
 
+ /** Diving under cover can move into a clear foreground lane on the same floor. */
+ swimInFront(player:State,blocked?:(lane:number)=>boolean){
+  if(!player.ground||player.fluid||player.dropFrom||player.dropJumpHeld)return false;
+  const overlaps=(b:Block)=>b.x<player.x+HALF-.015&&b.x+b.w>player.x-HALF+.015;
+  const atRunner=this.surfaces.filter(s=>this.solid(s)&&overlaps(s.block));
+  const top=(s:Surface)=>s.block.y+s.block.h;
+  const cover=atRunner.filter(s=>!s.glass&&!s.invisible&&s.z-s.depth/2>=this.z-.001&&
+   top(s)>player.y+.015&&s.block.y<player.y+HEIGHT-.015);
+  if(!cover.length)return false;
+  const lane=Math.max(...cover.map(s=>s.z+s.depth/2+HALF));
+  const floors=atRunner.filter(s=>!s.glass&&Math.abs(top(s)-player.y)<.025);
+  const track=joinSpans(floors.map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
+  if(!track.some(({lo,hi})=>lo<=this.z&&lane+HALF<=hi+.001))return false;
+  const occupied=atRunner.some(s=>!s.block.topOnly&&s.z-s.depth/2<lane+HALF-.001&&s.z+s.depth/2>this.z-HALF+.001&&
+   top(s)>player.y+.015&&s.block.y<player.y+SWIM_HEIGHT-.015);
+  if(occupied||blocked?.(lane))return false;
+  const support=floors.find(s=>s.block===player.ground&&this.containsDepth(s,lane))??
+   floors.find(s=>this.containsDepth(s,lane));
+  if(!support)return false;
+  this.z=lane;
+  player.ground=support.block;
+  return true;
+ }
+
  /** Follow a connected floor around the camera side of a wall. */
  walkAroundWall(player:State,wall:Block,fromX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
   if(!player.ground||player.dropFrom)return false;

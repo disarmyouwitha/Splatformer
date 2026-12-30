@@ -380,10 +380,24 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
  assert.equal(room.z,7);
 });
 
+test('diving under cover moves onto a connected foreground lane when the squid fits',()=>{
+ for(const route of ['clear','gap','low','already swimming']){
+  const room=new Room({name:'Dive',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-3,0,6,1,'friendly',null,0,1],[0,0,2,1,'friendly',null,route==='gap'?2.5:1.5,2],
+    [0,1.75,2,route==='low'?1.5:1,null,null,1,1]]});
+  const p=player(1,0);
+  p.ground=room.surfaces[0].block;
+  p.fluid=route==='already swimming';
+  assert.equal(room.swimInFront(p),route==='clear');
+  assert.ok(Math.abs(room.z-(route==='clear'?1.89:0))<.001);
+  assert.equal(p.ground,room.surfaces[route==='clear'?1:0].block);
+ }
+});
+
 test('releasing squid form checks headroom in the runner’s lane',()=>{
- for(const depth of [-2,0,2]){
+ for(const depth of [-2,0,2])for(const topOnly of [false,true]){
   const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-3,0,6,1,'friendly',null,0,6],[-1,1.8,2,1,null,null,depth,1]]});
+   platforms:[[-3,0,6,1,'friendly',null,0,6],[-1,1.8,2,1,null,null,depth,1,{topOnly}]]});
   const [floor,ledge]=room.surfaces.map(s=>s.block);
   const p=player(0,0);
   p.ground=floor;
@@ -394,7 +408,7 @@ test('releasing squid form checks headroom in the runner’s lane',()=>{
   const contacts=room.blocks(true,p);
   assert.ok(contacts.includes(ledge));
   step(p,{...input,fluid:false},contacts,1/120);
-  assert.equal(p.fluid,depth===0);
+  assert.equal(p.fluid,depth===0&&!topOnly);
   assert.equal(p.ground,floor);
  }
 });
