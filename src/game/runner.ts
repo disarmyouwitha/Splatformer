@@ -116,7 +116,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  // grips as the squid moves into or out of cover.
  const motion=wallContacts?{...input,canLand:undefined}:input;
  if(!wallContacts){
-  motion.walkAround=(wall,fromX,height)=>room.walkAroundWall(p,wall,fromX,height,
+  motion.walkAround=(fromX,toX,height)=>room.walkAroundWall(p,fromX,toX,height,
    (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane));
  }
  step(p,motion,contacts,dt,physicsConsole.settings,roofs,wall=>!wallContacts&&room.passInFront(p,wall));

@@ -320,28 +320,33 @@ export class Room{
  }
 
  /** Follow a connected floor around the camera side of a wall. */
- walkAroundWall(player:State,wall:Block,fromX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
-  if(!player.ground||player.dropFrom)return false;
-  const surface=this.surfaces.find(s=>s.block===wall&&!s.ghost&&!s.glass&&!s.invisible);
-  if(!surface)return false;
-  const dir=fromX<wall.x+wall.w/2?1:-1;
-  const edge=dir===1?wall.x:wall.x+wall.w;
-  const entry=edge+dir*.025;
-  const front=surface.z+surface.depth/2+HALF;
-  if(this.z>=front-.001)return false;
+ walkAroundWall(player:State,fromX:number,toX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
+  if(!player.ground||player.dropFrom||fromX===toX)return false;
+  const dir=toX>fromX?1:-1;
+  const walls=this.surfaces.filter(s=>this.solid(s)&&!s.block.topOnly&&
+   s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
+  // A nearer wall can hide a second contact in the side view. Use the
+  // actual leading edge of the step and clear the whole stack in depth.
+  const face=(s:Surface)=>s.z+s.depth/2+HALF;
+  let front=this.z,entry=fromX;
+  for(const s of walls){
+   if(s.glass||s.invisible||face(s)<=front+.001)continue;
+   const edge=dir===1?s.block.x:s.block.x+s.block.w;
+   if(dir*(edge-fromX)<HALF-.015||dir*(edge-toX)>HALF)continue;
+   front=face(s);
+   entry=edge+dir*.025;
+  }
+  if(front===this.z)return false;
   const floor=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&Math.abs(s.block.y+s.block.h-player.y)<.025);
   const spansAt=(x:number)=>joinSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)
    .map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
   const approach=spansAt(fromX).find(({lo,hi})=>this.z>=lo&&this.z<=hi);
   if(!approach)return false;
 
-  const walls=this.surfaces.filter(s=>this.solid(s)&&
-   s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
   const touches=(s:Surface,x:number)=>s.block.x<x+HALF-.015&&s.block.x+s.block.w>x-HALF+.015;
   const beside=walls.filter(s=>touches(s,fromX));
   const ahead=walls.filter(({block:b})=>b.x<Math.max(fromX,entry)+HALF-.015&&b.x+b.w>Math.min(fromX,entry)-HALF+.015);
   const back=(s:Surface)=>s.z-s.depth/2-HALF;
-  const face=(s:Surface)=>s.z+s.depth/2+HALF;
   // A second wall can occupy the closest lane. Try its front edge as well,
   // provided the sideways approach to that depth stays open.
   const lanes=ahead.map(face);

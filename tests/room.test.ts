@@ -951,7 +951,7 @@ test('solid sides require clearance while top-only sides allow passage',()=>{
  }
 });
 
-test('optional wall bypass uses a connected camera-side floor and a clear approach',()=>{
+test('wall bypass uses a connected camera-side floor and a clear approach',()=>{
  for(const dir of [-1,1] as const)for(const route of ['off','open','missing floor','gap','blocked']){
   const room=new Room({name:'Bypass',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-4,0,8,1,null,null,0,1],[dir===1?0:-2,3,2,3,null,null,0,1],
@@ -963,7 +963,7 @@ test('optional wall bypass uses a connected camera-side floor and a clear approa
   p.ground=room.surfaces[0].block;
   const input:Input={move:dir,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
    canLand:b=>room.canLand(b,p),
-   walkAround:route==='off'?undefined:(b,x,height)=>room.walkAroundWall(p,b,x,height)};
+   walkAround:route==='off'?undefined:(x,next,height)=>room.walkAroundWall(p,x,next,height)};
   let enteredAt:number|undefined;
   for(let frame=0;frame<42;frame++){
    const contacts=room.blocks(true,p);
@@ -980,6 +980,27 @@ test('optional wall bypass uses a connected camera-side floor and a clear approa
    assert.ok(dir*(p.x-edge)<0);
    assert.equal(room.z,0);
   }
+ }
+});
+
+test('approaching a crate from either side prefers the open camera lane over passing behind it',()=>{
+ for(const dir of [-1,1])for(const blocked of [false,true])for(const fluid of [false,true]){
+  const room=new Room({name:'Crate',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,'friendly',null,0,3],[-1,2,2,2,null,null,1,1],
+    [-5,0,10,1,'friendly',null,2,1],
+    ...(blocked?[[-1,2,2,2,null,null,2,1] as Course['platforms'][number]]:[])]});
+  const p=player(-dir*2,0);
+  p.ground=room.surfaces[0].block;
+  const input:Input={move:dir,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false,
+   walkAround:(x,next,height)=>room.walkAroundWall(p,x,next,height)};
+  for(let frame=0;frame<120&&dir*p.x<1.5;frame++){
+   const contacts=room.blocks(true,p);
+   step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts),b=>room.passInFront(p,b));
+   room.followSupport(p);
+   if(!blocked&&dir*p.x> -1)assert.ok(room.z>=1.89-.001);
+  }
+  if(blocked)assert.equal(room.z,0);
+  else assert.ok(dir*p.x>=1.5&&p.ground);
  }
 });
 
