@@ -134,12 +134,13 @@ const throwIn=(room:Room,z:number,dx=1)=>{
  for(let i=0;i<900&&!moveBomb(room,bomb,depth=>room.inkRayTargets(depth));i++);
  return bomb;
 };
-test('a bomb passes a wall in another lane, as the runner does, and bounces off one in its own',()=>{
+test('a bomb passes in front of a wall, as the runner does, and bounces off one in its lane or nearer the camera',()=>{
  const room=new Room(farWall()),wall=room.surfaces[1].block;
  const past=throwIn(room,4);
  assert.ok(past.landed&&past.x>wall.x);
  assert.equal(past.z,4);
  assert.ok(throwIn(room,-4).x<wall.x);
+ assert.ok(throwIn(room,-10).x<wall.x);
  // Her lane is wider than a point, so a bomb beside the wall stops wherever she would.
  assert.ok(throwIn(room,-2.2).x<wall.x);
  assert.ok(throwIn(new Room(farWall(true)),-4).x>wall.x);

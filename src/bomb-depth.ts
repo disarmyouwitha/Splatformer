@@ -1,5 +1,6 @@
-/** How a bomb deals with depth. It moves like the runner: a wall only stops it in its own lane, and a floor
-    that shows under it catches it and gives it a new lane. Its blast is ink, and follows the view instead. */
+/** How a bomb deals with depth. It moves like the runner: it passes in front of a wall behind its lane, but not
+    through one in its lane or nearer the camera. A floor that shows under it catches it and gives it a new lane.
+    Its blast is ink, and follows the view instead. */
 import {advanceBomb,type Bomb} from './bomb.ts';
 import {HALF,type Block,type Face} from './physics.ts';
 import {canLand,inStandingLane} from './runner-depth.ts';
@@ -17,10 +18,17 @@ function restingDepth(room:RoomShape,block:Block,x:number,z:number){
   s!==surface&&!s.ghost&&room.containsDepth(s,depth)&&
   x>s.block.x+.001&&x<s.block.x+s.block.w-.001&&y>s.block.y&&y<s.block.y+s.block.h));
 }
+/** Whether a wall stops a bomb: one in its lane does, and so does one that shows in front of it. */
+function blocks(room:RoomShape,b:Bomb,wall:Block,face:Face,at:number){
+ if(inStandingLane(room,wall,b.z))return true;
+ const edge=face==='left'?wall.x+.015:wall.x+wall.w-.015;
+ const front=room.visibleRim(wall,edge,wall.y+at);
+ return front!==undefined&&front>b.z;
+}
 function passes(room:RoomShape,b:Bomb,block:Block,face:Face,at:number){
  if(face==='top')return restingDepth(room,block,block.x+at,b.z)===undefined;
  // A ledge with top-only collision lets things through from the side and from below.
- return !!block.topOnly||face!=='bottom'&&!inStandingLane(room,block,b.z);
+ return !!block.topOnly||face!=='bottom'&&!blocks(room,b,block,face,at);
 }
 /** Moves a bomb on by one step. `solids` lists what could be in its way from a depth. Returns whether it goes off. */
 export function moveBomb(room:RoomShape,b:Bomb,solids:(z:number)=>Block[],dt=1/120){

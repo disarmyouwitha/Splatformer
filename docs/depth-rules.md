@@ -7,7 +7,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Standing and walking | Real depth. She stays in her lane while her floor holds her. |
 | Walls, landings and climbs | Mostly the view, with the limits below. |
 | Shots and blasts | The view. If it looks like a hit, it is one. |
-| Bombs in flight | The same as for her. They pass walls in other lanes, and land on floors the view shows. |
+| Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
 | Monsters | Real depth. They only walk into walls in their own lane. |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane.
@@ -16,7 +16,7 @@ The code is in `src/runner-depth.ts`, unless a section says otherwise.
 
 ## The three main rules
 
-Adapted from [Behind Fez: Collision and Physics](https://theinstructionlimit.com/behind-fez-collision-and-physics).
+Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from).
 
 1. **Stay visible.** If the next step would take her behind a block, prefer a clear route in front. Check the outline of both full and top-only blocks.
 2. **Stay supported.** A sideways detour needs connected ground and room to reach the new lane. When a landing needs a different floor, prefer the nearest usable floor to the camera.
@@ -36,7 +36,8 @@ Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
 ## Walls and floors
 
 - Walls that line up in the view count by their visible edge, not by how close they are to her lane.
-- A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor. A clear lane behind a wall also stays usable.
+- A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor.
+- She does not slip behind a full wall that shows in front of her lane. She goes around its front, or stops at its edge if no floor leads there.
 - Walking off an open edge is a fall.
 - Jumps, rolls and climbs use their own contacts. After a landing on another floor, she may be placed a little inside its edge.
 - Standing up needs headroom in the gap as the view shows it. Full ledges can hold her in squid form. She can stand up through a top-only ledge.
@@ -49,7 +50,7 @@ When she walks or swims along the ground toward an opaque block, **prefer the cl
 - Check before her body reaches the corner.
 - The route needs connected floor at her height, room to move sideways in depth, and clearance past the edge.
 - If she already clears the block in front, keep her lane.
-- With no route in front, she can pass behind a top-only block or through its side. A full block stops her if it crosses her lane.
+- With no route in front, she can pass behind a top-only block or through its side. A full block stops her, whether it crosses her lane or stands nearer the camera.
 - The check looks ahead to the corner only. It does not plan a route across the level.
 
 **Tune → Movement → Minimize depth shifts around walls** takes the smallest clear step toward the camera instead of the frontmost lane. It is an experiment and is off by default.
@@ -97,9 +98,26 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 `src/game/contacts.ts` lists what each one can hit, and `src/bomb-depth.ts` moves the bombs.
 
 - Shots and blasts reach crates, the locked door and bomb targets at any depth where the view shows them.
-- A bomb starts in her lane. It flies and rolls past walls in other lanes, and bounces off walls in its own.
-- It lands on a floor the view shows under it, and takes that floor's lane. From then on, walls in the new lane stop it.
+- A bomb starts in her lane. It flies and rolls in front of walls that stand behind its lane. It bounces off walls in its lane, and off walls nearer the camera, where she would stop too.
+- It lands on a floor the view shows under it, and takes that floor's lane. From then on, the new lane decides which walls stop it.
 - It bounces off the underside of full ledges at any depth, as her head does. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
 - A block at another depth does not shield a blast that goes off in front of it or behind it.
+
+## Where these rules come from
+
+Many of them come from the developer blog of FEZ, by Renaud Bédard. The rest are layered on top, or are experiments to get the same feel. Read the first post before changing a depth rule, and note here when we part from it on purpose.
+
+| Post | Useful for |
+| --- | --- |
+| [Collision and Physics](https://theinstructionlimit.com/behind-fez-collision-and-physics) | The three main rules, and which block counts as a hit |
+| [Trixels](https://theinstructionlimit.com/behind-fez-trixels-and-why-we-dont-just-say-voxels) | How a 3D world is drawn as flat pixel art |
+| [Trixels, part two](https://theinstructionlimit.com/behind-fez-trixels-part-two) | Building block meshes, and drawing only what shows |
+
+Where our game differs:
+
+- **Depth matters more here.** FEZ can move the player in depth freely, because the flat view hides it. Here her lane decides where her ink goes, so moving her has a cost.
+- **Ink has its own rule.** Shots and blasts paint any edge that shows, even on a wall she walks in front of. That is how she reaches walls in other lanes.
+- **She can end up hidden.** FEZ always moves the player in front. Here she goes around the front only if there is floor to get there. If not, a turn can leave her as a silhouette.
+- **No see-through decoration yet.** FEZ has blocks that nothing collides with, such as grass that can pass in front of the player.
