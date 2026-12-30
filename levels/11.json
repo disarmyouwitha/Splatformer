@@ -1,0 +1,143 @@
+{
+  "name": "SPIRE",
+  "square": true,
+  "start": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -1,
+      0,
+      8,
+      1,
+      null,
+      null,
+      -6,
+      2,
+      {
+        "panelIndex": 1,
+        "building": 5
+      }
+    ],
+    [
+      -1,
+      0,
+      2,
+      1,
+      null,
+      null,
+      -3,
+      4,
+      {
+        "panelIndex": 1,
+        "building": 2
+      }
+    ],
+    [
+      1,
+      9,
+      4,
+      10,
+      null,
+      null,
+      -3,
+      4,
+      {
+        "baked": true,
+        "building": 6
+      }
+    ],
+    [
+      5,
+      0,
+      2,
+      1,
+      null,
+      null,
+      -2,
+      6,
+      {
+        "panelIndex": 1,
+        "building": 4
+      }
+    ],
+    [
+      -1,
+      0,
+      2,
+      1,
+      "friendly",
+      null,
+      0,
+      2
+    ],
+    [
+      1,
+      0,
+      2,
+      1,
+      null,
+      null,
+      0,
+      2,
+      {
+        "panelIndex": 1,
+        "building": 1
+      }
+    ],
+    [
+      3,
+      0,
+      2,
+      1,
+      null,
+      null,
+      0,
+      2,
+      {
+        "panelIndex": 1,
+        "building": 3
+      }
+    ],
+    [
+      4,
+      3,
+      2,
+      1,
+      null,
+      null,
+      -1,
+      2,
+      {
+        "baked": true,
+        "building": 7
+      }
+    ],
+    [
+      4,
+      5.5,
+      4,
+      1,
+      null,
+      null,
+      -8,
+      4,
+      {
+        "baked": true,
+        "building": 8,
+        "topOnly": true
+      }
+    ]
+  ],
+  "puzzles": [],
+  "enemies": [],
+  "eggs": [
+    {
+      "x": 6,
+      "y": 0,
+      "z": -2
+    }
+  ]
+}

@@ -31,6 +31,7 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
   offDepth:b=>room.offDepth(b,playDepth()),
   inStandingLane:b=>room.inStandingLane(b),
   hasLowCeiling:()=>room.hasLowCeiling(p),
+  jumpCeilings:()=>room.jumpCeilings(),
   canGrip:(b,face,height)=>room.canGrip(b,face,p,height),
   canLand:b=>room.canLand(b,p),
   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,

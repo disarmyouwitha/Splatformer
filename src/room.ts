@@ -311,8 +311,25 @@ export class Room{
   if(cover.length)return Math.max(...cover.map(s=>s.z+s.depth/2))+.26;
  }
 
+ /** Check the barrel without moving the runner into a different lane. */
+ weaponBlocked(player:State,tip:Pick<Point,'x'|'y'>,blocked?:(entry:number,lane:number)=>boolean){
+  const right=tip.x>player.x;
+  return this.blocks(true,player).some(b=>{
+   if(b.topOnly||tip.y<=b.y||tip.y>=b.y+b.h)return false;
+   const edge=right?b.x:b.x+b.w;
+   if(right?edge<player.x||edge>tip.x:edge>player.x||edge<tip.x)return false;
+   return !this.passInFront(player,b)&&!this.walkAroundWall(player,b,player.x,HEIGHT,blocked,true);
+  });
+ }
+
+ /** A jump can reach a projected underside even when walking clears it. */
+ jumpCeilings(){
+  return this.surfaces.filter(s=>this.solid(s)&&!s.block.topOnly&&!s.invisible&&
+   (!s.glass||this.inStandingLane(s.block))).map(s=>s.block);
+ }
+
  /** Follow a connected floor around the camera side of a wall. */
- walkAroundWall(player:State,wall:Block,fromX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
+ walkAroundWall(player:State,wall:Block,fromX:number,height:number,blocked?:(entry:number,lane:number)=>boolean,preview=false){
   if(!player.ground||player.dropFrom)return false;
   const surface=this.surfaces.find(s=>s.block===wall&&!s.ghost&&!s.glass&&!s.invisible);
   if(!surface)return false;
@@ -352,7 +369,7 @@ export class Room{
    }
   }
   if(!Number.isFinite(nearest))return false;
-  this.z=nearest;
+  if(!preview)this.z=nearest;
   return true;
  }
 

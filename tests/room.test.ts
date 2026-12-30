@@ -431,6 +431,37 @@ test('an off-depth wall that rises from the floor leaves standing room in front 
  assert.equal(room.z,0);
 });
 
+test('jumping under an off-depth ceiling stops at the underside unless it is top-only',()=>{
+ for(const topOnly of [false,true]){
+  const room=new Room({name:'Ceiling',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-4,0,8,1,null,null,0,2],[-1,2.5,2,1,null,null,3,1,{topOnly}]]});
+  room.collapsedContacts=true;
+  const p=player(0,0);
+  p.ground=room.surfaces[0].block;
+  const input:Input={move:0,up:false,down:false,fluid:false,jump:true,jumpPressed:true,jumpReleased:false,
+   jumpCeilings:()=>room.jumpCeilings()};
+  let peak=0;
+  for(let n=0;n<50;n++){
+   step(p,input,room.blocks(true,p),1/120);
+   input.jumpPressed=false;
+   peak=Math.max(peak,p.y);
+  }
+  assert.ok(topOnly?peak>1:Math.abs(peak-.35)<.001);
+ }
+});
+
+test('a gun tip checks foreground passage before body contact without changing depth',()=>{
+ for(const depth of [1,5]){
+  const room=new Room({name:'Gun',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-4,0,8,1,null,null,0,depth],[0,3,2,3,null,null,0,1]]});
+  const p=player(-.65,0);
+  p.ground=room.surfaces[0].block;
+  assert.equal(room.weaponBlocked(p,{x:-.1,y:.7}),false);
+  assert.equal(room.weaponBlocked(p,{x:.1,y:.7}),depth===1);
+  assert.equal(room.z,0);
+ }
+});
+
 test('a projected overhead ledge does not block a runner following the floor',()=>{
  const draft=cloneCourse(blankRoom);
  draft.start.y=12;

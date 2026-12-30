@@ -1,0 +1,65 @@
+{
+  "name": "new",
+  "square": true,
+  "blockSize": 1,
+  "start": {
+    "x": 1.5,
+    "y": 0,
+    "z": -0.5
+  },
+  "platforms": [
+    [
+      0,
+      0,
+      1,
+      1,
+      null,
+      null,
+      -1,
+      2,
+      {
+        "panelIndex": 0,
+        "building": 4
+      }
+    ],
+    [
+      1,
+      10,
+      1,
+      11,
+      null,
+      null,
+      -1.5,
+      1,
+      {
+        "baked": true,
+        "building": 2
+      }
+    ],
+    [
+      2,
+      0,
+      1,
+      1,
+      null,
+      null,
+      -1,
+      2
+    ],
+    [
+      1,
+      0,
+      1,
+      1,
+      null,
+      null,
+      -0.5,
+      1,
+      {
+        "building": 1
+      }
+    ]
+  ],
+  "puzzles": [],
+  "enemies": []
+}

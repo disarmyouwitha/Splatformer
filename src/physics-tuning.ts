@@ -2,7 +2,7 @@ const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  upJumpAssist:0,
  strictTopOnlyClimb:0,
- collapsedContacts:0,
+ collapsedContacts:1,
  shoulderCamera:0,
  friendAlias:0,
  turnTime:.7,

@@ -90,7 +90,7 @@ export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spaw
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:SidePassage};
+ jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:SidePassage};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -463,10 +463,11 @@ function land(p:State,b:Block,moveFacing:Heading){
   p.rollDirection=null;
  }
 }
-function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[],canLand?:Input['canLand']){
+function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[],input:Input){
  const oldY=p.y;
  p.y+=p.vy*dt;p.ground=null;
- for(const b of bs){
+ const ceilings=p.vy>0&&input.jumpCeilings?[...bs,...input.jumpCeilings()]:bs;
+ for(const b of ceilings){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
   if(!b.topOnly&&p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
  }
@@ -475,7 +476,7 @@ function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:n
  for(const b of roofs.length?roofs.concat(bs):bs){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
   const top=b.y+b.h;
-  if(oldY>=top-.025&&p.y<=top&&(!support||top>=support.y+support.h)&&canLand?.(b)!==false)support=b;
+  if(oldY>=top-.025&&p.y<=top&&(!support||top>=support.y+support.h)&&input.canLand?.(b)!==false)support=b;
  }
  if(support)land(p,support,moveFacing);
 }
@@ -567,7 +568,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // A roll can hit a projected solid without latching onto its ink. Keep
  // the restriction through the falling part of the roll until landing.
  moveSideways(p,bs,height,dt,climbTopOnly,input,tuning,p.charge?undefined:pass);
- moveVertically(p,bs,height,moveFacing,dt,roofs,input.canLand);
+ moveVertically(p,bs,height,moveFacing,dt,roofs,input);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
 }
