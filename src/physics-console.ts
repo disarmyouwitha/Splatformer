@@ -40,6 +40,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
  const options=[
+  {section:'Movement',key:'walkAroundWalls',label:'Walk around walls in front',tip:'Step into the nearest clear lane in front of a wall when the floor connects around the corner.'},
   {section:'Movement',key:'strictTopOnlyClimb',label:'Require steering into top-only climbs',tip:'Require swimming toward the wall and reaching the Wall climb · stick up threshold.'},
   {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Shots pass through internal seams and paint exposed faces at the impact depth.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},

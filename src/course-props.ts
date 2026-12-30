@@ -86,6 +86,18 @@ export class CourseProps{
  bodies(z=0):Block[]{
   return [...this.crates.keys(),...(this.gate?[this.gate.body]:[])].filter(body=>this.reaches(body,z,this.span(body)/2+HALF-.01));
  }
+ /** Test the depth shift beside the wall, then the step into the new lane. */
+ blocksSideStep(fromX:number,toX:number,y:number,height:number,fromZ:number,toZ:number){
+  const bodies=[...this.crates.keys(),...(this.gate?[this.gate.body]:[])];
+  return bodies.some(body=>{
+   if(body.y>=y+height-.015||body.y+body.h<=y+.015)return false;
+   const z=this.spot(this.homes.get(body)!).z,reach=this.span(body)/2+HALF-.01;
+   const beside=fromX+HALF>body.x+.015&&fromX-HALF<body.x+body.w-.015;
+   const ahead=Math.max(fromX,toX)+HALF>body.x+.015&&Math.min(fromX,toX)-HALF<body.x+body.w-.015;
+   return beside&&(this.view%2===0||z-reach<toZ&&z+reach>fromZ)||
+    ahead&&this.reaches(body,toZ,reach);
+  });
+ }
  private spot(home:RoomSpot){return quarterTurn(home.x,home.z,this.view);}
  /** How deep a prop is in the current view. */
  private span(body:Block){return body===this.gate?.body?gateWidth:body.w;}

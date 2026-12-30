@@ -298,6 +298,46 @@ export class Room{
   return !!surface&&!player.dropFrom&&this.z>=surface.z+surface.depth/2+HALF-.001;
  }
 
+ /** Follow a connected floor around the camera side of a wall. */
+ walkAroundWall(player:State,wall:Block,fromX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
+  if(!player.ground||player.dropFrom)return false;
+  const surface=this.surfaces.find(s=>s.block===wall&&!s.ghost&&!s.glass&&!s.invisible);
+  if(!surface)return false;
+  const dir=fromX<wall.x+wall.w/2?1:-1;
+  const edge=dir===1?wall.x:wall.x+wall.w;
+  const entry=edge+dir*.025;
+  const front=surface.z+surface.depth/2+HALF;
+  const floor=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&Math.abs(s.block.y+s.block.h-player.y)<.025);
+  const spansAt=(x:number)=>joinSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)
+   .map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
+  const approach=spansAt(fromX).find(({lo,hi})=>this.z>=lo&&this.z<=hi);
+  if(!approach)return false;
+
+  const walls=this.surfaces.filter(s=>this.solid(s)&&
+   s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
+  const touches=(s:Surface,x:number)=>s.block.x<x+HALF-.015&&s.block.x+s.block.w>x-HALF+.015;
+  const beside=walls.filter(s=>touches(s,fromX)),ahead=walls.filter(s=>touches(s,entry));
+  const back=(s:Surface)=>s.z-s.depth/2-HALF;
+  const face=(s:Surface)=>s.z+s.depth/2+HALF;
+  // A second wall can occupy the closest lane. Try its front edge as well,
+  // provided the sideways approach to that depth stays open.
+  const lanes=ahead.map(face);
+  let nearest=Infinity;
+  for(const span of spansAt(entry)){
+   const low=Math.max(span.lo+HALF,approach.lo+HALF,front,this.z);
+   const high=Math.min(span.hi,approach.hi)-HALF;
+   for(const lane of [low,...lanes]){
+    if(lane<low-.001||lane>high+.001||lane>=nearest)continue;
+    if(beside.some(s=>back(s)<lane-.001&&face(s)>this.z+.001))continue;
+    if(ahead.some(s=>back(s)<lane-.001&&face(s)>lane+.001)||blocked?.(entry,lane))continue;
+    nearest=lane;
+   }
+  }
+  if(!Number.isFinite(nearest))return false;
+  this.z=nearest;
+  return true;
+ }
+
  /** Down + Jump picks a reachable landing on the runner’s side of the wall.
   * A solid column cannot be tunneled through to its own base. */
  tryDrop(player:State,swimming:boolean,props:readonly Block[]=[]){

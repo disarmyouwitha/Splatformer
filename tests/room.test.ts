@@ -780,6 +780,35 @@ test('side entry requires foreground clearance independently of Down drops',()=>
  }
 });
 
+test('optional wall bypass uses a connected camera-side floor and a clear approach',()=>{
+ for(const single of [false,true])for(const dir of [-1,1] as const)for(const route of ['off','open','missing floor','gap','blocked']){
+  const room=new Room({name:'Bypass',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-4,0,8,1,null,null,0,1],[dir===1?0:-2,3,2,3,null,null,0,1],
+    [route==='missing floor'&&dir===-1?0:-4,0,route==='missing floor'?4:8,1,null,null,route==='gap'?2:1,1],
+    ...(route==='blocked'?[[dir===1?-1:0,2,1,2,null,null,1,1] as Course['platforms'][number]]:[])]});
+  room.setSingleView(single);
+  const wall=room.surfaces[1].block;
+  const edge=dir===1?wall.x:wall.x+wall.w;
+  const p=player(edge-dir*.9,0);
+  p.ground=room.surfaces[0].block;
+  const input:Input={move:dir,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
+   canLand:b=>room.canLand(b,p)};
+  for(let frame=0;frame<42;frame++){
+   const contacts=room.blocks(true,p);
+   step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts),
+    (b,x,height)=>room.passInFront(p,b)||route!=='off'&&room.walkAroundWall(p,b,x,height));
+   room.followSupport(p);
+  }
+  if(route==='open'){
+   assert.ok(dir*(p.x-edge)>.5);
+   assert.ok(room.z>=.89-.001&&p.ground);
+  }else{
+   assert.ok(dir*(p.x-edge)<0);
+   assert.equal(room.z,0);
+  }
+ }
+});
+
 test('squid rolls require the climb threshold to catch an off-depth wall in either view',()=>{
  for(const single of [false,true])for(const offDepth of [false,true])for(const climbUp of [false,true]){
   const room=new Room({name:'Roll',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],

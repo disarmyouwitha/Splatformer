@@ -1143,8 +1143,8 @@ function createLevel(copy:boolean){
  const name=prompt('Name for the new level on this device',copy?TITLE+' copy':'')?.trim();
  if(!name)return;
  try{
-  const center=cellIndex(0,unit()),spawn:Spot=[center,-1,center];
-  const blank:Drawing={blockSize:drawing.blockSize,cells:{[spotKey(spawn)]:'floor'},spawn,checkpoints:[]};
+  const center=cellIndex(0,1),spawn:Spot=[center,-1,center];
+  const blank:Drawing={blockSize:1,cells:{[spotKey(spawn)]:'floor'},spawn,checkpoints:[]};
   const course=copy?{...toCourse(drawing,NAME),name}:toCourse(blank,name);
   if(!validCourse(course))throw new Error('Use a name of up to 140 characters.');
   const index=saveLocal(course);
