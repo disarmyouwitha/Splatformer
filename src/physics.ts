@@ -84,7 +84,7 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
+export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,blockedSide?:WallContact,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
@@ -116,6 +116,13 @@ function contactInk(p:State,height:number,wall:WallContact){
 function wallInkOwner(p:State,height:number){
  return p.wall&&touchesWall(p,height)?contactInk(p,height,p.wall):0;
 }
+export type WeaponWall={x:number;side:-1|1};
+export function weaponWall(p:State):WeaponWall|undefined{
+ const wall=p.blockedSide??p.wall;
+ if(!wall||!p.ground||p.fluid||p.y+HEIGHT<=wall.b.y+.015||p.y>=wall.b.y+wall.b.h-.015)return;
+ return wall.face==='left'?{x:wall.b.x,side:1}:{x:wall.b.x+wall.b.w,side:-1};
+}
+
 export function friendlyWallContact(p:State,height=p.swimHeight??SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
 export const isHostileInk=(owner:number)=>owner===2||owner===SALMON_INK_OWNER;
 export function groundInkOwner(p:State){
@@ -402,7 +409,7 @@ const SIDE_STEP_LEAD=.32;
 function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,input:Input,tuning:Tuning,pass?:SidePassage){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
- p.x+=p.vx*dt;p.wall=null;
+ p.x+=p.vx*dt;p.wall=null;p.blockedSide=undefined;
  for(const b of bs){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
   const offDepth=p.rollDirection!==null&&input.offDepth?.(b);
@@ -427,6 +434,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
    if(pass&&!grabbing&&!rollCatch&&!wantsClimb&&pass(b,oldX,height))continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
+   p.blockedSide={b,face};
    if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};
   }
   if(skip||b.topOnly&&!grabbing)continue;

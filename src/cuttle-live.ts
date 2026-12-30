@@ -455,7 +455,7 @@ export class LiveCuttle{
   if(amount<.31){
    this.gun.visible=true;
    if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,
-    this.weapon==='blaster');
+    this.weapon==='blaster',this.weapons[this.weapon].mesh);
   }
   this.morphGroup.visible=true;
   if(this.transform)this.transform.group.visible=false;
@@ -513,7 +513,7 @@ export class LiveCuttle{
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
   }
-  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
+  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster',this.weapons[this.weapon].mesh);
   // Throwing only overrides the arms. Keep sampling the same locomotion clip
   // (and phase) as she raises, releases, and lowers her throwing hand.
   this.bombWindup=throwing?Math.min(1,this.bombWindup+motion.dt/.065):0;

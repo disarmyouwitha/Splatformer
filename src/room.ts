@@ -643,22 +643,27 @@ export class Room{
     const point=facePoint(b,face,at);
     const px=point.x-point.nx*.015,py=point.y-point.ny*.015;
     // Front-plane ink can reach an exposed edge on either side of the firing lane.
-    if(stayInLane||this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
+    if(stayInLane)return true;
+    if(face==='left'||face==='right'){
+     if(!surface.glass&&!surface.invisible&&this.visibleRim(b,px,py)===undefined)return true;
+    }else if(this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
    }
    if(!blockCovered)return false;
-   const depth=this.impactDepth(surface,z);
+   const depth=this.impactDepth(surface,z,face);
    if(!faceExposed(b,face,at,this.wallNeighbors(b,depth)))return true;
    if(!projected||face==='top'||face==='bottom')return false;
    // Touching structures can form one continuous edge in the side view
    // even when the shot and both faces lie in different lanes.
+   const front=surface.z+surface.depth/2;
    const touching=this.surfaces.filter(s=>s!==surface&&!s.ghost&&!s.glass&&!s.invisible&&
-    Math.abs(s.z-surface.z)<=(s.depth+surface.depth)/2+.001).map(s=>s.block);
+    s.z+s.depth/2>=front-.001&&s.z-s.depth/2<=front+.001).map(s=>s.block);
    return !faceExposed(b,face,at,touching);
   });
  }
 
- private impactDepth(surface:Surface,z:number,width=.6){
+ private impactDepth(surface:Surface,z:number,face:Face,width=.6){
   if(this.containsDepth(surface,z))return this.faceDepth(surface.block,z);
+  if(face==='left'||face==='right')return surface.z+surface.depth/2-Math.min(.001,surface.depth/2);
   return this.singleView?surface.z:surface.z+surface.depth/2-Math.min(.15,width*.25);
  }
 
@@ -721,7 +726,7 @@ export class Room{
   const surface=this.surfaces[platform];
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
-  const impact=this.impactDepth(surface,z,width);
+  const impact=this.impactDepth(surface,z,face,width);
   if(blockCovered&&(face==='left'||face==='right')&&
    !faceExposed(block,face,at,this.wallNeighbors(block,impact)))return;
   const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail,...(!blockCovered&&{allowCovered:true as const})};
@@ -856,6 +861,7 @@ export class Room{
   player.dropFrom=undefined;
   player.frontDrop=false;
   player.wall=null;
+  player.blockedSide=undefined;
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;

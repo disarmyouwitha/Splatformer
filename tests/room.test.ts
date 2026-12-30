@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
-import {player,step,hitBlock,sample,friendlyWallContact,type Input} from '../src/physics.ts';
+import {player,step,hitBlock,sample,friendlyWallContact,weaponWall,type Input} from '../src/physics.ts';
 import {Room,roomPlatform} from '../src/room.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {quarterTurn} from '../src/quarter-turn.ts';
@@ -824,13 +824,44 @@ test('a gun poking into a projected wall fires from the runner side of the edge'
 test('projected seams pass ink when structures touch in depth and keep exposed edges paintable',()=>{
  for(const gap of [0,.25]){
   const room=new Room({name:'Joint',square:true,start:{x:1,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,-2,2],[0,2,2,2,null,null,-4-gap,2],
-    [-5,4,1,4,null,null,0,2]]});
+   platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,-2,2],[0,2,2,2,null,null,gap,2],
+    [-5,4,1,4,null,null,3,2]]});
   const [,wall,,next]=room.surfaces.map(s=>s.block);
-  const hit=(y:number,covered:boolean)=>room.inkHit(room.inkRayTargets(0),1,y,-4.5,y,0,true,covered);
+  const hit=(y:number,covered:boolean)=>room.inkHit(room.inkRayTargets(3),1,y,-4.5,y,3,true,covered);
   assert.equal(hit(1,true)?.b,gap?wall:next);
   assert.equal(hit(1,false)?.b,wall);
   assert.equal(hit(3,true)?.b,wall);
+ }
+});
+
+test('a projected wall edge that sticks out from a neighboring block still takes ink',()=>{
+ const room=new Room({name:'Inset neighbor',square:true,start:{x:1,y:0,z:3},enemies:[],puzzles:[],
+  platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,2.25,1],[0,4,2,4,null,null,.9,2]]});
+ const red=room.surfaces[1].block;
+ for(const single of [false,true])for(const depth of [2.25,3]){
+  room.setSingleView(single);
+  const hit=room.inkHit(room.inkRayTargets(depth),1,1,-1,1,depth,true,true);
+  assert.equal(hit?.b,red);
+  assert.equal(hit.face,'right');
+  assert.ok(room.splat(red,hit.face,hit.at,depth,.4,.3,1));
+ }
+});
+
+test('the weapon uses the wall that stops movement even if there is no climbable grip',()=>{
+ for(const dir of [-1,1] as const){
+  const room=new Room({name:'Weapon clearance',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-4,0,8,1,null,null,0,4],[dir===1?0:-2,3,2,3,null,null,2,1]]});
+  const p=player(-dir*.4,0);
+  const [floor,wall]=room.surfaces.map(s=>s.block);
+  p.ground=floor;
+  p.vx=dir*5;
+  const input:Input={move:dir,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
+   canGrip:()=>false};
+  step(p,input,[floor,wall],1/120,undefined,[],()=>false);
+  assert.equal(p.wall,null);
+  assert.deepEqual(weaponWall(p),{x:0,side:dir});
+  step(p,{...input,move:-dir},[floor,wall],1/120,undefined,[],()=>false);
+  assert.equal(weaponWall(p),undefined);
  }
 });
 
