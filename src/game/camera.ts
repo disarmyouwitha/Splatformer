@@ -9,7 +9,7 @@ import {el,physicsConsole,toast} from './page';
 import {type CameraView,p,game} from './state';
 import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
 import {room,blockPanels,roomBounds,roomCenter,playDepth} from './arena';
-import {bs,updateContacts} from './contacts';
+import {bs} from './contacts';
 import {pad,travelCamera} from './input';
 
 const shoulderCamera=new ShoulderCamera();
@@ -26,8 +26,6 @@ export const levelPivot=()=>pivotSelect.value==='level';
 pivotSelect.onchange=()=>{
  syncZoom();
  fitSideCamera();
- room.setSingleView(levelPivot());
- updateContacts();
  try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
 };
@@ -97,14 +95,10 @@ export function playerDepth(){
  // Only a projected jump across a depth gap needs a visual depth change.
  return surface?Math.max(playDepth(),room.faceDepth(surface.block,playDepth())):playDepth();
 }
-/** What the side view shows before the D-pad zoom, so zooming never changes which monsters hold the view or which drains open. */
+/** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
 export function sideSight(){
  const height=game.closeView?closeHeight():10.8,width=height*viewW/viewH;
- const wholeRoom=cameraView==='side'&&levelPivot();
- const here=wholeRoom?{x:roomFraming.x,y:roomFraming.y,width:(overviewCamera.right-overviewCamera.left)*zoom.side,
-  height:(overviewCamera.top-overviewCamera.bottom)*zoom.side}:
-  {x:game.cameraX,y:game.cameraY+2.25-lookAbove(),width,height};
- return {here,width,height};
+ return {here:{x:p.x,y:p.y+2.25,width,height},width,height};
 }
 
 export let centerStart=0,centerEnd=0;
@@ -166,7 +160,7 @@ export function updateLaneTint(){
  for(const {block,z,depth} of room.surfaces){
   const entry=blockPanels.get(block);
   if(!entry)continue;
-  const offLane=depthView&&!levelPivot()&&!bs.includes(block)&&Math.abs(z-room.z)>depth/2+HALF;
+  const offLane=depthView&&!bs.includes(block)&&Math.abs(z-room.z)>depth/2+HALF;
   for(const [i,material] of entry.materials.entries()){
    material.stencilRef=depthView&&z+depth/2>room.z+.01?1:0;
    material.color.copy(entry.colors[i]);

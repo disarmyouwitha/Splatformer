@@ -126,7 +126,7 @@ test('glass blocks the player and shots only when it crosses their depth',()=>{
  }
 });
 
-test('the whole-room view passes through glass, and shots in the lane view still find it by depth',()=>{
+test('glass only blocks an ink shot or runner in its own lane',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([0,6,2,6,'glass',null,0,4],[3,6,2,6,null,null,5,2]);
  const room=new Room(draft),p=player(-2,1);
@@ -135,9 +135,8 @@ test('the whole-room view passes through glass, and shots in the lane view still
  const blocks=room.blocks(true,p);
  assert.equal(hitBlock(room.inkTargets(blocks,4),-2,2,4,2)?.b,wall);
  assert.equal(hitBlock(room.inkTargets(blocks,0),-2,2,4,2)?.b,glass);
- room.setSingleView(true);
  assert.ok(!room.blocks(true,p).includes(glass));
- assert.equal(hitBlock(room.shotBlocks(0),-2,2,4,2)?.b,wall);
+ assert.equal(hitBlock(room.shotBlocks(0),-2,2,4,2)?.b,glass);
 });
 
 test('wall settings from the old editor are ignored instead of stopping the level from loading',()=>{
@@ -316,11 +315,10 @@ test('grounded turns keep the exact spot and keep the player outside a central t
  assert.ok(Math.abs(p.x)>=2+.3||Math.abs(blocked.z)>=2+.3,`inside the tower at ${p.x},${blocked.z}`);
 });
 
-test('level center keeps the purple deck underfoot across a projected white ledge',()=>{
+test('the runner keeps the purple deck underfoot across a projected white ledge',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12],[2,12,4,1,null,null,8,4]);
  const room=new Room(draft);
- room.setSingleView(true);
  room.z=4;
  const p=player(1,12);
  const deck=room.surfaces[2].block,ledge=room.surfaces[3].block;
@@ -478,9 +476,8 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });
 
-test('level-center turns keep the same spot in all four views',()=>{
+test('turns without centering keep the same spot in all four views',()=>{
  const room=new Room(course);
- room.setSingleView(true);
  const p=player(2.7,0);
  room.z=3.1;
  p.ground=room.surfaces[0].block;
@@ -544,11 +541,10 @@ test('sealed faces reject initial ink and projected splats through all four view
 });
 
 test('down can reach a lower roof in another lane or the floor beneath a ledge',()=>{
- for(const single of [false,true])for(const tower of [false,true]){
+ for(const tower of [false,true]){
   const draft=cloneCourse(blankRoom);
   draft.platforms.push([-5,0,10,1,null,null,0,12],[-2,1,4,.5,'friendly',null,4,2],[-2,3,4,3,null,null,-4,2]);
   const room=new Room(draft);
-  room.setSingleView(single);
   const p=player(0,tower?3:1);
   p.ground=room.surfaces[tower?4:3].block;
   room.moveTo(tower?-4:4);
@@ -567,7 +563,7 @@ test('down can reach a lower roof in another lane or the floor beneath a ledge',
  }
 });
 
-test('optional turn centering uses the authored grid even on an even-width deck',()=>{
+test('grounded turns preserve a supported position even between grid centers',()=>{
  const draft:Course={name:'Grid',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
   platforms:[[-1,0,8,1,null,null,1,8]]};
  const room=new Room(draft);
@@ -575,13 +571,13 @@ test('optional turn centering uses the authored grid even on an even-width deck'
  p.ground=room.surfaces[0].block;
  room.z=-.25;
  room.rotate(p,1,true);
- assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:-3,z:-1});
+ assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:-2.2,z:-.25});
  room.rotate(p,-1,true);
- assert.deepEqual({x:p.x,z:room.z},{x:-3,z:-1});
+ assert.deepEqual({x:p.x,z:room.z},{x:-2.2,z:-.25});
  p.ground=null;
  p.x=-2.3;
  room.rotate(p,1,true);
- assert.deepEqual({x:p.x,z:room.z},quarterTurn(-2.3,-1,1));
+ assert.deepEqual({x:p.x,z:room.z},quarterTurn(-2.3,-.25,1));
 });
 test('turn centering skips a blocked center and preserves a clear position',()=>{
  const room=new Room({name:'Grid',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
@@ -594,10 +590,9 @@ test('turn centering skips a blocked center and preserves a clear position',()=>
 });
 
 test('a grounded turn keeps an overhanging runner on the same narrow support',()=>{
- for(const single of [false,true])for(const dir of [-1,1] as const){
+ for(const dir of [-1,1] as const){
   const room=new Room({name:'Narrow support',square:true,blockSize:1,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-3,0,6,1,null,null,0,6],[.2,3,.6,1,null,null,.5,.6]]});
-  room.setSingleView(single);
   const p=player(.5,3);
   p.ground=room.surfaces[1].block;
   room.moveTo(1.21);
@@ -617,7 +612,6 @@ test('a held charge rests on projected roofs in a collapsed lane',()=>{
   const room=new Room({name:'Wall',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,short?3:6,4,short?1:6,null,null,0,2],
     [0,2,4,1,null,null,sameLane?0:4,2,{topOnly:true}]]});
-  room.setSingleView(true);
   const wall=room.surfaces[1].block;
   wall.ink.right.fill(1);
   const p=player(.39,2.1);
@@ -637,10 +631,9 @@ test('a held charge rests on projected roofs in a collapsed lane',()=>{
 });
 
 test('collapsed wall swims collide with projected ledges above and below the grip',()=>{
- for(const single of [false,true])for(const collapsed of [false,true])for(const down of [false,true])for(const depth of [-3,.8,3]){
+ for(const collapsed of [false,true])for(const down of [false,true])for(const depth of [-3,.8,3]){
   const room=new Room({name:'Wall lanes',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,6,4,6,null,null,0,2],[0,3,3,1,null,null,depth,1]]});
-  room.setSingleView(single);
   const [floor,wall,ledge]=room.surfaces.map(s=>s.block);
   wall.ink.right.fill(1);
   const p=player(.39,down?4:1);
@@ -662,11 +655,10 @@ test('collapsed wall swims collide with projected ledges above and below the gri
 });
 
 test('an off-lane wall swim stops under an intervening or covering ledge',()=>{
- for(const single of [false,true])for(const ledgeDepth of [-3,2,4,6]){
+ for(const ledgeDepth of [-3,2,4,6]){
   const room=new Room({name:'Projected grip',square:true,start:{x:0,y:0,z:4},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,12],[-4,6,4,6,null,null,0,2],
     [0,3,3,1,null,null,ledgeDepth,1]]});
-  room.setSingleView(single);
   room.moveTo(4);
   const wall=room.surfaces[1].block;
   wall.ink.right.fill(1);
@@ -688,7 +680,6 @@ test('an off-lane wall swim stops under an intervening or covering ledge',()=>{
 test('upward ink can pass a projected underside but still hit a wall and a ceiling in its own lane',()=>{
  const room=new Room({name:'Ledges',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-5,0,10,1,null,null,0,10],[-3,3,6,1,null,null,-2,2], [2,6,2,6,null,null,0,2]]});
- room.setSingleView(true);
  const blocks=room.blocks(true);
  const ledge=room.surfaces[1].block,wall=room.surfaces[2].block;
  const hit=(depth:number)=>hitBlock(blocks,0,1,3,4,b=>room.offDepth(b,depth));
@@ -700,7 +691,7 @@ test('upward ink can pass a projected underside but still hit a wall and a ceili
  assert.equal(hitBlock(blocks,0,4,0,1,b=>room.offDepth(b,0))?.face,'top');
 });
 
-test('Runner grid favors a clear spot in front of a wall on the same deck',()=>{
+test('turning without centering favors a clear spot in front of a wall on the same deck',()=>{
  for(const width of [4,12]){
   const room=new Room({name:'Track',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-width/2,0,width,1,null,null,0,8],[.5,4,1.5,4,null,null,0,2]]});
@@ -717,7 +708,6 @@ test('Runner grid favors a clear spot in front of a wall on the same deck',()=>{
 test('projected paint cannot coat an internal seam but can hit an exposed strip',()=>{
  const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:4},enemies:[],puzzles:[],
   platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,4,4,4,null,null,-2,2]]});
- room.setSingleView(true);
  const wall=room.surfaces[1].block;
  room.splat(wall,'right',2,4,1,.8,1);
  assert.equal(room.splats.length,0);
@@ -728,29 +718,23 @@ test('projected paint cannot coat an internal seam but can hit an exposed strip'
 });
 
 test('a foreground block leaves the tower paintable behind it',()=>{
- for(const single of [false,true]){
   const room=new Room({name:'Steps',square:true,start:{x:-2,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,2,4,2,null,null,2,2],[0,4,4,4,null,null,0,2]]});
-  room.setSingleView(single);
-  const tower=room.surfaces[2].block;
-  const hit=hitBlock(room.inkTargets(room.blocks(true),0),-2,1,1,1)!;
-  assert.equal(hit.b,tower);
-  assert.equal(hit.face,'left');
-  const mark=room.splat(hit.b,hit.face,hit.at,0,1,.8,1)!;
-  assert.equal(mark.z,0);
-  assert.equal(room.openWallSpans(mark),undefined);
-  assert.equal(sample(tower,'left',1),1);
- }
+ const tower=room.surfaces[2].block;
+ const hit=hitBlock(room.inkTargets(room.blocks(true),0),-2,1,1,1)!;
+ assert.equal(hit.b,tower);
+ assert.equal(hit.face,'left');
+ const mark=room.splat(hit.b,hit.face,hit.at,0,1,.8,1)!;
+ assert.equal(mark.z,0);
+ assert.equal(room.openWallSpans(mark),undefined);
+ assert.equal(sample(tower,'left',1),1);
 });
 
-test('wall ink checks coverage at the impact depth in both camera modes',()=>{
+test('wall ink checks coverage at the impact depth',()=>{
  const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:4},enemies:[],puzzles:[],
   platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,2,4,2,null,null,-2,2]]});
  const wall=room.surfaces[1].block;
- for(const single of [false,true]){
-  room.setSingleView(single);
-  assert.equal(room.splat(wall,'right',1,4,1,.8,1),undefined);
- }
+ assert.equal(room.splat(wall,'right',1,4,1,.8,1),undefined);
  const mark=room.splat(wall,'right',2.1,4,1,.8,1)!;
  assert.deepEqual(room.openWallSpans(mark),[[2,4]]);
  assert.equal(sample(wall,'right',1.8),0);
@@ -760,10 +744,9 @@ test('wall ink checks coverage at the impact depth in both camera modes',()=>{
 });
 
 test('a hidden runner drops behind the wall even with a higher foreground ledge',()=>{
- for(const single of [false,true])for(const depth of [2,12]){
+ for(const depth of [2,12]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
-  room.setSingleView(single);
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
   room.moveTo(0);
@@ -794,14 +777,11 @@ test('front-only drops can land on the exposed roof of a floating platform',()=>
 test('shots continue through the seam of touching blocks to the next exposed wall',()=>{
  const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-5,0,10,1,null,null,0,10],[-4,2,4,2,null,null,0,2],[0,2,2,2,null,null,0,2],[3,4,2,4,null,null,0,2]]});
- for(const single of [false,true]){
-  room.setSingleView(single);
-  const blocks=room.inkTargets(room.blocks(true),0);
-  const hit=(covered:boolean)=>room.inkHit(blocks,-2,1,4,1,0,true,covered);
-  assert.equal(hit(false)?.b,room.surfaces[2].block);
-  assert.equal(hit(true)?.b,room.surfaces[3].block);
-  assert.equal(room.inkHit(blocks,-2,1,1,1,0,true,true),null);
- }
+ const blocks=room.inkTargets(room.blocks(true),0);
+ const hit=(covered:boolean)=>room.inkHit(blocks,-2,1,4,1,0,true,covered);
+ assert.equal(hit(false)?.b,room.surfaces[2].block);
+ assert.equal(hit(true)?.b,room.surfaces[3].block);
+ assert.equal(room.inkHit(blocks,-2,1,1,1,0,true,true),null);
 });
 
 test('front-plane ink hits exposed tower edges from either side and skips its buried seam',()=>{
@@ -809,8 +789,7 @@ test('front-plane ink hits exposed tower edges from either side and skips its bu
   platforms:[[-6,0,12,1,null,null,0,10],[-3,4,3,2,null,null,-2,2],
    [0,5,2,5,null,null,-2,2],[4,6,2,6,null,null,0,2],[1,5,2,1,null,null,3,2]]});
  const [,seam,tower,,ledge]=room.surfaces.map(s=>s.block);
- for(const single of [false,true])for(const pastLedges of [false,true]){
-  room.setSingleView(single);
+ for(const pastLedges of [false,true]){
   const hit=(x:number,y:number,nx:number,ny:number,z=0)=>room.inkHit(room.inkRayTargets(z),x,y,nx,ny,z,pastLedges,true);
   for(const depth of [0,-4]){
    assert.equal(hit(-4,1,3,1,depth)?.b,tower);
@@ -857,8 +836,7 @@ test('a projected wall edge that sticks out from a neighboring block still takes
  const room=new Room({name:'Inset neighbor',square:true,start:{x:1,y:0,z:3},enemies:[],puzzles:[],
   platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,2.25,1],[0,4,2,4,null,null,.9,2]]});
  const red=room.surfaces[1].block;
- for(const single of [false,true])for(const depth of [2.25,3]){
-  room.setSingleView(single);
+ for(const depth of [2.25,3]){
   const hit=room.inkHit(room.inkRayTargets(depth),1,1,-1,1,depth,true,true);
   assert.equal(hit?.b,red);
   assert.equal(hit.face,'right');
@@ -885,10 +863,9 @@ test('the weapon uses the wall that stops movement even if there is no climbable
 });
 
 test('a Down drop clears the departing tower before falling or refuses a hidden path',()=>{
- for(const single of [false,true])for(const depth of [2,8]){
+ for(const depth of [2,8]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,3,4,3,null,null,0,2,{topOnly:true}]]});
-  room.setSingleView(single);
   const p=player(0,3);
   p.ground=room.surfaces[1].block;
   room.followSupport(p);
@@ -908,11 +885,10 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
 });
 
 test('side entry requires foreground clearance independently of Down drops',()=>{
- for(const single of [false,true])for(const topOnly of [false,true])for(const fluid of [false,true]){
+ for(const topOnly of [false,true])for(const fluid of [false,true]){
   for(const depth of [0,2]){
    const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
     platforms:[[-6,0,12,1,null,null,0,8],[-1,3,2,3,null,null,0,2,topOnly?{topOnly:true}:undefined]]});
-   room.setSingleView(single);
    const p=player(-2,0);
    p.ground=room.surfaces[0].block;
    room.moveTo(depth);
@@ -928,12 +904,11 @@ test('side entry requires foreground clearance independently of Down drops',()=>
 });
 
 test('optional wall bypass uses a connected camera-side floor and a clear approach',()=>{
- for(const single of [false,true])for(const dir of [-1,1] as const)for(const route of ['off','open','missing floor','gap','blocked']){
+ for(const dir of [-1,1] as const)for(const route of ['off','open','missing floor','gap','blocked']){
   const room=new Room({name:'Bypass',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-4,0,8,1,null,null,0,1],[dir===1?0:-2,3,2,3,null,null,0,1],
     [route==='missing floor'&&dir===-1?0:-4,0,route==='missing floor'?4:8,1,null,null,route==='gap'?2:1,1],
     ...(route==='blocked'?[[dir===1?-1:0,2,1,2,null,null,1,1] as Course['platforms'][number]]:[])]});
-  room.setSingleView(single);
   const wall=room.surfaces[1].block;
   const edge=dir===1?wall.x:wall.x+wall.w;
   const p=player(edge-dir*.9,0);
@@ -961,10 +936,9 @@ test('optional wall bypass uses a connected camera-side floor and a clear approa
 });
 
 test('squid rolls require the climb threshold to catch an off-depth wall in either view',()=>{
- for(const single of [false,true])for(const offDepth of [false,true])for(const climbUp of [false,true]){
+ for(const offDepth of [false,true])for(const climbUp of [false,true]){
   const room=new Room({name:'Roll',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-10,0,20,1,'friendly',null,0,8],[2.5,6,2,6,'wall',null,offDepth?2:0,2]]});
-  room.setSingleView(single);
   const p=player(0,0);
   p.ground=room.surfaces[0].block;
   p.fluid=true;p.vx=-13;
@@ -992,55 +966,48 @@ test('side entry also keeps the current lane in the air',()=>{
 });
 
 test('a Down drop reaches the highest open ledge first and then the ground',()=>{
- for(const single of [false,true]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,6],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,2,2],[-2,0,4,1,null,null,4,2]]});
-  room.setSingleView(single);
-  const p=player(0,5);
-  p.ground=room.surfaces[1].block;
+ const p=player(0,5);
+ p.ground=room.surfaces[1].block;
+ room.followSupport(p);
+ assert.ok(room.tryDrop(p,false));
+ assert.ok(room.z>1);
+ for(let n=0;n<120&&!p.ground;n++){
+  const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+  step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+   bs,1/120,undefined,room.landingRoofs(p,bs));
   room.followSupport(p);
-  assert.ok(room.tryDrop(p,false));
-  assert.ok(room.z>1);
-  for(let n=0;n<120&&!p.ground;n++){
-   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
-   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
-    bs,1/120,undefined,room.landingRoofs(p,bs));
-   room.followSupport(p);
-  }
-  assert.equal(p.ground,room.surfaces[2].block);
-  assert.ok(room.tryDrop(p,false));
-  assert.ok(room.z>3,'the next drop reaches the foreground roof');
-  for(let n=0;n<120&&!p.ground;n++){
-   const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
-   step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
-    bs,1/120,undefined,room.landingRoofs(p,bs));
-   room.followSupport(p);
-  }
-  assert.equal(p.ground,room.surfaces[3].block);
  }
+ assert.equal(p.ground,room.surfaces[2].block);
+ assert.ok(room.tryDrop(p,false));
+ assert.ok(room.z>3,'the next drop reaches the foreground roof');
+ for(let n=0;n<120&&!p.ground;n++){
+  const bs=room.blocks(true,p).filter(b=>b!==p.dropFrom);
+  step(p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+   bs,1/120,undefined,room.landingRoofs(p,bs));
+  room.followSupport(p);
+ }
+ assert.equal(p.ground,room.surfaces[3].block);
 });
 
 test('a silhouette cannot drop through the wall to a nearer ledge until it moves out',()=>{
- for(const single of [false,true]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,4,2],[-4,3,8,1,null,null,0,2],[-2,5,4,4,null,null,2,2,{topOnly:true}]]});
-  room.setSingleView(single);
-  const p=player(0,3);
-  p.ground=room.surfaces[1].block;
-  room.moveTo(-4);
-  assert.equal(room.tryDrop(p,false),false);
-  assert.equal(room.z,-4);
-  p.x=3;
-  assert.ok(room.tryDrop(p,false));
-  assert.ok(room.z>-.99);
- }
+ const p=player(0,3);
+ p.ground=room.surfaces[1].block;
+ room.moveTo(-4);
+ assert.equal(room.tryDrop(p,false),false);
+ assert.equal(room.z,-4);
+ p.x=3;
+ assert.ok(room.tryDrop(p,false));
+ assert.ok(room.z>-.99);
 });
 
 test('an upward roll catches a painted projected wall even when starting with the leading edge overlapping',()=>{
- for(const single of [false,true])for(const topOnly of [false,true]){
+ for(const topOnly of [false,true]){
   const room=new Room({name:'Roll',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-6,0,12,1,'friendly',null,0,8],[0,5,2,5,'wall',null,3,2,topOnly?{topOnly:true}:undefined]]});
-  room.setSingleView(single);
   const p=player(-.22,0);
   p.fluid=true;p.vx=-13;p.ground=room.surfaces[0].block;
   const wall=room.surfaces[1].block;
@@ -1075,35 +1042,31 @@ test('ink fired behind a silhouette stays in its lane even after leaving the sil
 });
 
 test('an overlapping foreground wall hides a projected climb and a background jump landing',()=>{
- for(const single of [false,true]){
   const room=new Room({name:'Cover',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-6,0,12,1,null,null,0,12],[-1,2,4,2,null,null,2,2,{topOnly:true}],[-.5,1,2,1,'friendly',null,-2,2]]});
-  room.setSingleView(single);
-  const [floor,,hidden]=room.surfaces.map(s=>s.block);
-  const p=player(-.89,0);
-  assert.equal(room.canGrip(hidden,'left',p,.62),false);
-  assert.equal(room.canLand(hidden,p),false);
-  p.x=0;p.ground=floor;
+ const [floor,,hidden]=room.surfaces.map(s=>s.block);
+ const p=player(-.89,0);
+ assert.equal(room.canGrip(hidden,'left',p,.62),false);
+ assert.equal(room.canLand(hidden,p),false);
+ p.x=0;p.ground=floor;
+ room.followSupport(p);
+ for(let n=0;n<120;n++){
+  const bs=room.blocks(true,p);
+  step(p,{move:0,up:false,down:false,fluid:false,jump:n===0,jumpPressed:n===0,jumpReleased:n===1,
+   canLand:b=>room.canLand(b,p)},bs,1/120,undefined,room.landingRoofs(p,bs));
   room.followSupport(p);
-  for(let n=0;n<120;n++){
-   const bs=room.blocks(true,p);
-   step(p,{move:0,up:false,down:false,fluid:false,jump:n===0,jumpPressed:n===0,jumpReleased:n===1,
-    canLand:b=>room.canLand(b,p)},bs,1/120,undefined,room.landingRoofs(p,bs));
-   room.followSupport(p);
-  }
-  assert.equal(p.ground,floor);
-  assert.equal(room.z,0);
-  room.z=-2;
-  assert.ok(room.canLand(hidden,p));
-  assert.ok(room.canGrip(hidden,'left',p,.62));
  }
+ assert.equal(p.ground,floor);
+ assert.equal(room.z,0);
+ room.z=-2;
+ assert.ok(room.canLand(hidden,p));
+ assert.ok(room.canGrip(hidden,'left',p,.62));
 });
 
 test('swimming cannot latch through a top-only block flush with a painted off-depth wall',()=>{
- for(const single of [false,true])for(const side of [-1,1]){
+ for(const side of [-1,1]){
   const room=new Room({name:'Covered climb',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-6,0,12,1,null,null,0,14],[0,5,3,5,null,null,side*5,4],[-3,2,3,2,null,null,side*2,2,{topOnly:true}]]});
-  room.setSingleView(single);
   const [floor,wall]=room.surfaces.map(s=>s.block);
   room.splat(wall,'left',.5,side*5,1,.8,1);
   const input:Input={move:1,up:true,climbUp:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
@@ -1174,9 +1137,8 @@ test('explicit upward swim catches friendly walls before taking a side passage',
 
 test('Four Corners can drop from the outer walkway to the floor between it and the tower',()=>{
  const course=JSON.parse(readFileSync(new URL('../levels/8.json',import.meta.url),'utf8')) as Course;
- for(const single of [false,true])for(const x of [-5,0]){
+ for(const x of [-5,0]){
   const room=new Room(course);
-  room.setSingleView(single);
   room.rotate(player(),1);
   room.rotate(player(),1);
   const [floor,,tower,,walkway]=room.surfaces;
@@ -1200,9 +1162,8 @@ test('Four Corners can drop from the outer walkway to the floor between it and t
 
 test('FEZ drops to the foreground box first and keeps a silhouetted drop behind the wall',()=>{
  const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
- for(const single of [false,true])for(const [start,landing] of [[5,3],[6,0]]){
+ for(const [start,landing] of [[5,3],[6,0]]){
   const room=new Room(course);
-  room.setSingleView(single);
   room.rotate(player(),1);
   room.rotate(player(),1);
   const source=room.surfaces[start];
@@ -1222,25 +1183,23 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
  }
 });
 
-test('cube turns center through a projected overlap and still reject physically blocked centers',()=>{
- for(const single of [false,true])for(const near of [2,.82]){
+test('cube turns keep a clear supported position beside a projected wall',()=>{
+ for(const near of [2,.82]){
   const room=new Room({name:'Cube turn',square:true,blockSize:1,start:{x:.5,y:0,z:.5},puzzles:[],enemies:[],
    platforms:[[0,0,1,1,null,null,.5,1],[near,3,1,3,null,null,.5,1]]});
-  room.setSingleView(single);
   const p=player(-.3,0);
   p.ground=room.surfaces[0].block;
   room.moveTo(.24);
-  assert.equal(room.rotate(p,1,true),near===2);
-  assert.deepEqual({x:p.x+0,z:room.z+0},near===2?{x:0,z:0}:quarterTurn(-.3,.24,1));
+  assert.equal(room.rotate(p,1,true),false);
+  assert.deepEqual({x:p.x+0,z:room.z+0},quarterTurn(-.3,.24,1));
   assert.equal(p.ground,room.surfaces[0].block);
  }
 });
 
 test('FEZ can pass the tower from both lower lanes and hits it from the upper lane',()=>{
  const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
- for(const single of [false,true])for(const start of [0,6,5]){
+ for(const start of [0,6,5]){
   const room=new Room(course);
-  room.setSingleView(single);
   const [floor,,,,tower]=room.surfaces;
   const source=room.surfaces[start];
   const p=player(tower.block.x-1,source.block.y+source.block.h);
@@ -1262,7 +1221,7 @@ test('FEZ can pass the tower from both lower lanes and hits it from the upper la
    assert.ok(p.x<tower.block.x);
   }else{
    assert.equal(p.ground,floor.block);
-   assert.ok(p.x>tower.block.x,JSON.stringify({start,single,x:p.x,wall:p.wall?.b.x}));
+   assert.ok(p.x>tower.block.x,JSON.stringify({start,x:p.x,wall:p.wall?.b.x}));
   }
  }
 });

@@ -101,7 +101,6 @@ export class Room{
  private readonly turnCellWidth:number;
  private readonly gridOrigin:{x:number;z:number};
  private level:number|undefined;
- private singleView=false;
  private nextSplat=0;
  readonly splats:Splat[]=[];
  private readonly burial=new InkBurial();
@@ -160,13 +159,6 @@ export class Room{
   });
  }
 
- setSingleView(enabled:boolean){
-  if(enabled===this.singleView)return;
-  this.singleView=enabled;
-  this.forgetInk();
-  this.syncInk();
- }
-
  get view(){return this.index;}
  get foregroundDepth(){return Math.max(...this.surfaces.map(surface=>surface.z+surface.depth/2))+.13;}
 
@@ -175,13 +167,12 @@ export class Room{
  get start(){return this.views[this.index].start;}
  get puzzles(){return this.views[this.index].puzzles;}
 
- /** Glass only stands in its own lane, so the whole-room view passes through it. */
  private solid(surface:Surface){
-  return !surface.ghost&&!(this.singleView&&surface.glass);
+  return !surface.ghost;
  }
 
  private inPlane(surface:Surface){
-  return !this.singleView&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+  return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
  /** A projected contact is only available through an open gap in the view. */
@@ -224,9 +215,9 @@ export class Room{
  }
 
  blocks(projected=false,player?:State,passUnder=true){
-  if(!projected&&!this.singleView)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
+  if(!projected)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
   const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
-  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.singleView||this.inPlane(s)));
+  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&this.containsDepth(s,this.z));
   // Resolve each projected contact at the runner's height. A lower tower
   // can hide the base of a taller one without hiding its exposed upper edge.
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
@@ -235,9 +226,6 @@ export class Room{
    if(player?.frontDrop&&!this.containsDepth(surface,this.z))return false;
    if(this.inPlane(surface))return true;
    if(surface.glass)return false;
-   // A nearby lip must remain available for both swimming and climbing
-   // even when the camera is centred on the entire room.
-   if(player&&this.containsDepth(surface,this.z))return true;
    const {block:b}=surface;
    if(b.topOnly)return true;
    // A side contact belongs to the first solid at the contact height.
@@ -270,11 +258,9 @@ export class Room{
    // Keep the current support last while it still overlaps the runner.
    // This breaks ties between equal-height floors without changing which
    // platforms are reachable in the shared projection.
-   if(this.singleView&&ground&&(a===ground||b===ground))return a===ground?1:-1;
-   if(this.singleView){
-    const local=Number(this.containsDepth(a,this.z))-Number(this.containsDepth(b,this.z));
-    if(local)return local;
-   }
+   if(ground&&(a===ground||b===ground))return a===ground?1:-1;
+   const local=Number(this.containsDepth(a,this.z))-Number(this.containsDepth(b,this.z));
+   if(local)return local;
    return Number(this.inPlane(a))-Number(this.inPlane(b))||
     Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z;
   }).map(({block})=>block);
@@ -443,10 +429,10 @@ export class Room{
    .map(s=>s.block);
  }
 
- private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces,projected=this.singleView){
+ private blockers(player:State,track:Surface,z:number,surfaces=this.surfaces){
   const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
   return surfaces.filter(s=>s!==track&&!s.block.topOnly&&this.solid(s)&&
-   (projected||Math.abs(s.z-z)<s.depth/2+HALF)&&
+   Math.abs(s.z-z)<s.depth/2+HALF&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }
 
@@ -465,7 +451,7 @@ export class Room{
    return;
   }
   // A real landing keeps the current lane, including when stepping down.
-  if(this.containsDepth(surface,this.z)&&this.clearTrack(player,surface,player.x,this.z,this.surfaces,false))return;
+  if(this.containsDepth(surface,this.z))return;
   // A projected landing can still select reachable support at another depth.
   const landed=previous!==undefined&&Math.abs(previous-top)>.01;
   const under=this.surfaces.filter(s=>s===surface||this.solid(s)&&this.canLand(s.block,player)&&
@@ -492,21 +478,20 @@ export class Room{
   }
  }
 
- private clearTrack(player:State,track:Surface,x:number,z:number,surfaces=this.surfaces,projected=this.singleView){
-  return this.blockers(player,track,z,surfaces,projected).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
+ private clearTrack(player:State,track:Surface,x:number,z:number,surfaces=this.surfaces){
+  return this.blockers(player,track,z,surfaces).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
  }
 
  private turnLanding(player:State,dir:-1|1,ground:number,center:boolean){
-  // Keep the exact position unless centering is enabled or a solid blocks it.
+  // Keep the exact world position when the same floor still supports it.
   const point=quarterTurn(player.x,this.z,dir);
   const surfaces=this.views[(this.index+dir+4)%4].surfaces;
   const track=surfaces[ground];
   if(!track)return point;
   const {block:b,z,depth}=track;
-  // A cube can be clear in 3D even when a wall covers it in the new view.
-  const projected=this.singleView&&this.turnCellWidth!==1;
-  const clear=(x:number,z:number)=>this.clearTrack(player,track,x,z,surfaces,projected);
+  const clear=(x:number,z:number)=>this.clearTrack(player,track,x,z,surfaces);
   const onTrack=(x:number,lane:number)=>x>=b.x&&x<=b.x+b.w&&Math.abs(lane-z)<=depth/2;
+  if(center&&onTrack(point.x,point.z)&&clear(point.x,point.z))return point;
   if(center){
    // The room origin is the first deck's center, which can be between grid cells.
    const origin=quarterTurn(this.gridOrigin.x,this.gridOrigin.z,this.index+dir);
@@ -517,7 +502,7 @@ export class Room{
   }
   // A clear lane behind a wall can still hide the runner. Prefer the front
   // of the same deck if it reaches past the wall at this exact screen x.
-  if(!this.singleView&&!center){
+  if(!center){
    const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
    const front=surfaces.reduce((nearest,s)=>{
     const wall=s.block;
@@ -533,7 +518,7 @@ export class Room{
   // A 2D landing can leave the runner overhanging the support. Keep the
   // turned position on that same surface when a clear spot exists.
   const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges,lo,hi].map(n=>clamp(n,lo,hi));
-  const blockers=this.blockers(player,track,point.z,surfaces,projected);
+  const blockers=this.blockers(player,track,point.z,surfaces);
   const xs=near(point.x,b.x,b.x+b.w,blockers.flatMap(s=>[s.block.x-HALF,s.block.x+s.block.w+HALF]));
   const zs=near(point.z,z-depth/2,z+depth/2,blockers.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]));
   return xs.flatMap(x=>zs.map(z=>({x,z})))
@@ -550,7 +535,6 @@ export class Room{
  physicalNeighbors(block:Block){
   const surface=this.surfaces.find(item=>item.block===block);
   if(!surface)return [];
-  if(this.singleView)return this.blocks(true);
   return this.surfaces.filter(item=>!item.ghost&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
    .map(item=>item.block);
  }
@@ -574,20 +558,15 @@ export class Room{
  }
 
  inkTargets(currentBlocks:Block[],depth=this.z){
-  // Projected surfaces use the runner's view. Glass uses the projectile's
-  // depth, which can differ after the runner changes lanes.
-  if(this.singleView){
-   // A falling droplet can outlive the ground contact that fired it.
-   // Prefer the surface containing the shot's original lane on a tie.
-   const local=new Set(this.surfaces.filter(s=>this.containsDepth(s,depth)).map(s=>s.block));
-   return currentBlocks.slice().reverse().sort((a,b)=>Number(local.has(b))-Number(local.has(a)));
-  }
+  // Resolve equal-distance impacts in the firing lane, even if the
+  // runner has moved since launching the projectile.
+  const local=new Set(this.surfaces.filter(s=>this.containsDepth(s,depth)).map(s=>s.block));
   const glass=this.surfaces.filter(s=>!s.ghost&&s.glass);
-  if(!glass.length)return currentBlocks.slice().reverse();
   const panes=new Set(glass.map(s=>s.block));
-  const physical=glass.filter(s=>this.containsDepth(s,depth))
+  const physical=glass.filter(s=>local.has(s.block))
    .sort((a,b)=>Math.abs(a.z-depth)-Math.abs(b.z-depth)||b.z-a.z);
-  return [...physical.map(s=>s.block),...currentBlocks.filter(block=>!panes.has(block)).reverse()];
+  return [...physical.map(s=>s.block),...currentBlocks.filter(block=>!panes.has(block)).reverse()]
+   .sort((a,b)=>Number(local.has(b))-Number(local.has(a)));
  }
 
  /** Shot geometry depends on the shot's lane, independently of runner contacts. */
@@ -608,7 +587,6 @@ export class Room{
  }
 
  shotBlocks(depth:number){
-  if(this.singleView)return this.inkTargets(this.blocks(true),depth);
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
@@ -667,7 +645,7 @@ export class Room{
  private impactDepth(surface:Surface,z:number,face:Face,width=.6){
   if(this.containsDepth(surface,z))return this.faceDepth(surface.block,z);
   if(face==='left'||face==='right')return surface.z+surface.depth/2-Math.min(.001,surface.depth/2);
-  return this.singleView?surface.z:surface.z+surface.depth/2-Math.min(.15,width*.25);
+  return surface.z+surface.depth/2-Math.min(.15,width*.25);
  }
 
  // A projected edge can be open at the impact depth even when another

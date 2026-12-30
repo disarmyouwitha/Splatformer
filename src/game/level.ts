@@ -23,7 +23,7 @@ import {room,courseProps,spawnPad,spawnShield,setRoom,setCourseProps,setLaunchPa
 import {bs,updateContacts} from './contacts';
 import {clearProjectiles} from './weapons';
 import {makeEnemy} from './enemies';
-import {levelPivot,setCameraView,resize,loadLevelZoom} from './camera';
+import {setCameraView,resize,loadLevelZoom} from './camera';
 
 export const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':i>=campaignCourses.length?' (local)':''),String(i))));
@@ -142,7 +142,6 @@ export function rebuild(turning=false){
   setRoom(new Room(course()));
   game.viewTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
   room.z=room.start.z;
-  room.setSingleView(levelPivot());
   loadLevelZoom();
   setCameraView('side');
   resize();
