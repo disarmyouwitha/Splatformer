@@ -96,7 +96,7 @@ export function updateLaunch(dt:number){
   rebuild();
   const {x,y}=room.start;
   game.launch={x,y,time:0,arriving:true};
-  setPlayer(player(x-3.4,y+7.6));
+  setPlayer(player(x-3.4,y+7.6,room.start.z));
   p.fluid=true;
   game.cameraX=p.x+.55;game.cameraY=p.y-.7;
   return;

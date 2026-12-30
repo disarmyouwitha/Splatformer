@@ -6,7 +6,7 @@ import {MOST_SPLATS,Room} from '../src/room.ts';
 
 const floor:Course={name:'Floor',square:true,ghostFloor:true,start:{x:0,y:0,z:0},
  platforms:[[-20,0,40,1.4],[-20,0,40,2,null,null,0,6],[4,5,2,5,null,null,0,6]],puzzles:[],enemies:[]};
-const room=()=>{const made=new Room(floor);made.z=0;made.syncInk();return made;};
+const room=()=>new Room(floor);
 const cells=(made:Room)=>made.surfaces.map(({block})=>block.ink);
 const spread=(k:number)=>(k*.618)%1-.5;
 

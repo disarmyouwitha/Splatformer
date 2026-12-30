@@ -69,7 +69,7 @@ export class SupportSilhouette{
   // A skinned mesh's world transform can differ from its posed vertices.
   // Skip the proxy entirely when no nearer structure overlaps the player.
   const blocked=arena.surfaces.some(({block:b,z,depth,glass,ghost,invisible})=>
-   !glass&&!ghost&&!invisible&&b!==support&&z+depth/2>Math.max(arena.z,model.position.z)+.01&&
+   !glass&&!ghost&&!invisible&&b!==support&&z+depth/2>Math.max(p.z,model.position.z)+.01&&
    b.x<p.x+1.6&&b.x+b.w>p.x-1.6&&b.y<p.y+2&&b.y+b.h>p.y+.01);
   if(!blocked)return;
   model.updateMatrixWorld(true);

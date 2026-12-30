@@ -68,7 +68,7 @@ function fitJumpPose(){
  runner.position.y=0;
  if(p.ground||p.fluid||friendAlias||!runner.visible||game.launch)return;
  let ceiling=Infinity;
- for(const b of [...bs,...room.jumpCeilings()]){
+ for(const b of [...bs,...room.jumpCeilings(p)]){
   if(overlapsCeiling(p.x,p.y+HEIGHT,b))ceiling=Math.min(ceiling,b.y);
  }
  if(ceiling>p.y+1.9)return;

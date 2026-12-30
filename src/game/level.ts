@@ -14,7 +14,7 @@ import {BONUS,panelTexture,courses as campaignCourses} from '../maps';
 import {BOMB_MARK_HALF_WIDTH} from '../bomb';
 import {goldenEgg} from '../enemy-model';
 import {el} from './page';
-import {game} from './state';
+import {p,game} from './state';
 import {courses,course,scenic,courseTheme} from './campaign';
 import {group,trim,teal,hazard,floorHaz,chamber,surveyWater,modelLook,scene,batch} from './stage';
 import {paintGroups,drawInk,runoff,clearPaint} from './paint';
@@ -141,7 +141,7 @@ export function rebuild(turning=false){
  if(!turning){
   setRoom(new Room(course()));
   game.viewTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
-  room.z=room.start.z;
+  p.z=room.start.z;p.supportTop=undefined;
   loadLevelZoom();
   setCameraView('side');
   resize();
@@ -168,7 +168,7 @@ export function rebuild(turning=false){
  group.clear();blockPanels.clear();paintGroups.clear();bombMarkers.clear();
  // A turn or respawn redraws the same room: monsters, crates and targets keep their state.
  if(!turning)bombObjectives.clear();
- room.syncInk();
+ 
  updateContacts(false);
  roomBounds.makeEmpty();
  room.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{

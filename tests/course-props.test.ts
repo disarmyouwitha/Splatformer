@@ -43,3 +43,19 @@ test('crates shed the original planks, clear their collider, and retire debris a
  for(let i=0;i<250;i++)props.stepDebris(blocks,1/120);
  assert.ok(boards.every(piece=>piece.parent!==root));
 });
+
+test('ink and blasts reach a crate at another depth when the view shows it, but the runner walks past',()=>{
+ const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
+ const props=new CourseProps(course,[],new Group());
+ props.reattach(new Group(),1);
+ const far=500,open=()=>false,covered=()=>true;
+ assert.equal(props.bodies(far).length,0);
+ const seen=props.targets(far,open);
+ assert.ok(seen.length>=course.crates!.length);
+ assert.equal(props.targets(far,covered).length,0);
+ const crate=seen.find(body=>props.isCrate(body))!;
+ props.blast([],crate.x,crate.y,1,props.targets(far,covered));
+ assert.ok(props.isCrate(crate));
+ props.blast([],crate.x,crate.y,1,seen);
+ assert.ok(!props.isCrate(crate));
+});

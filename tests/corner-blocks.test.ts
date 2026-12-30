@@ -23,8 +23,7 @@ test('the block rebuild is a course the game accepts',()=>{
 
 test('the runner can swim up the practice wall from the spawn lane',()=>{
  const room=new Room(toCourse(starterDrawing()));
- room.z=room.start.z;
- const runner=player(room.start.x,room.start.y);
+ const runner=player(room.start.x,room.start.y);runner.z=room.start.z;
  const still={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  let highest=0;
  for(const [seconds,input] of [[.5,{}],[2.5,{move:1,fluid:true}],[1.5,{move:1,up:true,fluid:true}]] as const)
@@ -43,11 +42,11 @@ test('landing back on the floor from a tower keeps a lane the floor supports',()
  const [floor,tower]=room.surfaces.map(s=>s.block);
  const runner=player(6,0);
  const stand=(block:typeof floor,x:number)=>{runner.x=x;runner.y=block.y+block.h;runner.ground=block;room.followSupport(runner);};
- room.moveTo(room.start.z);  // depths are measured from the floor's centre; the spawn is 3
- stand(floor,6);assert.equal(room.z,3);
- stand(tower,0);assert.equal(room.z,-3,'centred on the 6 m tower');
- stand(floor,6);assert.equal(room.z,-3,'the floor supports the tower’s lane');
- room.z=-4;stand(floor,6);assert.equal(room.z,-4,'walking the same level keeps the depth');
+ runner.z=room.start.z;  // depths are measured from the floor's centre; the spawn is 3
+ stand(floor,6);assert.equal(runner.z,3);
+ stand(tower,0);assert.equal(runner.z,-3,'centred on the 6 m tower');
+ stand(floor,6);assert.equal(runner.z,-3,'the floor supports the tower’s lane');
+ runner.z=-4;stand(floor,6);assert.equal(runner.z,-4,'walking the same level keeps the depth');
 });
 
 test('a saved block course loads back as the same drawing',()=>{
@@ -102,7 +101,7 @@ test('baking merges touching boxes and leaves a gap intact, including after relo
 test('swim through the seam between the starter steps and drop under the upper ledge',()=>{
  const room=new Room(toCourse(starterDrawing()));
  const p=player(-3,1);
- room.moveTo(12);
+ p.z=12;
  p.ground=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
  const overhead=room.surfaces.find(({block:b})=>b.x===-9&&b.y===1.5)!.block;
  inkSides(room,overhead,'right');
@@ -118,7 +117,7 @@ test('a jump transfers between overlapping starter roofs in both camera modes',(
  for(const move of [-1,0,1]){
   const room=new Room(toCourse(starterDrawing()));
   const p=player(-12,8);
-  room.moveTo(12);
+  p.z=12;
   const low=room.surfaces.find(({block:b})=>b.x===-15&&b.h===8)!.block;
   const high=room.surfaces.find(({block:b})=>b.x===-15&&b.h===9)!.block;
   p.ground=low;
@@ -128,15 +127,14 @@ test('a jump transfers between overlapping starter roofs in both camera modes',(
    if(p.ground)break;
   }
   assert.equal(p.ground,high);
-  assert.equal(room.z,-12);
+  assert.equal(p.z,-12);
  }
 });
 
 test('the squid fits under the painted starter ledge in both directions',()=>{
  for(const move of [-1,1]){
   const room=new Room(toCourse(starterDrawing()));
-  room.moveTo(12);
-  const p=player(move<0?-.5:-6,0);
+  const p=player(move<0?-.5:-6,0);p.z=12;
   p.ground=room.surfaces[0].block;
   const ledge=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
   inkSides(room,ledge,'left','right');
@@ -152,8 +150,7 @@ test('the squid fits under the painted starter ledge in both directions',()=>{
 test('up swims onto the painted lower step even with the next step overhead',()=>{
  for(const move of [0,1]){
   const room=new Room(toCourse(starterDrawing()));
-  room.moveTo(12);
-  const p=player(-5.39,0);
+  const p=player(-5.39,0);p.z=12;
   p.ground=room.surfaces[0].block;
   const ledge=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
   inkSides(room,ledge,'left');

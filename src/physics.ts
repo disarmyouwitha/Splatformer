@@ -85,15 +85,18 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
+export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;
+ /** How deep in the room she is, as this view shows it, and the height of the ground she was last on. */
+ z:number;supportTop?:number;
+ x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
  jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
-export function player(x=1,y=0):State{
- return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
+export function player(x=1,y=0,z=0):State{
+ return{x,y,z,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
   rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};
 }

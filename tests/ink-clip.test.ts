@@ -15,10 +15,8 @@ const held=(room:Room,index:number)=>{
 
 test('running over a monster trail takes it over, even in another lane',()=>{
  const room=new Room(course),deck=room.surfaces[1].block;
- room.z=2;
  room.splat(deck,'top',10,-2,1.4,.4,SALMON_INK_OWNER);
- const runner=player(0,0);runner.ground=deck;
- room.syncInk();
+ const runner=player(0,0);runner.z=2;runner.ground=deck;
  assert.ok(hostileInkContact(runner),'the trail slows the runner in any lane');
  room.splat(deck,'top',10,2,1.8,.5,1);
  assert.ok(!hostileInkContact(runner));

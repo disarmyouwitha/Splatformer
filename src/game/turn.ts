@@ -17,7 +17,7 @@ function findTurnLock():TurnLock{
  // A drain that is opening counts as the monsters it is about to drop.
  for(const d of game.drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
  const {here,width,height}=sideSight();
- return turnLock(living,here,{x:room.z,y:p.y+2.25,width,height});
+ return turnLock(living,here,{x:p.z,y:p.y+2.25,width,height});
 }
 export function updateTurnLock(dt:number){
  turnHome();
@@ -49,7 +49,7 @@ export function turnView(dir:-1|1){
   refuseTurn(dir);
   return;
  }
- const before={x:p.x,z:room.z};
+ const before={x:p.x,z:p.z};
  const centered=room.rotate(p,dir,true);
  for(const e of game.enemies)turnEnemy(e,dir);
  game.turnedDrains=true;

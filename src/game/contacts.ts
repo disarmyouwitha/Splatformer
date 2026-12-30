@@ -13,16 +13,17 @@ export function setContacts(contacts:Block[]){
  seen.clear();
  lanes.clear();
 }
-function kept(lists:Map<number,Block[]>,z:number,solids:(z:number)=>Block[]){
+function kept(lists:Map<number,Block[]>,z:number,find:(z:number)=>Block[]){
  let blocks=lists.get(z);
- if(!blocks)lists.set(z,blocks=[...solids(z),...courseProps.bodies(z)]);
+ if(!blocks)lists.set(z,blocks=find(z));
  return blocks;
 }
 /** What ink and bombs can hit from this depth: whatever is in the way as the view shows it.
     If it looks like a hit, it's a hit, wherever the runner has gone since. */
-export const inkRayTargets=(z:number)=>kept(seen,z,depth=>room.inkRayTargets(depth));
+export const inkRayTargets=(z:number)=>kept(seen,z,depth=>[...room.inkRayTargets(depth),
+ ...courseProps.targets(depth,(x,y,at)=>room.hiddenAt(x,y,at))]);
 /** The walls that really stand at this depth. Monsters walk into these. */
-export const wallsAt=(z:number)=>kept(lanes,z,depth=>room.solidsAt(depth).filter(b=>!b.topOnly));
+export const wallsAt=(z:number)=>kept(lanes,z,depth=>[...room.solidsAt(depth).filter(b=>!b.topOnly),...courseProps.bodies(depth)]);
 /** What a blast can reach and what shields it. A block it goes off in front of or behind is out of the way. */
 export function blastTargets(x:number,y:number,z:number){
  return inkRayTargets(z).filter(b=>!room.offDepth(b,z)||x<=b.x||x>=b.x+b.w||y<=b.y||y>=b.y+b.h);

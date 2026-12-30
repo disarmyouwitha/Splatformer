@@ -86,6 +86,12 @@ export class CourseProps{
  bodies(z=0):Block[]{
   return [...this.crates.keys(),...(this.gate?[this.gate.body]:[])].filter(body=>this.reaches(body,z,this.span(body)/2+HALF-.01));
  }
+ /** What ink and blasts can hit from this depth: whatever shows in this view, and anything in the same lane. */
+ targets(z:number,hidden:(x:number,y:number,depth:number)=>boolean){
+  const near=this.bodies(z);
+  return [...this.crates.keys(),...(this.gate?[this.gate.body]:[])].filter(body=>near.includes(body)||
+   !hidden(body.x+body.w/2,body.y+body.h/2,this.spot(this.homes.get(body)!).z));
+ }
  /** Test the depth shift beside the wall, then the step into the new lane. */
  blocksSideStep(fromX:number,toX:number,y:number,height:number,fromZ:number,toZ:number){
   const bodies=[...this.crates.keys(),...(this.gate?[this.gate.body]:[])];
@@ -143,10 +149,10 @@ export class CourseProps{
   }
   return true;
  }
- blast(blocks:Block[],x:number,y:number,radius:number,z=0){
+ blast(blocks:Block[],x:number,y:number,radius:number,targets:readonly Block[]=[...this.crates.keys()]){
   for(const crate of this.crates.values()){
    const b=crate.body;
-   if(!this.reaches(b,z,radius))continue;
+   if(!targets.includes(b))continue;
    const dx=Math.max(b.x-x,0,x-b.x-b.w),dy=Math.max(b.y-y,0,y-b.y-b.h);
    if(Math.hypot(dx,dy)<=radius)this.damage(blocks,b,3,{x,y},true);
   }

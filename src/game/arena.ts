@@ -26,7 +26,7 @@ export const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
 export const blockPanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
 
 /** The lane the runner is in: how deep into the room, seen from this side. */
-export const playDepth=()=>room.z??0;
+export const playDepth=()=>p.z;
 export function protectedBySpawn(){return !p.dead&&(Math.abs(playDepth()-room.start.z)<1.25)&&spawnShield.contains(p.x,p.y+.55);}
 
 export const goals=()=>room.puzzles;

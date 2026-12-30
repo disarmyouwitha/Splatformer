@@ -14,9 +14,8 @@ import {rebuild,mapSelect} from './level';
 export function respawn(atSpawner=false){
  game.launchCharge=0;
  const cp=atSpawner||game.checkpoint===0?room.start:goals()[game.checkpoint-1];
- game.viewTurn=0;room.moveTo(goalDepth(cp));rebuild(true);
+ game.viewTurn=0;setPlayer(player(cp.x,cp.y+.02,goalDepth(cp)));rebuild(true);
  deathEffect.stop();
- setPlayer(player(cp.x,cp.y+.02));
  game.lastHostileOwner=0;
  game.leftSpawn=false;
  damageVeil.reset();

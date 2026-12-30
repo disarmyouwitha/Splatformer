@@ -110,7 +110,7 @@ export let centerFrom:{x:number;z:number}|undefined;
 /** Swings round to a room that has just turned. `before` is where the runner stood until then. */
 export function startTurn(before:{x:number;z:number},dir:-1|1,centered:boolean){
  centerFrom=quarterTurn(before.x,before.z,dir);
- const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-room.z)>.01;
+ const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-p.z)>.01;
  // Over the shoulder, the camera eases round by itself.
  turnSeconds=overShoulder()?.24:physicsConsole.settings.turnTime;
  // Blend a grid correction into the spin. Collision escapes keep their short lead-in.
@@ -155,9 +155,9 @@ export function updateLaneTint(){
  for(const {block,z,depth} of room.surfaces){
   const entry=blockPanels.get(block);
   if(!entry)continue;
-  const offLane=depthView&&!bs.includes(block)&&Math.abs(z-room.z)>depth/2+HALF;
+  const offLane=depthView&&!bs.includes(block)&&Math.abs(z-p.z)>depth/2+HALF;
   for(const [i,material] of entry.materials.entries()){
-   material.stencilRef=depthView&&z+depth/2>room.z+.01?1:0;
+   material.stencilRef=depthView&&z+depth/2>p.z+.01?1:0;
    material.color.copy(entry.colors[i]);
    if(offLane)material.color.lerp(offLaneTint,.55);
   }
@@ -201,7 +201,7 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
  const roomSide=cameraView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;
  if(fromShoulder){
   // Only what stands at the runner's depth can get between them and the camera.
-  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,physicsConsole.settings.cameraEaseTime,room.blocks(),
+  camera=shoulderCamera.place(dt,renderX,p.y,travelCamera.direction,viewW/viewH,physicsConsole.settings.cameraEaseTime,room.solidsAt(p.z),
    renderZ);
   if(shoulderCamera.camera.zoom!==zoom.side){
    shoulderCamera.camera.zoom=zoom.side;

@@ -81,8 +81,7 @@ test('the low tunnel still stops a runner and admits a swimmer',()=>{
  const course=rooms.find(course=>course.crates)!,x=course.platforms[5][0];
  for(const fluid of [false,true]){
   const room=new Room(course),props=new CourseProps(course,[],new Group());
-  room.moveTo(room.start.z);
-  const runner=player(room.start.x,room.start.y);
+  const runner=player(room.start.x,room.start.y);runner.z=room.start.z;
   for(let i=0;i<240;i++){
    advanceRunner(room,runner,{move:1,fluid,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},{props});
   }

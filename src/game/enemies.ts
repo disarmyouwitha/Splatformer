@@ -52,7 +52,7 @@ const mostDrains=3,fallGravity=26;
 export function updateDrains(dt:number){
  if(game.turnedDrains){
   game.turnedDrains=false;
-  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:room.z}).slice(0,
+  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight().here,{x:p.x,y:p.y,z:p.z}).slice(0,
    mostDrains))d.start();
  }
  for(const d of game.drains){

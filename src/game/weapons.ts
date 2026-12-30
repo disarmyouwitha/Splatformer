@@ -177,13 +177,14 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
   game.particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
  }
  if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
- courseProps.blast(bs,x,y,BLAST_RADIUS,z);
+ const near=blastTargets(x,y,z);
+ courseProps.blast(bs,x,y,BLAST_RADIUS,near);
  goals().forEach((goal,i)=>{
   if(!goal.ink)return;
   const mark=room.puzzles[i].mark;
-  if(mark&&room.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
-  const b=room.surfaces[goal.ink.block].block;
-  if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,blastTargets(x,y,z)))unlockBombMarker(i);
+  const b=room.surfaces[goal.ink.block].block,at=mark?.at??goal.ink.at;
+  if(room.offDepth(b,z)&&room.hiddenAt(b.x+at,b.y+b.h-.015,z,b))return;
+  if(blastReachesDeckMark(b,at,x,y,BLAST_RADIUS,near))unlockBombMarker(i);
  });
  for(const e of game.enemies)if(e.hp>0){
   const stats=enemyStats[e.kind],

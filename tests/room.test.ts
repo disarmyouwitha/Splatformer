@@ -23,12 +23,12 @@ test('the square deck has four paintable towers and all views keep the same worl
  assert.equal(deck.depth,deck.block.w);
  assert.equal(new Set(arena.surfaces.slice(1,5).map(({block,z})=>[block.x,z].join(','))).size,4);
  const state=player(4,3);
- arena.z=arena.start.z;
- const world={x:state.x,z:arena.z};
+ state.z=arena.start.z;
+ const world={x:state.x,z:state.z};
  for(let i=0;i<4;i++){
   arena.rotate(state,1);
   assert.equal(state.y,3);
-  assert.deepEqual(quarterTurn(state.x,arena.z,-arena.view),world);
+  assert.deepEqual(quarterTurn(state.x,state.z,-arena.view),world);
  }
 });
 
@@ -37,12 +37,11 @@ test('all four corner walls accept a squid climb in their own lane',()=>{
   const arena=new Room(course);
   for(const surface of arena.surfaces.slice(1,5)){
    const {z}=surface;
-   arena.z=z;
    const {block}=surface;
    const fromLeft=block.x>0;
    const face=fromLeft?'left':'right';
    inkSides(arena,block,face);
-   const p=player(fromLeft?block.x-1:block.x+block.w+1);
+   const p=player(fromLeft?block.x-1:block.x+block.w+1);p.z=z;
    const input:Moves={move:fromLeft?1:-1,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
    for(let i=0;i<420&&p.ground!==block;i++)advanceRunner(arena,p,input);
    assert.equal(p.ground,block);
@@ -52,18 +51,18 @@ test('all four corner walls accept a squid climb in their own lane',()=>{
 
 test('paint and deck contact survive repeated quarter turns',()=>{
  const arena=new Room(course);
- const original=arena.surfaces[1];
+ const original=arena.surfaces[1],height=2;
  const p=player(original.block.x+original.block.w/2,original.block.h);
  p.ground=original.block;
- arena.z=original.z;
- original.block.ink.right[12]=2;
+ p.z=original.z;
+ arena.splat(original.block,'right',height,original.z,.5,.4,2);
  for(let i=0;i<2;i++)arena.rotate(p,1);
  assert.equal(p.ground,arena.surfaces[1].block);
- assert.equal(p.ground?.ink.left[12],2);
- p.ground!.ink.left[12]=1;
+ assert.equal(sample(p.ground!,'left',height),2);
+ arena.splat(p.ground!,'left',height,arena.surfaces[1].z,.5,.4,1);
  for(let i=0;i<2;i++)arena.rotate(p,1);
  assert.equal(p.ground,original.block);
- assert.equal(original.block.ink.right[12],1);
+ assert.equal(sample(original.block,'right',height),1);
 });
 
 test('two screen-aligned ledges at separate depths can be crossed',()=>{
@@ -73,7 +72,7 @@ test('two screen-aligned ledges at separate depths can be crossed',()=>{
   const original=arena.surfaces[5];
   const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
   p.ground=original.block;
-  arena.z=original.z;
+  p.z=original.z;
   arena.rotate(p,1);
   const target=arena.surfaces[6];
   assert.equal(arena.blocks(p).includes(target.block),true);
@@ -81,7 +80,7 @@ test('two screen-aligned ledges at separate depths can be crossed',()=>{
    advanceRunner(arena,p,input);
   }
   assert.equal(p.ground,target.block);
-  assert.equal(arena.z,target.z);
+  assert.equal(p.z,target.z);
  }
 });
 
@@ -114,10 +113,9 @@ test('glass blocks the player and shots only when it crosses their depth',()=>{
  for(const near of [false,true]){
   const arena=new Room(draft);
   const surface=arena.surfaces[i];
-  arena.z=surface.z-(near?0:3);
-  const p=player(-1.4,0);
+  const p=player(-1.4,0);p.z=surface.z-(near?0:3);
   assert.equal(surface.block.paintable,false);
-  assert.equal(arena.solidsAt(arena.z).includes(surface.block),near);
+  assert.equal(arena.solidsAt(p.z).includes(surface.block),near);
   const input:Moves={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
   for(let frame=0;frame<75;frame++)advanceRunner(arena,p,input);
   if(near)assert.equal(p.wall?.b,surface.block);
@@ -130,7 +128,7 @@ test('glass only blocks an ink shot or runner in its own lane',()=>{
  draft.platforms.push([0,6,2,6,'glass',null,0,4],[3,6,2,6,null,null,5,2]);
  const room=new Room(draft),p=player(-2,1);
  const [,,glass,wall]=room.surfaces.map(s=>s.block);
- room.z=4;
+ p.z=4;
  const blocks=room.blocks(p);
  assert.equal(hitBlock(room.inkRayTargets(4),-2,2,4,2)?.b,wall);
  assert.equal(hitBlock(room.inkRayTargets(0),-2,2,4,2)?.b,glass);
@@ -164,9 +162,9 @@ test('front-plane ink supports a depth-changing ledge and centers the runner on 
  const original=arena.surfaces[5];
  const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
  p.ground=original.block;
- arena.z=original.z;
+ p.z=original.z;
  arena.rotate(p,1);
- const depth=arena.z;
+ const depth=p.z;
  const target=arena.surfaces[6];
  arena.splat(target.block,'top',target.block.w/2,depth,1.4,.45,1);
  const input:Moves={move:1,up:false,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
@@ -175,7 +173,7 @@ test('front-plane ink supports a depth-changing ledge and centers the runner on 
  }
  assert.equal(p.ground,target.block);
  assert.equal(p.fluid,true);
- assert.equal(arena.z,target.z);
+ assert.equal(p.z,target.z);
  assert.equal(sample(p.ground,'top',p.x-p.ground.x),1);
 });
 
@@ -184,23 +182,23 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  const added=draft.platforms.push([-1,5,2,5,null,null,-5,2])-1;
  const arena=new Room(draft);
  const p=player(-3,0);
- arena.z=5;
+ p.z=5;
  const far=arena.surfaces[added].block;
- assert.ok(!arena.solidsAt(arena.z).includes(far));
- const hit=hitBlock(arena.inkRayTargets(arena.z),-3,3,3,3)!;
+ assert.ok(!arena.solidsAt(p.z).includes(far));
+ const hit=hitBlock(arena.inkRayTargets(p.z),-3,3,3,3)!;
  assert.equal(hit.b,far);
  assert.equal(hit.face,'left');
- arena.splat(hit.b,hit.face,hit.at,arena.z,.65,.5,1);
+ arena.splat(hit.b,hit.face,hit.at,p.z,.65,.5,1);
  assert.equal(sample(far,'left',3),1);
  assert.equal(sample(far,'right',3),0);
- arena.rotate(p,1);arena.syncInk();
- arena.rotate(p,1);arena.syncInk();
+ arena.rotate(p,1);
+ arena.rotate(p,1);
  const opposite=arena.surfaces[added].block;
  assert.equal(sample(opposite,'right',3),1);
- const backHit=hitBlock(arena.inkRayTargets(arena.z),-3,3,3,3)!;
+ const backHit=hitBlock(arena.inkRayTargets(p.z),-3,3,3,3)!;
  assert.equal(backHit.b,opposite);
  assert.equal(backHit.face,'left');
- arena.splat(backHit.b,backHit.face,backHit.at,arena.z,.65,.5,1);
+ arena.splat(backHit.b,backHit.face,backHit.at,p.z,.65,.5,1);
  assert.equal(sample(opposite,'left',3),1);
  assert.equal(arena.splats.length,2);
 });
@@ -208,13 +206,10 @@ test('front-plane shots stop at projected movement blockers and each side takes 
 test('front-plane coverage remains stable while physical marks stay on their own faces',()=>{
  const arena=new Room(course);
  const floor=arena.surfaces[0].block;
- arena.z=7;
- arena.splat(floor,'top',12,arena.z,.7,.45,1);
+ arena.splat(floor,'top',12,7,.7,.45,1);
  assert.equal(arena.splats[0].z,7);
- arena.z=-5;
- arena.syncInk();
  assert.equal(sample(floor,'top',12),1);
- const p=player(0,0);
+ const p=player(0,0,7);
  arena.rotate(p,1);
  const rotated=arena.surfaces[0].block;
  assert.equal(sample(rotated,'top',5),1);
@@ -228,12 +223,9 @@ test('a projected wall contact survives switching between aligned towers',()=>{
  draft.platforms[1][4]=draft.platforms[4][4]=null;
  const room=new Room(draft);
  const near=room.surfaces[1],far=room.surfaces[4];
- room.z=near.z;
  room.splat(near.block,'right',5,near.z,.7,.5,1);
- room.z=far.z;
- room.syncInk();
  assert.equal(sample(far.block,'right',5),1);
- const p=player(far.block.x+far.block.w+.39,4.7);
+ const p=player(far.block.x+far.block.w+.39,4.7,far.z);
  p.fluid=true;
  p.wall={b:far.block,face:'right'};
  advanceRunner(room,p,{move:-1,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false});
@@ -265,12 +257,10 @@ test('a blank room starts with an invisible spawn ledge and no goals or visible 
  const room=new Room(blank);
  assert.equal(room.puzzles.length,0);
  assert.equal(room.surfaces.filter(s=>!s.invisible&&!s.ghost).length,0);
- {
-  const blocks=room.blocks();
-  assert.equal(blocks.length,1);
-  assert.equal(blocks[0].paintable,false);
-  assert.equal(blocks[0].y+blocks[0].h,room.start.y);
- }
+ const blocks=room.blocks(player(room.start.x,room.start.y,room.start.z));
+ assert.equal(blocks.length,1);
+ assert.equal(blocks[0].paintable,false);
+ assert.equal(blocks[0].y+blocks[0].h,room.start.y);
 });
 
 test('an overlapping starter pad keeps the spawn depth but leaves the real deck open to ink in all views',()=>{
@@ -280,13 +270,13 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
  draft.platforms.push([-5,10.5,10,15,null,null,0,10]);
  const room=new Room(draft);
  const p=player(room.start.x,room.start.y);
- room.z=room.start.z;
- assert.equal(room.z,3.6);
+ p.z=room.start.z;
+ assert.equal(p.z,3.6);
  for(let i=0;i<4;i++){
   const deck=room.surfaces[2].block;
   assert.deepEqual(room.blocks(p),[deck]);
-  assert.deepEqual(room.solidsAt(room.z),[deck]);
-  const hit=hitBlock(room.solidsAt(room.z),p.x,11,p.x,10);
+  assert.deepEqual(room.solidsAt(p.z),[deck]);
+  const hit=hitBlock(room.solidsAt(p.z),p.x,11,p.x,10);
   assert.equal(hit?.b,deck);
   room.rotate(p,1);
  }
@@ -298,46 +288,45 @@ test('grounded turns keep the exact spot and keep the player outside a central t
  const room=new Room(draft);
  const p=player(3,0);
  p.ground=room.surfaces[2].block;
- room.z=2;
+ p.z=2;
  room.followSupport(p);
- assert.equal(room.z,2);
+ assert.equal(p.z,2);
  assert.equal(p.x,3);
  room.rotate(p,1);
- assert.deepEqual({x:p.x,z:room.z},quarterTurn(3,2,1));
+ assert.deepEqual({x:p.x,z:p.z},quarterTurn(3,2,1));
  draft.platforms.push([-2,8,4,8,null,null,0,4]);
  const blocked=new Room(draft);
  p.ground=blocked.surfaces[2].block;
  p.x=3;
  blocked.rotate(p,-1);
  // The spot itself is inside the tower in this view, so it moves just clear.
- assert.ok(Math.abs(p.x)>=2+.3||Math.abs(blocked.z)>=2+.3,`inside the tower at ${p.x},${blocked.z}`);
+ assert.ok(Math.abs(p.x)>=2+.3||Math.abs(p.z)>=2+.3,`inside the tower at ${p.x},${p.z}`);
 });
 
 test('the runner keeps the purple deck underfoot across a projected white ledge',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-6,12,12,16,null,null,0,12],[2,12,4,1,null,null,8,4]);
  const room=new Room(draft);
- room.z=4;
- const p=player(1,12);
+ const p=player(1,12);p.z=4;
  const deck=room.surfaces[2].block,ledge=room.surfaces[3].block;
  p.ground=deck;
  const input:Moves={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(let i=0;i<160&&p.x<5.8;i++){
   advanceRunner(room,p,input);
   assert.equal(p.ground,deck);
-  assert.equal(room.z,4);
+  assert.equal(p.z,4);
  }
  assert.ok(p.x>=5.8);
- assert.equal(hitBlock(room.inkRayTargets(room.z),4,13,4,11)?.b,deck);
+ assert.equal(hitBlock(room.inkRayTargets(p.z),4,13,4,11)?.b,deck);
  // A shot still in flight after a jump keeps the lane it left from.
  p.ground=null;
- room.z=8;
+ p.z=8;
  const hit=hitBlock(room.inkRayTargets(4),4,13,4,11)!;
  assert.equal(hit.b,deck);
  room.splat(hit.b,hit.face,hit.at,4,.23,.2,1);
  assert.equal(room.splats.at(-1)?.z,4);
  assert.equal(hitBlock(room.inkRayTargets(8),4,13,4,11)?.b,ledge);
- room.z=4;
+ p.z=4;
  assert.equal(hitBlock(room.solidsAt(4),4,13,4,11)?.b,deck);
  p.ground=deck;
  // A ledge extending past the deck can still take over at the edge.
@@ -346,31 +335,30 @@ test('the runner keeps the purple deck underfoot across a projected white ledge'
   advanceRunner(room,p,input);
  }
  assert.equal(p.ground,ledge);
- assert.equal(room.z,8);
+ assert.equal(p.z,8);
 });
 
 test('screen-aligned overlap keeps the current lane until the local floor ends',()=>{
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-5,0,10,1,null,null,0,10],[1,0,5,1,'friendly',null,7,4]);
  const room=new Room(draft);
- room.z=4;
- const p=player(0,0);
+ const p=player(0,0);p.z=4;
  const local=room.surfaces[2].block,projected=room.surfaces[3].block;
  p.ground=local;
  const input:Moves={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(let i=0;i<160&&p.x<4.7;i++){
   advanceRunner(room,p,input);
   assert.equal(p.ground,local);
-  assert.equal(room.z,4);
+  assert.equal(p.z,4);
  }
  assert.ok(p.x>=4.7);
- const shot=hitBlock(room.inkRayTargets(room.z),3,1,3,-1);
+ const shot=hitBlock(room.inkRayTargets(p.z),3,1,3,-1);
  assert.equal(shot?.b,local);
  for(let i=0;i<40&&p.ground===local;i++){
   advanceRunner(room,p,input);
  }
  assert.equal(p.ground,projected);
- assert.equal(room.z,7);
+ assert.equal(p.z,7);
 });
 
 test('collapsed contacts prioritize the visible wall over a nearer lane with the same edge',()=>{
@@ -381,7 +369,7 @@ test('collapsed contacts prioritize the visible wall over a nearer lane with the
  p.ground=floor;
  assert.ok(!room.blocks(p).includes(near));
  assert.ok(room.blocks(p).includes(front));
- assert.equal(room.z,0);
+ assert.equal(p.z,0);
 });
 
 test('surfacing in a collapsed gap keeps the floor and respects the ledge collision type at any depth',()=>{
@@ -401,7 +389,7 @@ test('surfacing in a collapsed gap keeps the floor and respects the ledge collis
    assert.equal(p.fluid,!topOnly);
    assert.equal(p.ground,floor);
    assert.equal(p.y,0);
-   assert.equal(room.z,0);
+   assert.equal(p.z,0);
   }
  }
 });
@@ -415,7 +403,7 @@ test('an off-depth wall that rises from the floor leaves standing room in front 
  const input:Moves={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  advanceRunner(room,p,input);
  assert.equal(p.fluid,false);
- assert.equal(room.z,0);
+ assert.equal(p.z,0);
 });
 
 test('jumping under an off-depth ceiling stops at the underside unless it is top-only',()=>{
@@ -444,7 +432,7 @@ test('a projected overhead ledge does not block a runner following the floor',()
   const room=new Room(draft);
   const p=player(-4,12);
   room.rotate(p,dir);
-  room.z=4;
+  p.z=4;
   p.x=-4;
   p.ground=room.surfaces[2].block;
   for(let i=0;i<150;i++){
@@ -452,7 +440,7 @@ test('a projected overhead ledge does not block a runner following the floor',()
    assert.equal(p.wall,null);
   }
   assert.ok(p.x>2);
-  assert.equal(room.z,4);
+  assert.equal(p.z,4);
   const ledge=room.surfaces[3].block;
   p.ground=null;
   p.x=0;p.y=ledge.y+ledge.h+.01;p.vy=-3;
@@ -470,7 +458,7 @@ test('moving an invisible spawn pad slightly into a deck starts the runner on to
  const input:Moves={move:-1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  const p=player();
  for(let i=0;i<4;i++){
-  p.x=room.start.x;p.y=room.start.y+.02;room.z=room.start.z;
+  p.x=room.start.x;p.y=room.start.y+.02;p.z=room.start.z;
   p.vx=p.vy=0;p.ground=null;
   assert.equal(room.start.y,12);
   assert.equal(room.surfaces[1].ghost,true);
@@ -504,19 +492,19 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  const room=new Room(draft);
  const p=player(-4,12);
  room.rotate(p,-1);
- room.z=4;p.x=-3.2;
+ p.z=4;p.x=-3.2;
  p.ground=room.surfaces[2].block;
  const ledge=room.surfaces[3].block;
  assert.equal(room.blocks(p).includes(ledge),false);
- const targets=room.inkRayTargets(room.z);
+ const targets=room.inkRayTargets(p.z);
  const hit=hitBlock(targets,-3.2,12.73,-1.5,13.6);
  assert.equal(hit?.b,ledge);
- room.splat(ledge,hit!.face,hit!.at,room.z,.62,.53,1);
+ room.splat(ledge,hit!.face,hit!.at,p.z,.62,.53,1);
  // It is only pointed out when something nearer hides it.
  assert.equal(room.nearbyProjectedLedge(p),undefined);
  draft.platforms.push([-2,20,4,8,null,null,0,4]);
  const covered=new Room(draft);
- covered.rotate(player(-4,12),-1);covered.z=4;
+ covered.rotate(player(-4,12),-1);p.z=4;
  assert.equal(covered.nearbyProjectedLedge(p),covered.surfaces[3].block);
  p.x=ledge.x-.39;p.y=ledge.y-.55;p.ground=null;p.fluid=true;
  p.wall={b:ledge,face:'left'};
@@ -532,12 +520,12 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
 test('turns without centering keep the same spot in all four views',()=>{
  const room=new Room(course);
  const p=player(2.7,0);
- room.z=3.1;
+ p.z=3.1;
  p.ground=room.surfaces[0].block;
  for(let i=0;i<4;i++){
   room.rotate(p,1);
   room.followSupport(p);
-  assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:2.7,z:3.1});
+  assert.deepEqual(quarterTurn(p.x,p.z,-room.view),{x:2.7,z:3.1});
   assert.equal(p.ground,room.surfaces[0].block);
  }
 });
@@ -561,7 +549,7 @@ test('a jump from a lower platform behind a tower catches the taller roof on des
  const draft=cloneCourse(blankRoom);
  draft.platforms.push([-3,3,6,3,null,null,-4,4],[-3,4,6,4,null,null,4,4]);
  const room=new Room(draft),p=player(0,3);
- room.z=-4;p.ground=room.surfaces[2].block;
+ p.z=-4;p.ground=room.surfaces[2].block;
  const input:Moves={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(let frame=0;frame<180;frame++){
   advanceRunner(room,p,{...input,jumpPressed:frame===0});
@@ -569,7 +557,7 @@ test('a jump from a lower platform behind a tower catches the taller roof on des
  }
  assert.equal(p.ground,room.surfaces[3].block);
  assert.equal(p.y,4);
- assert.ok(room.z>0);
+ assert.ok(p.z>0);
 });
 
 test('sealed faces reject initial ink and projected splats through all four views',()=>{
@@ -598,7 +586,7 @@ test('down can reach a lower roof in another lane or the floor beneath a ledge',
   const room=new Room(draft);
   const p=player(0,tower?3:1);
   p.ground=room.surfaces[tower?4:3].block;
-  room.moveTo(tower?-4:4);
+  p.z=tower?-4:4;
   room.followSupport(p);
   if(!tower)assert.equal(room.tryDrop(p,false),false,'standing form cannot fit below the ledge');
   assert.equal(room.tryDrop(p,!tower),true);
@@ -617,24 +605,24 @@ test('grounded turns preserve a supported position even between grid centers',()
  const room=new Room(draft);
  const p=player(-2.2,0);
  p.ground=room.surfaces[0].block;
- room.z=-.25;
+ p.z=-.25;
  room.rotate(p,1,true);
- assert.deepEqual(quarterTurn(p.x,room.z,-room.view),{x:-2.2,z:-.25});
+ assert.deepEqual(quarterTurn(p.x,p.z,-room.view),{x:-2.2,z:-.25});
  room.rotate(p,-1,true);
- assert.deepEqual({x:p.x,z:room.z},{x:-2.2,z:-.25});
+ assert.deepEqual({x:p.x,z:p.z},{x:-2.2,z:-.25});
  p.ground=null;
  p.x=-2.3;
  room.rotate(p,1,true);
- assert.deepEqual({x:p.x,z:room.z},quarterTurn(-2.3,-.25,1));
+ assert.deepEqual({x:p.x,z:p.z},quarterTurn(-2.3,-.25,1));
 });
 test('turn centering skips a blocked center and preserves a clear position',()=>{
  const room=new Room({name:'Grid',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
   platforms:[[-5,0,10,1,null,null,0,10],[1.6,3,1.2,3,null,null,0,2]]});
  const p=player(1.1,0);
  p.ground=room.surfaces[0].block;
- room.z=.1;
+ p.z=.1;
  room.rotate(p,1,true);
- assert.deepEqual({x:p.x,z:room.z},quarterTurn(1.1,.1,1));
+ assert.deepEqual({x:p.x,z:p.z},quarterTurn(1.1,.1,1));
 });
 
 test('a grounded turn keeps an overhanging runner on the same narrow support',()=>{
@@ -643,11 +631,11 @@ test('a grounded turn keeps an overhanging runner on the same narrow support',()
    platforms:[[-3,0,6,1,null,null,0,6],[.2,3,.6,1,null,null,.5,.6]]});
   const p=player(.5,3);
   p.ground=room.surfaces[1].block;
-  room.moveTo(1.21);
+  p.z=1.21;
   room.rotate(p,dir,true);
   const track=room.surfaces[1];
   assert.ok(p.x>=track.block.x&&p.x<=track.block.x+track.block.w);
-  assert.ok(Math.abs(room.z-track.z)<=track.depth/2);
+  assert.ok(Math.abs(p.z-track.z)<=track.depth/2);
   const input:Moves={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
   advanceRunner(room,p,input);
   assert.equal(p.ground,track.block);
@@ -702,10 +690,9 @@ test('an off-lane wall swim stops under a ledge at any depth',()=>{
   const room=new Room({name:'Projected grip',square:true,start:{x:0,y:0,z:4},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,12],[-4,6,4,6,null,null,0,2],
     [0,3,3,1,null,null,ledgeDepth,1]]});
-  room.moveTo(4);
   const wall=room.surfaces[1].block;
   inkSides(room,wall,'right');
-  const p=player(.39,1);
+  const p=player(.39,1);p.z=4;
   p.fluid=true;
   const input:Moves={move:0,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
   assert.equal(room.canGrip(wall,'right',p,.62),true);
@@ -714,7 +701,7 @@ test('an off-lane wall swim stops under a ledge at any depth',()=>{
    advanceRunner(room,p,input);
   }
   assert.ok(p.y+(p.swimHeight??.62)<=2.025);
-  assert.equal(room.z,4);
+  assert.equal(p.z,4);
  }
 });
 
@@ -722,14 +709,8 @@ test('bombs and shots meet what the view shows, and monsters only the walls in t
  const room=new Room({name:'Lanes',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-8,0,16,1,null,null,0,2],[2,3,2,3,null,null,-6,2],[2,3,2,3,'glass',null,6,2]]});
  const [floor,wall,glass]=room.surfaces.map(s=>s.block);
- const flying=()=>room.inkRayTargets(0).map(b=>room.surfaces.findIndex(s=>s.block===b));
- const before=flying();
  assert.equal(hitBlock(room.inkRayTargets(0),0,1,3,1)?.b,wall);
  assert.equal(hitBlock(room.inkRayTargets(6),0,1,3,1)?.b,glass);
- assert.deepEqual(room.solidsAt(0),[floor]);
- // Where the runner goes meanwhile makes no difference.
- room.moveTo(6);
- assert.deepEqual(flying(),before);
  assert.deepEqual(room.solidsAt(0),[floor]);
 });
 
@@ -739,11 +720,11 @@ test('turning without centering favors a clear spot in front of a wall on the sa
    platforms:[[-width/2,0,width,1,null,null,0,8],[.5,4,1.5,4,null,null,0,2]]});
   const p=player(-1.6,0);
   p.ground=room.surfaces[0].block;
-  room.z=.1;
+  p.z=.1;
   room.rotate(p,1);
   assert.equal(p.x,-.1);
-  if(width===12)assert.ok(room.z>=2+.39);
-  else assert.equal(room.z,-1.6);
+  if(width===12)assert.ok(p.z>=2+.39);
+  else assert.equal(p.z,-1.6);
  }
 });
 
@@ -791,13 +772,13 @@ test('a hidden runner drops behind the wall even with a higher foreground ledge'
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
-  room.moveTo(0);
+  p.z=0;
   room.followSupport(p);
   assert.ok(room.tryDrop(p,false));
-  assert.equal(room.z,0);
+  assert.equal(p.z,0);
   for(let i=0;i<120&&!p.ground;i++){
    advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
-   assert.equal(room.z,0);
+   assert.equal(p.z,0);
   }
   assert.equal(p.ground,room.surfaces[0].block);
   assert.equal(p.frontDrop,false);
@@ -810,7 +791,7 @@ test('front-only drops can land on the exposed roof of a floating platform',()=>
  const p=player(0,5);
  p.ground=room.surfaces[1].block;
  assert.ok(room.tryDrop(p,false));
- assert.ok(room.z>2&&room.z<4);
+ assert.ok(p.z>2&&p.z<4);
 });
 
 test('shots continue through the seam of touching blocks to the next exposed wall',()=>{
@@ -890,11 +871,11 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
   room.followSupport(p);
   assert.equal(room.tryDrop(p,false),depth===8);
   if(depth===8){
-   assert.ok(room.z>1);
-   const lane=room.z;
+   assert.ok(p.z>1);
+   const lane=p.z;
    for(let n=0;n<120&&!p.ground;n++){
     advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
-    assert.equal(room.z,lane);
+    assert.equal(p.z,lane);
    }
    assert.equal(p.ground,room.surfaces[0].block);
   }
@@ -908,12 +889,12 @@ test('solid sides require clearance while top-only sides allow passage',()=>{
     platforms:[[-6,0,12,1,null,null,0,depth?8:2],[-1,3,2,3,null,null,0,2,topOnly?{topOnly:true}:undefined]]});
    const p=player(-2,0);
    p.ground=room.surfaces[0].block;
-   room.moveTo(depth);
+   p.z=depth;
    for(let n=0;n<120;n++){
     advanceRunner(room,p,{move:1,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false});
    }
    assert.equal(p.x>0,topOnly||depth===2);
-   assert.equal(room.z,depth);
+   assert.equal(p.z,depth);
   }
  }
 });
@@ -932,15 +913,15 @@ test('wall bypass uses a connected camera-side floor and a clear approach',()=>{
   let enteredAt:number|undefined;
   for(let frame=0;frame<42;frame++){
    advanceRunner(room,p,input);
-   if(room.z>0)enteredAt??=dir*(p.x-edge);
+   if(p.z>0)enteredAt??=dir*(p.x-edge);
   }
   if(route==='open'){
    assert.ok(dir*(p.x-edge)>.5);
-   assert.ok(room.z>=.89-.001&&p.ground);
+   assert.ok(p.z>=.89-.001&&p.ground);
    assert.ok(enteredAt!==undefined&&enteredAt>=-.89&&enteredAt<-.39,'the lane changes before body contact');
   }else{
    assert.ok(dir*(p.x-edge)<0);
-   assert.equal(room.z,0);
+   assert.equal(p.z,0);
   }
  }
 });
@@ -956,9 +937,9 @@ test('approaching a crate from either side prefers the open camera lane over pas
   const input:Moves={move:dir,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false};
   for(let frame=0;frame<120&&dir*p.x<1.5;frame++){
    advanceRunner(room,p,input);
-   if(!blocked&&dir*p.x> -1)assert.ok(room.z>=1.89-.001);
+   if(!blocked&&dir*p.x> -1)assert.ok(p.z>=1.89-.001);
   }
-  if(blocked)assert.equal(room.z,0);
+  if(blocked)assert.equal(p.z,0);
   else assert.ok(dir*p.x>=1.5&&p.ground);
  }
 });
@@ -971,11 +952,11 @@ test('FEZ takes the foreground path around the top-only purple block when walkin
  const edge=purple.block.x+purple.block.w;
  const p=player(edge+1.5,0);
  p.ground=floor.block;
- room.moveTo(purple.z-1.5);
+ p.z=purple.z-1.5;
  const input:Moves={move:-1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
  for(let frame=0;frame<220&&p.x>purple.block.x-.5;frame++){
   advanceRunner(room,p,input);
-  if(p.x<edge)assert.ok(room.z>=purple.z+purple.depth/2+.39-.001);
+  if(p.x<edge)assert.ok(p.z>=purple.z+purple.depth/2+.39-.001);
  }
  assert.ok(p.x<purple.block.x&&p.ground===floor.block);
 });
@@ -986,12 +967,12 @@ test('both routing policies preserve a visible lane and only differ when a shift
    platforms:[[-5,0,10,1,null,null,0,8],[-1,2,2,2,null,null,0,2,{topOnly}]]});
   const p=player(1.8,0);
   p.ground=room.surfaces[0].block;
-  room.moveTo(2);
+  p.z=2;
   assert.equal(room.walkAroundWall(p,1.8,1.75,1.15,undefined,minimize),false);
-  assert.equal(room.z,2);
-  room.moveTo(0);
+  assert.equal(p.z,2);
+  p.z=0;
   assert.ok(room.walkAroundWall(p,1.8,1.75,1.15,undefined,minimize));
-  assert.ok(Math.abs(room.z-(minimize?1.39:3.61))<.001);
+  assert.ok(Math.abs(p.z-(minimize?1.39:3.61))<.001);
  }
 });
 
@@ -1007,7 +988,7 @@ test('the approach takes the camera-most lane before the corner narrows',()=>{
    advanceRunner(room,p,input);
   }
   assert.ok(dir*p.x>=1.5&&p.ground);
-  assert.ok(Math.abs(room.z-4.11)<.001);
+  assert.ok(Math.abs(p.z-4.11)<.001);
  }
 });
 
@@ -1034,9 +1015,9 @@ test('solid side entry also keeps the current lane in the air',()=>{
   const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-6,0,12,1,null,null,0,8],[-1,3,2,3,null,null,0,2]]});
   const p=player(-1.38,1);
-  room.moveTo(depth);
+  p.z=depth;
   assert.equal(room.passInFront(p,room.surfaces[1].block),depth===2);
-  assert.equal(room.z,depth);
+  assert.equal(p.z,depth);
  }
 });
 
@@ -1047,13 +1028,13 @@ test('a Down drop reaches the highest open ledge first and then the ground',()=>
  p.ground=room.surfaces[1].block;
  room.followSupport(p);
  assert.ok(room.tryDrop(p,false));
- assert.ok(room.z>1);
+ assert.ok(p.z>1);
  for(let n=0;n<120&&!p.ground;n++){
   advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
  }
  assert.equal(p.ground,room.surfaces[2].block);
  assert.ok(room.tryDrop(p,false));
- assert.ok(room.z>3,'the next drop reaches the foreground roof');
+ assert.ok(p.z>3,'the next drop reaches the foreground roof');
  for(let n=0;n<120&&!p.ground;n++){
   advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
  }
@@ -1065,12 +1046,12 @@ test('a silhouette cannot drop through the wall to a nearer ledge until it moves
    platforms:[[-5,0,10,1,null,null,4,2],[-4,3,8,1,null,null,0,2],[-2,5,4,4,null,null,2,2,{topOnly:true}]]});
  const p=player(0,3);
  p.ground=room.surfaces[1].block;
- room.moveTo(-4);
+ p.z=-4;
  assert.equal(room.tryDrop(p,false),false);
- assert.equal(room.z,-4);
+ assert.equal(p.z,-4);
  p.x=3;
  assert.ok(room.tryDrop(p,false));
- assert.ok(room.z>-.99);
+ assert.ok(p.z>-.99);
 });
 
 test('an upward roll catches a painted projected wall even when starting with the leading edge overlapping',()=>{
@@ -1122,8 +1103,8 @@ test('an overlapping foreground wall hides a projected climb and a background ju
   advanceRunner(room,p,{move:0,up:false,down:false,fluid:false,jump:n===0,jumpPressed:n===0,jumpReleased:n===1});
  }
  assert.equal(p.ground,floor);
- assert.equal(room.z,0);
- room.z=-2;
+ assert.equal(p.z,0);
+ p.z=-2;
  assert.ok(room.canLand(hidden,p));
  assert.ok(room.canGrip(hidden,'left',p,.62));
 });
@@ -1136,9 +1117,7 @@ test('swimming cannot latch through a top-only block flush with a painted off-de
   room.splat(wall,'left',.5,side*5,1,.8,1);
   const input:Moves={move:1,up:true,climbUp:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
   const tryClimb=(depth:number)=>{
-   room.moveTo(depth);
-   room.syncInk();
-   const squid=player(-.39,0);
+   const squid=player(-.39,0);squid.z=depth;
    squid.ground=floor;
    for(let frame=0;frame<12;frame++){
     advanceRunner(room,squid,{...input});
@@ -1147,8 +1126,7 @@ test('swimming cannot latch through a top-only block flush with a painted off-de
   };
   assert.equal(tryClimb(0).y,0,'the projected climb cannot cross the intervening block');
   assert.ok(tryClimb(side*5).vy>0,'the climb still works from the painted lane');
-  room.moveTo(0);
-  assert.ok(room.canGrip(wall,'left',player(-.39,2.1),.62),'the projected grip is available above the obstruction');
+  assert.ok(room.canGrip(wall,'left',player(-.39,2.1,0),.62),'the projected grip is available above the obstruction');
  }
 });
 
@@ -1163,7 +1141,7 @@ test('walking and swimming off an edge are allowed when the lane clears the wall
   const edge=direction===1?target.x:target.x+target.w;
   const p=player(edge-direction*.39,0);
   p.ground=floor;
-  room.moveTo(depth);
+  p.z=depth;
   const input:Moves={move:direction,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false};
   for(let frame=0;frame<48;frame++){
    advanceRunner(room,p,input);
@@ -1176,7 +1154,7 @@ test('walking and swimming off an edge are allowed when the lane clears the wall
    assert.equal(p.y,0);
    assert.ok(Math.abs(p.x-(edge-direction*.39))<.001);
   }
-  assert.equal(room.z,depth);
+  assert.equal(p.z,depth);
  }
 });
 
@@ -1194,7 +1172,7 @@ test('explicit upward swim catches friendly walls before taking a side passage',
   }
   assert.equal(squid.wall?.b,wall);
   assert.ok(squid.y>0);
-  assert.equal(room.z,0);
+  assert.equal(squid.z,0);
  }
 });
 
@@ -1207,14 +1185,14 @@ test('Four Corners can drop from the outer walkway to the floor between it and t
   const [floor,,tower,,walkway]=room.surfaces;
   const p=player(x,6);
   p.ground=walkway.block;
-  room.moveTo(walkway.z);
+  p.z=walkway.z;
   assert.ok(room.tryDrop(p,false));
-  const lane=room.z;
+  const lane=p.z;
   assert.ok(lane>tower.z+tower.depth/2);
   assert.ok(lane<walkway.z-walkway.depth/2);
   for(let frame=0;frame<120&&!p.ground;frame++){
    advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
-   assert.equal(room.z,lane);
+   assert.equal(p.z,lane);
   }
   assert.equal(p.ground,floor.block);
  }
@@ -1229,12 +1207,12 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
   const source=room.surfaces[start];
   const p=player(-2,source.block.y+source.block.h);
   p.ground=source.block;
-  room.moveTo(source.z);
+  p.z=source.z;
   assert.ok(room.tryDrop(p,false));
-  const lane=room.z;
+  const lane=p.z;
   for(let frame=0;frame<120&&!p.ground;frame++){
    advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
-   assert.equal(room.z,lane);
+   assert.equal(p.z,lane);
   }
   assert.equal(p.ground,room.surfaces[landing].block);
  }
@@ -1246,9 +1224,9 @@ test('cube turns keep a clear supported position beside a projected wall',()=>{
    platforms:[[0,0,1,1,null,null,.5,1],[near,3,1,3,null,null,.5,1]]});
   const p=player(-.3,0);
   p.ground=room.surfaces[0].block;
-  room.moveTo(.24);
+  p.z=.24;
   assert.equal(room.rotate(p,1,true),false);
-  assert.deepEqual({x:p.x+0,z:room.z+0},quarterTurn(-.3,.24,1));
+  assert.deepEqual({x:p.x+0,z:p.z+0},quarterTurn(-.3,.24,1));
   assert.equal(p.ground,room.surfaces[0].block);
  }
 });
@@ -1261,11 +1239,11 @@ test('FEZ can pass the tower from both lower lanes and hits it from the upper la
   const source=room.surfaces[start];
   const p=player(tower.block.x-1,source.block.y+source.block.h);
   p.ground=source.block;
-  room.moveTo(source.z);
+  p.z=source.z;
   const input:Moves={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
   for(let frame=0;frame<125;frame++){
    advanceRunner(room,p,input);
-   assert.equal(room.z,source.z);
+   assert.equal(p.z,source.z);
    if(p.x>tower.block.x+.5&&p.ground===floor.block)break;
   }
   if(start===5){

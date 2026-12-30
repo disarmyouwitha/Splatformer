@@ -101,17 +101,15 @@ export class Room{
 
  private readonly turnCellWidth:number;
  private readonly gridOrigin:{x:number;z:number};
- private level:number|undefined;
  private nextSplat=0;
  readonly splats:Splat[]=[];
  private readonly burial=new InkBurial();
  // Kept up to date stroke by stroke, and only sampled afresh when the view changes.
  private rims:RimBlock[]|undefined;
  private facing:Map<string,number[]>|undefined;
- private sampledDepth=NaN;
+ private stale=false;
  inkRevision=0;
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
- z=0;
 
  constructor(course:Course){
   const deck=roomPlatform(course,0);
@@ -173,14 +171,14 @@ export class Room{
  }
 
  /** Glass only counts in the runner's own lane. */
- private glassInLane(surface:Surface){
-  return surface.glass&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+ private glassInLane(surface:Surface,depth:number){
+  return surface.glass&&Math.abs(depth-surface.z)<=surface.depth/2+HALF;
  }
 
  /** Standing up checks the runner's physical body depth. */
- inStandingLane(block:Block){
+ inStandingLane(block:Block,depth:number){
   const surface=this.surfaces.find(s=>s.block===block);
-  return !surface||Math.abs(this.z-surface.z)<surface.depth/2+HALF-.001;
+  return !surface||Math.abs(depth-surface.z)<surface.depth/2+HALF-.001;
  }
 
  /** A projected contact is only available through an open gap in the view. */
@@ -192,27 +190,27 @@ export class Room{
 
  canLand(block:Block,player:State){
   const surface=this.surfaces.find(s=>s.block===block);
-  if(!surface||this.containsDepth(surface,this.z))return true;
+  if(!surface||this.containsDepth(surface,player.z))return true;
   const b=surface.block;
   const x=clamp(player.x,b.x+.015,b.x+b.w-.015);
   const y=b.y+b.h+.025;
-  return !this.hiddenAt(x,y,surface.z,b)&&!this.hiddenAt(x,y,this.z,b);
+  return !this.hiddenAt(x,y,surface.z,b)&&!this.hiddenAt(x,y,player.z,b);
  }
 
  canGrip(block:Block,face:'left'|'right',player:State,height:number){
   const surface=this.surfaces.find(s=>s.block===block);
-  if(!surface||this.containsDepth(surface,this.z))return true;
+  if(!surface||this.containsDepth(surface,player.z))return true;
   const edge=face==='left'?block.x:block.x+block.w;
   const outside=face==='left'?-1:1;
   const x=edge-outside*.015;
   const y=(Math.max(block.y,player.y)+Math.min(block.y+block.h,player.y+height))/2;
-  if(this.hiddenAt(x,y,surface.z,block)||this.hiddenAt(x,y,this.z,block)||
-   this.hiddenAt(player.x,player.y+height/2,this.z,block))return false;
+  if(this.hiddenAt(x,y,surface.z,block)||this.hiddenAt(x,y,player.z,block)||
+   this.hiddenAt(player.x,player.y+height/2,player.z,block))return false;
 
   // A flush block can hide the approach without covering the face in the
   // side view. Check the body space just outside the face across the gap.
-  const gripDepth=clamp(this.z,surface.z-surface.depth/2,surface.z+surface.depth/2);
-  const near=Math.min(this.z,gripDepth),far=Math.max(this.z,gripDepth);
+  const gripDepth=clamp(player.z,surface.z-surface.depth/2,surface.z+surface.depth/2);
+  const near=Math.min(player.z,gripDepth),far=Math.max(player.z,gripDepth);
   const left=edge+(outside<0?-2*HALF:0),right=left+2*HALF;
   return !this.surfaces.some(s=>{
    if(s===surface||s.ghost||s.glass||s.invisible)return false;
@@ -222,17 +220,18 @@ export class Room{
   });
  }
 
- blocks(player?:State){
-  const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
-  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost);
+ /** Everything the runner can touch from where she is. */
+ blocks(player:State){
+  const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
+  const ground=this.surfaces.find(s=>s.block===player.ground&&!s.ghost);
   // Resolve each projected contact at the runner's height. A lower tower
   // can hide the base of a taller one without hiding its exposed upper edge.
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
-   if(player?.frontDrop&&!this.containsDepth(surface,this.z))return false;
-   if(surface.glass)return this.glassInLane(surface);
-   if(player&&this.containsDepth(surface,this.z))return true;
+   if(player.frontDrop&&!this.containsDepth(surface,player.z))return false;
+   if(surface.glass)return this.glassInLane(surface,player.z);
+   if(this.containsDepth(surface,player.z))return true;
    const {block:b}=surface;
    if(b.topOnly)return true;
    // A side contact belongs to the first solid at the contact height.
@@ -241,7 +240,6 @@ export class Room{
     if(other===surface||other.block.topOnly)return false;
     const a=other.block;
     if(a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
-    if(!player)return false;
     const edge=player.x>b.x+b.w/2?b.x+b.w:b.x;
     if(edge<a.x-.001||edge>a.x+a.w+.001)return false;
     const low=Math.max(b.y,player.y),high=Math.min(b.y+b.h,player.y+height);
@@ -249,7 +247,6 @@ export class Room{
     if(other===ground)return true;
     return other.z+other.depth/2>surface.z+surface.depth/2;
    }))return false;
-   if(!player)return true;
    // An overhead platform projected from another lane must not catch
    // the runner's head while the current floor continues underneath it.
    if(ground&&b.y>player.y+.015&&b.y<player.y+height&&
@@ -264,10 +261,10 @@ export class Room{
    // This breaks ties between equal-height floors without changing which
    // platforms are reachable in the shared projection.
    if(ground&&(a===ground||b===ground))return a===ground?1:-1;
-   const local=Number(this.containsDepth(a,this.z))-Number(this.containsDepth(b,this.z));
+   const local=Number(this.containsDepth(a,player.z))-Number(this.containsDepth(b,player.z));
    if(local)return local;
    return Number(a.glass)-Number(b.glass)||
-    Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z;
+    Math.abs(player.z-b.z)-Math.abs(player.z-a.z)||a.z-b.z;
   }).map(({block})=>block);
  }
 
@@ -286,7 +283,7 @@ export class Room{
  /** Sideways movement keeps its lane and clears projected walls on the camera side. */
  passInFront(player:State,wall:Block){
   const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
-  return !!surface&&!player.dropFrom&&this.z>=surface.z+surface.depth/2+HALF-.001;
+  return !!surface&&!player.dropFrom&&player.z>=surface.z+surface.depth/2+HALF-.001;
  }
 
  private overheadLedges(player:State){
@@ -299,19 +296,19 @@ export class Room{
 
  /** Standing clearance uses the collapsed gap between the floor and the ledge. */
  hasLowCeiling(player:State){
-  return this.overheadLedges(player).some(s=>!s.block.topOnly&&(!s.glass||this.inStandingLane(s.block)));
+  return this.overheadLedges(player).some(s=>!s.block.topOnly&&(!s.glass||this.inStandingLane(s.block,player.z)));
  }
 
  /** Presentation depth for surfacing under a ledge. The gameplay lane stays put. */
  emergeDepth(player:State){
-  const cover=this.overheadLedges(player).filter(s=>!s.block.topOnly&&!s.glass&&!s.invisible&&s.z+s.depth/2>this.z+.01);
+  const cover=this.overheadLedges(player).filter(s=>!s.block.topOnly&&!s.glass&&!s.invisible&&s.z+s.depth/2>player.z+.01);
   if(cover.length)return Math.max(...cover.map(s=>s.z+s.depth/2))+.26;
  }
 
  /** A jump can reach a projected underside even when walking clears it. */
- jumpCeilings(){
+ jumpCeilings(player:State){
   return this.surfaces.filter(s=>this.solid(s)&&!s.block.topOnly&&!s.invisible&&
-   (!s.glass||this.inStandingLane(s.block))).map(s=>s.block);
+   (!s.glass||this.inStandingLane(s.block,player.z))).map(s=>s.block);
  }
 
  /** Follow a connected floor around the camera side of a wall. */
@@ -325,7 +322,7 @@ export class Room{
   // Check the corner while there is still room to step sideways. At body
   // contact the approach can already be narrower than the camera-side lane.
   const face=(s:Surface)=>s.z+s.depth/2+HALF;
-  let front=this.z,entry=fromX;
+  let front=player.z,entry=fromX;
   for(const s of cover){
    if(s.glass||s.invisible||face(s)<=front+.001)continue;
    const edge=dir===1?s.block.x:s.block.x+s.block.w;
@@ -333,11 +330,11 @@ export class Room{
    front=face(s);
    entry=edge+dir*.025;
   }
-  if(front===this.z)return false;
+  if(front===player.z)return false;
   const floor=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&Math.abs(s.block.y+s.block.h-player.y)<.025);
   const spansAt=(x:number)=>joinSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)
    .map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
-  const approach=spansAt(fromX).find(({lo,hi})=>this.z>=lo&&this.z<=hi);
+  const approach=spansAt(fromX).find(({lo,hi})=>player.z>=lo&&player.z<=hi);
   if(!approach)return false;
 
   const walls=cover.filter(s=>!s.block.topOnly);
@@ -349,11 +346,11 @@ export class Room{
   // the runner limits how far forward she can move before rounding the corner.
   let limit=approach.hi-HALF;
   for(const s of beside){
-   if(face(s)>this.z+.001)limit=Math.min(limit,back(s));
+   if(face(s)>player.z+.001)limit=Math.min(limit,back(s));
   }
   let best:number|undefined;
   for(const span of spansAt(entry)){
-   const low=Math.max(span.lo+HALF,approach.lo+HALF,front,this.z);
+   const low=Math.max(span.lo+HALF,approach.lo+HALF,front,player.z);
    const high=Math.min(span.hi-HALF,limit);
    if(high<low-.001)continue;
    // Both policies use the same clearance tests. The extreme reachable
@@ -371,7 +368,7 @@ export class Room{
    }
   }
   if(best===undefined)return false;
-  this.z=best;
+  player.z=best;
   return true;
  }
 
@@ -391,15 +388,15 @@ export class Room{
   // A wall already hiding the runner prevents changing to a lane in front
   // of it. A lower surface on the same side is still reachable.
   const hiding=this.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
-   overlaps(s.block)&&s.z-s.depth/2>this.z+.001&&s.block.y<player.y+height-.001&&top(s.block)>player.y+.001);
+   overlaps(s.block)&&s.z-s.depth/2>player.z+.001&&s.block.y<player.y+height-.001&&top(s.block)>player.y+.001);
   let landingDepth:number|undefined,backEdgeDepth:number|undefined;
   for(const target of below){
    const y=top(target.block);
    const half=Math.max(0,target.depth/2-HALF);
    const lo=target.z-half,hi=target.z+half;
-   let z=clamp(this.z,lo,hi);
+   let z=clamp(player.z,lo,hi);
    // Standing still needs headroom under a solid ledge in the current lane.
-   if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,this.z))continue;
+   if(!from.topOnly&&from.y<y+height-.001&&this.containsDepth(source,z)&&this.containsDepth(target,player.z))continue;
    if(hiding.some(s=>z+HALF>s.z-s.depth/2+.001))continue;
    let exitsBackEdge=false;
    if(!hiding.length){
@@ -428,7 +425,7 @@ export class Room{
   }
   landingDepth??=backEdgeDepth;
   if(landingDepth===undefined)return false;
-  this.z=landingDepth;
+  player.z=landingDepth;
   player.dropFrom=from;
   // Keep the chosen depth through the fall so a projected roof cannot replace the landing.
   player.frontDrop=true;
@@ -447,17 +444,17 @@ export class Room{
    !(input.up||input.climbUp||input.down||(input.surgeHeld??input.jump)||player.rollWall))return;
   const wall=this.surfaces.find(s=>s.block===grip.b);
   if(!wall)return;
-  const depth=this.containsDepth(wall,this.z)?this.z:wall.z;
+  const depth=this.containsDepth(wall,player.z)?player.z:wall.z;
   // Reaching across lanes needs open body space all the way to the grip.
   // In the wall's own lane this interval reduces to the runner's depth.
-  const back=Math.min(this.z,depth)-HALF,front=Math.max(this.z,depth)+HALF;
+  const back=Math.min(player.z,depth)-HALF,front=Math.max(player.z,depth)+HALF;
   const contacts=this.surfaces.filter(s=>{
    if(!this.solid(s)||s===wall)return false;
    const near=s.z-s.depth/2,far=s.z+s.depth/2;
    return (far>back+.001&&near<front-.001)||
     (!s.glass&&!s.invisible);
   }).map(s=>s.block);
-  const props=new Set([...bodiesAtDepth(this.z),...(depth===this.z?[]:bodiesAtDepth(depth))]);
+  const props=new Set([...bodiesAtDepth(player.z),...(depth===player.z?[]:bodiesAtDepth(depth))]);
   // Where faces line up, prefer the wall the squid is already holding.
   return [...contacts,...props,wall.block];
  }
@@ -467,7 +464,7 @@ export class Room{
  landingRoofs(player:State,contacts:Block[]){
   if(player.vy>=0)return [];
   return this.surfaces.filter(s=>this.solid(s)&&!s.glass&&!contacts.includes(s.block)&&
-   s.block!==player.dropFrom&&(!player.frontDrop||this.containsDepth(s,this.z))&&
+   s.block!==player.dropFrom&&(!player.frontDrop||this.containsDepth(s,player.z))&&
    s.block.y+s.block.h<=player.y+.025)
    .sort((a,b)=>a.z+a.depth/2-b.z-b.depth/2)
    .map(s=>s.block);
@@ -480,42 +477,39 @@ export class Room{
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
  }
 
- /** Put the runner on a lane outright, as on respawn. */
- moveTo(z:number){this.z=z;this.level=undefined;}
-
  followSupport(player:State){
   const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
   if(!surface)return;
-  const top=surface.block.y+surface.block.h,previous=this.level;
-  this.level=top;
+  const top=surface.block.y+surface.block.h,previous=player.supportTop;
+  player.supportTop=top;
   // Keep the validated landing lane instead of reselecting a projected roof.
   if(player.frontDrop&&!player.dropFrom){
    player.frontDrop=false;
    return;
   }
   // A real landing keeps the current lane, including when stepping down.
-  if(this.containsDepth(surface,this.z))return;
+  if(this.containsDepth(surface,player.z))return;
   // A projected landing can still select reachable support at another depth.
   const landed=previous!==undefined&&Math.abs(previous-top)>.01;
   const under=this.surfaces.filter(s=>s===surface||this.solid(s)&&this.canLand(s.block,player)&&
    Math.abs(s.block.y+s.block.h-top)<.01&&player.x>=s.block.x-HALF&&player.x<=s.block.x+s.block.w+HALF);
   const spans=joinSpans(under.map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
-  const off=({lo,hi}:Span)=>Math.max(lo-this.z,this.z-hi,0);
+  const off=({lo,hi}:Span)=>Math.max(lo-player.z,player.z-hi,0);
   // Walking follows the ground the physics is standing on; landing may pick
   // any ground at this height, front first.
   const choices=landed?spans.sort((a,b)=>b.hi-a.hi):spans.filter(s=>surface.z>=s.lo&&surface.z<=s.hi);
   for(const span of choices){
    const inset=Math.min(standingInset,(span.hi-span.lo)/2);
    // Otherwise the depth only changes if the ground does not reach it.
-   const wanted=landed?span.hi-inset:off(span)===0?this.z:clamp(this.z,span.lo+inset,span.hi-inset);
+   const wanted=landed?span.hi-inset:off(span)===0?player.z:clamp(player.z,span.lo+inset,span.hi-inset);
    const inside=under.filter(s=>s.z-s.depth/2<=span.hi&&s.z+s.depth/2>=span.lo);
    const edges=this.surfaces.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]).concat(span.lo+HALF,span.hi-HALF)
     .filter(z=>z>=span.lo&&z<=span.hi).sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted));
    for(const z of [wanted,...edges]){
     const ground=inside.find(s=>Math.abs(z-s.z)<=s.depth/2+.001);
     if(!ground||!this.clearTrack(player,ground,player.x,z))continue;
-    this.z=z;
+    player.z=z;
     if(landed)player.ground=ground.block;
     return;
    }
@@ -528,7 +522,7 @@ export class Room{
 
  private turnLanding(player:State,dir:-1|1,ground:number,center:boolean){
   // Keep the exact world position when the same floor still supports it.
-  const point=quarterTurn(player.x,this.z,dir);
+  const point=quarterTurn(player.x,player.z,dir);
   const surfaces=this.views[(this.index+dir+4)%4].surfaces;
   const track=surfaces[ground];
   if(!track)return point;
@@ -748,17 +742,17 @@ export class Room{
   }
   if(this.rims)this.sampleSplat(mark,this.rims);
   if(this.facing)this.addFacing(this.facing,mark);
-  if(this.sampledDepth!==this.z)this.syncInk();
+  if(this.stale)this.sampleInk();
   else{this.sampleSplat(mark);this.inkRevision++;}
   return mark;
  }
 
  private drop(id:number){this.splats.splice(this.splats.findIndex(s=>s.id===id),1);}
- private forgetInk(){this.sampledDepth=NaN;this.rims=this.facing=undefined;}
+ private forgetInk(){this.stale=true;this.rims=this.facing=undefined;}
 
- syncInk(){
-  if(this.sampledDepth===this.z)return;
-  this.sampledDepth=this.z;
+ /** Reads every stroke afresh onto the blocks of this view. */
+ private sampleInk(){
+  this.stale=false;
   this.inkRevision++;
   for(const {block,initial} of this.surfaces){
    for(const face of ['top','bottom','left','right'] as const)block.ink[face]=initial[face].slice();
@@ -841,27 +835,11 @@ export class Room{
  }
 
  rotate(player:State,dir:-1|1,center=false){
-  const previous=this.surfaces;
-  // Antipodal views share the same physical wall faces. Horizontal ink
-  // runs read in reverse along the deck when viewed from the other side.
-  for(const [i,{block}] of previous.entries()){
-   const other=this.views[(this.index+2)%4].surfaces[i].block;
-   other.ink.left=block.ink.right.slice();
-   other.ink.right=block.ink.left.slice();
-   for(const face of ['top','bottom'] as const)other.ink[face]=block.ink[face].slice().reverse();
-   other.trail={};
-   for(const face of ['left','right','top','bottom'] as const){
-    const cells=block.trail?.[face];
-    if(!cells)continue;
-    if(face==='left'||face==='right')other.trail[face==='left'?'right':'left']=new Set(cells);
-    else other.trail[face]=new Set([...cells].map(cell=>block.ink[face].length-1-cell));
-   }
-  }
-  const ground=previous.findIndex(({block})=>block===player.ground);
+  const ground=this.surfaces.findIndex(({block})=>block===player.ground);
   const point=this.turnLanding(player,dir,ground,center);
   this.index=(this.index+dir+4)%4;
   this.forgetInk();
-  this.z=point.z;
+  player.z=point.z;
   player.x=point.x;
   player.vx=0;
   player.ground=this.surfaces[ground]?.block??null;
@@ -872,7 +850,7 @@ export class Room{
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;
-  if(this.splats.length)this.syncInk();
+  this.sampleInk();
   return 'centered' in point;
  }
 }
