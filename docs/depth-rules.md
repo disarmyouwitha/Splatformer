@@ -75,6 +75,20 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 - If she would be inside a block or lose her floor, she moves to a clear block center, or the closest clear spot on that floor.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
 
+## FEZ depth (experiment)
+
+**Tune → Movement → FEZ depth** is off by default. With it on, she always comes to the front (`comeForward` in `src/fez-depth.ts`):
+
+- On the ground, she moves to the floor nearest the camera at her height, if she would show there and has room.
+- If a block hides her, she moves in front of it. That includes a top-only block she is standing inside. On the ground it needs floor there. On a wall, she must still be able to hold it.
+- She jumps to the new lane, even through something solid. Only the place she arrives has to be clear.
+- Down + jump can bring her out from behind a wall.
+- Checkpoints and launch pads count from any floor at their height, as long as they show.
+
+Everything else in this guide still applies.
+
+**Depth debug**, just below it, draws the room from above with her lane, and says why other lanes were turned down. **Copy report** copies her last two seconds of movement for Claude or Codex to play back.
+
 ## Climbing
 
 A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does not change hers.

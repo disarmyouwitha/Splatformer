@@ -23,6 +23,11 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #damage-veil{position:absolute;inset:0;z-index:1;pointer-events:none;cursor:default}#bossbox{z-index:2}
 #physics-toggle{font-size:11px;letter-spacing:.8px;padding:10px 9px;color:#91efdf;border-color:#77baa8}
 #physics-toggle[aria-expanded="true"]{color:#152f39;background:#79e8ce}
+#depth-debug{position:absolute;z-index:4;left:14px;top:132px;width:290px;max-height:calc(100% - 232px);overflow:auto;padding:10px;background:#0c141ee6;border:1px solid #55756f;color:#dfeaf2}
+#depth-debug[hidden]{display:none}
+#depth-debug canvas{display:block;width:100%}
+#depth-debug pre{margin:8px 0;font:11px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+#depth-debug button{font:inherit;font-size:11px;font-weight:800;color:#f9e8be;background:#203f4a;border:1px solid #819990;padding:8px;cursor:pointer}
 #physics-console{position:absolute;z-index:4;right:24px;top:85px;bottom:90px;width:min(350px,calc(100vw - 32px));display:flex;flex-direction:column;gap:12px;padding:17px 18px;background:#132c3bf5;border:2px solid #d5b876;box-shadow:5px 6px 0 #b76d40,0 12px 50px #07131caa;color:#f2e8d4;pointer-events:auto;overflow:hidden}
 #physics-console[hidden]{display:none}
 #physics-console header{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #55756f;padding-bottom:10px}

@@ -95,6 +95,14 @@ export function playerDepth(){
  const supportDepth=surface?room.faceDepth(surface.block,playDepth()):playDepth();
  return Math.max(playDepth(),supportDepth,p.emergeForeground?emergeDepth(room,p)??-Infinity:-Infinity);
 }
+let shownDepth=0;
+/** FEZ depth jumps between lanes. Views that show depth glide there instead. Only the drawing does. */
+export function glideDepth(dt:number){
+ const depth=playerDepth();
+ shownDepth=flatSide()||game.viewTurn>0||!physicsConsole.settings.fezDepth?depth
+  :depth+(shownDepth-depth)*Math.exp(-dt/.035);
+ return shownDepth;
+}
 /** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
 export function sideSight(){
  const height=game.closeView?closeHeight():10.8,width=height*viewW/viewH;

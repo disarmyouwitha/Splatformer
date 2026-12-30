@@ -9,6 +9,7 @@ import {keys,p,game} from './state';
 import {damageVeil} from './stage';
 import {room,courseProps,playDepth,protectedBySpawn} from './arena';
 import {setContacts} from './contacts';
+import {debugging,hearSearch,recorder} from './depth-debug';
 import {jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,travelCamera} from './input';
 import {overShoulder} from './camera';
 import {burst} from './effects';
@@ -85,10 +86,13 @@ function aimAhead(before:Before){
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
- const input=advanceRunner(room,p,readMoves(bomb),{dt,tuning:physicsConsole.settings,props:courseProps,ready:contacts=>{
+ const moves=readMoves(bomb),watched=debugging();
+ if(watched)recorder.before(room,p,moves);
+ const input=advanceRunner(room,p,moves,{dt,explain:watched?hearSearch:undefined,tuning:physicsConsole.settings,props:courseProps,ready:contacts=>{
   setContacts(contacts);
   p.spawnInk=protectedBySpawn();
  }});
+ if(watched)recorder.after(room,p);
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);
  if(charge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;

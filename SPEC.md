@@ -1,6 +1,6 @@
 # World model spec
 
-**Status: draft 2.** Codex has reviewed it, and the direction is agreed. Nothing here is built yet. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 and 2 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
@@ -34,8 +34,8 @@ In practice:
 
 | Step | What | Changes play? |
 | --- | --- | --- |
-| 1 | Depth debug view | No |
-| 2 | FEZ depth checkbox | Only when switched on |
+| 1 | Depth debug view (built) | No |
+| 2 | FEZ depth checkbox (built) | Only when switched on |
 | 3 | Rules stop reading the renderer | One small change to approve: [question 1](#open-questions) |
 | 4 | One world | No |
 | 5 | Ink on surfaces | Monster trails: [question 2](#open-questions) |
@@ -121,12 +121,12 @@ A Tune checkbox, **Depth debug**, off by default. It only reads the game and nev
 - Ink really in her lane, next to ink that only counts through the view. Until step 5 the first is worked out from the strokes, and labelled "approximate".
 - **Copy report**, to paste to Claude or Codex.
 
-**The report** is a short readable summary followed by JSON: game version, level (with its full data if it was edited), view, settings, step number, her full state, the last lane decision with every rejected option, nearby ink, and her moves for the last two seconds with her state at the start of them. That is enough to replay her movement in a test. Add monsters and shots when a bug needs them, not before.
+**The report** is a short readable summary followed by JSON: the level's full data, view, settings, her full state, the last lane searches with every rejected option, and her moves and usable ink for the last two seconds. A turn starts the two seconds again. `replay` in `src/depth-report.ts` plays it back. Crates and doors are not included yet. That is enough to replay her movement in a test. Add monsters and shots when a bug needs them, not before.
 
 **How**
 
 - The functions in `runner-depth.ts` take an optional `explain` callback and call it where they already reject a lane. The rules are never written a second time for the debug view.
-- New code goes in `src/game/depth-debug.ts`.
+- The panel and outlines are in `src/game/depth-debug.ts`. The report is in `src/depth-report.ts`, which doesn't use Three.js.
 
 **Done when** the panel explains a walk-around, a drop and a refused drop in the FEZ level, all movement tests give the same results with it on and off, and one copied report has been replayed in a test.
 
@@ -141,28 +141,31 @@ A Tune checkbox, **Depth debug**, off by default. It only reads the game and nev
 | Standing where a floor at the same height is nearer the camera | Keeps her lane | Moves to the nearest floor |
 | Something hides her | Goes around only if floor connects | Moves in front of it |
 | Landing | Keeps her lane if the floor reaches it | Nearest floor at that height |
-| Down + jump | Highest floor she can reach without passing through a wall that shows | Highest floor that shows below her, in its nearest lane |
+| Down + jump while a wall hides her | Stays behind the wall, or is refused | May come out in front of it |
 | After a turn | Keeps her world position | Then moves in front, if hidden |
 
 ### The rule
 
-1. **On the ground:** find floors at her height that reach under her on screen. Stand in the nearest lane with room for her. If she is already there and visible, change nothing.
+1. **On the ground:** find floors at her height that reach under her on screen. Stand on the one nearest the camera that has a visible spot with room for her. If she is already on it and visible, change nothing, however wide it is.
 2. **In the air:** change nothing, unless an opaque block hides her. Then move just in front of it, and keep her speed.
 3. **On a wall:** the same, but only if she can still hold that wall from the new lane. Otherwise leave her.
 4. **Turning:** once, when the turn ends, before play resumes.
-5. If no lane has room, keep the old one, and have the debug view say so.
+5. On the ground, a top-only block she stands inside counts as hiding her too. In the air it doesn't, so she can still jump up through ledges.
+6. If no lane has room, keep the old one, and have the debug view say so.
 
 **She jumps to the new lane. She doesn't travel there.** Only the place she arrives needs room for her whole body, checked against blocks, glass, hidden solids, crates and doors. She may pass through something solid on the way, which the flat view never shows. Ordinary moves still need a clear path.
 
-**Switching it during play** takes effect on the next ordinary step. It waits for a drop, roll, surge, turn or launch to finish. Switching it off leaves her where she is.
+**Switching it during play** takes effect on the next step. A drop under way keeps its lane until she lands. Switching it off leaves her where she is.
 
 ### How
 
-The two sets of rules differ at three moments: choosing a drop, settling after a step, and settling after a turn. A small `DepthPolicy` supplies those three answers, with one version for each set of rules. `advanceRunner` asks whichever is active and doesn't know which it has.
+It turned out smaller than planned, so there is no `DepthPolicy`. The rule is one function, `comeForward` in `src/fez-depth.ts`, which `advanceRunner` calls after each step when the setting is on. A turn needs nothing extra, because the first step after it does the work.
 
-- Both use the same helpers for "is there floor" and "is there room". Add those as shared functions, not as a fifth search.
-- With FEZ depth on, walking around walls and "Minimize depth shifts" are not used.
-- Change her lane, floor and wall together, then refresh what she can touch, so weapons, ink and monsters don't use the old lane for the rest of that step.
+- Down + jump uses the usual search, but may come out in front of a wall that hides her.
+- Walking around walls stays on, and so does "Minimize depth shifts". All our walls are full blocks, so without it a wall nearer the camera would stop her.
+- Her lane and floor change together, and what she can touch is refreshed at once, so weapons, ink and monsters don't use the old lane for the rest of that step.
+
+To delete the experiment, remove that file and the places that read `fezDepth`.
 
 ### What it touches
 
@@ -341,6 +344,7 @@ For disarmyouwitha. Each has a default, so none of them blocks steps 1 and 2.
 | 2026-12-30 | The [principles](#principles), including that the world model must not depend on FEZ depth | disarmyouwitha |
 | 2026-12-30 | Three.js is never the source of truth for gameplay | disarmyouwitha |
 | 2026-12-30 | World space is the first view's coordinates | Claude and Codex |
+| 2026-12-30 | FEZ depth is one function and a drop option, not a policy object. Walking around walls stays on. | Claude, while building it |
 | 2026-12-30 | No spatial index until a real level needs one | Claude and Codex |
 
 ## Review log
@@ -349,8 +353,8 @@ Codex's comments on draft 1 are in full in commit `bc60fac`. Points not listed h
 
 | Codex's point | Answer |
 | --- | --- |
-| Agree on the depth rules' contract before the world model | Yes: `DepthPolicy` in step 2. The world model never sees it. |
-| A check after each step can't do everything in the FEZ table | Right. Drops and turns are now separate questions for the policy. |
+| Agree on the depth rules' contract before the world model | Yes, and it came out smaller: one function after each step and one option on drops. The world model never sees it. |
+| A check after each step can't do everything in the FEZ table | Right for drops, which have their own option. Turns turned out not to need one. |
 | Decide whether FEZ depth may jump through solid blocks | It may. Only the arrival needs to be clear. It is off by default, so this is safe to try. |
 | Replays need more than the view lock fixed | Right, and it is the same problem as the Three.js rule. It is now step 3. |
 | Keep old ink in a temporary store during the world model step | No. That builds something only to delete it. Ink cells stay on the blocks until step 5, and "views can be thrown away" is checked there. |

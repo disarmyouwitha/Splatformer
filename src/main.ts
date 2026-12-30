@@ -15,7 +15,7 @@ import {room,courseProps,exitGoal,exitReady,goals,goalInPlane,bombObjectives,spa
  protectedBySpawn} from './game/arena';
 import {bs} from './game/contacts';
 import {bombInput,inputMode,touchControls,firing,clearInput} from './game/input';
-import {viewH,centerFrom,centerStart,centerEnd,playerDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
+import {viewH,centerFrom,centerStart,centerEnd,glideDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
  roomFraming,drawDepth,updateLaneTint,viewW,resize} from './game/camera';
 import {runoff,shapeFacingInk,roomInk,inkMats,coatings,drawInkStreams} from './game/paint';
 import {updateParticles,updateWake,kineticFX} from './game/effects';
@@ -31,6 +31,7 @@ import {onLaunchPad,startLaunch,updateLaunch,updateJumpPadCue,updatePads} from '
 import {respawn} from './game/session';
 import {pollController} from './game/controls';
 import {hud} from './game/hud';
+import {updateDepthDebug} from './game/depth-debug';
 
 function useWeapons(bomb:{jumpReleased:boolean}){
  const weapon=cuttleWeapons[gameWeapon];
@@ -131,7 +132,7 @@ function frame(now:number){
  const inFlight=!!game.launch&&game.launch.time<launchLegTime;
  const centering=centerFrom?T.MathUtils.smoothstep(game.viewTurn,centerStart,centerEnd):0;
  const at={x:T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering),
-  z:T.MathUtils.lerp(playerDepth(),centerFrom?.z??playDepth(),centering)};
+  z:T.MathUtils.lerp(glideDepth(dt),centerFrom?.z??playDepth(),centering)};
  updateCharacter();
  const {fromShoulder,roomSide}=placeCamera(dt,at.x,at.z,inFlight);
  updateTurnLock(dt);
@@ -152,6 +153,7 @@ function frame(now:number){
  animateEnemies(game.active?dt:0);
  for(const [index,mark] of bombMarkers){mark.ring.scale.setScalar(bombObjectives.has(index)?1:1+.09*Math.sin(game.elapsed*6));}
  drawInk(facing,fromShoulder,roomSide);
+ updateDepthDebug(now,at.z);
  if(now-hudTick>75){hud();hudTick=now;}
  if(friendAlias)renderer.render(scene,camera);else gameLookPass.render(renderer,scene,camera,gameLook);
  deathEffect.update(game.active?dt:0,game.cameraX,game.cameraY,viewH);

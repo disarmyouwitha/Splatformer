@@ -2,6 +2,8 @@ const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  upJumpAssist:0,
  minimizeDepthShift:0,
+ fezDepth:0,
+ depthDebug:0,
  shoulderCamera:0,
  friendAlias:0,
  turnTime:.7,
@@ -34,7 +36,7 @@ export const DEFAULT_PHYSICS={
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 /** Checkboxes, saved as 0 or 1 with the rest. */
-const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','minimizeDepthShift'] as const;
+const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','minimizeDepthShift','fezDepth','depthDebug'] as const;
 export type TuningSwitch=typeof tuningSwitches[number];
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[

@@ -6,7 +6,7 @@ import {type SpawnShield} from '../spawn-shield';
 import {type Block} from '../physics';
 import {type CourseProps} from '../course-props';
 import {type CourseLaunchPad} from '../course-launch';
-import {toast} from './page';
+import {physicsConsole,toast} from './page';
 import {p,game} from './state';
 import {course} from './campaign';
 
@@ -33,7 +33,7 @@ export const goals=()=>room.puzzles;
 export const exitGoal=()=>goals().at(-1)!;
 export const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
 export function goalInPlane(goal:{x:number;y:number;z?:number}){
- return !!p.ground&&room.goalOnSupport(p.ground,{...goal,z:goal.z??0});
+ return !!p.ground&&room.goalOnSupport(p.ground,{...goal,z:goal.z??0},!!physicsConsole.settings.fezDepth);
 }
 export const bombObjectives=new Set<number>();
 export const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();

@@ -160,7 +160,9 @@ export class RoomShape{
   return Math.max(surface.z-surface.depth/2,Math.min(surface.z+surface.depth/2,depth));
  }
 
- goalOnSupport(support:Block,goal:Point){
+ /** Whether standing on this floor counts for a goal. With FEZ depth on, it is enough that the goal shows. */
+ goalOnSupport(support:Block,goal:Point,byView=false){
+  if(byView)return !this.hiddenAt(goal.x,goal.y+.5,goal.z);
   const surface=this.surfaceOf(support);
   return !!surface&&Math.abs(surface.z-goal.z)<=surface.depth/2+.001&&
    goal.x>=support.x&&goal.x<=support.x+support.w&&Math.abs(goal.y-support.y-support.h)<.15;

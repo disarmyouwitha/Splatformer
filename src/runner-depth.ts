@@ -1,5 +1,5 @@
 /** The runner's depth: what she can touch from where she is, and the few moves that change it.
-    Only walkAroundWall, tryDrop, followSupport and a turn of the room do. */
+    Only walkAroundWall, tryDrop, followSupport and a turn of the room do, and `comeForward` with FEZ depth on. */
 import {quarterTurn} from './quarter-turn.ts';
 import {friendlyWallContact,MIN_SWIM_CLEARANCE,HALF,HEIGHT,SWIM_HEIGHT,type Block,type Input,type State} from './physics.ts';
 import {joinSpans,type RoomShape,type Span,type Surface} from './room-shape.ts';
@@ -8,6 +8,10 @@ import {joinSpans,type RoomShape,type Span,type Surface} from './room-shape.ts';
 // depth. Blocks up to twice this deep centre the runner.
 const standingInset=3;
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
+/** Hears about each lane that was turned down, and why. Only the depth debug view listens. */
+export type Tried=(z:number,why:string)=>void;
+/** Blocks are known by their place in the level file. */
+export const blockName=(room:RoomShape,surface?:Surface)=>surface?'block '+room.surfaces.indexOf(surface):'a crate or door';
 
 /** Glass only counts in the runner's own lane. */
 function glassInLane(room:RoomShape,surface:Surface,depth:number){
@@ -101,7 +105,7 @@ export function touchable(room:RoomShape,player:State){
 }
 
 /** Minimum camera-side depth that clears the swept area. */
-function foregroundClearance(room:RoomShape,left:number,right:number,bottom:number,top:number,except?:Surface){
+export function foregroundClearance(room:RoomShape,left:number,right:number,bottom:number,top:number,except?:Surface){
  let front=-Infinity;
  for(const s of room.surfaces){
   const b=s.block;
@@ -151,7 +155,7 @@ export function nearbyProjectedLedge(room:RoomShape,player:State){
 
 /** Follow a connected floor around the camera side of a wall. */
 export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:number,height:number,
- blocked?:(entry:number,lane:number)=>boolean,minimizeDepthShift=false){
+ blocked?:(entry:number,lane:number)=>boolean,minimizeDepthShift=false,tried?:Tried){
  if(!player.ground||player.dropFrom||fromX===toX)return false;
  const dir=toX>fromX?1:-1;
  // Top-only sides can hide the runner, so they also suggest a foreground
@@ -174,7 +178,7 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
  const spansAt=(x:number)=>joinSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)
   .map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
  const approach=spansAt(fromX).find(({lo,hi})=>player.z>=lo&&player.z<=hi);
- if(!approach)return false;
+ if(!approach){tried?.(front,'her own floor does not reach her lane');return false;}
 
  const walls=cover.filter(s=>!s.block.topOnly);
  const touches=(s:Surface,x:number)=>s.block.x<x+HALF-.015&&s.block.x+s.block.w>x-HALF+.015;
@@ -188,10 +192,15 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
   if(face(s)>player.z+.001)limit=Math.min(limit,back(s));
  }
  let best:number|undefined;
- for(const span of spansAt(entry)){
+ const corner=spansAt(entry);
+ if(!corner.length)tried?.(front,'no floor at the corner');
+ for(const span of corner){
   const low=Math.max(span.lo+HALF,approach.lo+HALF,front,player.z);
   const high=Math.min(span.hi-HALF,limit);
-  if(high<low-.001)continue;
+  if(high<low-.001){
+   tried?.(low,limit<span.hi-HALF?'a wall beside her is in the way':'the floor ends before the wall is cleared');
+   continue;
+  }
   // Both policies use the same clearance tests. The extreme reachable
   // lane can lie on a floor seam or beside another wall.
   const lanes=[high,low,...ahead.map(minimizeDepthShift?face:back),
@@ -199,10 +208,11 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
   for(const lane of lanes){
    if(lane<low-.001||lane>high+.001)continue;
    if(best!==undefined&&(minimizeDepthShift?lane>=best:lane<=best))continue;
-   if(ahead.some(s=>back(s)<lane-.001&&face(s)>lane+.001)||blocked?.(entry,lane))continue;
+   const wall=ahead.find(s=>back(s)<lane-.001&&face(s)>lane+.001);
+   if(wall||blocked?.(entry,lane)){tried?.(lane,blockName(room,wall)+' is in the way');continue;}
    const track=joinSpans(floor.filter(s=>room.containsDepth(s,lane))
     .map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
-   if(!track.some(({lo,hi})=>lo<=Math.min(fromX,entry)&&hi>=Math.max(fromX,entry)))continue;
+   if(!track.some(({lo,hi})=>lo<=Math.min(fromX,entry)&&hi>=Math.max(fromX,entry))){tried?.(lane,'the floor has a gap');continue;}
    best=lane;
   }
  }
@@ -212,8 +222,8 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
 }
 
 /** Down + Jump picks a reachable landing on the runner’s side of the wall.
- * A solid column cannot be tunneled through to its own base. */
-export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:readonly Block[]=[]){
+ * A solid column cannot be tunneled through to its own base. FEZ depth lets a hidden runner come out in `front`. */
+export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:readonly Block[]=[],front=false,tried?:Tried){
  const from=player.ground;
  if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
  const source=room.surfaceOf(from);
@@ -226,7 +236,7 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
   .sort((a,b)=>top(b.block)-top(a.block)||b.z+b.depth/2-a.z-a.depth/2);
  // A wall already hiding the runner prevents changing to a lane in front
  // of it. A lower surface on the same side is still reachable.
- const hiding=room.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
+ const hiding=front?[]:room.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&!s.invisible&&
   overlaps(s.block)&&s.z-s.depth/2>player.z+.001&&s.block.y<player.y+height-.001&&top(s.block)>player.y+.001);
  let landingDepth:number|undefined,backEdgeDepth:number|undefined;
  for(const target of below){
@@ -235,25 +245,30 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
   const lo=target.z-half,hi=target.z+half;
   let z=clamp(player.z,lo,hi);
   // Standing still needs headroom under a solid ledge in the current lane.
-  if(!from.topOnly&&from.y<y+height-.001&&room.containsDepth(source,z)&&room.containsDepth(target,player.z))continue;
-  if(hiding.some(s=>z+HALF>s.z-s.depth/2+.001))continue;
+  const refuse=(why:string)=>tried?.(z,blockName(room,target)+': '+why);
+  if(!from.topOnly&&from.y<y+height-.001&&room.containsDepth(source,z)&&room.containsDepth(target,player.z)){
+   refuse('no headroom under her floor');
+   continue;
+  }
+  const cover=hiding.find(s=>z+HALF>s.z-s.depth/2+.001);
+  if(cover){refuse(blockName(room,cover)+' hides her and is in the way');continue;}
   let exitsBackEdge=false;
   if(!hiding.length){
    const clearDepth=foregroundClearance(room,player.x-HALF+.015,player.x+HALF-.015,y,player.y+height,source);
-   const front=Math.max(z,clearDepth,source.z+source.depth/2+HALF);
+   const near=Math.max(z,clearDepth,source.z+source.depth/2+HALF);
    const back=Math.min(z,source.z-source.depth/2-HALF);
    // The departure ledge has two edges. Either can lead to a floor on
    // the camera side of every wall along the fall.
-   if(front<=hi+.001)z=front;
+   if(near<=hi+.001)z=near;
    else if(back>=Math.max(lo,clearDepth)-.001){
     z=back;
     exitsBackEdge=true;
    }
-   else continue;
+   else{refuse('it does not reach past what she would fall behind');continue;}
   }
   const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&b.y<y+height-.001&&top(b)>y+.001;
-  if(props.some(blocked))continue;
-  if(room.surfaces.some(s=>s!==target&&!s.ghost&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block)))continue;
+  const wall=room.surfaces.find(s=>s!==target&&!s.ghost&&Math.abs(s.z-z)<s.depth/2+HALF-.001&&blocked(s.block));
+  if(wall||props.some(blocked)){refuse(blockName(room,wall)+' is in the way');continue;}
   // Check lower foreground roofs before falling back to the back edge.
   if(exitsBackEdge){
    backEdgeDepth??=z;
@@ -309,14 +324,22 @@ export function landingRoofs(room:RoomShape,player:State,contacts:Block[]){
   .map(s=>s.block);
 }
 
-function blockers(room:RoomShape,player:State,track:Surface,z:number,surfaces=room.surfaces){
+function blockers(room:RoomShape,player:State,track:Surface|undefined,z:number,surfaces=room.surfaces){
  const height=player.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
  return surfaces.filter(s=>s!==track&&!s.block.topOnly&&!s.ghost&&
   Math.abs(s.z-z)<s.depth/2+HALF&&
   s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
 }
 
-export function followSupport(room:RoomShape,player:State){
+/** Lanes worth trying on a floor, the one closest to `wanted` first. */
+export function lanesOn(room:RoomShape,span:Span,wanted:number){
+ return [wanted,...room.surfaces.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]).concat(span.lo+HALF,span.hi-HALF)
+  .filter(z=>z>=span.lo&&z<=span.hi).sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted))];
+}
+/** Where she stands on a floor she has just come to: near its front, but not on the edge. */
+export const standOn=({lo,hi}:Span)=>hi-Math.min(standingInset,(hi-lo)/2);
+
+export function followSupport(room:RoomShape,player:State,tried?:Tried){
  const support=player.ground;
  const surface=room.surfaceOf(support);
  if(!surface)return;
@@ -341,13 +364,11 @@ export function followSupport(room:RoomShape,player:State){
  for(const span of choices){
   const inset=Math.min(standingInset,(span.hi-span.lo)/2);
   // Otherwise the depth only changes if the ground does not reach it.
-  const wanted=landed?span.hi-inset:off(span)===0?player.z:clamp(player.z,span.lo+inset,span.hi-inset);
+  const wanted=landed?standOn(span):off(span)===0?player.z:clamp(player.z,span.lo+inset,span.hi-inset);
   const inside=under.filter(s=>s.z-s.depth/2<=span.hi&&s.z+s.depth/2>=span.lo);
-  const edges=room.surfaces.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]).concat(span.lo+HALF,span.hi-HALF)
-   .filter(z=>z>=span.lo&&z<=span.hi).sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted));
-  for(const z of [wanted,...edges]){
+  for(const z of lanesOn(room,span,wanted)){
    const ground=inside.find(s=>Math.abs(z-s.z)<=s.depth/2+.001);
-   if(!ground||!clearTrack(room,player,ground,player.x,z))continue;
+   if(!ground||!clearTrack(room,player,ground,player.x,z)){tried?.(z,ground?'a wall is in the way':'no floor');continue;}
    player.z=z;
    if(landed)player.ground=ground.block;
    return;
@@ -355,7 +376,7 @@ export function followSupport(room:RoomShape,player:State){
  }
 }
 
-function clearTrack(room:RoomShape,player:State,track:Surface,x:number,z:number,surfaces=room.surfaces){
+export function clearTrack(room:RoomShape,player:State,track:Surface|undefined,x:number,z:number,surfaces=room.surfaces){
  return blockers(room,player,track,z,surfaces).every(({block:b})=>x<=b.x-HALF||x>=b.x+b.w+HALF);
 }
 
