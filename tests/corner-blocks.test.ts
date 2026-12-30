@@ -34,7 +34,7 @@ test('the runner can swim up the practice wall from the spawn lane',()=>{
  assert.ok(highest>2.5,`only climbed to ${highest}`);
 });
 
-test('landing back on the floor from a tower returns to the front',()=>{
+test('landing back on the floor from a tower keeps a lane the floor supports',()=>{
  // A 12 m square floor with a 3 m block over its far corner, as built in the editor.
  const course={name:'t',square:true as const,start:{x:6,y:0,z:0},puzzles:[],enemies:[],
   platforms:[[-3,0,12,1,null,null,-3,12],[-3,3,6,3,null,null,-6,6]] as Course['platforms']};
@@ -45,7 +45,7 @@ test('landing back on the floor from a tower returns to the front',()=>{
  room.moveTo(room.start.z);  // depths are measured from the floor's centre; the spawn is 3
  stand(floor,6);assert.equal(room.z,3);
  stand(tower,0);assert.equal(room.z,-3,'centred on the 6 m tower');
- stand(floor,6);assert.equal(room.z,3,'3 m in from the front of the floor');
+ stand(floor,6);assert.equal(room.z,-3,'the floor supports the tower’s lane');
  room.z=-4;stand(floor,6);assert.equal(room.z,-4,'walking the same level keeps the depth');
 });
 

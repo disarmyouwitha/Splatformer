@@ -396,7 +396,7 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input,strict:boolean
  p.wall=target;
  p.vx=0;
 }
-type SidePassage=(block:Block,height:number)=>boolean;
+type SidePassage=(block:Block)=>boolean;
 function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,input:Input,tuning:Tuning,pass?:SidePassage){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
@@ -419,7 +419,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(crossing&&face){
    const rollCatch=grip&&offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
    const wantsClimb=!b.topOnly&&p.fluid&&!skip&&climbUp&&contactInk(p,height,{b,face})===1;
-   if(pass&&!grabbing&&!rollCatch&&!wantsClimb&&pass(b,height))continue;
+   if(pass&&!grabbing&&!rollCatch&&!wantsClimb&&pass(b))continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
    if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};

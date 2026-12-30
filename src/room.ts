@@ -292,37 +292,10 @@ export class Room{
   return front;
  }
 
- /** Only the current entry needs clearance. The next edge is tested when reached. */
- passInFront(player:State,wall:Block,height:number,requireFloor=false){
+ /** Sideways movement keeps its lane and clears projected walls on the camera side. */
+ passInFront(player:State,wall:Block){
   const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
-  if(!surface||player.dropFrom)return false;
-  const fromLeft=player.x<wall.x+wall.w/2;
-  const edge=fromLeft?wall.x:wall.x+wall.w;
-  const left=edge-HALF,right=edge+HALF;
-  const front=Math.max(surface.z+surface.depth/2+HALF,
-   this.foregroundClearance(left,right,player.y,player.y+height));
-  const inFront=this.z>=front-.001;
-  if(inFront&&(!player.ground||!requireFloor))return true;
-  const entry=edge+(fromLeft?.025:-.025);
-  const floorTop=(s:Surface)=>s.block.y+s.block.h;
-  const floors=this.surfaces.filter(s=>{
-   const b=s.block;
-   return this.solid(s)&&!s.glass&&floorTop(s)<=player.y+.025&&
-    (player.ground?b.x<=entry&&b.x+b.w>=entry:b.x<right&&b.x+b.w>left);
-  }).sort((a,b)=>floorTop(b)-floorTop(a));
-  const beyond=fromLeft?[edge+.015,edge+2*HALF]:[edge-2*HALF,edge-.015];
-  for(const floor of floors){
-   const top=floorTop(floor);
-   // A step down needs clearance beside the wall all the way to its floor.
-   const clear=player.ground&&top<player.y-.025
-    ?Math.max(front,this.foregroundClearance(beyond[0],beyond[1],top,player.y+height)):front;
-   const low=floor.z-floor.depth/2+HALF,high=floor.z+floor.depth/2-HALF;
-   const lane=inFront?this.z:Math.max(clear,low);
-   if(lane<Math.max(clear,low)-.001||lane>high+.001)continue;
-   this.z=lane;
-   return true;
-  }
-  return false;
+  return !!surface&&!player.dropFrom&&this.z>=surface.z+surface.depth/2+HALF-.001;
  }
 
  /** Down + Jump picks a reachable landing on the runner’s side of the wall.
@@ -431,8 +404,9 @@ export class Room{
    player.frontDrop=false;
    return;
   }
-  // Arriving at a new height moves to the ground nearest the camera, so a
-  // visit to a tower does not leave the runner stranded at its depth.
+  // A real landing keeps the current lane, including when stepping down.
+  if(this.containsDepth(surface,this.z)&&this.clearTrack(player,surface,player.x,this.z,this.surfaces,false))return;
+  // A projected landing can still select reachable support at another depth.
   const landed=previous!==undefined&&Math.abs(previous-top)>.01;
   const under=this.surfaces.filter(s=>s===surface||this.solid(s)&&this.canLand(s.block,player)&&
    Math.abs(s.block.y+s.block.h-top)<.01&&player.x>=s.block.x-HALF&&player.x<=s.block.x+s.block.w+HALF);
