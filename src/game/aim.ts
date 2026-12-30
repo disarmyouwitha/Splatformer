@@ -1,7 +1,7 @@
 /** Where the player is aiming. */
 import * as T from 'three';
 import {mesh,cube} from '../actors';
-import {isSquidRolling,weaponWall} from '../physics';
+import {isSquidRolling} from '../physics';
 import {FRIENDLY_INK} from '../ink-palette';
 import {padAimDirection} from '../gamepad';
 import {p,game} from './state';
@@ -54,10 +54,7 @@ export function playerMuzzle(facing:number,preparing=false){
  // Bring the outlet under the grip for vertical fire so the 2D shot can hit
  // enemies beneath the Inkling's center, including at low jump heights.
  const down=T.MathUtils.smoothstep(-aim.y,.87,.994);
- let x=p.x+offset.x*(1-down);
- const wall=weaponWall(p);
- if(wall&&wall.side*(x-wall.x)>-.01)x=wall.x-wall.side*.01;
- return {x,y:p.y+Math.max(offset.y,.31*down)};
+ return {x:p.x+offset.x*(1-down),y:p.y+Math.max(offset.y,.31*down)};
 }
 export function playerShotDirection(origin:{x:number;y:number}){
  if(directionalInput()||isSquidRolling(p)||game.centerAimDirection!==null||!game.pointerAiming)return aim;

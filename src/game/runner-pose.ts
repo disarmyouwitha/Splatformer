@@ -1,12 +1,12 @@
 /** Posing the runner's character in each drawn frame. */
 import * as T from 'three';
 import {submerged} from '../enemy';
-import {HEIGHT,SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
+import {SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
 import {combatPose} from '../input';
 import {physicsConsole} from './page';
 import {p,game} from './state';
 import {actors,sideCamera,silhouette} from './stage';
-import {room,courseProps} from './arena';
+import {room} from './arena';
 import {bs} from './contacts';
 import {bombInput,inputMode,pressed,pad,touchControls,directionalInput,firing} from './input';
 import {camera,flatSide} from './camera';
@@ -90,9 +90,6 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
  actors.group.position.x=at.x;
  actors.group.position.z=at.z;
  const sideView=flatSide();
- const tip=actors.muzzle(combat.facing);
- actors.showWeaponInFront(sideView&&!p.fluid&&room.weaponBlocked(p,{x:p.x+tip.x,y:p.y+tip.y},
-  (entry,lane)=>courseProps.blocksSideStep(p.x,entry,p.y,HEIGHT,room.z,lane)));
  silhouette.update(sideView?room:undefined,p,actors.group);
  return {facing:combat.facing,clinging:overhang>0||struggling};
 }

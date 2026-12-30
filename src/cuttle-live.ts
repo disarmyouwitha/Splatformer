@@ -295,7 +295,6 @@ export class LiveCuttle{
    shell.morphTargetDictionary=surface.morphTargetDictionary;
    shell.frustumCulled=false;
    shell.name='Cuttle outline';
-   shell.userData.outline=true;
    surface.add(shell);
    this.outlineShells.push(shell);
   }
@@ -424,42 +423,6 @@ export class LiveCuttle{
   this.preview=group;
   this.setWeapon(this.weapon);
   return group;
- }
- private readonly weaponOverlays=new Map<T.Mesh,T.Mesh>();
- showWeaponInFront(show:boolean){
-  for(const [source,overlay] of this.weaponOverlays){
-   overlay.visible=false;
-   source.userData.weaponForeground=false;
-  }
-  if(!show||!this.group.visible||!this.gun.visible)return;
-  const surfaces:T.Mesh[]=[];
-  this.weapons[this.weapon].mesh.traverseVisible(object=>{
-   if(object instanceof T.Mesh&&!object.userData.weaponOverlay)surfaces.push(object);
-  });
-  for(const source of surfaces){
-   let overlay=this.weaponOverlays.get(source);
-   if(!overlay){
-    const material=(original:T.Material)=>{
-     const copy=original.clone();
-     if(copy instanceof T.ShaderMaterial&&original instanceof T.ShaderMaterial)copy.uniforms=original.uniforms;
-     copy.transparent=true;
-     copy.depthWrite=false;
-     copy.depthFunc=T.GreaterDepth;
-     copy.stencilWrite=true;
-     copy.stencilRef=1;
-     copy.stencilFunc=T.EqualStencilFunc;
-     return copy;
-    };
-    overlay=new T.Mesh(source.geometry,Array.isArray(source.material)?source.material.map(material):material(source.material));
-    overlay.userData.weaponOverlay=true;
-    overlay.renderOrder=source.userData.outline?32:33;
-    overlay.frustumCulled=false;
-    source.add(overlay);
-    this.weaponOverlays.set(source,overlay);
-   }
-   overlay.visible=true;
-   source.userData.weaponForeground=true;
-  }
  }
  muzzle(facing:number){
   if(!this.group.visible||!this.gun.visible)return null;

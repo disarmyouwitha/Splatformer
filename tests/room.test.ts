@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {testRoom} from './test-room.ts';
-import {player,step,hitBlock,sample,friendlyWallContact,weaponWall,type Input} from '../src/physics.ts';
+import {player,step,hitBlock,sample,friendlyWallContact,type Input} from '../src/physics.ts';
 import {Room,roomPlatform} from '../src/room.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {quarterTurn} from '../src/quarter-turn.ts';
@@ -434,7 +434,7 @@ test('an off-depth wall that rises from the floor leaves standing room in front 
 test('jumping under an off-depth ceiling stops at the underside unless it is top-only',()=>{
  for(const topOnly of [false,true]){
   const room=new Room({name:'Ceiling',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
-   platforms:[[-4,0,8,1,null,null,0,2],[-1,2.5,2,1,null,null,3,1,{topOnly}]]});
+   platforms:[[-4,0,8,1,null,null,0,2],[-1,3.5,2,1,null,null,3,1,{topOnly}]]});
   room.collapsedContacts=true;
   const p=player(0,0);
   p.ground=room.surfaces[0].block;
@@ -446,21 +446,7 @@ test('jumping under an off-depth ceiling stops at the underside unless it is top
    input.jumpPressed=false;
    peak=Math.max(peak,p.y);
   }
-  assert.ok(topOnly?peak>1:Math.abs(peak-.35)<.001);
- }
-});
-
-test('a gun tip checks foreground passage before body contact without changing depth',()=>{
- for(const depth of [1,5]){
-  const room=new Room({name:'Gun',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
-   platforms:[[-4,0,8,1,null,null,0,depth],[0,3,2,3,null,null,0,1]]});
-  const p=player(-.65,0);
-  p.ground=room.surfaces[0].block;
-  assert.equal(room.weaponBlocked(p,{x:-.1,y:.7}),false);
-  assert.equal(room.weaponBlocked(p,{x:.1,y:.7}),depth===1);
-  p.blockedSide={b:room.surfaces[1].block,face:'left'};
-  assert.equal(room.weaponBlocked(p,{x:.1,y:.7}),true);
-  assert.equal(room.z,0);
+  assert.ok(topOnly?peak>1:Math.abs(peak-.7)<.001);
  }
 });
 
@@ -928,24 +914,6 @@ test('a projected wall edge that sticks out from a neighboring block still takes
  }
 });
 
-test('the weapon uses the wall that stops movement even if there is no climbable grip',()=>{
- for(const dir of [-1,1] as const){
-  const room=new Room({name:'Weapon clearance',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-4,0,8,1,null,null,0,4],[dir===1?0:-2,3,2,3,null,null,2,1]]});
-  const p=player(-dir*.4,0);
-  const [floor,wall]=room.surfaces.map(s=>s.block);
-  p.ground=floor;
-  p.vx=dir*5;
-  const input:Input={move:dir,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
-   canGrip:()=>false};
-  step(p,input,[floor,wall],1/120,undefined,[],()=>false);
-  assert.equal(p.wall,null);
-  assert.deepEqual(weaponWall(p),{x:0,side:dir});
-  step(p,{...input,move:-dir},[floor,wall],1/120,undefined,[],()=>false);
-  assert.equal(weaponWall(p),undefined);
- }
-});
-
 test('a Down drop clears the departing tower before falling or refuses a hidden path',()=>{
  for(const depth of [2,8]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -1011,7 +979,7 @@ test('optional wall bypass uses a connected camera-side floor and a clear approa
   if(route==='open'){
    assert.ok(dir*(p.x-edge)>.5);
    assert.ok(room.z>=.89-.001&&p.ground);
-   assert.ok(enteredAt!==undefined&&enteredAt<-.5,'the lane changes before the runner reaches the projected edge');
+   assert.ok(enteredAt!==undefined&&enteredAt>=-.39&&enteredAt<0,'the lane changes at body contact');
   }else{
    assert.ok(dir*(p.x-edge)<0);
    assert.equal(room.z,0);

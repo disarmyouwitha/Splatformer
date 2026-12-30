@@ -12,6 +12,7 @@ const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
 const LEDGE_JUMP_GRACE=.12, WALL_LIP_GRACE=.15;
 export const HOSTILE_SPEED_MULTIPLIER=.3;
+const UPRIGHT_JUMP_HEIGHT=1.8;
 const HOSTILE_JUMP_HEIGHT_MULTIPLIER=.7;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type WallContact={b:Block;face:'left'|'right'};
@@ -84,7 +85,7 @@ export function level(){
  for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
  for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
  return bs;}
-export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,blockedSide?:WallContact,
+export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,
  wallCoatDelay:number;coatWall?:WallContact;ledgeHang:Block|null,rollWall:Block|null,charge:number,surgeFlight:number,
  surgeCrest:number|null,surgeArmor:number,rollTime:number,rollDuration:number,rollArmor:number,rollDirection:-1|1|null,
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
@@ -116,13 +117,6 @@ function contactInk(p:State,height:number,wall:WallContact){
 function wallInkOwner(p:State,height:number){
  return p.wall&&touchesWall(p,height)?contactInk(p,height,p.wall):0;
 }
-export type WeaponWall={x:number;side:-1|1};
-export function weaponWall(p:State):WeaponWall|undefined{
- const wall=p.blockedSide??p.wall;
- if(!wall||!p.ground||p.fluid||p.y+HEIGHT<=wall.b.y+.015||p.y>=wall.b.y+wall.b.h-.015)return;
- return wall.face==='left'?{x:wall.b.x,side:1}:{x:wall.b.x+wall.b.w,side:-1};
-}
-
 export function friendlyWallContact(p:State,height=p.swimHeight??SWIM_HEIGHT){return wallInkOwner(p,height)===1;}
 export const isHostileInk=(owner:number)=>owner===2||owner===SALMON_INK_OWNER;
 export function groundInkOwner(p:State){
@@ -405,12 +399,10 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input,strict:boolean
  p.vx=0;
 }
 type SidePassage=(block:Block,fromX:number,height:number)=>boolean;
-// Let the sidestep start before the running pose reaches the projected wall.
-const SIDE_STEP_LEAD=.32;
 function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,input:Input,tuning:Tuning,pass?:SidePassage){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
- p.x+=p.vx*dt;p.wall=null;p.blockedSide=undefined;
+ p.x+=p.vx*dt;p.wall=null;
  for(const b of bs){
   if(p.y+height<=b.y+.015||p.y>=b.y+b.h-.015)continue;
   const offDepth=p.rollDirection!==null&&input.offDepth?.(b);
@@ -426,8 +418,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(b.topOnly&&!grabbing)continue;
   const skip=!grip||offDepth&&!climbUp;
   const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
-  if(face&&p.ground&&approaching&&!grabbing&&p.rollTime<=0&&
-   (face==='left'?p.x+HALF+SIDE_STEP_LEAD>=b.x:p.x-HALF-SIDE_STEP_LEAD<=b.x+b.w)&&
+  if(crossing&&face&&p.ground&&approaching&&!grabbing&&p.rollTime<=0&&
    !(p.fluid&&climbUp&&grip&&contactInk(p,height,{b,face})===1)&&input.walkAround?.(b,oldX,height))continue;
   if(crossing&&face){
    const rollCatch=grip&&offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
@@ -435,7 +426,6 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
    if(pass&&!grabbing&&!rollCatch&&!wantsClimb&&pass(b,oldX,height))continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
-   p.blockedSide={b,face};
    if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};
   }
   if(skip)continue;
@@ -466,10 +456,15 @@ function land(p:State,b:Block,moveFacing:Heading){
 function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[],input:Input){
  const oldY=p.y;
  p.y+=p.vy*dt;p.ground=null;
+ // The upright jump pose extends above the compact movement collider.
+ const headroom=p.fluid?height:UPRIGHT_JUMP_HEIGHT;
  const ceilings=p.vy>0&&input.jumpCeilings?[...bs,...input.jumpCeilings()]:bs;
  for(const b of ceilings){
   if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(!b.topOnly&&p.vy>0&&oldY+height<=b.y+.025&&p.y+height>=b.y){p.y=b.y-height;p.vy=0;}
+  if(!b.topOnly&&p.vy>0&&oldY+height<=b.y+.025&&p.y+headroom>=b.y){
+   p.y=Math.max(oldY,b.y-headroom);
+   p.vy=0;
+  }
  }
  if(p.vy>0)return;
  let support:Block|undefined;

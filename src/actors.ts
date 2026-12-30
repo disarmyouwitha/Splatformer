@@ -63,7 +63,6 @@ export function avatar(centered=false){
   setColors(...picked:[ink:InkPalette,parts:RunnerPaint]){colors=picked;live?.setColors(...picked);},
   setLook(look:SavedLook){live?.setLook(look,look.wireframe);},
   setWeapon(weapon:CuttleWeapon){live?.setWeapon(weapon);},
-  showWeaponInFront(show:boolean){live?.showWeaponInFront(show&&!showFriendAlias);},
   /** Swaps Inkling Girl for the 2D FriendAlias, or back. */
   setFriendAlias(on:boolean){
    if(on)friendAlias??=new FriendAlias(runner,fluid);
