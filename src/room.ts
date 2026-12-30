@@ -290,27 +290,22 @@ export class Room{
   return !!surface&&!player.dropFrom&&this.z>=surface.z+surface.depth/2+HALF-.001;
  }
 
- /** Diving under cover can move into a clear foreground lane on the same floor. */
- swimInFront(player:State,blocked?:(lane:number)=>boolean){
-  if(!player.ground||player.fluid||player.dropFrom||player.dropJumpHeld)return false;
-  const overlaps=(b:Block)=>b.x<player.x+HALF-.015&&b.x+b.w>player.x-HALF+.015;
-  const atRunner=this.surfaces.filter(s=>this.solid(s)&&overlaps(s.block));
-  const top=(s:Surface)=>s.block.y+s.block.h;
-  const cover=atRunner.filter(s=>!s.glass&&!s.invisible&&s.z-s.depth/2>=this.z-.001&&
-   top(s)>player.y+.015&&s.block.y<player.y+HEIGHT-.015);
+ /** Release under a nearer ledge at its foreground edge, then resolve normal collisions there. */
+ emergeInFront(player:State){
+  if(!player.fluid||player.dropFrom)return false;
+  const cover=this.surfaces.filter(s=>{
+   const b=s.block;
+   return this.solid(s)&&!s.glass&&!s.invisible&&s.z-s.depth/2>=this.z-.001&&
+    b.x<player.x+HALF-.015&&b.x+b.w>player.x-HALF+.015&&
+    b.y>player.y+.015&&b.y<player.y+HEIGHT-.015;
+  });
   if(!cover.length)return false;
-  const lane=Math.max(...cover.map(s=>s.z+s.depth/2+HALF));
-  const floors=atRunner.filter(s=>!s.glass&&Math.abs(top(s)-player.y)<.025);
-  const track=joinSpans(floors.map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
-  if(!track.some(({lo,hi})=>lo<=this.z&&lane+HALF<=hi+.001))return false;
-  const occupied=atRunner.some(s=>!s.block.topOnly&&s.z-s.depth/2<lane+HALF-.001&&s.z+s.depth/2>this.z-HALF+.001&&
-   top(s)>player.y+.015&&s.block.y<player.y+SWIM_HEIGHT-.015);
-  if(occupied||blocked?.(lane))return false;
-  const support=floors.find(s=>s.block===player.ground&&this.containsDepth(s,lane))??
-   floors.find(s=>this.containsDepth(s,lane));
-  if(!support)return false;
-  this.z=lane;
-  player.ground=support.block;
+  this.z=Math.max(...cover.map(s=>s.z+s.depth/2+HALF));
+  const support=this.surfaces.find(s=>s.block===player.ground);
+  if(!support||!this.containsDepth(support,this.z))player.ground=null;
+  player.wall=player.ledgeHang=player.rollWall=null;
+  // Keep this depth through any fall, just as for a deliberate drop.
+  player.frontDrop=true;
   return true;
  }
 
@@ -472,7 +467,10 @@ export class Room{
  followSupport(player:State){
   const support=player.ground;
   const surface=this.surfaces.find(s=>s.block===support);
-  if(!surface)return;
+  if(!surface){
+   if(support&&!player.dropFrom)player.frontDrop=false;
+   return;
+  }
   const top=surface.block.y+surface.block.h,previous=this.level;
   this.level=top;
   // Keep the validated landing lane instead of reselecting a projected roof.

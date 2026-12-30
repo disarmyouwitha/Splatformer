@@ -1,6 +1,6 @@
 /** The runner's own turn in each step of the game: moving, inking walls, and what the ink underfoot does. */
 import {healInFriendlyInk,damageInHostileInk} from '../enemy';
-import {step,advanceWallCoat,isSquidRolling,CELL,SWIM_HEIGHT,hostileInkOwner,friendlyWallContact,type Input} from '../physics';
+import {step,advanceWallCoat,isSquidRolling,CELL,hostileInkOwner,friendlyWallContact,type Input} from '../physics';
 import {HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER} from '../ink-palette';
 import {keyboardMovement,type JumpInput} from '../input';
 import {physicsConsole,toast} from './page';
@@ -100,7 +100,8 @@ function handleDrop(input:Input){
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const input=readMoves(bomb);
  handleDrop(input);
- if(input.fluid)room.swimInFront(p,lane=>courseProps.blocksSideStep(p.x,p.x,p.y,SWIM_HEIGHT,room.z,lane));
+ if(p.swimHeld&&!input.fluid&&!p.dropJumpHeld)room.emergeInFront(p);
+ p.swimHeld=input.fluid;
  room.syncInk();updateContacts();
  p.spawnInk=protectedBySpawn();
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
