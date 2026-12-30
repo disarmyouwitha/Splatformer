@@ -16,8 +16,6 @@ const shoulderCamera=new ShoulderCamera();
 export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 export const cameraForward=new T.Vector3(0,0,-1);
 export let viewW=28,viewH=16;
-const followToggle=el('view-follow') as HTMLInputElement;
-try{followToggle.checked=localStorage.getItem('splatformer.four-corners.follow')==='1';}catch{}
 const pivotSelect=el('view-turn-pivot') as HTMLSelectElement;
 const pivotKey='splatformer.four-corners.turn-pivot';
 const levelZoom=el('view-level-zoom') as HTMLInputElement;
@@ -146,10 +144,6 @@ export function setShoulderView(on:boolean){
  toast(on?'OVER-THE-SHOULDER VIEW':'SIDE VIEW');
 }
 shoulderToggle.onchange=()=>{setShoulderView(shoulderToggle.checked);shoulderToggle.blur();};
-followToggle.onchange=()=>{
- try{localStorage.setItem('splatformer.four-corners.follow',followToggle.checked?'1':'0');}catch{}
- followToggle.blur();
-};
 for(const view of ['side','top','angle'] as const)el('view-'+view).onclick=()=>setCameraView(view);
 export let cameraOrbit=0;
 const roomSize=new T.Vector3();
@@ -178,7 +172,7 @@ function frameOverview(yaw:number,tilt:number,runner:{x:number;y:number;z:number
  const aspect=viewW/viewH;
  const scale=wholeOrbit?levelScale():zoom.above;
  const halfHeight=.56*Math.max(height,width/aspect)/scale;
- const framing=wholeOrbit&&followToggle.checked?1:T.MathUtils.smoothstep(scale,1,wholeOrbit?2:2.25);
+ const framing=T.MathUtils.smoothstep(scale,1,wholeOrbit?2:2.25);
  const dx=runner.x-roomCenter.x,dy=runner.y+.85-roomCenter.y,dz=runner.z-roomCenter.z;
  // Shift the orthographic frame toward the runner. The camera itself
  // keeps its position and look-at pivot on the room's orbit.
@@ -196,11 +190,11 @@ function frameOverview(yaw:number,tilt:number,runner:{x:number;y:number;z:number
 export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boolean){
  const zoomBy=Number(pad.zoomIn)-Number(pad.zoomOut);
  if(zoomBy&&game.active&&!game.launch)setZoom(zoom[zoomKind()]*Math.exp(zoomBy*dt*1.2));
- const cx=game.launch?p.x+.55:!followToggle.checked?p.x:p.x+p.facing*Math.min(3.1,viewW*.15),cy=game.launch?p.y-.7:p.y+lookAbove();
+ const cx=game.launch?p.x+.55:p.x,cy=game.launch?p.y-.7:p.y+lookAbove();
  game.cameraX+=(cx-game.cameraX)*Math.min(1,dt*5);
  game.cameraY+=(cy-game.cameraY)*Math.min(1,dt*5);
  if(inFlight){game.cameraX=cx;game.cameraY=cy;}
- else if(!followToggle.checked)game.cameraX=p.x;
+ else game.cameraX=p.x;
  const fromShoulder=overShoulder();
  if(shoulderToggle.checked!==!!physicsConsole.settings.shoulderCamera)shoulderToggle.checked=!shoulderToggle.checked;
  const roomSide=cameraView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;

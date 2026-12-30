@@ -175,6 +175,12 @@ export class Room{
   return Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
+ /** Standing up checks the runner's physical body depth. */
+ inStandingLane(block:Block){
+  const surface=this.surfaces.find(s=>s.block===block);
+  return !surface||Math.abs(this.z-surface.z)<surface.depth/2+HALF-.001;
+ }
+
  /** A projected contact is only available through an open gap in the view. */
  hiddenAt(x:number,y:number,depth:number,except?:Block){
   return this.surfaces.some(s=>!s.ghost&&!s.glass&&!s.invisible&&s.block!==except&&

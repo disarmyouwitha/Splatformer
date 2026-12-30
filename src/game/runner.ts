@@ -29,6 +29,7 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
  const climbUp=keyboard.up||pad.forward>=physicsConsole.settings.climbThreshold/100;
  return {move,climbUp,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
   offDepth:b=>room.offDepth(b,playDepth()),
+  inStandingLane:b=>room.inStandingLane(b),
   canGrip:(b,face,height)=>room.canGrip(b,face,p,height),
   canLand:b=>room.canLand(b,p),
   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,

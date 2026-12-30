@@ -380,6 +380,25 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
  assert.equal(room.z,7);
 });
 
+test('releasing squid form checks headroom in the runner’s lane',()=>{
+ for(const depth of [-2,0,2]){
+  const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-3,0,6,1,'friendly',null,0,6],[-1,1.8,2,1,null,null,depth,1]]});
+  const [floor,ledge]=room.surfaces.map(s=>s.block);
+  const p=player(0,0);
+  p.ground=floor;
+  const input:Input={move:0,up:false,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false,
+   inStandingLane:b=>room.inStandingLane(b)};
+  step(p,input,room.blocks(true,p),1/120);
+  assert.equal(p.fluid,true);
+  const contacts=room.blocks(true,p);
+  assert.ok(contacts.includes(ledge));
+  step(p,{...input,fluid:false},contacts,1/120);
+  assert.equal(p.fluid,depth===0);
+  assert.equal(p.ground,floor);
+ }
+});
+
 test('a projected overhead ledge does not block a runner following the floor',()=>{
  const draft=cloneCourse(blankRoom);
  draft.start.y=12;

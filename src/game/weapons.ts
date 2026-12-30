@@ -71,7 +71,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  }
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane?:boolean){
- return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,!!physicsConsole.settings.inkPastLedges,
+ return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,true,
   !!physicsConsole.settings.blockCoveredInk,stayInLane);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
@@ -86,7 +86,7 @@ export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
 }
 export function playerInkLaunch(muzzle:{x:number;y:number},z=playDepth()){
  return room.inkLaunch(inkRayTargets(z),{x:p.x,y:p.y+.73},muzzle,z,
-  !!physicsConsole.settings.inkPastLedges,!!physicsConsole.settings.blockCoveredInk);
+  true,!!physicsConsole.settings.blockCoveredInk);
 }
 export function fire(x:number,y:number,dx:number,dy:number,enemy=false){
  const speed=enemy?11:INK_SPEED;
