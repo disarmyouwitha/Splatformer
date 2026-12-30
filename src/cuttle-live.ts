@@ -295,6 +295,7 @@ export class LiveCuttle{
    shell.morphTargetDictionary=surface.morphTargetDictionary;
    shell.frustumCulled=false;
    shell.name='Cuttle outline';
+   shell.userData.outline=true;
    surface.add(shell);
    this.outlineShells.push(shell);
   }

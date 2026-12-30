@@ -318,6 +318,8 @@ export class Room{
    if(b.topOnly||tip.y<=b.y||tip.y>=b.y+b.h)return false;
    const edge=right?b.x:b.x+b.w;
    if(right?edge<player.x||edge>tip.x:edge>player.x||edge<tip.x)return false;
+   // A resolved contact takes precedence over a hypothetical route around it.
+   if(player.blockedSide?.b===b||player.wall?.b===b)return true;
    return !this.passInFront(player,b)&&!this.walkAroundWall(player,b,player.x,HEIGHT,blocked,true);
   });
  }

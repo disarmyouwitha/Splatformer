@@ -458,6 +458,8 @@ test('a gun tip checks foreground passage before body contact without changing d
   p.ground=room.surfaces[0].block;
   assert.equal(room.weaponBlocked(p,{x:-.1,y:.7}),false);
   assert.equal(room.weaponBlocked(p,{x:.1,y:.7}),depth===1);
+  p.blockedSide={b:room.surfaces[1].block,face:'left'};
+  assert.equal(room.weaponBlocked(p,{x:.1,y:.7}),true);
   assert.equal(room.z,0);
  }
 });

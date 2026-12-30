@@ -74,6 +74,40 @@ const blocks=new T.Group(),marks=new T.Group();
 const monsters=new MonsterMarks(),objects=new ObjectMarks();
 scene.add(new T.HemisphereLight('#d5ecff','#3a3550',1.7),sun,blocks,marks,monsters.group,objects.group);
 // Grid lines every 4 m, for judging distance.
+const showCenter=$<HTMLInputElement>('stage-center');
+const centerMarker=new T.Group();
+const centerLine=new T.LineBasicMaterial({color:0xffda56,depthTest:false,depthWrite:false,transparent:true});
+const cross=new T.LineSegments(new T.BufferGeometry().setFromPoints([
+ new T.Vector3(-.6,0,0),new T.Vector3(.6,0,0),
+ new T.Vector3(0,-.6,0),new T.Vector3(0,.6,0),
+ new T.Vector3(0,0,-.6),new T.Vector3(0,0,.6)
+]),centerLine);
+const dot=new T.Mesh(new T.SphereGeometry(.09),new T.MeshBasicMaterial({color:0xffda56,depthTest:false,depthWrite:false,transparent:true}));
+cross.renderOrder=100;
+dot.renderOrder=100;
+centerMarker.add(cross,dot);
+scene.add(centerMarker);
+showCenter.onchange=()=>updateStageCenter(toCourse(drawing));
+
+function updateStageCenter(course:Course){
+ const output=$('center-coordinates');
+ centerMarker.visible=showCenter.checked&&course.platforms.length>0;
+ output.textContent='';
+ if(!centerMarker.visible)return;
+ // Level Center uses the bounds of every platform, including the hidden floor.
+ const bounds=new T.Box3();
+ for(const [index] of course.platforms.entries()){
+  const {x,y,z,width,height,depth}=roomPlatform(course,index);
+  const half=new T.Vector3(width,height,depth).multiplyScalar(.5);
+  const middle=new T.Vector3(x,y,z);
+  bounds.expandByPoint(middle.clone().sub(half));
+  bounds.expandByPoint(middle.add(half));
+ }
+ bounds.getCenter(centerMarker.position);
+ const [x,y,z]=centerMarker.position.toArray().map(n=>Number(n.toFixed(3)));
+ output.textContent='X '+x+' · Y '+y+' · Z '+z;
+}
+
 const grid=new T.GridHelper(160,40,'#5d8b90','#4a7480');scene.add(grid);
 const orbit=new T.PerspectiveCamera(40,1,.1,900),ortho=new T.OrthographicCamera(-1,1,1,-1,.1,900);
 const target=new T.Vector3(0,4,0);
@@ -345,6 +379,7 @@ function cellBox([i,j,k]:Spot,type:Block):Platform{
 function build(){
  blocks.clear();marks.clear();picks=[];
  const course=toCourse(drawing);
+ updateStageCenter(course);
  $('blocks').setAttribute('aria-pressed',String(!surfaces));
  $('surfaces').setAttribute('aria-pressed',String(surfaces));
  $('add-block').hidden=!surfaces;
