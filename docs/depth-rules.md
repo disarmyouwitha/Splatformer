@@ -1,0 +1,100 @@
+# Depth rules
+
+A room is 3D, but the game is played from the side. So "is that in the way?" has two answers: what the view shows, and what really stands at the same depth. These rules say which one counts.
+
+| What | Which answer counts |
+| --- | --- |
+| Standing and walking | Real depth. She stays in her lane while her floor holds her. |
+| Walls, landings and climbs | Mostly the view, with the limits below. |
+| Shots, bombs and blasts | The view. If it looks like a hit, it is one. |
+| Monsters | Real depth. They only walk into walls in their own lane. |
+
+"Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane.
+
+The code is in `src/runner-depth.ts`, unless a section says otherwise.
+
+## The three main rules
+
+Adapted from [Behind Fez: Collision and Physics](https://theinstructionlimit.com/behind-fez-collision-and-physics).
+
+1. **Stay visible.** If the next step would take her behind a block, prefer a clear route in front. Check the outline of both full and top-only blocks.
+2. **Stay supported.** A sideways detour needs connected ground and room to reach the new lane. When a landing needs a different floor, prefer the nearest usable floor to the camera.
+3. **Otherwise keep the lane.** If she is visible and her floor holds her, leave her where she is. A closer floor alone is no reason to move her.
+
+## What can change her lane
+
+| Move | Function | What it does |
+| --- | --- | --- |
+| Walking up to a wall | `walkAroundWall` | Steps around the camera side |
+| Down + jump | `tryDrop` | Picks a floor below |
+| Landing or stepping onto a floor | `followSupport` | Moves her onto that floor, if it misses her lane |
+| Turning the room | `turnLanding` | Keeps her spot if it fits, else finds a clear one on the same floor |
+
+Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
+
+## Walls and floors
+
+- Walls that line up in the view count by their visible edge, not by how close they are to her lane.
+- A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor. A clear lane behind a wall also stays usable.
+- Walking off an open edge is a fall.
+- Jumps, rolls and climbs use their own contacts. After a landing on another floor, she may be placed a little inside its edge.
+- Standing up needs headroom in the gap as the view shows it. Full ledges can hold her in squid form. She can stand up through a top-only ledge.
+- Letting go of squid form under a low full ceiling draws the squid in front. Her floor and lane stay the same.
+
+### Walking around a wall
+
+When she walks or swims along the ground toward an opaque block, **prefer the clear, reachable lane closest to the camera**. This holds for full and top-only blocks, and from either direction.
+
+- Check before her body reaches the corner.
+- The route needs connected floor at her height, room to move sideways in depth, and clearance past the edge.
+- If she already clears the block in front, keep her lane.
+- With no route in front, she can pass behind a top-only block or through its side. A full block stops her if it crosses her lane.
+- The check looks ahead to the corner only. It does not plan a route across the level.
+
+**Tune → Movement → Minimize depth shifts around walls** takes the smallest clear step toward the camera instead of the frontmost lane. It is an experiment and is off by default.
+
+To check it, approach the purple block in FEZ from the right with the blue floor open in front, and walk left. She should stay visible all the way across, with the block set to full or top-only. Then block the way to the front lane and check the side.
+
+### Dropping (Down + jump)
+
+The lane is chosen before the fall starts, and kept through the landing.
+
+1. **Find floors below.** Look for solid floors, not glass, that overlap her width in the view. Try the highest first. At equal heights, try the one with the nearest front edge first.
+2. **If a wall already hides her, stay behind it.** Start from her lane and move only as far as needed to fit on the floor.
+3. **Otherwise try the front edge first.** The landing must clear the platform she leaves, and be in front of every other visible full wall that overlaps the fall. Allow 0.39 m on each side of her center.
+4. **Keep the far edge as a fallback.** It must clear those same walls. A lower landing in front beats a higher one at the far edge.
+5. **Check the space.** Standing needs 1.15 m, and a squid fits through 0.4 m. If nothing works, she stays put and the press is used up.
+
+When you build a bridge between towers, test the drop from both roofs in the same view. From the nearer tower, the bridge can be a landing in front of the farther tower. From the farther tower, the nearer one can block the same drop.
+
+### Turning the room
+
+- She keeps her place in the world when it still fits, even if a wall now hides her. Then the view shows her silhouette.
+- If she would be inside a block or lose her floor, she moves to a clear block center, or the closest clear spot on that floor.
+- **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
+
+## Climbing
+
+A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does not change hers.
+
+- She needs friendly ink she can reach.
+- Holding on to a wall in another lane also needs clear space between her and the wall, for the whole climb.
+- Full ledges that cross the climb in the view stop climbs and jumps.
+
+## Ink
+
+`src/room.ts` holds the ink, and `src/game/weapons.ts` flies the shots.
+
+- A shot travels at the depth it was fired from.
+- Ink fired in front can hit the visible edges of blocks at other depths, and paint on several lanes can show at once. Edges that line up can share paint.
+- Ink fired from behind a wall stays in its lane.
+- Falling ink can coat open roofs. Shots fired up can hit the undersides and sides of full ledges.
+- Ink skips seams buried between touching blocks. A face that sticks out toward the camera is still open.
+
+## Shots, bombs and blasts
+
+`src/game/contacts.ts` lists what each one can hit.
+
+- Crates, the locked door and bomb targets can be hit at any depth where the view shows them.
+- A bomb hits whatever is in the way on screen. Where she goes after the throw makes no difference.
+- A block at another depth does not shield a blast that goes off in front of it or behind it.
