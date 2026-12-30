@@ -1,7 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  blockCoveredInk:1,
- walkAroundWalls:0,
+ walkAroundWalls:1,
  upJumpAssist:0,
  strictTopOnlyClimb:0,
  inkPastLedges:1,
