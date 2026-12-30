@@ -423,7 +423,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   const approaching=input.move*toward>0&&p.vx*toward>=0;
   const grabbing=!!(b.topOnly&&climbTopOnly&&face&&grip&&(!offDepth||climbUp)&&(!tuning.strictTopOnlyClimb||approaching||chargingWall?.b===b)&&
    contactInk(p,height,{b,face})===1);
-  if(b.topOnly&&!grabbing&&!pass)continue;
+  if(b.topOnly&&!grabbing)continue;
   const skip=!grip||offDepth&&!climbUp;
   const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
   if(face&&p.ground&&approaching&&!grabbing&&p.rollTime<=0&&
@@ -438,7 +438,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
    p.blockedSide={b,face};
    if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};
   }
-  if(skip||b.topOnly&&!grabbing)continue;
+  if(skip)continue;
   if(Math.abs(p.x+HALF-b.x)<=WALL_CONTACT_EPSILON)p.wall={b,face:'left'};
   if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON&&input.canGrip?.(b,'right',height)!==false)p.wall={b,face:'right'};
  }

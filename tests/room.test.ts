@@ -935,7 +935,7 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
  }
 });
 
-test('side entry requires foreground clearance independently of Down drops',()=>{
+test('solid sides require clearance while top-only sides allow passage',()=>{
  for(const topOnly of [false,true])for(const fluid of [false,true]){
   for(const depth of [0,2]){
    const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -948,7 +948,7 @@ test('side entry requires foreground clearance independently of Down drops',()=>
      room.blocks(true,p),1/120,undefined,[],wall=>room.passInFront(p,wall));
     room.followSupport(p);
    }
-   assert.equal(p.x>0,depth===2);
+   assert.equal(p.x>0,topOnly||depth===2);
    assert.equal(room.z,depth);
   }
  }
@@ -1005,10 +1005,10 @@ test('squid rolls require the climb threshold to catch an off-depth wall in eith
  }
 });
 
-test('side entry also keeps the current lane in the air',()=>{
+test('solid side entry also keeps the current lane in the air',()=>{
  for(const depth of [-2,0,2]){
   const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-6,0,12,1,null,null,0,8],[-1,3,2,3,null,null,0,2,{topOnly:true}]]});
+   platforms:[[-6,0,12,1,null,null,0,8],[-1,3,2,3,null,null,0,2]]});
   const p=player(-1.38,1);
   room.moveTo(depth);
   assert.equal(room.passInFront(p,room.surfaces[1].block),depth===2);
