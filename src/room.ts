@@ -323,16 +323,18 @@ export class Room{
  walkAroundWall(player:State,fromX:number,toX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
   if(!player.ground||player.dropFrom||fromX===toX)return false;
   const dir=toX>fromX?1:-1;
-  const walls=this.surfaces.filter(s=>this.solid(s)&&!s.block.topOnly&&
+  // Top-only sides can hide the runner, so they also suggest a foreground
+  // route. Only solid sides can obstruct a change of depth.
+  const cover=this.surfaces.filter(s=>this.solid(s)&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
-  // A nearer wall can hide a second contact in the side view. Use the
-  // actual leading edge of the step and clear the whole stack in depth.
+  // Check the corner while there is still room to step sideways. At body
+  // contact the approach can already be narrower than the camera-side lane.
   const face=(s:Surface)=>s.z+s.depth/2+HALF;
   let front=this.z,entry=fromX;
-  for(const s of walls){
+  for(const s of cover){
    if(s.glass||s.invisible||face(s)<=front+.001)continue;
    const edge=dir===1?s.block.x:s.block.x+s.block.w;
-   if(dir*(edge-fromX)<HALF-.015||dir*(edge-toX)>HALF)continue;
+   if(dir*(edge-fromX)<HALF-.015||dir*(edge-toX)>HALF+.5)continue;
    front=face(s);
    entry=edge+dir*.025;
   }
@@ -343,29 +345,36 @@ export class Room{
   const approach=spansAt(fromX).find(({lo,hi})=>this.z>=lo&&this.z<=hi);
   if(!approach)return false;
 
+  const walls=cover.filter(s=>!s.block.topOnly);
   const touches=(s:Surface,x:number)=>s.block.x<x+HALF-.015&&s.block.x+s.block.w>x-HALF+.015;
   const beside=walls.filter(s=>touches(s,fromX));
   const ahead=walls.filter(({block:b})=>b.x<Math.max(fromX,entry)+HALF-.015&&b.x+b.w>Math.min(fromX,entry)-HALF+.015);
   const back=(s:Surface)=>s.z-s.depth/2-HALF;
-  // A second wall can occupy the closest lane. Try its front edge as well,
-  // provided the sideways approach to that depth stays open.
-  const lanes=ahead.map(face);
-  let nearest=Infinity;
+  // Only the connected part of the approach is reachable. A wall beside
+  // the runner limits how far forward she can move before rounding the corner.
+  let limit=approach.hi-HALF;
+  for(const s of beside){
+   if(face(s)>this.z+.001)limit=Math.min(limit,back(s));
+  }
+  let best=-Infinity;
   for(const span of spansAt(entry)){
    const low=Math.max(span.lo+HALF,approach.lo+HALF,front,this.z);
-   const high=Math.min(span.hi,approach.hi)-HALF;
-   for(const lane of [low,...lanes]){
-    if(lane<low-.001||lane>high+.001||lane>=nearest)continue;
-    if(beside.some(s=>back(s)<lane-.001&&face(s)>this.z+.001))continue;
+   const high=Math.min(span.hi-HALF,limit);
+   if(high<low-.001)continue;
+   // A lane can end at a floor seam or just behind another wall. Try the
+   // camera-most supported depth first, then work back toward the crate.
+   const lanes=[high,low,...ahead.map(back),...floor.map(s=>s.z+s.depth/2-HALF)];
+   for(const lane of lanes){
+    if(lane<low-.001||lane>high+.001||lane<=best)continue;
     if(ahead.some(s=>back(s)<lane-.001&&face(s)>lane+.001)||blocked?.(entry,lane))continue;
     const track=joinSpans(floor.filter(s=>this.containsDepth(s,lane))
      .map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
     if(!track.some(({lo,hi})=>lo<=Math.min(fromX,entry)&&hi>=Math.max(fromX,entry)))continue;
-    nearest=lane;
+    best=lane;
    }
   }
-  if(!Number.isFinite(nearest))return false;
-  this.z=nearest;
+  if(!Number.isFinite(best))return false;
+  this.z=best;
   return true;
  }
 

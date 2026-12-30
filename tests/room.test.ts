@@ -975,7 +975,7 @@ test('wall bypass uses a connected camera-side floor and a clear approach',()=>{
   if(route==='open'){
    assert.ok(dir*(p.x-edge)>.5);
    assert.ok(room.z>=.89-.001&&p.ground);
-   assert.ok(enteredAt!==undefined&&enteredAt>=-.39&&enteredAt<0,'the lane changes at body contact');
+   assert.ok(enteredAt!==undefined&&enteredAt>=-.89&&enteredAt<-.39,'the lane changes before body contact');
   }else{
    assert.ok(dir*(p.x-edge)<0);
    assert.equal(room.z,0);
@@ -1001,6 +1001,45 @@ test('approaching a crate from either side prefers the open camera lane over pas
   }
   if(blocked)assert.equal(room.z,0);
   else assert.ok(dir*p.x>=1.5&&p.ground);
+ }
+});
+
+test('FEZ takes the foreground path around the top-only purple block when walking left',()=>{
+ const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
+ const room=new Room(course);
+ const [floor,,,,,,purple]=room.surfaces;
+ assert.ok(purple.block.topOnly);
+ const edge=purple.block.x+purple.block.w;
+ const p=player(edge+1.5,0);
+ p.ground=floor.block;
+ room.moveTo(purple.z-1.5);
+ const input:Input={move:-1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
+  walkAround:(x,next,height)=>room.walkAroundWall(p,x,next,height)};
+ for(let frame=0;frame<220&&p.x>purple.block.x-.5;frame++){
+  const contacts=room.blocks(true,p);
+  step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts),b=>room.passInFront(p,b));
+  room.followSupport(p);
+  if(p.x<edge)assert.ok(room.z>=purple.z+purple.depth/2+.39-.001);
+ }
+ assert.ok(p.x<purple.block.x&&p.ground===floor.block);
+});
+
+test('the approach takes the camera-most lane before the corner narrows',()=>{
+ for(const dir of [-1,1]){
+  const room=new Room({name:'Corner',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,0,3],[-1,2,2,2,null,null,1,1],
+    [-5,0,10,1,null,null,3,3],[dir===1?-1.5:1,2,.5,2,null,null,2,1]]});
+  const p=player(-dir*2.5,0);
+  p.ground=room.surfaces[0].block;
+  const input:Input={move:dir,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
+   walkAround:(x,next,height)=>room.walkAroundWall(p,x,next,height)};
+  for(let frame=0;frame<100&&dir*p.x<1.5;frame++){
+   const contacts=room.blocks(true,p);
+   step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts),b=>room.passInFront(p,b));
+   room.followSupport(p);
+  }
+  assert.ok(dir*p.x>=1.5&&p.ground);
+  assert.ok(Math.abs(room.z-4.11)<.001);
  }
 });
 
