@@ -1,20 +1,22 @@
 import {BOMB_REST_HEIGHT,bombSupport,flatBombAngle} from './bomb-shape.ts';
-import {hitBlock,faceVisibleFrom,type Block} from './physics.ts';
+import {hitBlock,faceVisibleFrom,type Block,type Face} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
 export const BOMB_PREVIEW_MAX_POINTS=80;
 const THROW_REFERENCE_SPEED=11; // Calibrates vertical lift independently of the selected default.
-export type Bomb={x:number;y:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;spin:number;landed:boolean;
- onSurface:boolean};
+export type Bomb={x:number;y:number;/** The lane it is in. */z:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;spin:number;landed:boolean;
+ onSurface:boolean;/** What it came down on in this step. */ground:Block|null};
 export function launchBomb(x:number,y:number,dx:number,dy:number,
- tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS,carrierVx=0):Bomb{
+ tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS,carrierVx=0,z=0):Bomb{
  const speed=tuning.bombThrowSpeed,vy=Math.max(3,dy*8+5)*speed/THROW_REFERENCE_SPEED;
  // Give high throws time to land. The selected fuse starts on first ground contact.
  const flightTimeout=Math.max(3.1,2*vy/18+1.25);
- return {x,y,vx:dx*speed+carrierVx,vy,age:0,fuse:tuning.bombFuse,flightTimeout,roll:0,spin:-(dx*speed+carrierVx)*1.9,landed:false,
-  onSurface:false};
+ return {x,y,z,vx:dx*speed+carrierVx,vy,age:0,fuse:tuning.bombFuse,flightTimeout,roll:0,spin:-(dx*speed+carrierVx)*1.9,landed:false,
+  onSurface:false,ground:null};
 }
-export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
+/** One step of a bomb. It goes through the faces that `passes` names. Returns whether it goes off. */
+export function advanceBomb(b:Bomb,blocks:Block[],dt:number,passes?:(block:Block,face:Face,at:number)=>boolean):boolean{
+ b.ground=null;
  b.age+=dt;
  const wasOnSurface=b.onSurface;
  b.onSurface=false;
@@ -43,9 +45,9 @@ export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
  const start=bombSupport(previousRoll),end=bombSupport(b.roll);
  const fromY=wasOnSurface?b.y:b.y+BOMB_REST_HEIGHT-start.height;
  const toY=wasOnSurface?ny:ny+BOMB_REST_HEIGHT-end.height;
- const hit=hitBlock(blocks,b.x+(wasOnSurface?start.x:0),fromY,nx+(wasOnSurface?end.x:0),toY);
+ const hit=hitBlock(blocks,b.x+(wasOnSurface?start.x:0),fromY,nx+(wasOnSurface?end.x:0),toY,passes);
  if(hit?.face==='top'){
-  b.x=wasOnSurface?nx:hit.x;b.y=hit.y;
+  b.x=wasOnSurface?nx:hit.x;b.y=hit.y;b.ground=hit.b;
   const impact=-b.vy;
   if(!b.landed)b.vx*=.78;
   b.landed=true;
@@ -65,8 +67,8 @@ export function advanceBomb(b:Bomb,blocks:Block[],dt:number):boolean{
  }else{
   b.x=nx;b.y=ny;
   if(wasOnSurface){
-   const support=hitBlock(blocks,b.x+end.x,fromY+.025,b.x+end.x,toY-.025);
-   if(support?.face==='top'){b.y=support.y;b.vy=0;b.onSurface=true;}
+   const support=hitBlock(blocks,b.x+end.x,fromY+.025,b.x+end.x,toY-.025,passes);
+   if(support?.face==='top'){b.y=support.y;b.vy=0;b.onSurface=true;b.ground=support.b;}
    else b.y+=end.height-BOMB_REST_HEIGHT;
   }
  }
@@ -90,14 +92,16 @@ export function blastReachesDeckMark(b:Block,at:number,x:number,y:number,radius=
  return false;
 }
 
-/** Preview the same fixed-step flight, surface collisions, rolling and fuse as the live bomb. */
-export function traceBomb(initial:Bomb,blocks:Block[],directHit:(bomb:Bomb)=>boolean=()=>false){
- const bomb={...initial};
+/** Preview the same fixed-step flight, surface collisions, rolling and fuse as the live bomb.
+    `move` is the live bomb's own step, or just the blocks in its way. */
+export type BombPath=Block[]|((b:Bomb)=>boolean);
+export function traceBomb(initial:Bomb,move:BombPath,directHit:(bomb:Bomb)=>boolean=()=>false){
+ const bomb={...initial},step=typeof move==='function'?move:(b:Bomb)=>advanceBomb(b,move,1/120);
  const points=[{x:bomb.x,y:bomb.y}];
  const steps=Math.ceil((initial.flightTimeout+initial.fuse)*120)+2;
  const sampleEvery=Math.max(6,Math.ceil(steps/(BOMB_PREVIEW_MAX_POINTS-2)));
  for(let i=0;i<steps;i++){
-  const detonates=advanceBomb(bomb,blocks,1/120)||directHit(bomb);
+  const detonates=step(bomb)||directHit(bomb);
   if(i%sampleEvery===sampleEvery-1||detonates)points.push({x:bomb.x,y:bomb.y});
   if(detonates)break;
  }

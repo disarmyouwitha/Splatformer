@@ -11,7 +11,8 @@ import {cuttleWeapons,type CuttleWeapon} from '../cuttle-weapons';
 import {combatPose} from '../input';
 import {basic} from '../art';
 import {BOMB_REST_HEIGHT,bombSupport} from '../bomb-shape';
-import {advanceBomb,blastDamage,launchBomb,blastReachesDeckMark,BOMB_COST,BLAST_RADIUS,type Bomb} from '../bomb';
+import {moveBomb} from '../bomb-depth';
+import {blastDamage,launchBomb,blastReachesDeckMark,BOMB_COST,BLAST_RADIUS,type Bomb} from '../bomb';
 import {enemyStats} from '../combat-art';
 import {mawsCanCatchBomb,SCRAPPER_STUN,shielded as shieldFaces} from '../enemy-tactics';
 import {bossCannons,enemyMuzzle} from '../enemy-motion';
@@ -22,11 +23,11 @@ import {runoff,friendlyPalette} from './paint';
 import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
 import {room,spawnShield,courseProps,exitGoal,exitReady,goals,unlockBombMarker,playDepth,protectedBySpawn} from './arena';
-import {bs,blastTargets,inkRayTargets} from './contacts';
+import {bs,blastTargets,bombSolids,inkRayTargets} from './contacts';
 import {drawDepth,cameraView} from './camera';
 
 export let shots:Shot[]=[];
-let bombs:(Bomb&{z:number;mesh:T.Object3D;model?:SplatBombModel})[]=[];
+let bombs:(Bomb&{mesh:T.Object3D;model?:SplatBombModel})[]=[];
 export function clearProjectiles(){
  for(const s of shots)if(s.mesh)scene.remove(s.mesh);shots=[];
  for(const b of bombs)removeBomb(b);bombs=[];
@@ -146,10 +147,10 @@ function hurtEnemy(e:Enemy,amount:number){
 }
 function aimedBomb(){
  const direction=playerShotDirection(playerMuzzle(combatPose(p.facing,aim.x,aim.y,true).facing));
- return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx);
+ return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx,playDepth());
 }
 export function previewBomb(){
- bombPreview.show(aimedBomb(),inkRayTargets(playDepth()),p.ink>=BOMB_COST,directBombHit,friendlyPalette);
+ bombPreview.show(aimedBomb(),b=>moveBomb(room,b,bombSolids),p.ink>=BOMB_COST,directBombHit,friendlyPalette);
 }
 function directBombHit(b:Bomb){
  return game.enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
@@ -165,7 +166,7 @@ export function throwBomb(){
  model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
  mesh.position.z=drawDepth();
  scene.add(mesh);
- bombs.push({...b,z:playDepth(),mesh,model});
+ bombs.push({...b,mesh,model});
 }
 function explode(x:number,y:number,hostile=false,z=playDepth()){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
@@ -201,7 +202,7 @@ function removeBomb(b:(typeof bombs)[number]){
 }
 export function updateBombs(dt:number){
  for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=advanceBomb(b,inkRayTargets(b.z),dt);
+  const b=bombs[i],expired=moveBomb(room,b,bombSolids,dt);
   if(b.model)b.model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
   else{
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);

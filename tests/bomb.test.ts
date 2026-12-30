@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {bombSupport,flatBombAngle} from '../src/bomb-shape.ts';
 import {block} from '../src/physics.ts';
 import {advanceBomb,blastDamage,launchBomb,traceBomb,blastReachesDeckMark,LETHAL_RADIUS,BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS} from '../src/bomb.ts';
-import {BONUS,courses,courseBlocks} from '../src/maps.ts';
+import {moveBomb} from '../src/bomb-depth.ts';
+import {Room} from '../src/room.ts';
+import {BONUS,courses,courseBlocks,type Course} from '../src/maps.ts';
 import {decodePad,PadTracker,type PadLike} from '../src/gamepad.ts';
 
 test('bomb arcs, rolls on landing, then detonates after its fuse',()=>{
@@ -123,3 +125,34 @@ test('a zero-length fuse waits for ground contact before detonation',()=>{
  assert.ok(detonated&&bomb.landed);
 });
 
+
+/** A deck with a tall wall far behind the front lane, which the side view shows right in the bomb's way. */
+const farWall=(topOnly=false):Course=>({name:'Far wall',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+ platforms:[[-20,0,40,1,null,null,0,24],[2,6,3,6,'wall',null,-4,3,topOnly?{topOnly:true}:undefined]]});
+const throwIn=(room:Room,z:number,dx=1)=>{
+ const bomb=launchBomb(0,1,dx,0,undefined,0,z);
+ for(let i=0;i<900&&!moveBomb(room,bomb,depth=>room.inkRayTargets(depth));i++);
+ return bomb;
+};
+test('a bomb passes a wall in another lane, as the runner does, and bounces off one in its own',()=>{
+ const room=new Room(farWall()),wall=room.surfaces[1].block;
+ const past=throwIn(room,4);
+ assert.ok(past.landed&&past.x>wall.x);
+ assert.equal(past.z,4);
+ assert.ok(throwIn(room,-4).x<wall.x);
+ // Her lane is wider than a point, so a bomb beside the wall stops wherever she would.
+ assert.ok(throwIn(room,-2.2).x<wall.x);
+ assert.ok(throwIn(new Room(farWall(true)),-4).x>wall.x);
+});
+test('ink still hits the edge of a wall that a bomb flies past',()=>{
+ const room=new Room(farWall()),wall=room.surfaces[1].block;
+ assert.equal(room.inkHit(room.inkRayTargets(4),1,1,3,1,4)?.b,wall);
+});
+test('a bomb lands on a floor the view shows under it and takes its lane',()=>{
+ const course=farWall();
+ course.platforms=[[-2,0,4,1,null,null,0,2],[2,0,20,1,null,null,-8,2],[7,4,2,4,'wall',null,-8,2]];
+ const room=new Room(course),bomb=throwIn(room,0);
+ assert.ok(bomb.landed&&Math.abs(bomb.y)<.01);
+ assert.ok(room.containsDepth(room.surfaces[1],bomb.z));
+ assert.ok(bomb.x<room.surfaces[2].block.x);
+});

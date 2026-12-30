@@ -26,7 +26,7 @@ npm run build   # type-check, then build into dist/
 - **Walls.** In squid form she climbs friendly ink. Holding jump on a wall charges a surge, which gives brief armor.
 - **Squid roll.** Reverse and jump while swimming, or flick away from an inked wall and jump.
 - **Turning.** The room turns in quarters. Living monsters nearby can lock the view until they are beaten.
-- **Hits.** If a shot, bomb or blast looks like a hit in the current view, it is one, whatever the depth.
+- **Hits.** If a shot or a blast looks like a hit in the current view, it is one, whatever the depth. A bomb in flight moves like the runner: it passes walls in other lanes.
 - **Exit.** The launch pad opens when its guard is beaten, its bomb target hit or its door unlocked. An exit with none of those needs every checkpoint.
 
 ## Controls
@@ -77,7 +77,7 @@ Then by area:
 | --- | --- |
 | Buttons and keys | `src/game/input.ts` (what is pressed), `src/game/controls.ts` (what it does), `src/gamepad.ts` |
 | Camera and turning | `src/game/camera.ts`, `src/game/turn.ts`, `src/view-turn.ts` |
-| Shots and bombs | `src/game/weapons.ts`, `src/ink-flight.ts`, `src/bomb.ts` |
+| Shots and bombs | `src/game/weapons.ts`, `src/ink-flight.ts`, `src/bomb.ts`, `src/bomb-depth.ts` |
 | Monsters | `src/game/enemies.ts`, `src/enemy-tactics.ts` |
 | Crates, keys, doors, drains | `src/course-props.ts`, `src/sewer-drain.ts` |
 | How ink looks | `src/game/paint.ts`, `src/room-ink.ts`, `src/ink-material.ts` |
@@ -92,7 +92,7 @@ Most files say what they are for in their first lines.
 
 - The runner moves through `advanceRunner` only, in the game and in tests. Use it in new tests too.
 - Her depth is `z` on her `State`. Only the moves in `src/runner-depth.ts` and a turn of the room change it during play.
-- What she can touch depends on where she stands. What ink, bombs and monsters can touch does not. Keep those lists apart.
+- What she can touch depends on where she stands. What ink, bombs and monsters can touch depends on where they are, not on her. Keep those lists apart.
 - Every edit in the level editor goes through `src/editor/draft.ts`, so it can be undone.
 - Imports go one way. Avoid circles.
 

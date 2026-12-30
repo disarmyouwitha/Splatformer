@@ -1,6 +1,5 @@
 import * as T from 'three';
-import {BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS,traceBomb,type Bomb} from './bomb.ts';
-import type {Block} from './physics.ts';
+import {BLAST_RADIUS,BOMB_PREVIEW_MAX_POINTS,traceBomb,type Bomb,type BombPath} from './bomb.ts';
 import {FRIENDLY_INK,type InkPalette} from './ink-palette.ts';
 
 export class BombPreview {
@@ -32,9 +31,9 @@ export class BombPreview {
   this.cancel();
   return launch?{...launch}:null;
  }
- show(initial:Bomb,blocks:Block[],canThrow:boolean,directHit:(bomb:Bomb)=>boolean,palette:InkPalette=FRIENDLY_INK){
+ show(initial:Bomb,move:BombPath,canThrow:boolean,directHit:(bomb:Bomb)=>boolean,palette:InkPalette=FRIENDLY_INK){
   this.displayedLaunch={...initial};
-  const {points,end}=traceBomb(this.displayedLaunch,blocks,directHit);
+  const {points,end}=traceBomb(this.displayedLaunch,move,directHit);
   let distance=0;
   points.forEach((point,i)=>{
    if(i)distance+=Math.hypot(point.x-points[i-1].x,point.y-points[i-1].y);

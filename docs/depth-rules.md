@@ -6,7 +6,8 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | --- | --- |
 | Standing and walking | Real depth. She stays in her lane while her floor holds her. |
 | Walls, landings and climbs | Mostly the view, with the limits below. |
-| Shots, bombs and blasts | The view. If it looks like a hit, it is one. |
+| Shots and blasts | The view. If it looks like a hit, it is one. |
+| Bombs in flight | The same as for her. They pass walls in other lanes, and land on floors the view shows. |
 | Monsters | Real depth. They only walk into walls in their own lane. |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane.
@@ -93,8 +94,12 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 ## Shots, bombs and blasts
 
-`src/game/contacts.ts` lists what each one can hit.
+`src/game/contacts.ts` lists what each one can hit, and `src/bomb-depth.ts` moves the bombs.
 
-- Crates, the locked door and bomb targets can be hit at any depth where the view shows them.
-- A bomb hits whatever is in the way on screen. Where she goes after the throw makes no difference.
+- Shots and blasts reach crates, the locked door and bomb targets at any depth where the view shows them.
+- A bomb starts in her lane. It flies and rolls past walls in other lanes, and bounces off walls in its own.
+- It lands on a floor the view shows under it, and takes that floor's lane. From then on, walls in the new lane stop it.
+- It bounces off the underside of full ledges at any depth, as her head does. It goes through top-only blocks from the side and from below.
+- When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
+- Where she goes after the throw makes no difference.
 - A block at another depth does not shield a blast that goes off in front of it or behind it.

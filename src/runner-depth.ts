@@ -20,7 +20,7 @@ export function inStandingLane(room:RoomShape,block:Block,depth:number){
  return !surface||Math.abs(depth-surface.z)<surface.depth/2+HALF-.001;
 }
 
-export function canLand(room:RoomShape,block:Block,player:State){
+export function canLand(room:RoomShape,block:Block,player:Pick<State,'x'|'z'>){
  const surface=room.surfaceOf(block);
  if(!surface||room.containsDepth(surface,player.z))return true;
  const b=surface.block;
