@@ -21,7 +21,7 @@ import {viewH,centerFrom,centerStart,centerEnd,playerDepth,placeCamera,camera,ca
 import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,drawInkStreams} from './game/paint';
 import {updateParticles,updateWake,kineticFX} from './game/effects';
 import {updateAim,placeReticle,playerShotDirection,playerMuzzle} from './game/aim';
-import {firePlayer,throwBomb,updateBombs,updateShots,aimedBomb,directBombHit,shots} from './game/weapons';
+import {playerInkLaunch,firePlayer,throwBomb,updateBombs,updateShots,aimedBomb,directBombHit,shots} from './game/weapons';
 import {updateDrains,updateEnemies,animateEnemies} from './game/enemies';
 import {friendAlias,gameWeapon,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {moveRunner} from './game/runner';
@@ -110,9 +110,9 @@ function drawSurroundings(fromShoulder:boolean,roomSide:boolean){
  chamber.root.position.x=-shift;
 }
 function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){
- const origin=playerMuzzle(facing);
- const direction=playerShotDirection(origin);
- const muzzle=!p.dead&&!p.fluid&&game.muzzleFlash>0?{...origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
+ const launch=!p.dead&&!p.fluid&&game.muzzleFlash>0?playerInkLaunch(playerMuzzle(facing)):undefined;
+ const direction=launch&&playerShotDirection(launch.origin);
+ const muzzle=launch&&direction&&!launch.hit?{...launch.origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
  updateLaneTint();
  roomInk.rims.visible=cameraView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
  roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible);

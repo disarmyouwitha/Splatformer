@@ -70,18 +70,23 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   if(mark&&rim!==undefined)runoff.splash(hit.b,hit.face,hit.at,enemy?2:1,rim+.09);
  }
 }
-function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane=false){
+function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane?:boolean){
  return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,!!physicsConsole.settings.inkPastLedges,
   !!physicsConsole.settings.blockCoveredInk,stayInLane);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
- const origin=playerMuzzle(facing,true),direction=playerShotDirection(origin);
  const z=playDepth();
- const stayInLane=room.hiddenAt(p.x,p.y+.73,z)||room.hiddenAt(origin.x,origin.y,z);
- const blocked=playerInkHit(p.x,p.y+.73,origin.x,origin.y,z,stayInLane);
- if(blocked)paintImpact(blocked,false,false,weapon.damage,z);
- else spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage,z,stayInLane);
+ const {origin,hit,stayInLane}=playerInkLaunch(playerMuzzle(facing,true),z);
+ if(hit)paintImpact(hit,false,false,weapon.damage,z);
+ else{
+  const direction=playerShotDirection(origin);
+  spawnShot(origin.x,origin.y,direction.x*weapon.speed,direction.y*weapon.speed,false,false,.7,false,weapon.damage,z,stayInLane);
+ }
+}
+export function playerInkLaunch(muzzle:{x:number;y:number},z=playDepth()){
+ return room.inkLaunch(inkRayTargets(z),{x:p.x,y:p.y+.73},muzzle,z,
+  !!physicsConsole.settings.inkPastLedges,!!physicsConsole.settings.blockCoveredInk);
 }
 export function fire(x:number,y:number,dx:number,dy:number,enemy=false){
  const speed=enemy?11:INK_SPEED;

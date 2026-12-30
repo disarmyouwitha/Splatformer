@@ -593,8 +593,8 @@ test('turn centering skips a blocked center and preserves a clear position',()=>
  assert.deepEqual({x:p.x,z:room.z},quarterTurn(1.1,.1,1));
 });
 
-test('a held charge slides past projected roofs and rests on a roof in the wall lane',()=>{
- for(const sameLane of [true,false])for(const short of [true,false]){
+test('a held charge rests on projected roofs in a collapsed lane',()=>{
+ for(const collapsed of [false,true])for(const sameLane of [true,false])for(const short of [true,false]){
   const room=new Room({name:'Wall',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,short?3:6,4,short?1:6,null,null,0,2],
     [0,2,4,1,null,null,sameLane?0:4,2,{topOnly:true}]]});
@@ -607,18 +607,18 @@ test('a held charge slides past projected roofs and rests on a roof in the wall 
   const input:Input={move:0,up:false,down:false,fluid:true,jump:true,jumpPressed:false,jumpReleased:false,
    surgeHeld:true,projectedWall:room.isProjectedLedge(wall)?wall:undefined};
   for(let i=0;i<90;i++){
-   const contacts=room.wallSwimContacts(p,input)??room.blocks(true,p);
+   const contacts=room.wallSwimContacts(p,input,undefined,collapsed)??room.blocks(true,p);
    step(p,input,contacts,1/120);
    room.followSupport(p);
   }
   assert.equal(p.charge,1);
-  assert.equal(p.ground,sameLane?room.surfaces[2].block:null);
-  assert.ok(sameLane?p.y===2:Math.abs(p.y-1.7625)<.001);
+  assert.equal(p.ground,collapsed||sameLane?room.surfaces[2].block:null);
+  assert.ok(collapsed||sameLane?p.y===2:Math.abs(p.y-1.7625)<.001);
  }
 });
 
-test('swimming in either direction stays on the painted wall lane across projected ledges',()=>{
- for(const single of [false,true])for(const down of [false,true])for(const depth of [-3,.8,3]){
+test('collapsed wall swims collide with projected ledges above and below the grip',()=>{
+ for(const single of [false,true])for(const collapsed of [false,true])for(const down of [false,true])for(const depth of [-3,.8,3]){
   const room=new Room({name:'Wall lanes',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,6,4,6,null,null,0,2],[0,3,3,1,null,null,depth,1]]});
   room.setSingleView(single);
@@ -628,15 +628,16 @@ test('swimming in either direction stays on the painted wall lane across project
   p.fluid=true;
   p.wall={b:wall,face:'right'};
   const input:Input={move:0,up:!down,down,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
+  const blocked=collapsed||depth===.8;
   for(let frame=0;frame<90&&!p.ground&&(down||p.y<3.5);frame++){
-   const contacts=room.wallSwimContacts(p,input);
+   const contacts=room.wallSwimContacts(p,input,undefined,collapsed);
    assert.ok(contacts?.includes(wall));
-   assert.equal(contacts.includes(ledge),depth===.8);
+   assert.equal(contacts.includes(ledge),blocked);
    step(p,input,contacts,1/120);
    if(!p.ground)assert.equal(p.wall?.b,wall);
   }
-  if(down)assert.equal(p.ground,depth===.8?ledge:floor);
-  else if(depth===.8)assert.ok(p.y<2&&p.vy===0);
+  if(down)assert.equal(p.ground,blocked?ledge:floor);
+  else if(blocked)assert.ok(p.y<2&&p.vy===0);
   else assert.ok(p.y>=3.5);
  }
 });
@@ -803,6 +804,33 @@ test('front-plane ink hits exposed tower edges from either side and skips its bu
   assert.equal(hit(-4,2.5,-2,2.5,-2)?.b,seam);
   assert.equal(hit(1.5,3,1.5,4.5)?.b,pastLedges?undefined:ledge);
   assert.equal(hit(1.5,3,1.5,4.5,3)?.b,ledge);
+ }
+});
+
+test('a gun poking into a projected wall fires from the runner side of the edge',()=>{
+ const room=new Room({name:'Muzzle',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-5,0,10,1,null,null,0,10],[0,3,2,3,null,null,2,1]]});
+ const body={x:-.39,y:1},muzzle={x:.2,y:1};
+ assert.ok(room.hiddenAt(muzzle.x,muzzle.y,0));
+ const shot=room.inkLaunch(room.inkRayTargets(0),body,muzzle,0,true,true);
+ assert.equal(shot.stayInLane,false);
+ assert.equal(shot.hit?.b,room.surfaces[1].block);
+ assert.equal(shot.origin.x,0);
+ const hidden=room.inkLaunch(room.inkRayTargets(0),muzzle,{x:2.2,y:1},0,true,true);
+ assert.equal(hidden.stayInLane,true);
+ assert.equal(hidden.hit,null);
+});
+
+test('projected seams pass ink when structures touch in depth and keep exposed edges paintable',()=>{
+ for(const gap of [0,.25]){
+  const room=new Room({name:'Joint',square:true,start:{x:1,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,-2,2],[0,2,2,2,null,null,-4-gap,2],
+    [-5,4,1,4,null,null,0,2]]});
+  const [,wall,,next]=room.surfaces.map(s=>s.block);
+  const hit=(y:number,covered:boolean)=>room.inkHit(room.inkRayTargets(0),1,y,-4.5,y,0,true,covered);
+  assert.equal(hit(1,true)?.b,gap?wall:next);
+  assert.equal(hit(1,false)?.b,wall);
+  assert.equal(hit(3,true)?.b,wall);
  }
 });
 

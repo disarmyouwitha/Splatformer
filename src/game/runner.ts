@@ -104,7 +104,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  p.spawnInk=protectedBySpawn();
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
- const wallContacts=room.wallSwimContacts(p,input,depth=>courseProps.bodies(depth));
+ const wallContacts=room.wallSwimContacts(p,input,depth=>courseProps.bodies(depth),true);
  const contacts=wallContacts??(p.dropFrom?bs.filter(b=>b!==p.dropFrom):bs);
  const roofs=wallContacts?[]:room.landingRoofs(p,contacts);
  // The wall contacts supply the climb route. Keep validating projected

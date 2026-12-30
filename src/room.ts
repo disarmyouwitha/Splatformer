@@ -409,7 +409,7 @@ export class Room{
  }
 
  /** An attached squid uses the wall's lane while swimming or holding a charge. */
- wallSwimContacts(player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[]){
+ wallSwimContacts(player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[],collapsed=false){
   const grip=player.wall;
   if(!input.fluid||player.dropFrom||!grip||!friendlyWallContact(player)||
    !(input.up||input.climbUp||input.down||(input.surgeHeld??input.jump)||player.rollWall))return;
@@ -425,7 +425,7 @@ export class Room{
    if(!this.solid(s)||s===wall)return false;
    const near=s.z-s.depth/2,far=s.z+s.depth/2;
    return (far>back+.001&&near<front-.001)||
-    (projected&&!s.glass&&!s.invisible&&near>=this.z-.001);
+    (!s.glass&&!s.invisible&&(collapsed||projected&&near>=this.z-.001));
   }).map(s=>s.block);
   const props=new Set([...bodiesAtDepth(this.z),...(depth===this.z?[]:bodiesAtDepth(depth))]);
   // Where faces line up, prefer the wall the squid is already holding.
@@ -624,22 +624,36 @@ export class Room{
    this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
+ /** Trace from the runner before accepting the model's muzzle as the origin. */
+ inkLaunch(blocks:Block[],body:{x:number;y:number},muzzle:{x:number;y:number},z:number,pastLedges:boolean,blockCovered:boolean){
+  const stayInLane=this.hiddenAt(body.x,body.y,z);
+  const hit=this.inkHit(blocks,body.x,body.y,muzzle.x,muzzle.y,z,pastLedges,blockCovered,stayInLane);
+  const origin=hit||(!stayInLane&&this.hiddenAt(muzzle.x,muzzle.y,z)?body:muzzle);
+  return {origin,hit,stayInLane};
+ }
+
  /** Ignore internal faces while tracing the shot, so it can reach the next open edge. */
- inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,pastLedges:boolean,blockCovered:boolean,stayInLane=false){
+ inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,pastLedges:boolean,blockCovered:boolean,stayInLane=this.hiddenAt(x,y,z)){
   const skipBottom=pastLedges?(b:Block)=>this.offDepth(b,z):undefined;
-  const hidden=this.hiddenAt(x,y,z);
   return hitBlock(blocks,x,y,nx,ny,skipBottom,(b,face,at)=>{
    const surface=this.surfaces.find(s=>s.block===b);
    if(!surface)return false;
-   if(!this.containsDepth(surface,z)){
+   const projected=!this.containsDepth(surface,z);
+   if(projected){
     const point=facePoint(b,face,at);
     const px=point.x-point.nx*.015,py=point.y-point.ny*.015;
     // Front-plane ink can reach an exposed edge on either side of the firing lane.
-    if(stayInLane||hidden||this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
+    if(stayInLane||this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
    }
    if(!blockCovered)return false;
    const depth=this.impactDepth(surface,z);
-   return !faceExposed(b,face,at,this.wallNeighbors(b,depth));
+   if(!faceExposed(b,face,at,this.wallNeighbors(b,depth)))return true;
+   if(!projected||face==='top'||face==='bottom')return false;
+   // Touching structures can form one continuous edge in the side view
+   // even when the shot and both faces lie in different lanes.
+   const touching=this.surfaces.filter(s=>s!==surface&&!s.ghost&&!s.glass&&!s.invisible&&
+    Math.abs(s.z-surface.z)<=(s.depth+surface.depth)/2+.001).map(s=>s.block);
+   return !faceExposed(b,face,at,touching);
   });
  }
 
