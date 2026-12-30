@@ -760,6 +760,24 @@ test('shots continue through the seam of touching blocks to the next exposed wal
  }
 });
 
+test('angled ink ignores the recessed tower and its seam while staying in the firing lane',()=>{
+ const room=new Room({name:'Ink lanes',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-6,0,12,1,null,null,0,10],[-3,4,3,2,null,null,-2,2],
+   [0,5,2,5,null,null,-2,2],[4,6,2,6,null,null,0,2],[1,5,2,1,null,null,3,2]]});
+ const [,seam,tower,target,ledge]=room.surfaces.map(s=>s.block);
+ for(const single of [false,true])for(const pastLedges of [false,true]){
+  room.setSingleView(single);
+  const hit=(x:number,y:number,nx:number,ny:number,z=0)=>room.inkHit(room.inkRayTargets(z),x,y,nx,ny,z,pastLedges,true);
+  assert.equal(hit(-4,1,5,1)?.b,target);
+  assert.equal(hit(-4,1,5,3)?.b,target);
+  assert.equal(hit(-1,2.5,1,3,-2),null);
+  assert.equal(hit(-1,1,1,1,-2)?.b,tower);
+  assert.equal(hit(-4,2.5,-2,2.5,-2)?.b,seam);
+  assert.equal(hit(1.5,3,1.5,4.5)?.b,pastLedges?undefined:ledge);
+  assert.equal(hit(1.5,3,1.5,4.5,3)?.b,ledge);
+ }
+});
+
 test('a Down drop clears the departing tower before falling or refuses a hidden path',()=>{
  for(const single of [false,true])for(const depth of [2,8]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -815,16 +833,20 @@ test('optional wall bypass uses a connected camera-side floor and a clear approa
   const p=player(edge-dir*.9,0);
   p.ground=room.surfaces[0].block;
   const input:Input={move:dir,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
-   canLand:b=>room.canLand(b,p)};
+   canLand:b=>room.canLand(b,p),
+   walkAround:route==='off'?undefined:(b,x,height)=>room.walkAroundWall(p,b,x,height)};
+  let enteredAt:number|undefined;
   for(let frame=0;frame<42;frame++){
    const contacts=room.blocks(true,p);
    step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts),
-    (b,x,height)=>room.passInFront(p,b)||route!=='off'&&room.walkAroundWall(p,b,x,height));
+    b=>room.passInFront(p,b));
+   if(room.z>0)enteredAt??=dir*(p.x-edge);
    room.followSupport(p);
   }
   if(route==='open'){
    assert.ok(dir*(p.x-edge)>.5);
    assert.ok(room.z>=.89-.001&&p.ground);
+   assert.ok(enteredAt!==undefined&&enteredAt<-.5,'the lane changes before the runner reaches the projected edge');
   }else{
    assert.ok(dir*(p.x-edge)<0);
    assert.equal(room.z,0);

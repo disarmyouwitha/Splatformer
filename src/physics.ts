@@ -90,7 +90,7 @@ export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spaw
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- climbUp?:boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block};
+ climbUp?:boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:SidePassage};
 export function player(x=1,y=0):State{
  return{x,y,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -397,6 +397,8 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input,strict:boolean
  p.vx=0;
 }
 type SidePassage=(block:Block,fromX:number,height:number)=>boolean;
+// Let the sidestep start before the running pose reaches the projected wall.
+const SIDE_STEP_LEAD=.32;
 function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,input:Input,tuning:Tuning,pass?:SidePassage){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
@@ -416,6 +418,9 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(b.topOnly&&!grabbing&&!pass)continue;
   const skip=!grip||offDepth&&!climbUp;
   const crossing=face==='left'?p.x+HALF>=b.x:face==='right'&&p.x-HALF<=b.x+b.w;
+  if(face&&p.ground&&approaching&&!grabbing&&p.rollTime<=0&&
+   (face==='left'?p.x+HALF+SIDE_STEP_LEAD>=b.x:p.x-HALF-SIDE_STEP_LEAD<=b.x+b.w)&&
+   !(p.fluid&&climbUp&&grip&&contactInk(p,height,{b,face})===1)&&input.walkAround?.(b,oldX,height))continue;
   if(crossing&&face){
    const rollCatch=grip&&offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
    const wantsClimb=!b.topOnly&&p.fluid&&!skip&&climbUp&&contactInk(p,height,{b,face})===1;

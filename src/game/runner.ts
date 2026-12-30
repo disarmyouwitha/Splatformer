@@ -110,10 +110,11 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  // A held grip already resolved which lane to use. Projected grip and
  // landing tests are only needed again after the squid leaves that lane.
  const motion=wallContacts?{...input,canGrip:undefined,canLand:undefined}:input;
- step(p,motion,contacts,dt,physicsConsole.settings,roofs,
-  (wall,fromX,height)=>!wallContacts&&(room.passInFront(p,wall)||!!physicsConsole.settings.walkAroundWalls&&
-   room.walkAroundWall(p,wall,fromX,height,
-    (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane))));
+ if(!wallContacts&&physicsConsole.settings.walkAroundWalls){
+  motion.walkAround=(wall,fromX,height)=>room.walkAroundWall(p,wall,fromX,height,
+   (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane));
+ }
+ step(p,motion,contacts,dt,physicsConsole.settings,roofs,wall=>!wallContacts&&room.passInFront(p,wall));
  room.followSupport(p);
  room.syncInk();
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);

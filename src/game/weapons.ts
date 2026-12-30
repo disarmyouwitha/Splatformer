@@ -22,7 +22,7 @@ import {runoff,friendlyPalette} from './paint';
 import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
 import {room,spawnShield,courseProps,exitGoal,exitReady,goals,unlockBombMarker,playDepth,protectedBySpawn} from './arena';
-import {bs,shotBlocks} from './contacts';
+import {bs,inkRayTargets,shotBlocks} from './contacts';
 import {drawDepth,cameraView} from './camera';
 
 export let shots:Shot[]=[];
@@ -71,7 +71,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  }
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane=false){
- return room.inkHit(shotBlocks(z),x,y,nx,ny,z,!!physicsConsole.settings.inkPastLedges,
+ return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,!!physicsConsole.settings.inkPastLedges,
   !!physicsConsole.settings.blockCoveredInk,stayInLane);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
@@ -215,7 +215,7 @@ export function updateShots(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const hit=s.enemy?room.inkHit(shotBlocks(s.z),s.x,s.y,nx,ny,s.z,false,!!physicsConsole.settings.blockCoveredInk,s.stayInLane)
+ const hit=s.enemy?room.inkHit(inkRayTargets(s.z),s.x,s.y,nx,ny,s.z,false,!!physicsConsole.settings.blockCoveredInk,s.stayInLane)
   :playerInkHit(s.x,s.y,nx,ny,s.z,s.stayInLane);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){

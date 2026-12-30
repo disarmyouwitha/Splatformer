@@ -43,7 +43,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   {section:'Movement',key:'walkAroundWalls',label:'Walk around walls in front',tip:'Step into the nearest clear lane in front of a wall when the floor connects around the corner.'},
   {section:'Movement',key:'strictTopOnlyClimb',label:'Require steering into top-only climbs',tip:'Require swimming toward the wall and reaching the Wall climb · stick up threshold.'},
   {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Shots pass through internal seams and paint exposed faces at the impact depth.'},
-  {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
+  {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Lets upward shots pass beneath projected ledges in another lane. Exposed sides and ceilings at the shot’s depth can still stop ink.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();

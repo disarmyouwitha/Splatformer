@@ -307,6 +307,7 @@ export class Room{
   const edge=dir===1?wall.x:wall.x+wall.w;
   const entry=edge+dir*.025;
   const front=surface.z+surface.depth/2+HALF;
+  if(this.z>=front-.001)return false;
   const floor=this.surfaces.filter(s=>this.solid(s)&&!s.glass&&Math.abs(s.block.y+s.block.h-player.y)<.025);
   const spansAt=(x:number)=>joinSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)
    .map(s=>({lo:s.z-s.depth/2,hi:s.z+s.depth/2})));
@@ -316,7 +317,8 @@ export class Room{
   const walls=this.surfaces.filter(s=>this.solid(s)&&
    s.block.y<player.y+height-.015&&s.block.y+s.block.h>player.y+.015);
   const touches=(s:Surface,x:number)=>s.block.x<x+HALF-.015&&s.block.x+s.block.w>x-HALF+.015;
-  const beside=walls.filter(s=>touches(s,fromX)),ahead=walls.filter(s=>touches(s,entry));
+  const beside=walls.filter(s=>touches(s,fromX));
+  const ahead=walls.filter(({block:b})=>b.x<Math.max(fromX,entry)+HALF-.015&&b.x+b.w>Math.min(fromX,entry)-HALF+.015);
   const back=(s:Surface)=>s.z-s.depth/2-HALF;
   const face=(s:Surface)=>s.z+s.depth/2+HALF;
   // A second wall can occupy the closest lane. Try its front edge as well,
@@ -330,6 +332,9 @@ export class Room{
     if(lane<low-.001||lane>high+.001||lane>=nearest)continue;
     if(beside.some(s=>back(s)<lane-.001&&face(s)>this.z+.001))continue;
     if(ahead.some(s=>back(s)<lane-.001&&face(s)>lane+.001)||blocked?.(entry,lane))continue;
+    const track=joinSpans(floor.filter(s=>this.containsDepth(s,lane))
+     .map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
+    if(!track.some(({lo,hi})=>lo<=Math.min(fromX,entry)&&hi>=Math.max(fromX,entry)))continue;
     nearest=lane;
    }
   }
@@ -572,6 +577,13 @@ export class Room{
   return [...physical.map(s=>s.block),...currentBlocks.filter(block=>!panes.has(block)).reverse()];
  }
 
+ /** Shot geometry depends on the shot's lane, independently of runner contacts. */
+ inkRayTargets(depth:number){
+  return this.surfaces.filter(s=>!s.ghost&&(!s.glass||this.containsDepth(s,depth)))
+   .sort((a,b)=>Number(this.containsDepth(b,depth))-Number(this.containsDepth(a,depth))||
+    (b.z+b.depth/2)-(a.z+a.depth/2)).map(s=>s.block);
+ }
+
  private containsDepth(surface:Surface,depth:number){
   return Math.abs(depth-surface.z)<=surface.depth/2+.0001;
  }
@@ -612,6 +624,9 @@ export class Room{
    if(!this.containsDepth(surface,z)){
     const point=facePoint(b,face,at);
     const px=point.x-point.nx*.015,py=point.y-point.ny*.015;
+    // A shot can project onto a visible edge ahead, or settle on a roof.
+    // A wall or underside already behind the shot cannot catch it.
+    if(face!=='top'&&surface.z+surface.depth/2<z-.0001)return true;
     if(stayInLane||hidden||this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
    }
    if(!blockCovered)return false;
