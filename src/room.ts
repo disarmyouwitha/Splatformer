@@ -113,9 +113,7 @@ export class Room{
  private readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  z=0;
 
- private readonly collapsedContacts:boolean;
- constructor(course:Course,collapsedContacts=true){
-  this.collapsedContacts=collapsedContacts;
+ constructor(course:Course){
   const deck=roomPlatform(course,0);
   this.turnCellWidth=course.blockSize??CELL_WIDE;
   const center=course.blockSize===1?.5:0;
@@ -174,8 +172,9 @@ export class Room{
   return !surface.ghost;
  }
 
- private inPlane(surface:Surface){
-  return (!this.collapsedContacts||surface.glass)&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
+ /** Glass only counts in the runner's own lane. */
+ private glassInLane(surface:Surface){
+  return surface.glass&&Math.abs(this.z-surface.z)<=surface.depth/2+HALF;
  }
 
  /** Standing up checks the runner's physical body depth. */
@@ -223,19 +222,17 @@ export class Room{
   });
  }
 
- blocks(projected=false,player?:State,passUnder=true){
-  if(!projected&&!this.collapsedContacts)return this.surfaces.filter(surface=>!surface.ghost&&this.inPlane(surface)).map(({block})=>block);
+ blocks(player?:State,passUnder=true){
   const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
-  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost&&(this.collapsedContacts||this.containsDepth(s,this.z)));
+  const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost);
   // Resolve each projected contact at the runner's height. A lower tower
   // can hide the base of a taller one without hiding its exposed upper edge.
   const aligned=this.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible);
   return this.surfaces.filter(surface=>{
    if(surface.ghost)return false;
    if(player?.frontDrop&&!this.containsDepth(surface,this.z))return false;
-   if(this.inPlane(surface))return true;
-   if(surface.glass)return false;
-   if(this.collapsedContacts&&player&&this.containsDepth(surface,this.z))return true;
+   if(surface.glass)return this.glassInLane(surface);
+   if(player&&this.containsDepth(surface,this.z))return true;
    const {block:b}=surface;
    if(b.topOnly)return true;
    // A side contact belongs to the first solid at the contact height.
@@ -244,14 +241,12 @@ export class Room{
     if(other===surface||other.block.topOnly)return false;
     const a=other.block;
     if(a.y>=b.y+b.h||b.y>=a.y+a.h)return false;
-    if(!player)return this.inPlane(other)&&a.x===b.x&&a.w===b.w;
+    if(!player)return false;
     const edge=player.x>b.x+b.w/2?b.x+b.w:b.x;
     if(edge<a.x-.001||edge>a.x+a.w+.001)return false;
-    // Keep the current lane for side contacts. Roofs are tested separately.
-    if(this.inPlane(other)&&a.x===b.x&&a.w===b.w)return true;
     const low=Math.max(b.y,player.y),high=Math.min(b.y+b.h,player.y+height);
     if(low>=high||a.y>low+.015||a.y+a.h<high-.015)return false;
-    if(other===ground||this.inPlane(other))return true;
+    if(other===ground)return true;
     return other.z+other.depth/2>surface.z+surface.depth/2;
    }))return false;
    if(!player)return true;
@@ -271,7 +266,7 @@ export class Room{
    if(ground&&(a===ground||b===ground))return a===ground?1:-1;
    const local=Number(this.containsDepth(a,this.z))-Number(this.containsDepth(b,this.z));
    if(local)return local;
-   return Number(this.inPlane(a))-Number(this.inPlane(b))||
+   return Number(a.glass)-Number(b.glass)||
     Math.abs(this.z-b.z)-Math.abs(this.z-a.z)||a.z-b.z;
   }).map(({block})=>block);
  }
@@ -446,7 +441,7 @@ export class Room{
  }
 
  /** An attached squid uses the wall's lane while swimming or holding a charge. */
- wallSwimContacts(player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[],collapsed=false){
+ wallSwimContacts(player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[]){
   const grip=player.wall;
   if(!input.fluid||player.dropFrom||!grip||!friendlyWallContact(player)||
    !(input.up||input.climbUp||input.down||(input.surgeHeld??input.jump)||player.rollWall))return;
@@ -456,13 +451,11 @@ export class Room{
   // Reaching across lanes needs open body space all the way to the grip.
   // In the wall's own lane this interval reduces to the runner's depth.
   const back=Math.min(this.z,depth)-HALF,front=Math.max(this.z,depth)+HALF;
-  // An off-lane grip also has to stay visible from the side.
-  const projected=depth!==this.z;
   const contacts=this.surfaces.filter(s=>{
    if(!this.solid(s)||s===wall)return false;
    const near=s.z-s.depth/2,far=s.z+s.depth/2;
    return (far>back+.001&&near<front-.001)||
-    (!s.glass&&!s.invisible&&(collapsed||projected&&near>=this.z-.001));
+    (!s.glass&&!s.invisible);
   }).map(s=>s.block);
   const props=new Set([...bodiesAtDepth(this.z),...(depth===this.z?[]:bodiesAtDepth(depth))]);
   // Where faces line up, prefer the wall the squid is already holding.
@@ -599,7 +592,7 @@ export class Room{
  isProjectedLedge(block:Block){
   const surface=this.surfaces.find(s=>s.block===block);
   return !!surface&&!surface.ghost&&!surface.glass&&!surface.invisible&&
-   block.h<=1.4&&!this.inPlane(surface);
+   block.h<=1.4;
  }
 
  nearbyProjectedLedge(player:State){

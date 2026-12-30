@@ -4,9 +4,10 @@ import {Group} from 'three';
 import {BONUS,backdropShift,courses,type Course} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
 import {LIMIT,CELL_WIDE,fromCourse,keptProps,spotKey,spotOf,toCourse} from '../src/corner-blocks.ts';
+import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {CourseProps} from '../src/course-props.ts';
-import {hitBlock,player,step} from '../src/physics.ts';
+import {hitBlock,player} from '../src/physics.ts';
 
 const rooms=courses.slice(0,BONUS);
 const near=(a:number,b:number,what:string)=>assert.ok(Math.abs(a-b)<1e-6,`${what}: ${a} is not ${b}`);
@@ -83,8 +84,7 @@ test('the low tunnel still stops a runner and admits a swimmer',()=>{
   room.moveTo(room.start.z);
   const runner=player(room.start.x,room.start.y);
   for(let i=0;i<240;i++){
-   step(runner,{move:1,fluid,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},[...room.blocks(true,runner),...props.bodies(room.z)],1/120);
-   room.followSupport(runner);
+   advanceRunner(room,runner,{move:1,fluid,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},{props});
   }
   if(fluid)assert.ok(runner.x>x+8,`swam to ${runner.x}`);else assert.ok(runner.x<x,`ran to ${runner.x}`);
  }

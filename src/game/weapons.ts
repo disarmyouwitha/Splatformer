@@ -4,7 +4,7 @@ import {enemyBulletHits} from '../enemy';
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from '../ink-flight';
 import * as T from 'three';
 import {mesh} from '../actors';
-import {facePoint,faceVisibleFrom,hitBlock,type Block} from '../physics';
+import {facePoint,faceVisibleFrom,hitBlock} from '../physics';
 import {HOSTILE_INK,type InkPalette} from '../ink-palette';
 import {SplatBombModel} from '../splat-bomb-model';
 import {cuttleWeapons,type CuttleWeapon} from '../cuttle-weapons';

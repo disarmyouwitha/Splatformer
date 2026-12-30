@@ -4,10 +4,11 @@ import {standOn} from '../src/monster-place.ts';
 import {settle} from '../src/placed-objects.ts';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
-import {testRoom} from './test-room.ts';
+import {inkSides,testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
+import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
-import {player,step} from '../src/physics.ts';
+import {player} from '../src/physics.ts';
 import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
@@ -28,7 +29,7 @@ test('the runner can swim up the practice wall from the spawn lane',()=>{
  let highest=0;
  for(const [seconds,input] of [[.5,{}],[2.5,{move:1,fluid:true}],[1.5,{move:1,up:true,fluid:true}]] as const)
   for(let t=0;t<seconds;t+=1/120){
-   step(runner,{...still,...input},room.blocks(true,runner),1/120);room.followSupport(runner);
+   advanceRunner(room,runner,{...still,...input});
    highest=Math.max(highest,runner.y);
   }
  assert.ok(highest>2.5,`only climbed to ${highest}`);
@@ -104,11 +105,9 @@ test('swim through the seam between the starter steps and drop under the upper l
  room.moveTo(12);
  p.ground=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
  const overhead=room.surfaces.find(({block:b})=>b.x===-9&&b.y===1.5)!.block;
- overhead.ink.right.fill(1);
+ inkSides(room,overhead,'right');
  for(let frame=0;frame<240&&p.x>-7;frame++){
-  const bs=room.blocks(true,p);
-  step(p,{move:-1,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},bs,1/120);
-  room.followSupport(p);
+  advanceRunner(room,p,{move:-1,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false});
   assert.notEqual(p.wall?.b,overhead);
  }
  assert.ok(p.x<=-7);
@@ -125,10 +124,7 @@ test('a jump transfers between overlapping starter roofs in both camera modes',(
   p.ground=low;
   room.followSupport(p);
   for(let i=0;i<100;i++){
-   const bs=room.blocks(true,p);
-   step(p,{move,fluid:false,jump:i<10,jumpPressed:i===0,jumpReleased:i===10,up:false,down:false},
-    bs,1/120,undefined,room.landingRoofs(p,bs));
-   room.followSupport(p);
+   advanceRunner(room,p,{move,fluid:false,jump:i<10,jumpPressed:i===0,jumpReleased:i===10,up:false,down:false});
    if(p.ground)break;
   }
   assert.equal(p.ground,high);
@@ -143,11 +139,9 @@ test('the squid fits under the painted starter ledge in both directions',()=>{
   const p=player(move<0?-.5:-6,0);
   p.ground=room.surfaces[0].block;
   const ledge=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
-  ledge.ink.left.fill(1);ledge.ink.right.fill(1);
+  inkSides(room,ledge,'left','right');
   for(let i=0;i<150;i++){
-   const bs=room.blocks(true,p);
-   step(p,{move,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false},bs,1/120);
-   room.followSupport(p);
+   advanceRunner(room,p,{move,fluid:true,up:false,down:false,jump:false,jumpPressed:false,jumpReleased:false});
    assert.equal(p.y,0);
    if(move<0?p.x<-5.4:p.x>-1.5)break;
   }
@@ -162,12 +156,9 @@ test('up swims onto the painted lower step even with the next step overhead',()=
   const p=player(-5.39,0);
   p.ground=room.surfaces[0].block;
   const ledge=room.surfaces.find(({block:b})=>b.x===-5&&b.y===.5)!.block;
-  ledge.ink.left.fill(1);
+  inkSides(room,ledge,'left');
   for(let i=0;i<120&&p.ground!==ledge;i++){
-   const bs=room.blocks(true,p);
-   step(p,{move,fluid:true,up:true,down:false,jump:false,jumpPressed:false,jumpReleased:false},
-    bs,1/120,undefined,room.landingRoofs(p,bs));
-   room.followSupport(p);
+   advanceRunner(room,p,{move,fluid:true,up:true,down:false,jump:false,jumpPressed:false,jumpReleased:false});
   }
   assert.equal(p.ground,ledge);
   assert.equal(p.y,1);
@@ -215,13 +206,13 @@ test('a tall top-only roof leaves normal jump height unchanged',()=>{
  for(const up of [false,true]){
   const room=new Room(course);
   const p=player(room.start.x,0);
-  const blocks=room.blocks(true,p);
+  const blocks=room.blocks(p);
   const input={move:0,up,fluid:false,down:false,jump:false,jumpPressed:false,jumpReleased:false};
-  step(p,input,blocks,1/120);
-  step(p,{...input,jump:true,jumpPressed:true},blocks,1/120);
+  advanceRunner(room,p,input);
+  advanceRunner(room,p,{...input,jump:true,jumpPressed:true});
   let peak=p.y;
   for(let i=0;i<120;i++){
-   step(p,input,blocks,1/120);
+   advanceRunner(room,p,input);
    peak=Math.max(peak,p.y);
   }
   assert.ok(Math.abs(peak-1.4)<.05);

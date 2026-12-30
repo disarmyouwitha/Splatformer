@@ -1,13 +1,14 @@
 /** The runner's own turn in each step of the game: moving, inking walls, and what the ink underfoot does. */
 import {healInFriendlyInk,damageInHostileInk} from '../enemy';
-import {step,advanceWallCoat,isSquidRolling,CELL,hostileInkOwner,friendlyWallContact,type Input} from '../physics';
+import {advanceWallCoat,isSquidRolling,CELL,hostileInkOwner,friendlyWallContact} from '../physics';
+import {advanceRunner,type Moves} from '../runner-step';
 import {HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER} from '../ink-palette';
 import {keyboardMovement,type JumpInput} from '../input';
 import {physicsConsole,toast} from './page';
 import {keys,p,game} from './state';
 import {damageVeil} from './stage';
 import {room,courseProps,playDepth,protectedBySpawn} from './arena';
-import {bs,updateContacts} from './contacts';
+import {setContacts} from './contacts';
 import {jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,travelCamera} from './input';
 import {overShoulder} from './camera';
 import {burst} from './effects';
@@ -17,7 +18,7 @@ surgeReadyCue.preload='auto';
 surgeReadyCue.volume=.55;
 
 /** What the player asks of the runner. Aiming a bomb brings the squid out of the ink. */
-function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
+function readMoves(bomb:ReturnType<JumpInput['consume']>):Moves{
  const keyboard=keyboardMovement(keys);
  const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
  const mobile=inputMode==='touch';
@@ -28,18 +29,12 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Input{
  const move=overShoulder()?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
  const climbUp=keyboard.up||pad.forward>=physicsConsole.settings.climbThreshold/100;
  return {move,climbUp,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
-  offDepth:b=>room.offDepth(b,playDepth()),
-  inStandingLane:b=>room.inStandingLane(b),
-  hasLowCeiling:()=>room.hasLowCeiling(p),
-  jumpCeilings:()=>room.jumpCeilings(),
-  canGrip:(b,face,height)=>room.canGrip(b,face,p,height),
-  canLand:b=>room.canLand(b,p),
+  drop:pad.down||pressed('KeyS','ArrowDown'),
   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,
-  surgeHeld:jump.jump,surgeReleased:jump.jumpReleased,
-  projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
+  surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
 }
 /** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
-function inkWallAhead(input:Input){
+function inkWallAhead(input:Moves){
  if(input.down||!p.wall)return;
  const climbUp=p.wall.b.topOnly?input.up:input.climbUp;
  if(!climbUp)return;
@@ -87,42 +82,13 @@ function aimAhead(before:Before){
   game.waitForStickNeutral=false;
  }
 }
-function handleDrop(input:Input){
- const down=pad.down||pressed('KeyS','ArrowDown');
- if(down&&!input.up&&p.ground&&input.jumpPressed){
-  p.dropJumpHeld=true;
-  room.tryDrop(p,input.fluid,courseProps.bodies(room.z));
- }
- if(p.dropJumpHeld){
-  // Consume the bound jump through its release, including surge input.
-  p.dropJumpHeld=input.jump;
-  input.jump=input.jumpPressed=input.jumpReleased=input.surgeHeld=input.surgeReleased=false;
- }
-}
 export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
- const input=readMoves(bomb);
- handleDrop(input);
- if(input.fluid)p.emergeForeground=false;
- else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=room.emergeDepth(p)!==undefined;
- p.swimHeld=input.fluid;
- room.syncInk();updateContacts();
- p.spawnInk=protectedBySpawn();
  const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
- const wallContacts=room.wallSwimContacts(p,input,depth=>courseProps.bodies(depth),true);
- const contacts=wallContacts??(p.dropFrom?bs.filter(b=>b!==p.dropFrom):bs);
- const roofs=wallContacts?[]:room.landingRoofs(p,contacts);
- // The wall contacts supply the climb route. Keep validating projected
- // grips as the squid moves into or out of cover.
- const motion=wallContacts?{...input,canLand:undefined}:input;
- if(!wallContacts){
-  motion.walkAround=(fromX,toX,height)=>room.walkAroundWall(p,fromX,toX,height,
-   (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane),!!physicsConsole.settings.minimizeDepthShift);
- }
- step(p,motion,contacts,dt,physicsConsole.settings,roofs,wall=>!wallContacts&&room.passInFront(p,wall));
- room.followSupport(p);
- if(p.emergeForeground&&room.emergeDepth(p)===undefined)p.emergeForeground=false;
- room.syncInk();
+ const input=advanceRunner(room,p,readMoves(bomb),{dt,tuning:physicsConsole.settings,props:courseProps,ready:contacts=>{
+  setContacts(contacts);
+  p.spawnInk=protectedBySpawn();
+ }});
  if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);
  if(charge<1&&p.charge===1){
   surgeReadyCue.currentTime=0;

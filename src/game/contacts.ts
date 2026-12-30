@@ -1,5 +1,6 @@
 /** The blocks that the runner and the shots can touch in this view. */
 import {type Block} from '../physics';
+import {runnerContacts} from '../runner-step';
 import {p} from './state';
 import {room,courseProps,playDepth} from './arena';
 
@@ -8,11 +9,11 @@ export let walls:Block[]=[];
 let shotCandidates:Block[]=[];
 const shotTargets=new Map<number,Block[]>();
 const rayTargets=new Map<number,Block[]>();
-export function updateContacts(withProps=true){
- const props=withProps?courseProps.bodies(room.z):[];
- bs=[...room.blocks(true,p),...props];
+export function updateContacts(withProps=true){setContacts(runnerContacts(room,p,withProps?courseProps:undefined));}
+export function setContacts(contacts:Block[]){
+ bs=contacts;
  walls=bs.filter(b=>!b.topOnly);
- shotCandidates=p.ground?[...room.blocks(true,p,false),...props]:bs;
+ shotCandidates=p.ground?[...room.blocks(p,false),...bs.filter(b=>!room.surfaces.some(s=>s.block===b))]:bs;
  shotTargets.clear();
  rayTargets.clear();
 }
