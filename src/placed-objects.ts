@@ -1,7 +1,7 @@
 // Crates, golden eggs, the locked door and bomb targets, as the block editor places and moves them.
 import {crateSize,gateWidth,type Course} from './maps.ts';
 import type {Drawing,Kept} from './corner-blocks.ts';
-import {deckAt,roomPlatform} from './room.ts';
+import {deckAt,roomPlatform} from './room-shape.ts';
 
 export const objectKinds={crate:'Crate',egg:'Golden egg',gate:'Locked door',target:'Bomb target'} as const;
 export type ObjectKind=keyof typeof objectKinds;

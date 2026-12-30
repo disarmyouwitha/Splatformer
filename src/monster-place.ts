@@ -2,7 +2,7 @@
 import type {Course,EnemySpawn} from './maps.ts';
 import {patrolLimits} from './maps.ts';
 import {enemyDeck,patrolEndpoints} from './level-data.ts';
-import {roomPlatform} from './room.ts';
+import {roomPlatform} from './room-shape.ts';
 import {quarterTurn} from './quarter-turn.ts';
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));

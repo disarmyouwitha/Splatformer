@@ -13,6 +13,7 @@ import {camera,flatSide} from './camera';
 import {distanceToLanding} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
 import {friendAlias} from './look';
+import {jumpCeilings} from '../runner-depth';
 
 type Wall=State['wall'];
 /** Which way she faces, and whether she holds her weapon up. */
@@ -68,7 +69,7 @@ function fitJumpPose(){
  runner.position.y=0;
  if(p.ground||p.fluid||friendAlias||!runner.visible||game.launch)return;
  let ceiling=Infinity;
- for(const b of [...bs,...room.jumpCeilings(p)]){
+ for(const b of [...bs,...jumpCeilings(room,p)]){
   if(overlapsCeiling(p.x,p.y+HEIGHT,b))ceiling=Math.min(ceiling,b.y);
  }
  if(ceiling>p.y+1.9)return;

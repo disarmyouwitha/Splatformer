@@ -48,7 +48,8 @@ export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
 }
-export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1,z=playDepth(),stayInLane=room.hiddenAt(x,y,z)){
+export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1,z=playDepth(),
+ stayInLane=room.hiddenAt(x,y,z)){
  const m=enemy?inkEffect(true,'drop',.43,.25):null;
  if(m){m.position.set(x,y,z);m.rotation.z=Math.atan2(vy,vx);scene.add(m);}
  shots.push({x,y,z,vx,vy,stayInLane,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,mesh:m});

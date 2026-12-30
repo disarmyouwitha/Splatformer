@@ -7,7 +7,7 @@ import {bake} from './bake.ts';
 import {areaTheme,chamberPanel} from './chamber-art.ts';
 import {cloneCourse,courseProblem,enemyDeck,validCourse} from './level-data.ts';
 import {previewCourse,publishCourse,localCourses,saveLocal} from './world.ts';
-import {deckAt,roomPlatform} from './room.ts';
+import {deckAt,roomPlatform} from './room-shape.ts';
 import {quarterTurn} from './quarter-turn.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from './ink-palette.ts';
 import {decodePad,preferredGamepad,type PadInput} from './gamepad.ts';

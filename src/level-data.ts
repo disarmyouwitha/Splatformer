@@ -1,5 +1,5 @@
 import {faces,drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
-import {deckAt,roomPlatform} from './room.ts';
+import {deckAt,roomPlatform} from './room-shape.ts';
 
 const coats=['friendly','hostile','wall','sealed','invisible'];
 const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'];

@@ -1,7 +1,7 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
 import {CELL_WIDE} from './quarter-turn.ts';
 export {CELL_WIDE} from './quarter-turn.ts';
-import {roomPlatform} from './room.ts';
+import {roomPlatform} from './room-shape.ts';
 import {panelTexture,type Course,type DrainSpawn,type Platform,type Puzzle} from './maps.ts';
 
 /** Cells are 1 m tall. Cube centers use half-integer grid indices so old walls keep their edges. */

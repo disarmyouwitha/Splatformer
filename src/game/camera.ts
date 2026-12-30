@@ -11,6 +11,7 @@ import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
 import {room,blockPanels,roomBounds,roomCenter,playDepth} from './arena';
 import {bs} from './contacts';
 import {pad,travelCamera} from './input';
+import {emergeDepth} from '../runner-depth';
 
 const shoulderCamera=new ShoulderCamera();
 export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
@@ -92,7 +93,7 @@ export function playerDepth(){
  const surface=room.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
  const supportDepth=surface?room.faceDepth(surface.block,playDepth()):playDepth();
- return Math.max(playDepth(),supportDepth,p.emergeForeground?room.emergeDepth(p)??-Infinity:-Infinity);
+ return Math.max(playDepth(),supportDepth,p.emergeForeground?emergeDepth(room,p)??-Infinity:-Infinity);
 }
 /** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
 export function sideSight(){

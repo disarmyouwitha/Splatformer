@@ -2,6 +2,7 @@ import * as T from 'three';
 import {CELL, type State} from './physics';
 import type {Room} from './room';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK} from './ink-palette';
+import {nearbyProjectedLedge} from './runner-depth';
 
 // Draw only where a nearer solid already occupies the depth buffer.
 function hidden(color:T.ColorRepresentation,opacity:number){
@@ -39,7 +40,7 @@ export class SupportSilhouette{
  update(arena:Room|undefined,p:State,model:T.Group){
   this.group.visible=!!arena&&model.visible;
   if(!arena||!model.visible)return;
-  const support=p.wall?.b??arena.nearbyProjectedLedge(p)??p.ground;
+  const support=p.wall?.b??nearbyProjectedLedge(arena,p)??p.ground;
   const surface=arena.surfaces.find(s=>s.block===support);
   this.deck.visible=!!surface&&!surface.invisible;
   if(surface&&(support!==this.lastSupport||arena.inkRevision!==this.revision)){
