@@ -74,7 +74,7 @@ export class SupportSilhouette{
   if(!blocked)return;
   model.updateMatrixWorld(true);
   model.traverseVisible(source=>{
-   if(!(source instanceof T.Mesh)||source.userData.outline)return;
+   if(!(source instanceof T.Mesh)||source.userData.outline||source.userData.weaponOverlay||source.userData.weaponForeground)return;
    let copy=this.copies.get(source);
    if(!copy){
     if(source instanceof T.SkinnedMesh){

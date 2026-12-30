@@ -593,6 +593,25 @@ test('turn centering skips a blocked center and preserves a clear position',()=>
  assert.deepEqual({x:p.x,z:room.z},quarterTurn(1.1,.1,1));
 });
 
+test('a grounded turn keeps an overhanging runner on the same narrow support',()=>{
+ for(const single of [false,true])for(const dir of [-1,1] as const){
+  const room=new Room({name:'Narrow support',square:true,blockSize:1,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+   platforms:[[-3,0,6,1,null,null,0,6],[.2,3,.6,1,null,null,.5,.6]]});
+  room.setSingleView(single);
+  const p=player(.5,3);
+  p.ground=room.surfaces[1].block;
+  room.moveTo(1.21);
+  room.rotate(p,dir,true);
+  const track=room.surfaces[1];
+  assert.ok(p.x>=track.block.x&&p.x<=track.block.x+track.block.w);
+  assert.ok(Math.abs(room.z-track.z)<=track.depth/2);
+  const input:Input={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+  step(p,input,room.blocks(true,p),1/120);
+  assert.equal(p.ground,track.block);
+  assert.equal(p.y,3);
+ }
+});
+
 test('a held charge rests on projected roofs in a collapsed lane',()=>{
  for(const collapsed of [false,true])for(const sameLane of [true,false])for(const short of [true,false]){
   const room=new Room({name:'Wall',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],

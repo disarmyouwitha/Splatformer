@@ -424,6 +424,42 @@ export class LiveCuttle{
   this.setWeapon(this.weapon);
   return group;
  }
+ private readonly weaponOverlays=new Map<T.Mesh,T.Mesh>();
+ showWeaponInFront(show:boolean){
+  for(const [source,overlay] of this.weaponOverlays){
+   overlay.visible=false;
+   source.userData.weaponForeground=false;
+  }
+  if(!show||!this.group.visible||!this.gun.visible)return;
+  const surfaces:T.Mesh[]=[];
+  this.weapons[this.weapon].mesh.traverseVisible(object=>{
+   if(object instanceof T.Mesh&&!object.userData.weaponOverlay)surfaces.push(object);
+  });
+  for(const source of surfaces){
+   let overlay=this.weaponOverlays.get(source);
+   if(!overlay){
+    const material=(original:T.Material)=>{
+     const copy=original.clone();
+     if(copy instanceof T.ShaderMaterial&&original instanceof T.ShaderMaterial)copy.uniforms=original.uniforms;
+     copy.transparent=true;
+     copy.depthWrite=false;
+     copy.depthFunc=T.GreaterDepth;
+     copy.stencilWrite=true;
+     copy.stencilRef=1;
+     copy.stencilFunc=T.EqualStencilFunc;
+     return copy;
+    };
+    overlay=new T.Mesh(source.geometry,Array.isArray(source.material)?source.material.map(material):material(source.material));
+    overlay.userData.weaponOverlay=true;
+    overlay.renderOrder=source.userData.outline?32:33;
+    overlay.frustumCulled=false;
+    source.add(overlay);
+    this.weaponOverlays.set(source,overlay);
+   }
+   overlay.visible=true;
+   source.userData.weaponForeground=true;
+  }
+ }
  muzzle(facing:number){
   if(!this.group.visible||!this.gun.visible)return null;
   const marker=this.weapons[this.weapon].muzzle;
@@ -455,7 +491,7 @@ export class LiveCuttle{
   if(amount<.31){
    this.gun.visible=true;
    if(this.inkling?.girl.visible)this.inkling.animate({...input,dt:0},this.weapons[this.weapon].grips,undefined,this.gun,
-    this.weapon==='blaster',this.weapons[this.weapon].mesh);
+    this.weapon==='blaster');
   }
   this.morphGroup.visible=true;
   if(this.transform)this.transform.group.visible=false;
@@ -513,7 +549,7 @@ export class LiveCuttle{
    this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
   }
-  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster',this.weapons[this.weapon].mesh);
+  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
   // Throwing only overrides the arms. Keep sampling the same locomotion clip
   // (and phase) as she raises, releases, and lowers her throwing hand.
   this.bombWindup=throwing?Math.min(1,this.bombWindup+motion.dt/.065):0;

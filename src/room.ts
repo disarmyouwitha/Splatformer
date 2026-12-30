@@ -506,6 +506,7 @@ export class Room{
   // A cube can be clear in 3D even when a wall covers it in the new view.
   const projected=this.singleView&&this.turnCellWidth!==1;
   const clear=(x:number,z:number)=>this.clearTrack(player,track,x,z,surfaces,projected);
+  const onTrack=(x:number,lane:number)=>x>=b.x&&x<=b.x+b.w&&Math.abs(lane-z)<=depth/2;
   if(center){
    // The room origin is the first deck's center, which can be between grid cells.
    const origin=quarterTurn(this.gridOrigin.x,this.gridOrigin.z,this.index+dir);
@@ -528,8 +529,10 @@ export class Room{
    if(front>point.z&&front<=z+depth/2-HALF&&clear(point.x,front))
     return {x:point.x,z:front};
   }
-  if(clear(point.x,point.z))return point;
-  const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges.map(n=>clamp(n,lo,hi)),lo,hi];
+  if(clear(point.x,point.z)&&(!center||onTrack(point.x,point.z)))return point;
+  // A 2D landing can leave the runner overhanging the support. Keep the
+  // turned position on that same surface when a clear spot exists.
+  const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges,lo,hi].map(n=>clamp(n,lo,hi));
   const blockers=this.blockers(player,track,point.z,surfaces,projected);
   const xs=near(point.x,b.x,b.x+b.w,blockers.flatMap(s=>[s.block.x-HALF,s.block.x+s.block.w+HALF]));
   const zs=near(point.z,z-depth/2,z+depth/2,blockers.flatMap(s=>[s.z-s.depth/2-HALF,s.z+s.depth/2+HALF]));

@@ -1,7 +1,6 @@
 import * as T from 'three';
 import {solveLimb} from './cuttle-gait.ts';
-import type {WeaponWall} from './physics.ts';
-export type RigMotionInput={weaponWall?:WeaponWall;overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;dt:number;vx:number;vy:number;
+export type RigMotionInput={overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;dt:number;vx:number;vy:number;
  grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;
  shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number};
 
@@ -11,19 +10,6 @@ const right=new T.Vector3(1,0,0);
 const normal=new T.Vector3(0,0,1);
 const rotation=new T.Quaternion();
 const axis=new T.Vector3();
-const weaponBounds=new T.Box3();
-const weaponPosition=new T.Vector3();
-function keepWeaponOutside(weapon?:T.Object3D,model?:T.Object3D,wall?:WeaponWall){
- if(!wall||!weapon||!model||!weapon.parent)return;
- model.updateWorldMatrix(true,true);
- weaponBounds.setFromObject(model,true);
- const edge=wall.side===1?weaponBounds.max.x:weaponBounds.min.x;
- const overlap=(edge-wall.x)*wall.side+.015;
- if(!Number.isFinite(overlap)||overlap<=0)return;
- weapon.getWorldPosition(weaponPosition);
- weaponPosition.x-=wall.side*overlap;
- weapon.position.copy(weapon.parent.worldToLocal(weaponPosition));
-}
 // The runner mirrors its entire hierarchy with scale.x = -1. A reflected
 // world matrix cannot be represented by a quaternion. Read just the local
 // joint rotations, stopping before the mirrored presentation transform.
@@ -134,7 +120,7 @@ export class InklingRig{
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,
-  blaster=false,weaponModel?:T.Object3D){
+  blaster=false){
   if(run){
    const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;
@@ -170,7 +156,6 @@ export class InklingRig{
    const target=parent.worldToLocal(socket.getWorldPosition(new T.Vector3()));
    const offset=weapon.worldToLocal(grips[1].palm.getWorldPosition(new T.Vector3()));
    weapon.position.copy(target).sub(offset.applyQuaternion(weapon.quaternion));
-   keepWeaponOutside(weapon,weaponModel,input.weaponWall);
    if(this.planted)this.flow(input);
    else this.age=0; // Re-sample head motion after authored playback.
    return;
@@ -210,7 +195,6 @@ export class InklingRig{
     if(!adjusted)break;
    }
   }
-  keepWeaponOutside(weapon,weaponModel,input.weaponWall);
   for(const [i,arm] of this.arms.entries()){
    const {upper,lower,wrist,side,fingers}=arm;
    const grip=grips?.[i];

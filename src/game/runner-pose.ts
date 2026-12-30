@@ -80,7 +80,7 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
  actors.group.visible=!p.dead&&(!!game.launch||game.invuln<=0||Math.floor(now/80)%2===0);
  actors.runner.visible=!p.fluid;
  actors.fluid.visible=p.fluid;
- actors.animate({dt,weaponWall:weaponWall(p),overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,
+ actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,
   grounded:!!p.ground||onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,
   aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,
   landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,
@@ -89,6 +89,8 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
  placeSquid(onWall,wallPose,surgingWall||struggling,surgingWall,overhang,ledgeEdge);
  actors.group.position.x=at.x;
  actors.group.position.z=at.z;
- silhouette.update(flatSide()?room:undefined,p,actors.group);
+ const sideView=flatSide();
+ actors.showWeaponInFront(sideView&&weaponWall(p)?.side===combat.facing);
+ silhouette.update(sideView?room:undefined,p,actors.group);
  return {facing:combat.facing,clinging:overhang>0||struggling};
 }
