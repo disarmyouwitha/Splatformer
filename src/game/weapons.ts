@@ -43,7 +43,7 @@ export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
   if(room.offDepth(block,z)&&(room.hiddenAt(x,y,z)||
    room.hiddenAt(point.x-point.nx*.015,point.y-point.ny*.015,z,block)))continue;
   const span=Math.sqrt(radius**2-distance**2)*.83;
-  if(!room.splat(block,face,at,z,span,span*.78,owner,false,!!physicsConsole.settings.blockCoveredInk))continue;
+  if(!room.splat(block,face,at,z,span,span*.78,owner))continue;
   const rim=room.visibleRim(block,point.x-point.nx*.035,point.y-point.ny*.035);
   if(rim!==undefined)runoff.splash(block,face,at,owner,rim+.09);
  }
@@ -62,7 +62,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
   return;
  }
  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
- const mark=room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1,false,!!physicsConsole.settings.blockCoveredInk);
+ const mark=room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  if(!droplet){
   burst(hit.x,hit.y,enemy,friendlyPalette,mark?.z??room.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
@@ -72,7 +72,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane?:boolean){
  return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,false,
-  !!physicsConsole.settings.blockCoveredInk,stayInLane);
+  true,stayInLane);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
@@ -86,7 +86,7 @@ export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
 }
 export function playerInkLaunch(muzzle:{x:number;y:number},z=playDepth()){
  return room.inkLaunch(inkRayTargets(z),{x:p.x,y:p.y+.73},muzzle,z,
-  false,!!physicsConsole.settings.blockCoveredInk);
+  false,true);
 }
 export function fire(x:number,y:number,dx:number,dy:number,enemy=false){
  const speed=enemy?11:INK_SPEED;
@@ -220,7 +220,7 @@ export function updateShots(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const hit=s.enemy?room.inkHit(inkRayTargets(s.z),s.x,s.y,nx,ny,s.z,false,!!physicsConsole.settings.blockCoveredInk,s.stayInLane)
+ const hit=s.enemy?room.inkHit(inkRayTargets(s.z),s.x,s.y,nx,ny,s.z,false,true,s.stayInLane)
   :playerInkHit(s.x,s.y,nx,ny,s.z,s.stayInLane);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){

@@ -41,13 +41,12 @@ function inkWallAhead(input:Input){
  if(input.down||!p.wall)return;
  const climbUp=p.wall.b.topOnly&&!physicsConsole.settings.strictTopOnlyClimb?input.up:input.climbUp;
  if(!climbUp)return;
- const {blockCoveredInk}=physicsConsole.settings;
- const wallNeighbors=blockCoveredInk?room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block):[];
+ const wallNeighbors=room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block);
  const newWallInk=advanceWallCoat(p,wallNeighbors);
  if(newWallInk){
   if(p.coatWall){
    const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true,!!blockCoveredInk);
+   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
   }
   burst(p.x,p.y+.32);
  }
@@ -111,7 +110,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  // The wall contacts supply the climb route. Keep validating projected
  // grips as the squid moves into or out of cover.
  const motion=wallContacts?{...input,canLand:undefined}:input;
- if(!wallContacts&&physicsConsole.settings.walkAroundWalls){
+ if(!wallContacts){
   motion.walkAround=(wall,fromX,height)=>room.walkAroundWall(p,wall,fromX,height,
    (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane));
  }
