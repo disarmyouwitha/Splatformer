@@ -26,6 +26,7 @@ export class SewerDrain{
 
  constructor(course:Course,spawn:DrainSpawn,look?:ModelLook){
   const {deck,mouth,x,z}=drainSpot(course,spawn);
+  if(course.blockSize===1)this.group.scale.set(.56,1,.56);
   this.spawn=spawn;this.deck=deck;this.mouth=mouth;this.home={x,z};
   const flat=(color:string)=>new T.MeshBasicMaterial({color,toneMapped:false});
   const pipe=flat('#4b5a68'),rim=flat('#77899a'),hole=flat('#10161c'),slime=flat(SALMON_INK.top);

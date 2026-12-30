@@ -20,7 +20,7 @@ import {fitCanvas} from './fit-canvas.ts';
 import {ObjectMarks} from './object-marks.ts';
 import {MonsterMarks,patrolMargin,type MonsterHit} from './monster-marks.ts';
 import {checkpointColor,drawPreviews,markColors} from './corner-preview.ts';
-import {BLOCKS,LIMIT,cellWidth,cellIndex,cubeRoofCenter,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
+import {BLOCKS,LIMIT,cellWidth,cellIndex,cubeRoofCenter,blockHeight,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,extrudeSurface,moveSurfaces,removeSurface,restoreBlocks,snapSurfaceToBlocks,fromCourse,keptDrains,keptEnemies,landing,keptProps,spotKey,supported,spotOf,starterDrawing,
  toCourse,type Block,type Drawing,type Spot} from './corner-blocks.ts';
 
 // Every turnable course can be opened; ?level= picks one.
@@ -232,6 +232,7 @@ function showSelection(){
  if(!selected.length)return;
  $('delete-selection').textContent=surfaces||selected.some(p=>drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';
  const box=selected[0];
+ $('snap-surface').hidden=!surfaces||selected.length!==1||!drawing.keep?.fixed?.includes(box);
  $('selected').textContent=buildings.size+' selected';
  $('elevation').hidden=!surfaces||buildings.size!==1;
  $<HTMLButtonElement>('combine').disabled=!surfaces||selected.length<2;
@@ -313,6 +314,14 @@ function deleteSelected(){
   selected=[];
  });
 }
+$('snap-surface').onclick=()=>{
+ const before=JSON.stringify(drawing),next=snapSurfaceToBlocks(drawing,selected[0]);
+ if(!next){
+  $('status').textContent='The snapped surface overlaps occupied cells or exceeds the size limit.';
+  return;
+ }
+ selected=[next];remember(before);$('status').textContent='';update();
+};
 $('delete-selection').onclick=deleteSelected;
 topOnly.onchange=()=>{
  change(()=>{selected=bake(drawing,selected,undefined,topOnly.checked);});
@@ -419,6 +428,7 @@ function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
  pipe.position.set(x,mouth+.55,z);
  line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);
  pad.position.set(x,y+.1,z);
+ if(course.blockSize===1){pipe.scale.set(.56,1,.56);pad.scale.set(.8,1,.8);}
  marks.add(pipe,line,pad);
 }
 

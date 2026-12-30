@@ -301,19 +301,28 @@ export class Room{
   const left=edge-HALF,right=edge+HALF;
   const front=Math.max(surface.z+surface.depth/2+HALF,
    this.foregroundClearance(left,right,player.y,player.y+height));
-  const grounded=!!player.ground;
+  const inFront=this.z>=front-.001;
+  if(inFront&&!player.ground)return true;
   const entry=edge+(fromLeft?.025:-.025);
-  const hasFloor=(depth:number)=>this.surfaces.some(s=>{
-   if(!this.solid(s)||s.glass||depth>s.z+s.depth/2-HALF+.001||depth<s.z-s.depth/2+HALF-.001)return false;
-   const b=s.block,top=b.y+b.h;
-   // The departing ledge alone cannot support a step through the edge.
-   return grounded?b.x<=entry&&b.x+b.w>=entry&&Math.abs(top-player.y)<.025
-    :b.x<right&&b.x+b.w>left&&top<=player.y+.025;
-  });
-  if(this.z>=front-.001)return !grounded||hasFloor(this.z);
-  if(!hasFloor(front))return false;
-  this.z=front;
-  return true;
+  const floorTop=(s:Surface)=>s.block.y+s.block.h;
+  const floors=this.surfaces.filter(s=>{
+   const b=s.block;
+   return this.solid(s)&&!s.glass&&floorTop(s)<=player.y+.025&&
+    (player.ground?b.x<=entry&&b.x+b.w>=entry:b.x<right&&b.x+b.w>left);
+  }).sort((a,b)=>floorTop(b)-floorTop(a));
+  const beyond=fromLeft?[edge+.015,edge+2*HALF]:[edge-2*HALF,edge-.015];
+  for(const floor of floors){
+   const top=floorTop(floor);
+   // A step down needs clearance beside the wall all the way to its floor.
+   const clear=player.ground&&top<player.y-.025
+    ?Math.max(front,this.foregroundClearance(beyond[0],beyond[1],top,player.y+height)):front;
+   const low=floor.z-floor.depth/2+HALF,high=floor.z+floor.depth/2-HALF;
+   const lane=inFront?this.z:Math.max(clear,low);
+   if(lane<Math.max(clear,low)-.001||lane>high+.001)continue;
+   this.z=lane;
+   return true;
+  }
+  return false;
  }
 
  /** Down + Jump picks a reachable landing on the runner’s side of the wall.

@@ -1059,3 +1059,27 @@ test('cube turns center through a projected overlap and still reject physically 
   assert.equal(p.ground,room.surfaces[0].block);
  }
 });
+
+test('FEZ can walk down from the second floor in front of the tower',()=>{
+ const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
+ for(const single of [false,true]){
+  const room=new Room(course);
+  room.setSingleView(single);
+  const [floor,,,,tower,,ledge]=room.surfaces;
+  const p=player(tower.block.x-1,2);
+  p.ground=ledge.block;
+  room.moveTo(ledge.z);
+  const input:Input={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false,
+   canLand:b=>room.canLand(b,p),canGrip:(b,face,height)=>room.canGrip(b,face,p,height)};
+  for(let frame=0;frame<125;frame++){
+   const contacts=room.blocks(true,p);
+   step(p,input,contacts,1/120,undefined,room.landingRoofs(p,contacts),(wall,height)=>room.passInFront(p,wall,height));
+   room.followSupport(p);
+   if(!p.ground)assert.equal(room.z,ledge.z);
+   if(p.ground===floor.block)break;
+  }
+  assert.equal(p.ground,floor.block);
+  assert.ok(p.x>tower.block.x);
+  assert.ok(room.z>tower.z+tower.depth/2);
+ }
+});

@@ -284,7 +284,7 @@ function blocksPlacement([left,top,width,h,,,z,depth,settings]:Platform,[x,y,w,t
   Math.abs((z??0)-(mid??0))<((depth??6)+(span??6))/2-1e-6&&y>top-h+1e-6&&y-thick<top-1e-6;
 }
 
-function raiseExtrudedMarkers(drawing:Drawing,box:Platform,meters:number){
+function shiftRoofMarkers(drawing:Drawing,box:Platform,meters:number){
  const [left,top,width,,,,z,depth]=box;
  const onRoof=(x:number,y:number,at?:number)=>y===top&&x>=left&&x<=left+width&&
   (at===undefined||Math.abs(at-(z??0))<=(depth??6)/2);
@@ -295,6 +295,24 @@ function raiseExtrudedMarkers(drawing:Drawing,box:Platform,meters:number){
  if(keep)for(const item of [keep.start,...keep.puzzles,...keep.enemies,...keep.eggs??[],...keep.crates??[],keep.gate,...keep.targets??[]]){
   if(item&&onRoof(item.x,item.y,'z' in item?item.z:undefined))item.y+=meters;
  }
+}
+
+/** Convert a whole surface to grid cells, expanding its footprint to whole cells if needed. */
+export function snapSurfaceToBlocks(drawing:Drawing,box:Platform){
+ const fixed=drawing.keep?.fixed,index=fixed?.indexOf(box)??-1;
+ if(!fixed||index<0)return;
+ const unit=cellWidth(drawing),offset=unit===1?0:1;
+ const down=(n:number)=>Math.floor((n+offset+1e-6)/unit)*unit-offset;
+ const up=(n:number)=>Math.ceil((n+offset-1e-6)/unit)*unit-offset;
+ const [x,y,w,h,coat,,z,depth]=box,span=depth??6,mid=z??0;
+ const left=down(x),right=up(x+w),back=down(mid-span/2),front=up(mid+span/2);
+ const thin=Object.values(BLOCKS).some(type=>type.coat===(coat??null)&&Math.abs(type.thin-h)<1e-6);
+ const next:Platform=[left,Math.round(y),right-left,thin?h:Math.max(1,Math.round(h)),coat,null,(back+front)/2,front-back,
+  {...box[8],baked:true,building:box[8]?.building??nextBuildingId(drawing)}];
+ if(next[2]>150||next[3]>100||next[7]!>150||!expand(next,drawing.cells,drawing.settings??={},unit))return;
+ shiftRoofMarkers(drawing,box,next[1]-y);
+ fixed.splice(index,1);
+ return next;
 }
 
 function extrudeExact(drawing:Drawing,box:Platform,fixed:Platform[],index:number,axis:0|1|2,steps:number){
@@ -310,8 +328,9 @@ function extrudeExact(drawing:Drawing,box:Platform,fixed:Platform[],index:number
  const course=toCourse(drawing);
  if(course.platforms.some((other,i)=>other!==box&&!(i===0&&course.ghostFloor)&&blocksPlacement(next,other)))return;
  next[8]={...box[8],baked:true};
- if(axis===1&&extension>0)raiseExtrudedMarkers(drawing,box,extension);
- fixed[index]=next;
+ if(axis===1&&extension>0)shiftRoofMarkers(drawing,box,extension);
+ if(expand(next,drawing.cells,drawing.settings??={},cellWidth(drawing)))fixed.splice(index,1);
+ else fixed[index]=next;
  return next;
 }
 
@@ -347,7 +366,7 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
   drawing.cells[key]=type;
   settings[key]=options;
  }
- if(axis===1&&steps>0)raiseExtrudedMarkers(drawing,box,steps);
+ if(axis===1&&steps>0)shiftRoofMarkers(drawing,box,steps);
  return toCourse(drawing).platforms.find(p=>p[8]?.building===building&&cellsInBox(drawing,p).includes(added[0]));
 }
 

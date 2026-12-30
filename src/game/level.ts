@@ -197,6 +197,7 @@ export function rebuild(turning=false){
  const start=room.start;
  setSpawn(new CourseLaunchPad(start.x,start.y,false,modelLook),new SpawnShield(start.x,start.y,modelLook));
  spawnPad!.group.position.z=spawnShield.group.position.z=goalDepth(start);
+ if(course().blockSize===1)spawnPad!.group.scale.set(.68,1,.68);
  group.add(spawnPad!.group,spawnShield.group);
  scene.add(spawnPad!.trail);
  goals().forEach((stage,i)=>{

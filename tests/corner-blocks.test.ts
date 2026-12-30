@@ -8,7 +8,7 @@ import {testRoom} from './test-room.ts';
 import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {player,step} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -407,4 +407,22 @@ test('cube placement snaps to a complete footprint and saves the exact checkpoin
  assert.deepEqual(saved.puzzles,level.puzzles);
  assert.equal(courseProblem(saved),null);
  assert.deepEqual(new Room(saved).puzzles[0],{...level.puzzles[0],x:.5,z:.5});
+});
+
+test('an extruded off-grid ledge can snap to editable cubes and bake back into one surface',()=>{
+ const course:Course={name:'Snap ledge',square:true,blockSize:1,start:{x:.5,y:0,z:.5},enemies:[],puzzles:[],
+  platforms:[[0,0,6,1,null,null,.5,1],[.25,2.5,2,1,null,null,.75,1,{building:5,topOnly:true}]]};
+ const drawing=fromCourse(course)!;
+ const ledge=drawing.keep!.fixed![0];
+ const extruded=extrudeSurface(drawing,ledge,0,1)!;
+ assert.equal(extruded[2],3);
+ const snapped=snapSurfaceToBlocks(drawing,extruded)!;
+ assert.deepEqual(snapped.slice(0,8),[0,3,4,1,null,null,1,2]);
+ assert.equal(drawing.keep!.fixed!.length,0);
+ const saved=toCourse(drawing);
+ const reopened=fromCourse(cloneCourse(saved))!;
+ assert.equal(saved.platforms.length,2);
+ assert.ok(saved.platforms[1][8]?.topOnly);
+ assert.equal(Object.keys(reopened.cells).filter(key=>key.split(',')[1]==='2').length,8);
+ assert.deepEqual(toCourse(reopened),saved);
 });
