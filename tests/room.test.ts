@@ -760,16 +760,20 @@ test('shots continue through the seam of touching blocks to the next exposed wal
  }
 });
 
-test('angled ink ignores the recessed tower and its seam while staying in the firing lane',()=>{
+test('front-plane ink hits exposed tower edges from either side and skips its buried seam',()=>{
  const room=new Room({name:'Ink lanes',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-6,0,12,1,null,null,0,10],[-3,4,3,2,null,null,-2,2],
    [0,5,2,5,null,null,-2,2],[4,6,2,6,null,null,0,2],[1,5,2,1,null,null,3,2]]});
- const [,seam,tower,target,ledge]=room.surfaces.map(s=>s.block);
+ const [,seam,tower,,ledge]=room.surfaces.map(s=>s.block);
  for(const single of [false,true])for(const pastLedges of [false,true]){
   room.setSingleView(single);
   const hit=(x:number,y:number,nx:number,ny:number,z=0)=>room.inkHit(room.inkRayTargets(z),x,y,nx,ny,z,pastLedges,true);
-  assert.equal(hit(-4,1,5,1)?.b,target);
-  assert.equal(hit(-4,1,5,3)?.b,target);
+  for(const depth of [0,-4]){
+   assert.equal(hit(-4,1,3,1,depth)?.b,tower);
+   assert.equal(hit(-4,1,3,2.4,depth)?.b,tower);
+   assert.equal(hit(3,1,1,1,depth)?.b,tower);
+   assert.equal(hit(-1,2.5,1,3,depth),null);
+  }
   assert.equal(hit(-1,2.5,1,3,-2),null);
   assert.equal(hit(-1,1,1,1,-2)?.b,tower);
   assert.equal(hit(-4,2.5,-2,2.5,-2)?.b,seam);

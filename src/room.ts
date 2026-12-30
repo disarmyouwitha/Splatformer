@@ -624,9 +624,7 @@ export class Room{
    if(!this.containsDepth(surface,z)){
     const point=facePoint(b,face,at);
     const px=point.x-point.nx*.015,py=point.y-point.ny*.015;
-    // A shot can project onto a visible edge ahead, or settle on a roof.
-    // A wall or underside already behind the shot cannot catch it.
-    if(face!=='top'&&surface.z+surface.depth/2<z-.0001)return true;
+    // Front-plane ink can reach an exposed edge on either side of the firing lane.
     if(stayInLane||hidden||this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
    }
    if(!blockCovered)return false;
