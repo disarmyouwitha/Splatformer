@@ -1,38 +1,29 @@
-/** The blocks that the runner and the shots can touch in this view. */
+/** What can be touched in this view: by the runner, by ink and bombs in flight, and by monsters. */
 import {type Block} from '../physics';
 import {runnerContacts} from '../runner-step';
 import {p} from './state';
-import {room,courseProps,playDepth} from './arena';
+import {room,courseProps} from './arena';
 
+/** What the runner can touch from where she is. Only she uses this list, as it depends on where she stands. */
 export let bs:Block[]=[];
-export let walls:Block[]=[];
-let shotCandidates:Block[]=[];
-const shotTargets=new Map<number,Block[]>();
-const rayTargets=new Map<number,Block[]>();
+const seen=new Map<number,Block[]>(),lanes=new Map<number,Block[]>();
 export function updateContacts(withProps=true){setContacts(runnerContacts(room,p,withProps?courseProps:undefined));}
 export function setContacts(contacts:Block[]){
  bs=contacts;
- walls=bs.filter(b=>!b.topOnly);
- shotCandidates=p.ground?[...room.blocks(p,false),...bs.filter(b=>!room.surfaces.some(s=>s.block===b))]:bs;
- shotTargets.clear();
- rayTargets.clear();
+ seen.clear();
+ lanes.clear();
 }
-/** What a shot at this depth can hit. */
-export function shotBlocks(z=playDepth()){
- let blocks=shotTargets.get(z);
- if(!blocks){
-  blocks=room.inkTargets(shotCandidates,z);
-  shotTargets.set(z,blocks);
- }
+function kept(lists:Map<number,Block[]>,z:number,solids:(z:number)=>Block[]){
+ let blocks=lists.get(z);
+ if(!blocks)lists.set(z,blocks=[...solids(z),...courseProps.bodies(z)]);
  return blocks;
 }
-
-/** Direct ink uses the same geometry for the muzzle and the rest of its flight. */
-export function inkRayTargets(z:number){
- let blocks=rayTargets.get(z);
- if(!blocks){
-  blocks=[...room.inkRayTargets(z),...courseProps.bodies(z)];
-  rayTargets.set(z,blocks);
- }
- return blocks;
+/** What ink and bombs can hit from this depth: whatever is in the way as the view shows it.
+    If it looks like a hit, it's a hit, wherever the runner has gone since. */
+export const inkRayTargets=(z:number)=>kept(seen,z,depth=>room.inkRayTargets(depth));
+/** The walls that really stand at this depth. Monsters walk into these. */
+export const wallsAt=(z:number)=>kept(lanes,z,depth=>room.solidsAt(depth).filter(b=>!b.topOnly));
+/** What a blast can reach and what shields it. A block it goes off in front of or behind is out of the way. */
+export function blastTargets(x:number,y:number,z:number){
+ return inkRayTargets(z).filter(b=>!room.offDepth(b,z)||x<=b.x||x>=b.x+b.w||y<=b.y||y>=b.y+b.h);
 }

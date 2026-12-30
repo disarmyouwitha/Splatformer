@@ -22,7 +22,7 @@ import {runoff,friendlyPalette} from './paint';
 import {burst,enemyFlash} from './effects';
 import {aim,playerMuzzle,playerShotDirection} from './aim';
 import {room,spawnShield,courseProps,exitGoal,exitReady,goals,unlockBombMarker,playDepth,protectedBySpawn} from './arena';
-import {bs,inkRayTargets,shotBlocks} from './contacts';
+import {bs,blastTargets,inkRayTargets} from './contacts';
 import {drawDepth,cameraView} from './camera';
 
 export let shots:Shot[]=[];
@@ -33,7 +33,7 @@ export function clearProjectiles(){
 }
 /** Ink from a blast, on every face it can see. */
 export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
- const solids=shotBlocks(z);
+ const solids=blastTargets(x,y,z);
  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
   const horizontal=face==='top'||face==='bottom';
   const at=horizontal?T.MathUtils.clamp(x-block.x,0,block.w):T.MathUtils.clamp(y-block.y,0,block.h);
@@ -71,8 +71,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  }
 }
 function playerInkHit(x:number,y:number,nx:number,ny:number,z=playDepth(),stayInLane?:boolean){
- return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,false,
-  true,stayInLane);
+ return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,stayInLane);
 }
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  const facing=combatPose(p.facing,aim.x,aim.y,true).facing;
@@ -85,8 +84,7 @@ export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon]){
  }
 }
 export function playerInkLaunch(muzzle:{x:number;y:number},z=playDepth()){
- return room.inkLaunch(inkRayTargets(z),{x:p.x,y:p.y+.73},muzzle,z,
-  false,true);
+ return room.inkLaunch(inkRayTargets(z),{x:p.x,y:p.y+.73},muzzle,z);
 }
 export function fire(x:number,y:number,dx:number,dy:number,enemy=false){
  const speed=enemy?11:INK_SPEED;
@@ -145,11 +143,14 @@ function hurtEnemy(e:Enemy,amount:number){
   toast(clearedExit?'GUARDIAN DOWN — LAUNCH PAD READY':enemyStats[e.kind].name.toUpperCase()+' DISABLED');
  }
 }
-export function aimedBomb(){
+function aimedBomb(){
  const direction=playerShotDirection(playerMuzzle(combatPose(p.facing,aim.x,aim.y,true).facing));
  return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,physicsConsole.settings,p.vx);
 }
-export function directBombHit(b:Bomb){
+export function previewBomb(){
+ bombPreview.show(aimedBomb(),inkRayTargets(playDepth()),p.ink>=BOMB_COST,directBombHit,friendlyPalette);
+}
+function directBombHit(b:Bomb){
  return game.enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
   Math.abs(b.x-e.x)<enemyStats[e.kind].width*.42&&b.y>=e.y-.1&&b.y<e.y+enemyStats[e.kind].height));
 }
@@ -182,7 +183,7 @@ function explode(x:number,y:number,hostile=false,z=playDepth()){
   const mark=room.puzzles[i].mark;
   if(mark&&room.view%2&&Math.abs(mark.z-z)>BLAST_RADIUS)return;
   const b=room.surfaces[goal.ink.block].block;
-  if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,bs))unlockBombMarker(i);
+  if(blastReachesDeckMark(b,mark?.at??goal.ink.at,x,y,BLAST_RADIUS,blastTargets(x,y,z)))unlockBombMarker(i);
  });
  for(const e of game.enemies)if(e.hp>0){
   const stats=enemyStats[e.kind],
@@ -198,7 +199,7 @@ function removeBomb(b:(typeof bombs)[number]){
 }
 export function updateBombs(dt:number){
  for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=advanceBomb(b,shotBlocks(b.z),dt);
+  const b=bombs[i],expired=advanceBomb(b,inkRayTargets(b.z),dt);
   if(b.model)b.model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
   else{
    b.mesh.position.set(b.x,b.y+(b.onSurface?bombSupport(b.roll).height:BOMB_REST_HEIGHT),2.3);
@@ -220,7 +221,7 @@ export function updateShots(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const hit=s.enemy?room.inkHit(inkRayTargets(s.z),s.x,s.y,nx,ny,s.z,false,true,s.stayInLane)
+ const hit=s.enemy?room.inkHit(inkRayTargets(s.z),s.x,s.y,nx,ny,s.z,s.stayInLane)
   :playerInkHit(s.x,s.y,nx,ny,s.z,s.stayInLane);
  const shield=s.enemy&&!s.deflected?spawnShield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&shield&&(!hit||shield.t<=hit.t)){

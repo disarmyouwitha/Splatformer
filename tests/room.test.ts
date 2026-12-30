@@ -89,7 +89,6 @@ test('projected silhouettes do not count as physical neighbors for painting',()=
  const arena=new Room(course);
  const near=arena.surfaces[1],far=arena.surfaces[4];
  assert.equal(near.block.x,far.block.x);
- assert.equal(arena.physicalNeighbors(near.block).includes(far.block),false);
  assert.equal(arena.visibleRim(far.block,far.block.x+.1,2),undefined);
  assert.equal(arena.visibleRim(near.block,near.block.x+.1,2),near.z+near.depth/2);
  assert.equal(arena.visibleRim(far.block,far.block.x+.1,9),far.z+far.depth/2);
@@ -118,7 +117,7 @@ test('glass blocks the player and shots only when it crosses their depth',()=>{
   arena.z=surface.z-(near?0:3);
   const p=player(-1.4,0);
   assert.equal(surface.block.paintable,false);
-  assert.equal(arena.shotBlocks(arena.z).includes(surface.block),near);
+  assert.equal(arena.solidsAt(arena.z).includes(surface.block),near);
   const input:Moves={move:1,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
   for(let frame=0;frame<75;frame++)advanceRunner(arena,p,input);
   if(near)assert.equal(p.wall?.b,surface.block);
@@ -133,10 +132,10 @@ test('glass only blocks an ink shot or runner in its own lane',()=>{
  const [,,glass,wall]=room.surfaces.map(s=>s.block);
  room.z=4;
  const blocks=room.blocks(p);
- assert.equal(hitBlock(room.inkTargets(blocks,4),-2,2,4,2)?.b,wall);
- assert.equal(hitBlock(room.inkTargets(blocks,0),-2,2,4,2)?.b,glass);
+ assert.equal(hitBlock(room.inkRayTargets(4),-2,2,4,2)?.b,wall);
+ assert.equal(hitBlock(room.inkRayTargets(0),-2,2,4,2)?.b,glass);
  assert.ok(!room.blocks(p).includes(glass));
- assert.equal(hitBlock(room.shotBlocks(0),-2,2,4,2)?.b,glass);
+ assert.equal(hitBlock(room.solidsAt(0),-2,2,4,2)?.b,glass);
 });
 
 test('wall settings from the old editor are ignored instead of stopping the level from loading',()=>{
@@ -187,8 +186,8 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  const p=player(-3,0);
  arena.z=5;
  const far=arena.surfaces[added].block;
- assert.ok(!arena.shotBlocks(arena.z).includes(far));
- const hit=hitBlock(arena.inkTargets(arena.blocks(p)),-3,3,3,3)!;
+ assert.ok(!arena.solidsAt(arena.z).includes(far));
+ const hit=hitBlock(arena.inkRayTargets(arena.z),-3,3,3,3)!;
  assert.equal(hit.b,far);
  assert.equal(hit.face,'left');
  arena.splat(hit.b,hit.face,hit.at,arena.z,.65,.5,1);
@@ -198,7 +197,7 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  arena.rotate(p,1);arena.syncInk();
  const opposite=arena.surfaces[added].block;
  assert.equal(sample(opposite,'right',3),1);
- const backHit=hitBlock(arena.inkTargets(arena.blocks(p)),-3,3,3,3)!;
+ const backHit=hitBlock(arena.inkRayTargets(arena.z),-3,3,3,3)!;
  assert.equal(backHit.b,opposite);
  assert.equal(backHit.face,'left');
  arena.splat(backHit.b,backHit.face,backHit.at,arena.z,.65,.5,1);
@@ -253,7 +252,7 @@ test('a ghost floor frames a free-play layout without taking shots or supporting
  for(let i=0;i<4;i++){
   const floor=room.surfaces[0].block;
   assert.ok(!room.blocks(p).includes(floor));
-  assert.ok(!room.shotBlocks(0).includes(floor));
+  assert.ok(!room.solidsAt(0).includes(floor));
   room.splat(floor,'top',12,0,.7,.5,1);
   assert.equal(room.splats.length,0);
   room.rotate(p,1);
@@ -286,8 +285,8 @@ test('an overlapping starter pad keeps the spawn depth but leaves the real deck 
  for(let i=0;i<4;i++){
   const deck=room.surfaces[2].block;
   assert.deepEqual(room.blocks(p),[deck]);
-  assert.deepEqual(room.shotBlocks(room.z),[deck]);
-  const hit=hitBlock(room.shotBlocks(room.z),p.x,11,p.x,10);
+  assert.deepEqual(room.solidsAt(room.z),[deck]);
+  const hit=hitBlock(room.solidsAt(room.z),p.x,11,p.x,10);
   assert.equal(hit?.b,deck);
   room.rotate(p,1);
  }
@@ -329,18 +328,17 @@ test('the runner keeps the purple deck underfoot across a projected white ledge'
   assert.equal(room.z,4);
  }
  assert.ok(p.x>=5.8);
- assert.equal(hitBlock(room.inkTargets(room.blocks(p)),4,13,4,11)?.b,deck);
+ assert.equal(hitBlock(room.inkRayTargets(room.z),4,13,4,11)?.b,deck);
  // A shot still in flight after a jump keeps the lane it left from.
  p.ground=null;
  room.z=8;
- const airborne=room.blocks(p);
- const hit=hitBlock(room.inkTargets(airborne,4),4,13,4,11)!;
+ const hit=hitBlock(room.inkRayTargets(4),4,13,4,11)!;
  assert.equal(hit.b,deck);
  room.splat(hit.b,hit.face,hit.at,4,.23,.2,1);
  assert.equal(room.splats.at(-1)?.z,4);
- assert.equal(hitBlock(room.inkTargets(airborne,8),4,13,4,11)?.b,ledge);
+ assert.equal(hitBlock(room.inkRayTargets(8),4,13,4,11)?.b,ledge);
  room.z=4;
- assert.equal(hitBlock(room.shotBlocks(4),4,13,4,11)?.b,deck);
+ assert.equal(hitBlock(room.solidsAt(4),4,13,4,11)?.b,deck);
  p.ground=deck;
  // A ledge extending past the deck can still take over at the edge.
  ledge.w=6;
@@ -366,7 +364,7 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
   assert.equal(room.z,4);
  }
  assert.ok(p.x>=4.7);
- const shot=hitBlock(room.inkTargets(room.blocks(p)),3,1,3,-1);
+ const shot=hitBlock(room.inkRayTargets(room.z),3,1,3,-1);
  assert.equal(shot?.b,local);
  for(let i=0;i<40&&p.ground===local;i++){
   advanceRunner(room,p,input);
@@ -510,7 +508,7 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  p.ground=room.surfaces[2].block;
  const ledge=room.surfaces[3].block;
  assert.equal(room.blocks(p).includes(ledge),false);
- const targets=room.inkTargets(room.blocks(p,false));
+ const targets=room.inkRayTargets(room.z);
  const hit=hitBlock(targets,-3.2,12.73,-1.5,13.6);
  assert.equal(hit?.b,ledge);
  room.splat(ledge,hit!.face,hit!.at,room.z,.62,.53,1);
@@ -720,18 +718,19 @@ test('an off-lane wall swim stops under a ledge at any depth',()=>{
  }
 });
 
-test('upward ink can pass a projected underside but still hit a wall and a ceiling in its own lane',()=>{
- const room=new Room({name:'Ledges',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-  platforms:[[-5,0,10,1,null,null,0,10],[-3,3,6,1,null,null,-2,2], [2,6,2,6,null,null,0,2]]});
- const blocks=room.blocks();
- const ledge=room.surfaces[1].block,wall=room.surfaces[2].block;
- const hit=(depth:number)=>hitBlock(blocks,0,1,3,4,b=>room.offDepth(b,depth));
- assert.equal(hitBlock(blocks,0,1,3,4)?.b,ledge);
- assert.equal(hit(0)?.b,wall);
- assert.equal(hit(0)?.face,'left');
- assert.equal(hit(-2)?.b,ledge);
- assert.equal(hitBlock(blocks,-4,2.5,0,2.5,b=>room.offDepth(b,0))?.b,ledge);
- assert.equal(hitBlock(blocks,0,4,0,1,b=>room.offDepth(b,0))?.face,'top');
+test('bombs and shots meet what the view shows, and monsters only the walls in their own lane',()=>{
+ const room=new Room({name:'Lanes',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-8,0,16,1,null,null,0,2],[2,3,2,3,null,null,-6,2],[2,3,2,3,'glass',null,6,2]]});
+ const [floor,wall,glass]=room.surfaces.map(s=>s.block);
+ const flying=()=>room.inkRayTargets(0).map(b=>room.surfaces.findIndex(s=>s.block===b));
+ const before=flying();
+ assert.equal(hitBlock(room.inkRayTargets(0),0,1,3,1)?.b,wall);
+ assert.equal(hitBlock(room.inkRayTargets(6),0,1,3,1)?.b,glass);
+ assert.deepEqual(room.solidsAt(0),[floor]);
+ // Where the runner goes meanwhile makes no difference.
+ room.moveTo(6);
+ assert.deepEqual(flying(),before);
+ assert.deepEqual(room.solidsAt(0),[floor]);
 });
 
 test('turning without centering favors a clear spot in front of a wall on the same deck',()=>{
@@ -764,7 +763,7 @@ test('a foreground block leaves the tower paintable behind it',()=>{
   const room=new Room({name:'Steps',square:true,start:{x:-2,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,2,4,2,null,null,2,2],[0,4,4,4,null,null,0,2]]});
  const tower=room.surfaces[2].block;
- const hit=hitBlock(room.inkTargets(room.blocks(),0),-2,1,1,1)!;
+ const hit=hitBlock(room.inkRayTargets(0),-2,1,1,1)!;
  assert.equal(hit.b,tower);
  assert.equal(hit.face,'left');
  const mark=room.splat(hit.b,hit.face,hit.at,0,1,.8,1)!;
@@ -817,11 +816,10 @@ test('front-only drops can land on the exposed roof of a floating platform',()=>
 test('shots continue through the seam of touching blocks to the next exposed wall',()=>{
  const room=new Room({name:'Seams',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-5,0,10,1,null,null,0,10],[-4,2,4,2,null,null,0,2],[0,2,2,2,null,null,0,2],[3,4,2,4,null,null,0,2]]});
- const blocks=room.inkTargets(room.blocks(),0);
- const hit=(covered:boolean)=>room.inkHit(blocks,-2,1,4,1,0,true,covered);
- assert.equal(hit(false)?.b,room.surfaces[2].block);
- assert.equal(hit(true)?.b,room.surfaces[3].block);
- assert.equal(room.inkHit(blocks,-2,1,1,1,0,true,true),null);
+ const blocks=room.inkRayTargets(0);
+ const hit=room.inkHit(blocks,-2,1,4,1,0);
+ assert.equal(hit?.b,room.surfaces[3].block);
+ assert.equal(room.inkHit(blocks,-2,1,1,1,0),null);
 });
 
 test('front-plane ink hits exposed tower edges from either side and skips its buried seam',()=>{
@@ -829,8 +827,8 @@ test('front-plane ink hits exposed tower edges from either side and skips its bu
   platforms:[[-6,0,12,1,null,null,0,10],[-3,4,3,2,null,null,-2,2],
    [0,5,2,5,null,null,-2,2],[4,6,2,6,null,null,0,2],[1,5,2,1,null,null,3,2]]});
  const [,seam,tower,,ledge]=room.surfaces.map(s=>s.block);
- for(const pastLedges of [false,true]){
-  const hit=(x:number,y:number,nx:number,ny:number,z=0)=>room.inkHit(room.inkRayTargets(z),x,y,nx,ny,z,pastLedges,true);
+ {
+  const hit=(x:number,y:number,nx:number,ny:number,z=0)=>room.inkHit(room.inkRayTargets(z),x,y,nx,ny,z);
   for(const depth of [0,-4]){
    assert.equal(hit(-4,1,3,1,depth)?.b,tower);
    assert.equal(hit(-4,1,3,2.4,depth)?.b,tower);
@@ -840,7 +838,7 @@ test('front-plane ink hits exposed tower edges from either side and skips its bu
   assert.equal(hit(-1,2.5,1,3,-2),null);
   assert.equal(hit(-1,1,1,1,-2)?.b,tower);
   assert.equal(hit(-4,2.5,-2,2.5,-2)?.b,seam);
-  assert.equal(hit(1.5,3,1.5,4.5)?.b,pastLedges?undefined:ledge);
+  assert.equal(hit(1.5,3,1.5,4.5)?.b,ledge);
   assert.equal(hit(1.5,3,1.5,4.5,3)?.b,ledge);
  }
 });
@@ -850,11 +848,11 @@ test('a gun poking into a projected wall fires from the runner side of the edge'
   platforms:[[-5,0,10,1,null,null,0,10],[0,3,2,3,null,null,2,1]]});
  const body={x:-.39,y:1},muzzle={x:.2,y:1};
  assert.ok(room.hiddenAt(muzzle.x,muzzle.y,0));
- const shot=room.inkLaunch(room.inkRayTargets(0),body,muzzle,0,true,true);
+ const shot=room.inkLaunch(room.inkRayTargets(0),body,muzzle,0);
  assert.equal(shot.stayInLane,false);
  assert.equal(shot.hit?.b,room.surfaces[1].block);
  assert.equal(shot.origin.x,0);
- const hidden=room.inkLaunch(room.inkRayTargets(0),muzzle,{x:2.2,y:1},0,true,true);
+ const hidden=room.inkLaunch(room.inkRayTargets(0),muzzle,{x:2.2,y:1},0);
  assert.equal(hidden.stayInLane,true);
  assert.equal(hidden.hit,null);
 });
@@ -865,10 +863,9 @@ test('projected seams pass ink when structures touch in depth and keep exposed e
    platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,-2,2],[0,2,2,2,null,null,gap,2],
     [-5,4,1,4,null,null,3,2]]});
   const [,wall,,next]=room.surfaces.map(s=>s.block);
-  const hit=(y:number,covered:boolean)=>room.inkHit(room.inkRayTargets(3),1,y,-4.5,y,3,true,covered);
-  assert.equal(hit(1,true)?.b,gap?wall:next);
-  assert.equal(hit(1,false)?.b,wall);
-  assert.equal(hit(3,true)?.b,wall);
+  const hit=(y:number)=>room.inkHit(room.inkRayTargets(3),1,y,-4.5,y,3);
+  assert.equal(hit(1)?.b,gap?wall:next);
+  assert.equal(hit(3)?.b,wall);
  }
 });
 
@@ -877,7 +874,7 @@ test('a projected wall edge that sticks out from a neighboring block still takes
   platforms:[[-6,0,12,1,null,null,0,12],[-2,4,2,4,null,null,2.25,1],[0,4,2,4,null,null,.9,2]]});
  const red=room.surfaces[1].block;
  for(const depth of [2.25,3]){
-  const hit=room.inkHit(room.inkRayTargets(depth),1,1,-1,1,depth,true,true);
+  const hit=room.inkHit(room.inkRayTargets(depth),1,1,-1,1,depth);
   assert.equal(hit?.b,red);
   assert.equal(hit.face,'right');
   assert.ok(room.splat(red,hit.face,hit.at,depth,.4,.3,1));
@@ -1106,10 +1103,10 @@ test('ink fired behind a silhouette stays in its lane even after leaving the sil
  const [,cover,projected,local]=blocks;
  const hidden=room.hiddenAt(-2,1,0);
  assert.ok(hidden);
- assert.equal(room.inkHit(blocks,-2,1,3,1,0,true,true)?.b,local);
- assert.equal(room.inkHit(blocks,-.5,1,3,1,0,true,true,hidden)?.b,local);
- assert.equal(room.inkHit(blocks,-.5,1,3,1,0,true,true)?.b,projected);
- assert.equal(room.inkHit(blocks,-5,1,-2,1,2,true,true)?.b,cover);
+ assert.equal(room.inkHit(blocks,-2,1,3,1,0)?.b,local);
+ assert.equal(room.inkHit(blocks,-.5,1,3,1,0,hidden)?.b,local);
+ assert.equal(room.inkHit(blocks,-.5,1,3,1,0)?.b,projected);
+ assert.equal(room.inkHit(blocks,-5,1,-2,1,2)?.b,cover);
 });
 
 test('an overlapping foreground wall hides a projected climb and a background jump landing',()=>{

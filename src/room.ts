@@ -222,7 +222,7 @@ export class Room{
   });
  }
 
- blocks(player?:State,passUnder=true){
+ blocks(player?:State){
   const height=player?.fluid?player.swimHeight??SWIM_HEIGHT:HEIGHT;
   const ground=this.surfaces.find(s=>s.block===player?.ground&&!s.ghost);
   // Resolve each projected contact at the runner's height. A lower tower
@@ -252,7 +252,7 @@ export class Room{
    if(!player)return true;
    // An overhead platform projected from another lane must not catch
    // the runner's head while the current floor continues underneath it.
-   if(passUnder&&ground&&b.y>player.y+.015&&b.y<player.y+height&&
+   if(ground&&b.y>player.y+.015&&b.y<player.y+height&&
     b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
    // Turning behind a silhouette or standing on a lower overlapping
    // ledge must not trap the player inside a different solid.
@@ -576,13 +576,6 @@ export class Room{
   return Math.max(surface.z-surface.depth/2,Math.min(surface.z+surface.depth/2,depth));
  }
 
- physicalNeighbors(block:Block){
-  const surface=this.surfaces.find(item=>item.block===block);
-  if(!surface)return [];
-  return this.surfaces.filter(item=>!item.ghost&&Math.abs(item.z-surface.z)<(item.depth+surface.depth)/2)
-   .map(item=>item.block);
- }
-
  goalOnSupport(support:Block,goal:Point){
   const surface=this.surfaces.find(item=>item.block===support);
   return !!surface&&Math.abs(surface.z-goal.z)<=surface.depth/2+.001&&
@@ -599,18 +592,6 @@ export class Room{
   return this.surfaces.find(({block:b})=>b.x<player.x+1.8&&b.x+b.w>player.x-1.8&&
    b.y+b.h>player.y+.015&&b.y<player.y+2.2&&this.isProjectedLedge(b)&&
    this.visibleRim(b,b.x+b.w/2,b.y+b.h/2)===undefined)?.block;
- }
-
- inkTargets(currentBlocks:Block[],depth=this.z){
-  // Resolve equal-distance impacts in the firing lane, even if the
-  // runner has moved since launching the projectile.
-  const local=new Set(this.surfaces.filter(s=>this.containsDepth(s,depth)).map(s=>s.block));
-  const glass=this.surfaces.filter(s=>!s.ghost&&s.glass);
-  const panes=new Set(glass.map(s=>s.block));
-  const physical=glass.filter(s=>local.has(s.block))
-   .sort((a,b)=>Math.abs(a.z-depth)-Math.abs(b.z-depth)||b.z-a.z);
-  return [...physical.map(s=>s.block),...currentBlocks.filter(block=>!panes.has(block)).reverse()]
-   .sort((a,b)=>Number(local.has(b))-Number(local.has(a)));
  }
 
  /** Shot geometry depends on the shot's lane, independently of runner contacts. */
@@ -630,7 +611,8 @@ export class Room{
   return !!surface&&!this.containsDepth(surface,depth);
  }
 
- shotBlocks(depth:number){
+ /** The solids that really stand at this depth. */
+ solidsAt(depth:number){
   return this.surfaces.filter(s=>!s.ghost&&this.containsDepth(s,depth))
    .sort((a,b)=>b.z-a.z).map(s=>s.block);
  }
@@ -650,17 +632,18 @@ export class Room{
  }
 
  /** Trace from the runner before accepting the model's muzzle as the origin. */
- inkLaunch(blocks:Block[],body:{x:number;y:number},muzzle:{x:number;y:number},z:number,pastLedges:boolean,blockCovered:boolean){
+ inkLaunch(blocks:Block[],body:{x:number;y:number},muzzle:{x:number;y:number},z:number){
   const stayInLane=this.hiddenAt(body.x,body.y,z);
-  const hit=this.inkHit(blocks,body.x,body.y,muzzle.x,muzzle.y,z,pastLedges,blockCovered,stayInLane);
+  const hit=this.inkHit(blocks,body.x,body.y,muzzle.x,muzzle.y,z,stayInLane);
   const origin=hit||(!stayInLane&&this.hiddenAt(muzzle.x,muzzle.y,z)?body:muzzle);
   return {origin,hit,stayInLane};
  }
 
  /** Ignore internal faces while tracing the shot, so it can reach the next open edge. */
- inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,pastLedges:boolean,blockCovered:boolean,stayInLane=this.hiddenAt(x,y,z)){
-  const skipBottom=pastLedges?(b:Block)=>this.offDepth(b,z):undefined;
-  return hitBlock(blocks,x,y,nx,ny,skipBottom,(b,face,at)=>{
+ /** If it looks like a hit, it is one, whatever the depth. Ink only passes a face that is covered in this view,
+     and ink that starts out of sight behind something stays in its lane. */
+ inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,stayInLane=this.hiddenAt(x,y,z)){
+  return hitBlock(blocks,x,y,nx,ny,(b,face,at)=>{
    const surface=this.surfaces.find(s=>s.block===b);
    if(!surface)return false;
    const projected=!this.containsDepth(surface,z);
@@ -673,7 +656,6 @@ export class Room{
      if(!surface.glass&&!surface.invisible&&this.visibleRim(b,px,py)===undefined)return true;
     }else if(this.hiddenAt(px,py,surface.z,b)||this.hiddenAt(px,py,z,b))return true;
    }
-   if(!blockCovered)return false;
    const depth=this.impactDepth(surface,z,face);
    if(!faceExposed(b,face,at,this.wallNeighbors(b,depth)))return true;
    if(!projected||face==='top'||face==='bottom')return false;

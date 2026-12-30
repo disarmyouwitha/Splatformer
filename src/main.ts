@@ -7,7 +7,6 @@ import * as T from 'three';
 import {launchChargeTime,launchLegTime} from './course-launch';
 import {cuttleWeapons} from './cuttle-weapons';
 import {backdropShift} from './maps';
-import {BOMB_COST} from './bomb';
 import {toast} from './game/page';
 import {p,game} from './game/state';
 import {course,scenic} from './game/campaign';
@@ -18,10 +17,10 @@ import {bs} from './game/contacts';
 import {bombInput,inputMode,touchControls,firing,clearInput} from './game/input';
 import {viewH,centerFrom,centerStart,centerEnd,playerDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
  roomFraming,drawDepth,updateLaneTint,viewW,resize} from './game/camera';
-import {runoff,shapeFacingInk,friendlyPalette,roomInk,inkMats,coatings,drawInkStreams} from './game/paint';
+import {runoff,shapeFacingInk,roomInk,inkMats,coatings,drawInkStreams} from './game/paint';
 import {updateParticles,updateWake,kineticFX} from './game/effects';
 import {updateAim,placeReticle,playerShotDirection,playerMuzzle} from './game/aim';
-import {playerInkLaunch,firePlayer,throwBomb,updateBombs,updateShots,aimedBomb,directBombHit,shots} from './game/weapons';
+import {playerInkLaunch,firePlayer,throwBomb,updateBombs,updateShots,previewBomb,shots} from './game/weapons';
 import {updateDrains,updateEnemies,animateEnemies} from './game/enemies';
 import {friendAlias,gameWeapon,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {moveRunner} from './game/runner';
@@ -147,7 +146,7 @@ function frame(now:number){
  updateJumpPadCue();
  bombPreview.group.position.z=drawDepth()-3.3;
  if(game.active&&!game.launch&&!p.dead
-  &&bombInput.held)bombPreview.show(aimedBomb(),bs,p.ink>=BOMB_COST,directBombHit,friendlyPalette);else bombPreview.hide();
+  &&bombInput.held)previewBomb();else bombPreview.hide();
  updateWake(now,clinging);
  kineticFX(dt,now);
  animateEnemies(game.active?dt:0);

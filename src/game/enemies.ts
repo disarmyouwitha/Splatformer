@@ -21,7 +21,7 @@ import {salmonInkMat,hostileInkMat,runoff} from './paint';
 import {burst,enemyFlash} from './effects';
 import {inkBlast,damage,spawnShot,fire} from './weapons';
 import {room,courseProps,spawnShield,protectedBySpawn} from './arena';
-import {bs,walls} from './contacts';
+import {bs,wallsAt} from './contacts';
 import {sideSight,flatSide,cameraOrbit} from './camera';
 
 const droneMat=droneArt();
@@ -169,7 +169,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  }
  const speed=target===undefined ? .85 : e.kind==='maws'?3.8:2.45;
  const next=e.x+T.MathUtils.clamp(delta,-speed*dt,speed*dt);
- if(!hitBlock(walls,e.x,e.y+.25,next+e.direction*margin,e.y+.25)){
+ if(!hitBlock(wallsAt(e.z),e.x,e.y+.25,next+e.direction*margin,e.y+.25)){
   const oldX=e.x;
   e.moving=Math.abs(next-oldX)>.001;
   e.x=next;e.mesh.position.x=next;
@@ -184,7 +184,7 @@ function leaveSpawn(e:Enemy,dt:number){
  const outside=spawnShield.enemyBoundary(e.x,e.y+Math.min(stats.height*.5,.7),stats.width*.45);
  if(outside!==e.x){
   const next=e.x+Math.sign(outside-e.x)*Math.min(Math.abs(outside-e.x),dt*13);
-  if(!hitBlock(walls,e.x,e.y+.2,next,e.y+.2)){
+  if(!hitBlock(wallsAt(e.z),e.x,e.y+.2,next,e.y+.2)){
    e.x=next;e.mesh.position.x=next;e.direction=Math.sign(outside-spawnShield.x);
    e.moving=true;e.attackTime=0;e.timer=Math.max(e.timer,.15);
    spawnShield.flash(e.x,e.y+.3);
@@ -235,7 +235,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
   const next=T.MathUtils.clamp(e.x+move,lo,hi);
   const direction=Math.sign(next-e.x);
   const height=e.y+stats.height*.35;
-  const blocked=direction&&hitBlock(walls,e.x,height,next+direction*margin,height);
+  const blocked=direction&&hitBlock(wallsAt(e.z),e.x,height,next+direction*margin,height);
   if(blocked){
    if(!nearby)e.direction=-e.direction;
   }else e.x=next;

@@ -564,7 +564,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
 }
-export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number,skipUnderside?:(block:Block)=>boolean,skipFace?:(block:Block,face:Face,at:number)=>boolean){
+export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number,skipFace?:(block:Block,face:Face,at:number)=>boolean){
  let best:{b:Block,face:Face,t:number,at:number,x:number,y:number}|null=null;
  const dx=nx-x,dy=ny-y;
  function tryFace(b:Block,face:Face,t:number,at:number,len:number){
@@ -575,6 +575,6 @@ export function hitBlock(bs:Block[],x:number,y:number,nx:number,ny:number,skipUn
  if(dx>0){const t=(b.x-x)/dx;tryFace(b,'left',t,y+dy*t-b.y,b.h);}
  if(dx<0){const t=(b.x+b.w-x)/dx;tryFace(b,'right',t,y+dy*t-b.y,b.h);}
  if(dy<0){const t=(b.y+b.h-y)/dy;tryFace(b,'top',t,x+dx*t-b.x,b.w);}
- if(dy>0&&!skipUnderside?.(b)){const t=(b.y-y)/dy;tryFace(b,'bottom',t,x+dx*t-b.x,b.w);}
+ if(dy>0){const t=(b.y-y)/dy;tryFace(b,'bottom',t,x+dx*t-b.x,b.w);}
  }return best as {b:Block,face:Face,t:number,at:number,x:number,y:number}|null;
 }
