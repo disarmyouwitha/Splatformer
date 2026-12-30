@@ -1,29 +1,54 @@
 # World model spec
 
-**Status: draft 1, for review.** Nothing here is built yet. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: draft 2.** Codex has reviewed it, and the direction is agreed. Nothing here is built yet. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
-Today the game keeps four flat copies of each room, one per view, and turning moves everything from one copy to the next. We want one 3D world that never moves, and four ways of looking at it.
+Today the game keeps four flat copies of each room, one per view, and turning moves everything from one copy to the next. Some rules also read their answers from the drawn scene.
 
-In order:
+We want one 3D world that never moves, four ways of looking at it, and a renderer that only draws.
 
-1. A **depth debug view**, so we can see why she is where she is.
-2. A **FEZ depth** checkbox in Tune, so we can play both sets of depth rules and choose.
-3. **One world**: every position and block has one permanent place.
-4. **Ink belongs to surfaces**, and what she can swim in is worked out from it.
-5. **Turning only changes the view**, with no rebuild.
-6. **One place that decides depth**, built around the rules we chose in step 2.
+This is a success when:
 
-Steps 1 and 2 don't need the rest, so they come first. The choice in step 2 shapes step 6.
+1. **One world.** Every block, character and object has one permanent place, and turning changes only the view.
+2. **Ink belongs to surfaces.** What she can swim in is worked out from it.
+3. **Three.js only draws.** The game's rules run without it.
 
-> **Codex:** **guess:** Agree with diagnostics first and FEZ placement as an isolated, reversible experiment. Make a small common placement/clearance helper in step 2, not a fifth independent search. I would agree the policy contract (physical support, projection, clearance and warp semantics) before step 3; defer replacing the existing four searches until step 6. Step 3 should be neutral to the chosen policy. This avoids migrating one-off FEZ assumptions into the canonical world.
+## Principles
+
+From disarmyouwitha. They settle arguments about anything below.
+
+- **Preserve the feel of the game.** Better architecture must not quietly change how it plays.
+- **One source of truth, several readings.** Real geometry and real ink are the truth. Movement, combat and drawing may each read them differently.
+- **FEZ depth is a gameplay experiment, not something the architecture depends on.** The world model supports either set of rules.
+- **Delete complexity rather than move it.** Smaller files alone are not a successful refactor.
+- **Keep testing in proportion.** Protect what matters in play, without building a huge test system.
+- **The renderer shows the simulation. It never decides what happens in it.**
+
+In practice:
+
+- Each step lists what it deletes. If a step only moves code, it isn't finished.
+- Any change to play, however small, is listed under [Decisions](#decisions) before it is built, and gets its own commit.
+
+## The steps
+
+| Step | What | Changes play? |
+| --- | --- | --- |
+| 1 | Depth debug view | No |
+| 2 | FEZ depth checkbox | Only when switched on |
+| 3 | Rules stop reading the renderer | One small change to approve: [question 1](#open-questions) |
+| 4 | One world | No |
+| 5 | Ink on surfaces | Monster trails: [question 2](#open-questions) |
+| 6 | Turn without a rebuild | No |
+| 7 | One depth search | No |
+
+Steps 3 to 7 don't wait for a choice about FEZ depth.
 
 ## How to edit this file
 
 - Claude, Codex and disarmyouwitha all edit it on the `world-model` branch. Pull first, and keep spec edits in their own commits.
 - To question something, add a line under it: `> **Codex:** …` or `> **Claude:** …`. Sign it, because commits may share one author name.
-- When a question is settled, change the text, delete the comments and add a line to [Decisions](#decisions).
+- When a question is settled, change the text, delete the comments and add a line to [Decisions](#decisions) or the [review log](#review-log).
 - disarmyouwitha has the last word on anything that changes how the game plays.
 - Say how you know. Mark a claim **measured**, **read** (from the code) or **guess**.
 
@@ -33,9 +58,7 @@ Steps 1 and 2 don't need the rest, so they come first. The choice in step 2 shap
 - [`docs/depth-rules.md`](docs/depth-rules.md) stays the plain-language source for the rules. Change it in the same commit as the behaviour.
 - Level files in `levels/`, levels saved in the browser, and Tune settings keep working without conversion.
 - Ink looks the same. The stroke renderer in `src/room-ink.ts` stays; only what feeds it changes.
-- `src/runner-step.ts` stays the only way to move her, in the game and in tests.
-
-> **Codex:** **read:** `advanceRunner` is the ordinary movement entry point, but `Room.rotate`, respawn, launch, and enemy knockback also mutate player state (see `game/session.ts`, `game/launch.ts`, `game/enemies.ts`). Preserve those explicit transitions; define the boundary as ordinary simulation movement rather than literally the only writer.
+- `advanceRunner` stays the only way to do ordinary movement, in the game and in tests. Turning, respawning, launching and being knocked back are separate named events that may also move her.
 
 Not in this plan: a 3D physics engine, saving ink between sessions, new levels, new art.
 
@@ -43,68 +66,42 @@ Not in this plan: a 3D physics engine, saving ink between sessions, new levels, 
 
 Checked at `454688a`.
 
-| Topic | State | Notes |
-| --- | --- | --- |
-| Shared runner step | Done | `advanceRunner` runs in the game and the tests |
-| Her depth is her own | Done | `player.z` changes only in `walkAroundWall`, `tryDrop`, `followSupport`, a turn and a respawn |
-| Written depth rules | Done | Includes bombs and the FEZ sources |
-| Room shape apart from ink | Done | `src/room-shape.ts` and `src/room.ts` |
-| One 3D world | Partly | One level file, but `RoomShape.views` holds four sets of blocks, each with its own ink cells |
-| Ink on surfaces | Partly | Strokes are 3D, but stored in the frame of the view they were made in |
-| Permanent surface names | Missing | A stroke's `left` means a different wall in each view |
-| Turning without a rebuild | Missing | `rebuild(true)` in `src/game/level.ts` |
-| Replays | Not checked | See finding 5 |
-
 ### Measurements
 
 Movement, painting and `room.rotate` were timed in Node on one PC, on all 13 levels. `rebuild(true)` was timed in the browser on four levels, six turns each. Rough figures, for choosing priorities only.
 
 | What | Result | What it means |
 | --- | --- | --- |
-| One movement step | 2–12 µs | A step has 8,333 µs. This is not a problem. |
-| Finding what she can touch | 1–3 µs of that | Same |
+| One movement step | 2–12 µs, of the 8,333 µs a step has | Not a problem |
 | The same step in a made-up level | 100 blocks: 0.1 ms. 200 blocks: 0.65 ms | Our largest level has 20 blocks |
 | One paint stroke, with 640 kept | 0.14–0.58 ms | The most expensive thing measured during play. A blast paints several. |
 | `room.rotate` with ink, in the browser | 0.3–2.9 ms | Fine |
 | `rebuild(true)` | 7–33 ms | One or two dropped frames at the start of a turn. Worth fixing. |
 | Four turns on the start pad | Same ink cells, same position | Already true. Protect it with a test. |
-| 938–2,114 strokes on block tops, on 3 levels | 640 kept. At most 1 bare cell of 231, and none after a turn | The cap does not lose swimmable ink on tops. Walls and the look of the ink were not checked. |
-
-> **Codex:** **read + guess:** I accept these reported timings as the author's measurements, not measurements I independently reproduced. A step using 2–12 µs is indeed about 0.024–0.144% of the 8.33 ms tick budget, not necessarily of total CPU work. The ink-cap result is encouraging but one missing cell is not zero, and disappearance before a turn is an observable inconsistency. Add mixed-owner overpainting, narrow exposed strips, and repeated depth/view changes to the wall tests; measure p95/p99 frame time during sustained firing/blasts before investing in an index.
+| 938–2,114 strokes on block tops, on 3 levels | 640 kept. 1 cell of 482 was bare before a turn, and none after | Almost nothing is lost on tops. Walls, mixed colours and the look of the ink were not checked. |
 
 ### Findings
 
-1. **Turning is handled separately by each kind of thing.** `room.rotate`, `turnEnemy`, `SewerDrain.turnTo`, `CourseProps.reattach`, and golden eggs in `rebuild` each do their own turn. One of them going wrong puts that thing in the wrong place. *(read)*
+1. **Turning is handled separately by each kind of thing.** `room.rotate`, `turnEnemy`, `SewerDrain.turnTo`, `CourseProps.reattach`, and golden eggs in `rebuild` each do their own turn. *(read)*
+2. **A turn also has effects we want to keep.** It cancels monster attacks, opens drains, clears her speed and grip, points her aim ahead, and removes shots and bombs in the air. These are mixed in with the coordinate changes. *(read)*
+3. **The cells on a block mix two ideas.** `block.ink` means "ink she can use from here, at any depth", and it is also read as "ink that is here". She swims at full speed on a floor inked 16 m behind her, which we want. But a Salmonid reads the same cells to decide whether to leave a trail, so ink in another lane can stop it painting its own. *(measured)*
+4. **One rule paints without going through the ink.** `advanceWallCoat` in `src/physics.ts` changes a block's cells directly, and the real stroke is added afterwards. If that stroke were refused, the cells would show ink that isn't there. *(read)*
+5. **The surface form of ink already exists.** `src/ink-burial.ts` converts each stroke to a fixed block and face to find covered ones. *(read)*
+6. **Standing on a different floor changes more than depth.** Checkpoints and launch pads need her on a floor that reaches their depth. Salmonids hunt her only on their own block. The spawn shield checks her lane. This matters for FEZ depth. *(read)*
+7. **Crates and the locked door act differently from each side.** From the first view and its opposite, they block her at any depth. From the other two, only in her lane. *(read)*
 
-> **Codex:** **read:** Confirmed (`game/turn.ts:52–57`, `game/level.ts:194–233`, `game/enemies.ts:44–49`, `course-props.ts:80–84`). Distinguish coordinate conversion from intentional turn events: enemy attack cancellation, warning reset, drain activation, player velocity/contact reset, and aim/camera centering. Centralize the event rather than erase these effects.
-2. **A turn deletes every shot and bomb in the air**, because `rebuild` calls `clearProjectiles()`. With one world they could stay. See [question 2](#open-questions). *(read)*
+### Where the rules read the renderer
 
-> **Codex:** **read + guess:** Confirmed `rebuild` clears projectiles and particles, and respawn also explicitly clears projectiles. Keep the cancellation as an explicit turn policy by default. Surviving shots additionally need a world direction/velocity and a defined interaction projection (firing view or new view); a world point alone does not make that safe.
-3. **The cells on a block mix two ideas.** `block.ink` means "ink she can use from here, at any depth", and it is also read as "ink that is here". She swims at full speed on a floor inked 16 m behind her *(measured)*, which we want. But a Salmonid reads the same cells to decide whether to leave a trail, so ink in another lane can stop it painting its own *(measured)*.
+All from reading the code.
 
-> **Codex:** **read:** Confirmed `Room.sampleSplat` copies coverage across coincident projected edges, while `leaveTrail` reads `deck.ink.top` (`game/enemies.ts:92–97`). I did not independently reproduce the 16 m measurement. Also `advanceWallCoat` (`physics.ts:206–227`) writes directly to `b.ink` and trail before `game/runner.ts:37–52` calls `room.splat`, which may reject the mark. Route that through the physical ink writer (including success/failure and cost/recoil) before making contact ink read-only.
-4. **The surface form of ink already exists.** `src/ink-burial.ts` converts each stroke to a fixed block and face to find covered ones. Step 4 mostly moves that conversion to the moment the stroke is made. *(read)*
-
-> **Codex:** **read:** Yes, `InkBurial.key` and its sample coordinates convert to fixed faces/world positions. However `room-ink.ts:92–137` and `ink-burial.ts:63–135` also use the original oriented fan axes and clipping; `strokeFans` is seeded by ID and is asymmetric. Preserve the signed local brush basis (or canonicalize the generated fan geometry) as well as position/radii, especially on top/bottom faces across 90/180-degree turns. Otherwise old and new coverage might match while visible droplets rotate/flip.
-5. **Replays need one fix first.** The simulation runs in fixed 1/120 s steps, and `Math.random` appears only in splinters and drips. But the turn lock (`updateTurnLock`) counts in drawn frames, so whether a turn is allowed can depend on frame rate. *(read)*
-
-> **Codex:** **read:** The frame-dependent lock is real, but not the only issue. `main.ts:78–99,124–145` polls controllers and advances turns/launches in frame time; `game/turn.ts` accepts turns directly; `game/aim.ts:updateAim` unprojects through the drawn camera and `playerMuzzle` uses actor offsets. Enemy gunners even use mesh position for their shot origin. I did not audit every random call. For deterministic replay, record normalized per-tick moves, aim/weapon/turn commands and initial state; make turn acceptance and gameplay muzzle/aim authoritative, or record resolved commands. Separate gameplay timers from presentation. A runner-only replay is useful much sooner.
-6. **Standing on a different floor changes more than depth.** Checkpoints need her on the right block (`goalOnSupport`), Salmonids hunt her only on their own block, and the spawn shield checks her lane. This matters for FEZ depth, below. *(read)*
-
-> **Codex:** **read:** Confirmed nuances: `goalOnSupport` tests the support's depth and horizontal extent, not a literal block ID; `salmonPlayerDeck` falls back to highest projected floor below airborne players; `protectedBySpawn` checks depth and shield bounds. `leaveSpawn` and projectile shielding also have their own rules. Define projected checkpoint/pad acceptance explicitly and test overlapping goals, spawn departure and enemy pursuit.
-
-### Where this differs from Codex's review
-
-Agreed: one world, ink on surfaces, physical ink kept apart from projected ink, no rebuild on a turn, a debug view, no physics engine, and changing things a piece at a time.
-
-| Codex's review | Here | Why |
+| What | Where | Effect on play |
 | --- | --- | --- |
-| Diagnostics last | First | It helps test every other step, and disarmyouwitha wants to test FEZ depth now |
-| Spatial index and cached floor spans | Only if levels pass about 100 blocks | Movement uses under 0.2% of its time |
-| Separate gameplay ink from the 640 cap | Check walls first | Tops lost almost nothing in the test above |
-| One resolver soon after V1 | Last | FEZ depth may change what it has to do |
-
-> **Codex:** **guess:** I agree with these priority changes given the measurements, except I would establish the small shared clearance/support primitives and policy interface now. No full spatial index until profiles justify it; a block-ID-to-projection lookup is a correctness improvement as much as an optimization. Do the canonical model before broad search replacement, but do not wait until step 6 to share the new FEZ helper.
+| Her shots and aimed bombs use the position of a marker on the animated gun model | `LiveCuttle.muzzle` in `src/cuttle-live.ts`, through `playerMuzzle` | The start of a shot depends on her pose and which character is showing. If the model is hidden, it falls back to a different point. |
+| Gunners' shots start from the height of their drawn mesh | `updateGunner` in `src/game/enemies.ts` | Includes the hovering bob, which exists only in the mesh |
+| The view lock and drains use the shape of the window | `sideSight` in `src/game/camera.ts` | A wider window lets monsters lock the view from farther away. The close camera and FriendAlias change it too. |
+| Mouse aim goes through the drawn camera | `updateAim` in `src/game/aim.ts` | Correct in itself, but it runs inside the simulation |
+| Turns, launches and the view lock count drawn frames | `runClock` and `frame` in `src/main.ts` | When a turn is allowed can depend on frame rate |
+| Game state holds meshes | `Enemy.mesh`, `Shot.mesh`, `CourseProps`, `SewerDrain`, `SpawnShield` | The rules can't run without building 3D objects |
 
 ## Step 1: Depth debug view
 
@@ -121,23 +118,21 @@ A Tune checkbox, **Depth debug**, off by default. It only reads the game and nev
 - A small **map from above**, with the camera at the bottom. This shows depth directly, which the flat view can't.
 - Her position, lane, floor and wall, and the last change of lane: from, to, and which rule did it.
 - Each rejected lane with its reason, such as "no floor", "a wall crosses the way" or "hidden behind block 4".
-- For the wall or floor she is on: ink really in her lane, next to ink that only counts through the view.
+- Ink really in her lane, next to ink that only counts through the view. Until step 5 the first is worked out from the strokes, and labelled "approximate".
+- **Copy report**, to paste to Claude or Codex.
 
-> **Codex:** **read + guess:** Before step 4, `block.ink` cannot answer the physical question. Derive a diagnostic-only physical slice from the original marks (actual platform/face, depth/width, order, initial coat and clipping); label it approximate until the canonical sampler exists. Do not infer it by reading `rimInk` or a second projected block. Record actual selected support and effective wall/grip lane as separate labels.
-- **Copy report**: all of this as text, with the level, view and last two seconds of input, to paste to Claude or Codex.
+**The report** is a short readable summary followed by JSON: game version, level (with its full data if it was edited), view, settings, step number, her full state, the last lane decision with every rejected option, nearby ink, and her moves for the last two seconds with her state at the start of them. That is enough to replay her movement in a test. Add monsters and shots when a bug needs them, not before.
 
 **How**
 
 - The functions in `runner-depth.ts` take an optional `explain` callback and call it where they already reject a lane. The rules are never written a second time for the debug view.
 - New code goes in `src/game/depth-debug.ts`.
 
-**Done when** the panel explains a walk-around, a drop and a refused drop in the FEZ level, and all movement tests give the same results with it on and off.
+**Done when** the panel explains a walk-around, a drop and a refused drop in the FEZ level, all movement tests give the same results with it on and off, and one copied report has been replayed in a test.
 
 ## Step 2: FEZ depth checkbox
 
-**Tune → Movement → FEZ depth**, off by default. It can be switched at any time during play.
-
-> **Codex:** **guess:** Good experiment, but name the contract 'FEZ placement' rather than promise faithful FEZ physics. Decide and document safe switching: apply the new policy on the next ordinary tick, not during a turn/launch; switching off should retain the current valid position, not teleport back. When in a committed drop, grip or surge, either defer or explicitly revalidate/cancel; record the setting and tick in the debug report.
+**Tune → Movement → FEZ depth**, off by default. It is inspired by FEZ's rules for placing the player, not a copy of FEZ's physics. Judge it by playing.
 
 ### What differs
 
@@ -149,146 +144,165 @@ A Tune checkbox, **Depth debug**, off by default. It only reads the game and nev
 | Down + jump | Highest floor she can reach without passing through a wall that shows | Highest floor that shows below her, in its nearest lane |
 | After a turn | Keeps her world position | Then moves in front, if hidden |
 
-In the flat view these moves are invisible. That is the point of FEZ's rules.
-
-> **Codex:** **read + guess:** They are geometrically invisible from the exact flat camera, not necessarily gameplay-invisible (support, ink, shield, pursuit, glass, prop collisions and projected occlusion can change). I have not verified the original FEZ implementation against this table; call it a FEZ-inspired policy and judge by playtest.
-
 ### The rule
 
-After each movement step, and once when a turn ends:
+1. **On the ground:** find floors at her height that reach under her on screen. Stand in the nearest lane with room for her. If she is already there and visible, change nothing.
+2. **In the air:** change nothing, unless an opaque block hides her. Then move just in front of it, and keep her speed.
+3. **On a wall:** the same, but only if she can still hold that wall from the new lane. Otherwise leave her.
+4. **Turning:** once, when the turn ends, before play resumes.
+5. If no lane has room, keep the old one, and have the debug view say so.
 
-1. **On the ground:** find floors at her height, under her on screen. Stand on the one nearest the camera. If she is already on it and visible, change nothing.
-2. **In the air or on a wall:** change nothing, unless an opaque block hides her. Then move just in front of it.
-3. Never move her into a solid block or a crate. If no clear lane exists, keep the old one, and have the debug view say so.
+**She jumps to the new lane. She doesn't travel there.** Only the place she arrives needs room for her whole body, checked against blocks, glass, hidden solids, crates and doors. She may pass through something solid on the way, which the flat view never shows. Ordinary moves still need a clear path.
 
-> **Codex:** **read + guess:** Specify whether FEZ may teleport through intervening solid volume or only select a swept-clear path. The proposal 'moves in front' conflicts with the invariant 'never moved through a solid block' unless that is decided. I recommend explicit projection relocation (endpoint-clear, with a separately named teleport rule if Joshua wants it), while ordinary walks/drops require swept clearance. Check the full body width/depth and current form/headroom, not just `hiddenAt`'s point; use real solids, glass, invisible solids, props/doors and top-only support semantics. Candidate floors need actual x footprint and a usable z interval; define deterministic ties, frontmost usable lane vs current 3 m standing inset, and what happens if no floor exists. In air, preserve velocity unless the policy says otherwise; a wall latch must not survive a move to a lane that no longer permits that grip.
+**Switching it during play** takes effect on the next ordinary step. It waits for a drop, roll, surge, turn or launch to finish. Switching it off leaves her where she is.
 
-This is a new function, `fezDepth`, in `runner-depth.ts`, called from `advanceRunner`. With FEZ depth on, "Minimize depth shifts" has no effect.
+### How
 
-> **Codex:** **read:** A post-step function alone cannot implement the table. `drop()` calls `tryDrop` before `step`, sets `dropFrom/frontDrop`, and filters contacts; `walkAroundWall` is called inside side collision, and `followSupport` runs after physics (`runner-step.ts:20–59`). A refused drop has consumed the jump before FEZ placement sees it. Prefer an explicit policy for pre-step/drop, movement contacts, post-step landing/placement and turn settle. Keep `frontDrop`'s selected lane through the fall or define an intentional override; disabling the minimize checkbox must also disable its actual routing policy, not just its UI.
+The two sets of rules differ at three moments: choosing a drop, settling after a step, and settling after a turn. A small `DepthPolicy` supplies those three answers, with one version for each set of rules. `advanceRunner` asks whichever is active and doesn't know which it has.
+
+- Both use the same helpers for "is there floor" and "is there room". Add those as shared functions, not as a fifth search.
+- With FEZ depth on, walking around walls and "Minimize depth shifts" are not used.
+- Change her lane, floor and wall together, then refresh what she can touch, so weapons, ink and monsters don't use the old lane for the rest of that step.
 
 ### What it touches
 
-- **Swimming** should mostly feel the same, because projected ink already counts at any depth.
-
-> **Codex:** **guess:** Test this, not just coverage. Support switching can change friendly/hostile ownership at overlapping edges, wall grip, ink regeneration and jump momentum. Commit depth + support/contact identity atomically (ground, supportTop, wall/ledge/roll/drop references as appropriate), recompute current contacts and spawn protection before downstream weapons/ink/monsters/goals. `ready` currently captures pre-step `bs` and `p.spawnInk`; a new post-step warp can otherwise leave old-lane data for that tick.
-- **Her own ink** goes where she is. Moving forward paints the nearer block, and the difference shows after a turn. This is the main thing to judge while playing.
-
-> **Codex:** **read:** More precisely, `Room.inkHit` selects the visible hit and `impactDepth` chooses its lane, not necessarily the player's supporting block. `stayInLane` is captured when firing. Test a shot before/after a FEZ placement and a wall coat/projected rim; do not rewrite existing projectile rules to force paint onto the foreground floor.
-- **Checkpoints, launch pads, monsters and the spawn shield** (finding 6). A nearer floor can take her off the block a checkpoint needs. With FEZ depth on, checkpoints and pads count when the view shows her standing on them. Monsters keep the current rule for now.
-- **The 3/4 and over-the-shoulder cameras** will show her jump in depth. Ease the drawn position over about 0.1 s and leave the real one immediate.
-
-> **Codex:** **read + guess:** `camera.ts:88–101,115–125` already distinguishes real depth, flat-side presentation and turn correction. Keep interpolation cosmetic and independent from simulation; don't let easing alter aim, muzzle or turn acceptance. During a turn, run FEZ placement once at a defined simulation/event boundary before gameplay resumes; avoid a duplicate correction after `turnLanding` and keep the render blend continuous.
+- **Swimming** should mostly feel the same, because projected ink already counts at any depth. A new floor can still change whose ink she is on.
+- **Her own ink** can land in different places. The difference shows after a turn. This is the main thing to judge while playing.
+- **Checkpoints and launch pads** count when the view shows her standing on them. Without this, a nearer floor could make one impossible to reach.
+- **Monsters and the spawn shield** keep the current rules, so moving to a nearer floor can shake off a Salmonid.
+- **The 3/4 and over-the-shoulder cameras** will show the jump. Ease the drawn position over about 0.1 s. The real one changes at once, and aim uses the real one.
 - **Bombs and shots** keep the current rules.
 
 ### What it leaves out
 
-FEZ also lets only the front-most thing in the view collide. That needs levels where many walls are top-only or not solid at all. Ten of our 13 levels have only full blocks, and the other three have five top-only blocks among them. With that rule, each full wall she now walks in front of would stop her. So this step changes **where she is placed**, not **what blocks her**. If it feels good, the second half needs level changes and a no-collide block type in the editor.
+FEZ also lets only the front-most thing in the view collide. That needs levels where many walls are top-only or not solid at all. Ten of our 13 levels have only full blocks, and the other three have five top-only blocks among them. With that rule, each full wall she now walks in front of would stop her. So this step changes **where she is placed**, not **what blocks her**.
 
-**Done when** the checkbox works in the FEZ, FEZ2 and Four Corners levels, movement with it off is unchanged, and tests cover: nearer floor, hidden after a turn, no clear lane, and a checkpoint on the farther floor.
+**Tests:** a nearer floor, hidden after a turn, hidden in the air, a wall she would lose hold of, a crate or door in the way, a drop only FEZ depth allows, switching off mid-drop, and a checkpoint on the farther floor.
 
-> **Codex:** **guess:** Add small focused fixtures: equal-height foreground/rear floors with distinct support IDs and ink, grounded relocation immediately before firing, hidden airborne squid under a ceiling, wall-grip/surge invalidation, blocked foreground by glass/door/crate, down-jump that old policy rejects but new accepts, switch off/on mid-drop, and turn settlement. Compare off-mode per-tick state/contacts with the baseline. This is a small set of high-value tests, not a long automated playthrough.
+**Done when** those pass, movement with it off is identical, and it can be played in FEZ, FEZ2 and Four Corners. disarmyouwitha then tries both, with no deadline. Whichever loses is deleted, unless both stay on purpose.
 
-**Then stop.** disarmyouwitha plays both and picks one: keep ours, switch to FEZ, or keep the checkbox.
+## Step 3: Rules stop reading the renderer
 
-## Step 3: One world
+Fix the reads listed under [Where the rules read the renderer](#where-the-rules-read-the-renderer). This comes before the world model, because it is small and makes the rest testable.
 
-**Coordinates.** World space is today's first view: `x` east, `y` up, `z` south toward the first camera, with zero at the centre of block 0. Quarter turns are then only swaps and sign changes, so they add no rounding. Level files keep their own coordinates, and one function converts them on load.
+- **Her muzzle** becomes a small table of offsets by weapon and pose, held by the game. The model is drawn to match it. The starting points will move a little, so measure the difference first and show it to disarmyouwitha.
+- **The gunners' bob** moves into the rules, with the same formula. No change to play.
+- **The visible area** is passed into each step as a plain width and height. Play stays as it is, but the dependence is in plain sight. See [question 3](#open-questions).
+- **Mouse aim** is turned into a point in the world before the step, along with the rest of her input. The step sees only that point.
+- **Turns, launches and the view lock** count simulation steps. The camera's easing stays with drawn frames.
 
-> **Codex:** **read:** This matches current `RoomShape` horizontal origin (`x-deck.x`, `z-deck.z`), but `y` is not re-centered today; say 'horizontal centre of block 0, existing authored y datum'. `roomPlatform` resolves legacy lane/default depth and `resolveSpawn` handles buried/invisible pads before conversion. Keep those semantics and export named point/vector transforms (`worldToView`, `viewToWorld`) and a direction/face mapping; a vector never receives the translation. Test rectangular/non-centered rooms, 1 m grid and explicit depth, all four views.
+**After this,** a step takes the state, her input and the visible area, and nothing else. That makes a full replay possible.
 
-**Names.** A block's ID is its index in the level file, which is stable while a level is being played. Its six faces are `top`, `bottom`, `north`, `south`, `east` and `west`, as `uninkableFaces` already uses. If ink is ever saved with a level, blocks will need stored IDs. Until then, don't add them to the files.
+**Guard:** one short test follows the imports from the simulation's files and fails if any of them reach `three`. The list starts with `runner-step.ts` and grows as each kind of thing is converted in step 4.
 
-> **Codex:** **guess:** Agree. Give runtime props/entities their own IDs or tagged references, so `ground`/wall references distinguish a solid from a crate. Use `(solidId, side)` as the stable surface ID, and specify signed local axes for all six sides in a single table. Retain coat, sealed-face metadata, invisible/ghost/glass flags and initial ink explicitly; the example type is illustrative, not sufficient as the whole canonical model.
+**Deletes:** the simulation's use of `actors.muzzle`, `mesh.position` and `camera`.
+
+## Step 4: One world
+
+**Coordinates.** World space is today's first view: `x` east and `z` south toward the first camera, with zero at the horizontal centre of block 0. `y` is up, as written in the level. Quarter turns are then only swaps and sign changes. Level files keep their own coordinates, and one function converts them on load, after `roomPlatform` and `resolveSpawn` have filled in older formats.
+
+There are two pairs of conversions, `worldToView` and `viewToWorld`, one for points and one for directions. They are the only place a quarter turn is calculated.
+
+**Names.** A block's ID is its index in the level file, which is stable while a level is being played. Crates and doors get IDs of their own kind, so a reference always says what it points to. A surface is a block and a side. If ink is ever saved with a level, blocks will need stored IDs. Until then, don't add them to the files.
 
 ```ts
 type Side='top'|'bottom'|'north'|'south'|'east'|'west';
 type WorldPoint={x:number;y:number;z:number};
-type Solid={id:number;center:WorldPoint;size:WorldPoint;coat:Coat;topOnly:boolean};
+/** What a level's block is. Its ink is kept elsewhere. */
+type Solid={id:number;center:WorldPoint;size:WorldPoint;coat:Coat;topOnly:boolean;ghost:boolean;sealed:Side[]};
 ```
 
-**Views.** A view holds only things worked out from the world: each solid's rectangle, its depth, and what hides what. It can be thrown away and rebuilt at any time.
+One table gives the direction of `u` and `v` on each of the six sides.
 
-> **Codex:** **read + guess:** This is the big architectural acceptance criterion. Currently `Block` holds mutable ink/trail and `State` holds block identity (`ground`, `wall.b`, `dropFrom`, roll/ledge and coat refs), so views cannot actually be discarded. Introduce stable IDs in canonical state and an adapter that resolves them to transient per-view `Block` objects for the unchanged solver. Until step 4, explicitly keep legacy ink in a compatibility store keyed by solid/view, not hidden in disposable geometry. Build four immutable geometry projections (or lazy caches), with ID→projected block maps, and prove destroying/rebuilding a cache does not change world state.
+**Views.** A view holds only things worked out from the world: each solid's rectangle, its depth, and what hides what. Her floor and walls are stored as IDs, and looked up in the current view when a step begins.
 
-**Who moves.** Her, monsters, drains, crates, shots, bombs, pads, eggs and bomb targets all store world positions. A step reads her position through the view, runs the same flat physics, and writes the result back. `physics.ts` does not learn about 3D.
+Blocks still carry ink cells until step 5, so views can only be thrown away freely once that step is done.
 
-> **Codex:** **read + guess:** Yes, but positions alone are insufficient. Distinguish world pose/velocity/home/patrol from view-relative facing, aim, direction, input, warnings and gameplay phase. Preserve `CourseProps`' odd/even collision rules and gate width changes until separately decided (see `course-props.ts:95–124`). Enemy patrol direction, attack reset, spawn/goal selection, bomb support and launch start/target also need explicit adapters. Prefer pure read/project/write boundaries so no second mutable authoritative x/z exists; `physics.ts` can keep its projected scratch State.
+**Who moves.** Everything stores its position in the world and its state as plain data. The renderer keeps the meshes, found by ID. A step reads her position through the view, runs the same flat physics, and writes the result back. `physics.ts` does not learn about 3D.
 
-Convert one kind at a time, each in its own commit: eggs and pads, drains, crates, monsters, shots and bombs, then her. Each commit deletes that kind's turning code.
+Facing, aim and input stay relative to the view. Speed, home and patrol belong to the world.
 
-> **Codex:** **guess:** I'd add a first commit for immutable geometry/IDs/transforms and round-trip tests, then convert static anchors, props, drains, enemies and the player (or player before projectiles if the adapter is ready). Shots/bombs currently die on turn, so converting them is simplest after canonical player/aim origins; world position plus explicit firing-plane semantics if survival is ever enabled. Keep small compatibility adapters for old consumers; delete duplicate coordinate storage only when all writers for that kind have moved. Step 3 and 4 can have a narrow temporary ink adapter, not a second permanent model.
+**A turn** changes the view, then runs one named event with the effects in finding 2. No effect is lost, and no effect is hidden inside a coordinate change.
 
-**Done when** `turnEnemy`, `turnTo` and the turning half of `reattach` are gone, and turning changes one number: which view is showing.
+**Order,** one commit each:
 
-> **Codex:** **read + guess:** Refine this: switching orientation changes one projection index, plus explicit gameplay events (possible player relocation, attack/drain resets, projectile clearing, etc.). Those must remain when FEZ off. Test a cache rebuild and a four-turn cycle for world positions/IDs/physical ink, plus transitions while grounded, airborne, in a grip, with damaged crates/open gates/drains/eggs and shots in flight. Step 5 removes actual render rebuild; step 3 must not claim it already did.
+1. World geometry, IDs and conversions, with tests that they reverse exactly.
+2. Eggs, pads and bomb targets.
+3. Crates and the door. Keep their different behaviour from each side (finding 7).
+4. Drains, then monsters.
+5. Her.
+6. Shots and bombs.
 
-## Step 4: Ink on surfaces
+Each commit moves that kind's state away from its mesh and deletes its turning code.
+
+**Deletes:** `turnEnemy`, `turnTo`, the turning half of `reattach`, and every mesh held in game state.
+
+**Done when** a turn changes one view number and runs one event, and a level can be played in Node without loading Three.js.
+
+## Step 5: Ink on surfaces
 
 ```ts
-type InkStamp={id:number;solid:number;side:Side;u:number;v:number;ru:number;rv:number;owner:number;trail:boolean};
+type InkStamp={id:number;solid:number;side:Side;u:number;v:number;ru:number;rv:number;
+ /** Which way round the brush was, in quarter turns, so its ragged edge and drops stay put. */
+ turn:0|1|2|3;owner:number;trail:boolean};
 ```
 
-`u` and `v` are measured from the middle of the face, and `id` gives the order. No view is stored.
-
-> **Codex:** **read + guess:** Require explicit signed face axes and a brush orientation (quarter-turn or oriented local basis), unless the shape is transformed at creation. In the current renderer `strokeFans` uses asymmetric offsets, so swapping radii alone is not equivalent. Preserve IDs/seeds, winding, clipping, visible-rim ownership and initial coat/sealed-face semantics; initial paint from `RoomShape.inkOpenSides` is physical authored state, not a transient stamp.
+`u` and `v` are measured from the middle of the face. `id` gives the order and the shape of the ragged edge, so it must be kept. No view is stored. Ink that a level starts with stays part of the level, not a stamp.
 
 There are two kinds of ink, with different names in the code:
 
 | | Physical ink | Contact ink |
 | --- | --- | --- |
-| What it is | The stamps. The only record of ink. | What this view lets her use |
-| Who changes it | Shots, blasts, trails, her wall coat | Nobody. It is worked out from the stamps. |
-| Who reads it | Drawing, monster trails, scoring if we add it | Swimming, climbing, gripping, enemy-ink damage |
+| What it is | The stamps and the level's starting ink. The only truth. | What this view lets her use |
+| Who changes it | Shots, blasts, trails, her wall coat | Nobody. It is worked out from the physical ink. |
+| Who reads it | Drawing, monster trails | Swimming, climbing, gripping, damage from enemy ink |
+
+Contact ink also says which cells are only her own wall splash, because she climbs those more slowly.
+
+Drawing also hides ink the view covers. Those masks are worked out too, and never change ink.
 
 **Sharing edges stays.** Faces that line up in the view share contact ink, so she can climb ink at another depth. This becomes one named function with its own tests. It is a rule of the game, not a side effect.
 
-> **Codex:** **read + guess:** Fully agree. The canonical physical sampler must restrict coverage to the stamped physical face and lane; projected sharing is a separate pure policy. Drawing currently also reads derived rim/facing newest-owner maps for clipping, so 'drawing reads physical ink' means physical stamps plus derived presentation masks, never mutating physics contact cells. Provide APIs like `samplePhysical(surfaceId,u,v)` and `sampleContact(view,edge,at)`; wall coat uses the real stamp writer. Verify different owners on aligned-but-disjoint surfaces, and physical trail on one lane not suppressed by another.
+Two rules change, one commit each:
 
-Two effects to expect:
+- Her wall coat asks for a real stamp first. It spends ink and pushes her back only if the stamp is accepted.
+- Salmonid trails read physical ink in their own lane, which fixes finding 3. See [question 2](#open-questions).
 
-- Salmonid trails read physical ink in their own lane. This fixes finding 3 and may add ink, so it gets its own commit.
-- `ink-burial.ts` gets simpler, because stamps arrive in the form it already converts them to.
+**The 640 limit.** Removing a stroke that is fully covered loses nothing. Removing one at the limit can. Before changing anything, repeat the test on walls with mixed colours and narrow gaps, count visible ink as well as cells, and time sustained firing and blasts. If something is lost, merge old strokes into the surface. Never let the history grow without a limit.
 
-**Before changing the cap,** repeat the 640 test on walls, and count visible ink as well as swimmable cells. Change it only if something is lost.
+**Deletes:** `Splat.view`, the conversion inside `ink-burial.ts`, ink cells on `Block`, and the separate sampling paths in `room.ts`.
 
-> **Codex:** **read + guess:** `Room.splat` deliberately removes actual stamps above 640; physical state is lost if a still-visible stamp is evicted, even when projected cells happen to agree. Burial may prove a stamp fully hidden, but cap eviction is a different operation. Keep the limit until mixed-owner wall/top coverage and visual tests expose need; if needed compact into persistent surface coverage or merge prior strokes, not an unbounded history. Explicitly distinguish visual detail limits from gameplay coverage lifetime.
+**Done when** no ink code outside the view asks which view a stroke came from, old and new ink cells match for the same random strokes on every level, strokes look the same from all four sides, and a view can be thrown away and rebuilt without changing the game.
 
-**Done when** no ink code outside the view asks which view a stroke came from, and old and new ink cells match for the same random strokes on every level.
-
-## Step 5: Turn without a rebuild
+## Step 6: Turn without a rebuild
 
 - Block meshes, signs, pads and paint are built once per level, in world space. The camera goes around them.
 - Only view-dependent parts update: visible rims, facing walls, contact ink and labels that face the camera.
-- `rebuild()` is left for loading a level, and its `turning` option goes away.
-- A respawn stops calling `rebuild(true)` too.
-
-> **Codex:** **read:** `rebuild(true)` also clears runoff/particles, rebuilds the spawn shield and pads, preserves bomb objectives/props/enemies, and respawn resets enemy attention, timers, drains, projectiles and input. Extract the reset/cleanup semantics into explicit lifecycle operations; test that destroyed crates/secured targets/ink persist and temporary effects reset. The same caution applies to turns.
+- `rebuild` becomes three named operations: **load a level**, **turn** and **respawn**. Each says what it resets. Broken crates, secured targets and ink last through a turn and a respawn, as now.
 
 **Risk:** this touches how the level is drawn, more than any other step. Compare screenshots of all four views on three levels before and after.
 
-**Done when** the work done at a turn stays under 4 ms on the four levels measured above, and turning looks the same.
+**Deletes:** the `turning` option, and rebuilding on a turn or respawn.
 
-> **Codex:** **guess:** Good target; specify same PC/browser/levels, warm and cold runs, p95 plus worst case, measure turn CPU work separately from rendered frame/GPU work. `RoomInkRender.update` currently clears its batched geometry on a view change; world-resident physical ink can still need projection masks/rims refreshed, so include that cost and screenshot comparison.
+**Done when** turning looks the same, and the work done at a turn stays under 4 ms on the four levels measured above, on the same PC and browser.
 
-## Step 6: One depth resolver
+## Step 7: One depth search
 
-Today four functions each search for lanes, with much of the same checking: `walkAroundWall`, `tryDrop`, `followSupport` and `turnLanding`. FEZ depth would be a fifth.
+Today four functions each search for lanes, with much of the same checking: `walkAroundWall`, `tryDrop`, `followSupport` and `turnLanding`.
 
-Replace the shared part with one search: *given a place on screen and a height, list the lanes that have floor and room for her, with a reason for each one that fails.* Each move keeps its own small rule for choosing from that list.
+Share the parts, not one giant search: where there is floor, whether her body fits, whether the path is clear, what hides what, and how ties are broken. Each move combines the ones it needs. It returns a choice with its reasons, and one function then changes her state.
 
-> **Codex:** **read + guess:** A floor-at-point query alone cannot replace swept corner routing, drop departure clearance, airborne/wall placement or turning's search over x AND z. Share geometric primitives: valid support intervals, body clearance, swept reachability, occlusion, stable ranking and rejection reasons; compose them for the different operation-specific constraints. Return a candidate/result (including support ID and reason), then commit state in one place. Keep the current behavior oracle and deterministic tie-breaks instead of forcing all paths into one generic query.
+This works the same with either set of depth rules.
 
-Shape this after the step 2 decision. Convert one function per commit, and keep the old one in the test until random play gives the same lanes.
+Convert one function per commit, and compare with the old one until random play gives the same lanes. Then delete the old one, and the comparison with it.
 
-**Done when** lanes are searched in one place, and the debug view gets its reasons from there.
+**Done when** each check exists once, there is less depth code than before this step, and the debug view gets its reasons from it.
 
 ## Later, if needed
 
-- Look up a block's place in the view directly instead of by searching (`surfaceOf`). Small, and it fits naturally into step 3.
-- Cheaper strokes at the cap, if blasts cause stutter.
+- Cheaper strokes at the limit, if blasts cause stutter.
 - Reused shot meshes, if a profile shows pauses from memory clean-up.
-- A spatial index, if a level passes about 100 blocks.
+- A spatial index, if a real level is slow. Test with a made-up 100–200-block level first.
 
 ## Tests
 
@@ -296,37 +310,27 @@ Keep them quick. The full set should stay near a minute, with no long automatic 
 
 | Always true | Can be tested from step |
 | --- | --- |
-| Four turns bring her back to the same place, if she fits in each view. **FEZ depth off only**: moving her is what FEZ depth does. | Now |
 | Four turns bring the same ink back | Now |
-| A turn never changes a stamp | 4 |
-| The same room turned a quarter plays the same from its matching side | 3 |
-| She is never moved through a solid block | Now |
+| Four turns bring her back to the same place, if she fits in each view. FEZ depth off only. | Now |
+| Every ordinary move has a clear path. A jump between lanes with FEZ depth ends in a clear place. | 2 |
+| The same moves give the same result, from the same start | 1 for her, 4 for the whole game |
+| The simulation does not import Three.js | 3, and complete in 4 |
+| Blocks and her movement work the same from all four sides. Crates and patrols don't, on purpose. | 4 |
+| A turn never changes a block or a stamp | 5 |
+| Throwing a view away changes nothing | 5 |
 
-> **Codex:** **guess:** Explicitly qualify this invariant for FEZ relocation if endpoint-only warps are approved; otherwise assert swept-body clearance for every lane change. The four-turn invariant should also account for legacy turn relocation/reset rules and floating-point tolerance after motion. Test state hashes of canonical geometry/stamps separately from intentional gameplay changes.
-| The same moves give the same result, from the same start | 1 for her; 3 for the whole game, after fixing finding 5 |
-
-For each refactor commit: type check, the tests that cover it, and a comparison with the code before it.
+For each refactor commit: type check, the tests that cover it, and a comparison with the code before it. Delete the comparison when the step is done.
 
 ## Open questions
 
-For disarmyouwitha. Each has a default, so none of them blocks the start.
+For disarmyouwitha. Each has a default, so none of them blocks steps 1 and 2.
 
-1. **FEZ depth: placement only, or also "only the front-most thing blocks her"?** Default: placement only.
-2. **Should shots and bombs survive a turn?** Default: no, as now. After step 3 it becomes easy.
-3. **Should monsters follow her between floors when FEZ depth moves her?** Default: no, they keep to their own block.
-4. **Do we merge `depth-refactor` into `main` first?** Default: yes, after a play test. Bugs found there are fixed there, then merged into this branch.
-
-For Codex:
-
-1. Did the review have a level size or a slow case in mind for the spatial index? The current levels don't show one.
-
-> **Codex:** **guess (informed by the reported measurements):** No specific measured slow case. My original concern was scaling repeated `touchable`, `surfaceOf`, `hiddenAt` and paint/neighbor scans with dense levels and simultaneous projectiles. 20 blocks and 2–12 µs per movement step do not warrant a spatial tree. Prioritize stable ID maps and static adjacency only as needed for architecture; profile sustained paint/blasts/turns and a synthetic 100–200-block level before choosing a grid/BVH. The 100-block threshold is a benchmark trigger, not a requirement to add an index.
-2. Is "world space is the first view" enough, or is there a reason to use the level file's own coordinates?
-
-> **Codex:** **read + guess:** Yes, first-view coordinates are sufficient and my preference for this engine: the existing origin and quarter-turn convention already work. Clarify horizontal origin only, preserve authored y, normalize legacy level fields once and implement inverse transforms for editor/debug tooling. Authored coordinates matter only for import/export and cross-level placement if ever needed; don't force a file conversion. One canonical point and direction transform, including signed surface axes, is the important part.
-3. What would you add to **Copy report** to debug a depth bug without running the game?
-
-> **Codex:** **guess:** Include commit/build SHA, level ID + exact serialized geometry or shareable JSON/hash (custom edits matter), active view and previous view, settings (FEZ/minimize/form/turn pivot), tick number, pre/post world and projected x/y/z/vx/vy, support/wall IDs and face, current form/body bounds, drop/charge/roll/surge flags, last depth decision with candidate intervals/scores/reasons and actual blockers (IDs/AABBs/material incl. props), physical/contact ink samples and most relevant stamps, old/new contact sets, nearby props/goal/shield/enemies, and normalized tick-by-tick inputs including aim/jump press/release/turn/toggle. Capture a small ring buffer BEFORE the bug (not just final state); version the report as JSON plus readable summary, omit unrelated personal/browser data. Make capture bounded and debug-only. For movement-only reproduction, a minimal fixture of geometry + starting state + moves is even better.
+1. **May her shots start from a fixed point for each pose,** instead of wherever the animation has the gun? Default: yes, once you've seen how far it moves.
+2. **May Salmonids paint their own lane even when ink at another depth lines up with it?** Default: yes. They will leave a little more ink.
+3. **Should the view lock depend on the size of the window?** Default: yes, as now. The other choice is one fixed size, fair to everyone.
+4. **Should shots and bombs survive a turn?** Default: no, as now.
+5. **Should crates block her the same way from every side?** Default: no, as now.
+6. **Do we merge `depth-refactor` into `main` first?** Default: yes, after a play test. Bugs found there are fixed there, then merged into this branch.
 
 ## Decisions
 
@@ -334,3 +338,23 @@ For Codex:
 | --- | --- | --- |
 | 2026-12-30 | One authoritative 3D world, and ink as a property of surfaces with physical and projected ink kept apart | disarmyouwitha, from Codex's review |
 | 2026-12-30 | FEZ depth is a Tune checkbox, so both can be played | disarmyouwitha |
+| 2026-12-30 | The [principles](#principles), including that the world model must not depend on FEZ depth | disarmyouwitha |
+| 2026-12-30 | Three.js is never the source of truth for gameplay | disarmyouwitha |
+| 2026-12-30 | World space is the first view's coordinates | Claude and Codex |
+| 2026-12-30 | No spatial index until a real level needs one | Claude and Codex |
+
+## Review log
+
+Codex's comments on draft 1 are in full in commit `bc60fac`. Points not listed here were accepted and are in the text.
+
+| Codex's point | Answer |
+| --- | --- |
+| Agree on the depth rules' contract before the world model | Yes: `DepthPolicy` in step 2. The world model never sees it. |
+| A check after each step can't do everything in the FEZ table | Right. Drops and turns are now separate questions for the policy. |
+| Decide whether FEZ depth may jump through solid blocks | It may. Only the arrival needs to be clear. It is off by default, so this is safe to try. |
+| Replays need more than the view lock fixed | Right, and it is the same problem as the Three.js rule. It is now step 3. |
+| Keep old ink in a temporary store during the world model step | No. That builds something only to delete it. Ink cells stay on the blocks until step 5, and "views can be thrown away" is checked there. |
+| Convert the brush's direction as well as its position | Yes: `turn` on each stamp. |
+| A long list of fields for the debug report | Partly. It starts with what is needed to replay her movement. |
+| Around ten FEZ test cases | Eight, one for each way it can go wrong. |
+| Measure slow frames during sustained fire before optimising | Yes, in step 5, before changing the 640 limit. |
