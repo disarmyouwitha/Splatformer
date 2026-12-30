@@ -107,9 +107,9 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const wallContacts=room.wallSwimContacts(p,input,depth=>courseProps.bodies(depth));
  const contacts=wallContacts??(p.dropFrom?bs.filter(b=>b!==p.dropFrom):bs);
  const roofs=wallContacts?[]:room.landingRoofs(p,contacts);
- // A held grip already resolved which lane to use. Projected grip and
- // landing tests are only needed again after the squid leaves that lane.
- const motion=wallContacts?{...input,canGrip:undefined,canLand:undefined}:input;
+ // The wall contacts supply the climb route. Keep validating projected
+ // grips as the squid moves into or out of cover.
+ const motion=wallContacts?{...input,canLand:undefined}:input;
  if(!wallContacts&&physicsConsole.settings.walkAroundWalls){
   motion.walkAround=(wall,fromX,height)=>room.walkAroundWall(p,wall,fromX,height,
    (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane));

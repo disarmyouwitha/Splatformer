@@ -641,6 +641,30 @@ test('swimming in either direction stays on the painted wall lane across project
  }
 });
 
+test('an off-lane wall swim stops under an intervening or covering ledge',()=>{
+ for(const single of [false,true])for(const ledgeDepth of [-3,2,4,6]){
+  const room=new Room({name:'Projected grip',square:true,start:{x:0,y:0,z:4},puzzles:[],enemies:[],
+   platforms:[[-5,0,10,1,null,null,0,12],[-4,6,4,6,null,null,0,2],
+    [0,3,3,1,null,null,ledgeDepth,1]]});
+  room.setSingleView(single);
+  room.moveTo(4);
+  const wall=room.surfaces[1].block;
+  wall.ink.right.fill(1);
+  const p=player(.39,1);
+  p.fluid=true;
+  const input:Input={move:0,up:true,down:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false,
+   canGrip:(b,face,height)=>room.canGrip(b,face,p,height)};
+  assert.equal(input.canGrip!(wall,'right',.62),true);
+  p.wall={b:wall,face:'right'};
+  for(let frame=0;frame<80&&p.y<3.5;frame++){
+   step(p,input,room.wallSwimContacts(p,input)??room.blocks(true,p),1/120);
+  }
+  if(ledgeDepth<0)assert.ok(p.y>=3.5);
+  else assert.ok(p.y+(p.swimHeight??.62)<=2.025);
+  assert.equal(room.z,4);
+ }
+});
+
 test('upward ink can pass a projected underside but still hit a wall and a ceiling in its own lane',()=>{
  const room=new Room({name:'Ledges',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
   platforms:[[-5,0,10,1,null,null,0,10],[-3,3,6,1,null,null,-2,2], [2,6,2,6,null,null,0,2]]});

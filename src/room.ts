@@ -416,10 +416,20 @@ export class Room{
   const wall=this.surfaces.find(s=>s.block===grip.b);
   if(!wall)return;
   const depth=this.containsDepth(wall,this.z)?this.z:wall.z;
-  const contacts=this.surfaces.filter(s=>this.solid(s)&&Math.abs(depth-s.z)<s.depth/2+HALF-.001)
-   .map(s=>s.block);
+  // Reaching across lanes needs open body space all the way to the grip.
+  // In the wall's own lane this interval reduces to the runner's depth.
+  const back=Math.min(this.z,depth)-HALF,front=Math.max(this.z,depth)+HALF;
+  // An off-lane grip also has to stay visible from the side.
+  const projected=depth!==this.z;
+  const contacts=this.surfaces.filter(s=>{
+   if(!this.solid(s)||s===wall)return false;
+   const near=s.z-s.depth/2,far=s.z+s.depth/2;
+   return (far>back+.001&&near<front-.001)||
+    (projected&&!s.glass&&!s.invisible&&near>=this.z-.001);
+  }).map(s=>s.block);
+  const props=new Set([...bodiesAtDepth(this.z),...(depth===this.z?[]:bodiesAtDepth(depth))]);
   // Where faces line up, prefer the wall the squid is already holding.
-  return [...contacts.filter(b=>b!==wall.block),...bodiesAtDepth(depth),wall.block];
+  return [...contacts,...props,wall.block];
  }
 
  // A tower hidden by a nearer wall still has a roof. Only test that roof
