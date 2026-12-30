@@ -1024,6 +1024,21 @@ test('FEZ takes the foreground path around the top-only purple block when walkin
  assert.ok(p.x<purple.block.x&&p.ground===floor.block);
 });
 
+test('both routing policies preserve a visible lane and only differ when a shift is needed',()=>{
+ for(const topOnly of [true,false])for(const minimize of [true,false]){
+  const room=new Room({name:'Depth',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+   platforms:[[-5,0,10,1,null,null,0,8],[-1,2,2,2,null,null,0,2,{topOnly}]]});
+  const p=player(1.8,0);
+  p.ground=room.surfaces[0].block;
+  room.moveTo(2);
+  assert.equal(room.walkAroundWall(p,1.8,1.75,1.15,undefined,minimize),false);
+  assert.equal(room.z,2);
+  room.moveTo(0);
+  assert.ok(room.walkAroundWall(p,1.8,1.75,1.15,undefined,minimize));
+  assert.ok(Math.abs(room.z-(minimize?1.39:3.61))<.001);
+ }
+});
+
 test('the approach takes the camera-most lane before the corner narrows',()=>{
  for(const dir of [-1,1]){
   const room=new Room({name:'Corner',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],

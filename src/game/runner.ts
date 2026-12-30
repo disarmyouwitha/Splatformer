@@ -117,7 +117,7 @@ export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
  const motion=wallContacts?{...input,canLand:undefined}:input;
  if(!wallContacts){
   motion.walkAround=(fromX,toX,height)=>room.walkAroundWall(p,fromX,toX,height,
-   (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane));
+   (entry,lane)=>courseProps.blocksSideStep(fromX,entry,p.y,height,room.z,lane),!!physicsConsole.settings.minimizeDepthShift);
  }
  step(p,motion,contacts,dt,physicsConsole.settings,roofs,wall=>!wallContacts&&room.passInFront(p,wall));
  room.followSupport(p);

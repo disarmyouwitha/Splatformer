@@ -40,6 +40,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
  const options=[
+  {section:'Movement',key:'minimizeDepthShift',label:'Minimize depth shifts around walls',tip:'When a foreground route is needed, move only far enough to clear the wall. Leave off to take the closest clear lane to the camera.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();

@@ -320,7 +320,7 @@ export class Room{
  }
 
  /** Follow a connected floor around the camera side of a wall. */
- walkAroundWall(player:State,fromX:number,toX:number,height:number,blocked?:(entry:number,lane:number)=>boolean){
+ walkAroundWall(player:State,fromX:number,toX:number,height:number,blocked?:(entry:number,lane:number)=>boolean,minimizeDepthShift=false){
   if(!player.ground||player.dropFrom||fromX===toX)return false;
   const dir=toX>fromX?1:-1;
   // Top-only sides can hide the runner, so they also suggest a foreground
@@ -356,16 +356,18 @@ export class Room{
   for(const s of beside){
    if(face(s)>this.z+.001)limit=Math.min(limit,back(s));
   }
-  let best=-Infinity;
+  let best:number|undefined;
   for(const span of spansAt(entry)){
    const low=Math.max(span.lo+HALF,approach.lo+HALF,front,this.z);
    const high=Math.min(span.hi-HALF,limit);
    if(high<low-.001)continue;
-   // A lane can end at a floor seam or just behind another wall. Try the
-   // camera-most supported depth first, then work back toward the crate.
-   const lanes=[high,low,...ahead.map(back),...floor.map(s=>s.z+s.depth/2-HALF)];
+   // Both policies use the same clearance tests. The extreme reachable
+   // lane can lie on a floor seam or beside another wall.
+   const lanes=[high,low,...ahead.map(minimizeDepthShift?face:back),
+    ...floor.map(s=>minimizeDepthShift?s.z-s.depth/2+HALF:s.z+s.depth/2-HALF)];
    for(const lane of lanes){
-    if(lane<low-.001||lane>high+.001||lane<=best)continue;
+    if(lane<low-.001||lane>high+.001)continue;
+    if(best!==undefined&&(minimizeDepthShift?lane>=best:lane<=best))continue;
     if(ahead.some(s=>back(s)<lane-.001&&face(s)>lane+.001)||blocked?.(entry,lane))continue;
     const track=joinSpans(floor.filter(s=>this.containsDepth(s,lane))
      .map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
@@ -373,7 +375,7 @@ export class Room{
     best=lane;
    }
   }
-  if(!Number.isFinite(best))return false;
+  if(best===undefined)return false;
   this.z=best;
   return true;
  }

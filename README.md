@@ -29,9 +29,26 @@ A/D to move; arrow keys aim in eight directions like the right stick; Left Shift
 - **Movement.** **Collapsed contacts** give aligned walls priority by their visible edge instead of proximity to the runner’s lane. They apply to both camera pivots. Side entry uses the runner’s current depth. A lane in front of a wall stays open, including when it steps down to a lower floor. A wall that intersects the lane stops the runner at its edge. Ordinary walking and landing keep the current floor and depth while it still supports the runner. Approaching a wall can change the lane as described below. An open edge can lead into a fall. Releasing squid form beneath a low solid ceiling draws the squid in front while keeping her floor and lane. Opaque top-only ledges can still obscure the runner. Standing up requires headroom in the collapsed gap. Solid ledges can hold her in squid form, and top-only ledges let her stand through their underside.
 - **Painting and climbing.** A shot travels at its firing depth. Front-plane ink can hit exposed edges projected from either side of the firing lane. Falling ink can coat exposed roofs. Ink fired from behind a wall stays in its lane. Front-plane presentation can show paint from multiple lanes, and aligned edges can share ink coverage. A climb still needs reachable friendly ink. In the collapsed side view, projected solid ledges stop both squid climbs and jumps. A grip that reaches across lanes also needs clear space between the squid and the wall throughout the climb. Upward player shots can hit exposed undersides and side faces of projected ledges. A ceiling in the firing lane also stops the shot. Ink skips buried seams, including projected joints where a touching neighbor reaches the same front edge. A face that sticks out toward the camera remains exposed.
 
+### Depth rules
+
+These rules adapt the three depth corrections in [Behind Fez: Collision and Physics](https://theinstructionlimit.com/behind-fez-collision-and-physics) to the Inkling's movement in a fixed side view.
+
+1. **Stay visible.** If the next step would take the Inkling behind a block, prefer a clear route in front. Check the projected outline of both full and top-only blocks.
+2. **Stay supported.** A sideways detour needs connected ground and room for the Inkling to reach the new lane. When a projected landing needs a different floor, prefer the nearest usable floor to the camera.
+3. **Keep the current depth otherwise.** If the Inkling is visible and her floor still supports her, keep her lane. A closer floor alone is no reason to move her.
+
+**Exceptions and limits**
+
+- A turn preserves the world position when it fits. The new view can put a wall in front of the Inkling and show her silhouette. If she would overlap a solid or lose support, the turn can move her to a clear spot on the same floor.
+- Ordinary jumps, rolls and wall climbs use their own contacts. A projected landing can change lanes when the selected floor misses the current depth. The game can place her inside that floor's edge for stability. An open edge can still lead to a fall.
+- Down + B deliberately chooses a landing lane. Respawns use the spawn or checkpoint. Surfacing under a solid ledge can draw the squid in front while keeping her physical lane.
+- A blocked foreground route can leave the Inkling in silhouette. The approach check looks ahead to the corner. It does not plan a route across the entire level.
+
 ### Camera-side routing
 
 When the grounded Inkling walks or swims sideways toward an opaque block, **prefer the clear, reachable lane closest to the camera**. Apply this to both full and top-only collision, from either direction and with either camera pivot. Check before the body reaches the corner. A route needs a connected floor at the current height, room to move sideways in depth, and clearance past the edge. Keep the lane if she already clears the block in front.
+
+**Tune → Movement → Minimize depth shifts around walls** is off by default. Turn it on to take the smallest clear step toward the camera instead of moving to the frontmost reachable lane. Both choices keep an already clear lane. This experiment applies to grounded wall approaches only.
 
 A top-only block can hide the Inkling, so its outline matters when choosing a route. Its sides still allow passage. If no foreground route is available, she can pass behind it or through its side. A full block stops her when it intersects her lane. A clear lane behind it remains usable.
 
