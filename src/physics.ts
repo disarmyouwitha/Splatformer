@@ -12,7 +12,7 @@ const WALL_DESCENT_SPEED=5.5, SURGE_CHARGE_MIN=.36;
 const WALL_CONTACT_EPSILON=.015;
 const LEDGE_JUMP_GRACE=.12, WALL_LIP_GRACE=.15;
 export const HOSTILE_SPEED_MULTIPLIER=.3;
-const UPRIGHT_JUMP_HEIGHT=1.8;
+const UPRIGHT_JUMP_HEIGHT=1.63;
 const HOSTILE_JUMP_HEIGHT_MULTIPLIER=.7;
 const ROLL_STICK=.35, ROLL_REVERSE_WINDOW=.24, ROLL_JUMP_WINDOW=.16;
 type WallContact={b:Block;face:'left'|'right'};
@@ -453,6 +453,9 @@ function land(p:State,b:Block,moveFacing:Heading){
   p.rollDirection=null;
  }
 }
+export function overlapsCeiling(x:number,top:number,b:Block){
+ return !b.topOnly&&top<=b.y+.025&&x+HALF>b.x+.015&&x-HALF<b.x+b.w-.015;
+}
 function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:number,roofs:Block[],input:Input){
  const oldY=p.y;
  p.y+=p.vy*dt;p.ground=null;
@@ -460,8 +463,7 @@ function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:n
  const headroom=p.fluid?height:UPRIGHT_JUMP_HEIGHT;
  const ceilings=p.vy>0&&input.jumpCeilings?[...bs,...input.jumpCeilings()]:bs;
  for(const b of ceilings){
-  if(p.x+HALF<=b.x+.015||p.x-HALF>=b.x+b.w-.015)continue;
-  if(!b.topOnly&&p.vy>0&&oldY+height<=b.y+.025&&p.y+headroom>=b.y){
+  if(p.vy>0&&p.y+headroom>=b.y&&overlapsCeiling(p.x,oldY+height,b)){
    p.y=Math.max(oldY,b.y-headroom);
    p.vy=0;
   }

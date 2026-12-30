@@ -446,7 +446,7 @@ test('jumping under an off-depth ceiling stops at the underside unless it is top
    input.jumpPressed=false;
    peak=Math.max(peak,p.y);
   }
-  assert.ok(topOnly?peak>1:Math.abs(peak-.7)<.001);
+  assert.ok(topOnly?peak>1:Math.abs(peak-.87)<.001);
  }
 });
 

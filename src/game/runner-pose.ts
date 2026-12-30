@@ -1,7 +1,7 @@
 /** Posing the runner's character in each drawn frame. */
 import * as T from 'three';
 import {submerged} from '../enemy';
-import {SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
+import {overlapsCeiling,HEIGHT,SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
 import {combatPose} from '../input';
 import {physicsConsole} from './page';
 import {p,game} from './state';
@@ -61,6 +61,26 @@ function placeSquid(onWall:boolean,wallPose:Wall|false|undefined,clinging:boolea
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
 }
+const crownPoint=new T.Vector3();
+/** Takeoff briefly stretches the animated crown above the upright jump height. */
+function fitJumpPose(){
+ const runner=actors.runner;
+ runner.position.y=0;
+ if(p.ground||p.fluid||friendAlias||!runner.visible||game.launch)return;
+ let ceiling=Infinity;
+ for(const b of [...bs,...room.jumpCeilings()]){
+  if(overlapsCeiling(p.x,p.y+HEIGHT,b))ceiling=Math.min(ceiling,b.y);
+ }
+ if(ceiling>p.y+1.9)return;
+ const hair=runner.getObjectByName('Har_SQD000_F__M_TeamColor');
+ if(!(hair instanceof T.SkinnedMesh))return;
+ actors.group.updateMatrixWorld(true);
+ let crown=-Infinity;
+ for(let i=0;i<hair.geometry.attributes.position.count;i++){
+  crown=Math.max(crown,hair.getVertexPosition(i,crownPoint).applyMatrix4(hair.matrixWorld).y);
+ }
+ runner.position.y=Math.min(0,ceiling-crown);
+}
 /** `now` is in milliseconds. Returns what the rest of the frame needs to know about the pose. */
 export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:boolean,roomSide:boolean){
  const {characterAngle,squidTilt}=physicsConsole.settings;
@@ -85,6 +105,7 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
   aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,
   landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,
   rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});
+ fitJumpPose();
  game.bombThrown=false;
  placeSquid(onWall,wallPose,surgingWall||struggling,surgingWall,overhang,ledgeEdge);
  actors.group.position.x=at.x;
