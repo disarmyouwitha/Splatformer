@@ -953,8 +953,8 @@ test('swimming cannot latch through a top-only block flush with a painted off-de
  }
 });
 
-test('side entry requires a floor on the far side of the wall edge when walking or swimming',()=>{
- for(const direction of [-1,1])for(const depth of [0,2])for(const fluid of [false,true]){
+test('the side-entry floor option only stops a fall on an otherwise clear lane',()=>{
+ for(const direction of [-1,1])for(const depth of [0,2])for(const fluid of [false,true])for(const requireFloor of [false,true]){
   const approach:Course['platforms'][number]=[direction===1?-4:0,0,4,1,'friendly',null,0,8];
   const wall:Course['platforms'][number]=[direction===1?0:-3,3,3,3,'friendly',null,0,2];
   // The first deck supplies the room origin, even when it is only the approach.
@@ -966,13 +966,18 @@ test('side entry requires a floor on the far side of the wall edge when walking 
   p.ground=floor;
   room.moveTo(depth);
   const input:Input={move:direction,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false};
-  for(let frame=0;frame<24;frame++){
-   step(p,input,room.blocks(true,p),1/120,undefined,[],(b,height)=>room.passInFront(p,b,height));
+  for(let frame=0;frame<48;frame++){
+   step(p,input,room.blocks(true,p),1/120,undefined,[],(b,height)=>room.passInFront(p,b,height,requireFloor));
    room.followSupport(p);
   }
-  assert.equal(p.ground,floor);
-  assert.equal(p.y,0);
-  assert.ok(Math.abs(p.x-(edge-direction*.39))<.001);
+  if(depth===2&&!requireFloor){
+   assert.equal(p.ground,null);
+   assert.ok(p.y<0);
+  }else{
+   assert.equal(p.ground,floor);
+   assert.equal(p.y,0);
+   assert.ok(Math.abs(p.x-(edge-direction*.39))<.001);
+  }
   assert.equal(room.z,depth);
  }
 });

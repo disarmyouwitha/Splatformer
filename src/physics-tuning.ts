@@ -3,6 +3,7 @@ export const DEFAULT_PHYSICS={
  blockCoveredInk:1,
  upJumpAssist:0,
  strictTopOnlyClimb:0,
+ requireSideFloor:0,
  inkPastLedges:1,
  shoulderCamera:0,
  friendAlias:0,
@@ -36,7 +37,7 @@ export const DEFAULT_PHYSICS={
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 /** Checkboxes, saved as 0 or 1 with the rest. */
-const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','strictTopOnlyClimb','inkPastLedges','blockCoveredInk'] as const;
+const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','strictTopOnlyClimb','requireSideFloor','inkPastLedges','blockCoveredInk'] as const;
 export type TuningSwitch=typeof tuningSwitches[number];
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[

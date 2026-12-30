@@ -41,6 +41,7 @@ export function createPhysicsConsole(notify:(message:string)=>void){
  }
  const options=[
   {section:'Movement',key:'strictTopOnlyClimb',label:'Require steering into top-only climbs',tip:'Require swimming toward the wall and reaching the Wall climb · stick up threshold.'},
+  {section:'Movement',key:'requireSideFloor',label:'Require floor for side entry',tip:'Stop at a projected wall if there is no floor beyond the edge. Turn off to walk or swim off the edge when your lane already clears the wall.'},
   {section:'Movement',key:'blockCoveredInk',label:'Block ink on covered edges',tip:'Shots pass through internal seams and paint exposed faces at the impact depth.'},
   {section:'Movement',key:'inkPastLedges',label:'Shoot up past off-depth ledges',tip:'Upward player shots pass beneath ledges outside their lane. Walls and ceilings in the shot’s lane still stop ink.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}

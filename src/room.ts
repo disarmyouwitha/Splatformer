@@ -293,7 +293,7 @@ export class Room{
  }
 
  /** Only the current entry needs clearance. The next edge is tested when reached. */
- passInFront(player:State,wall:Block,height:number){
+ passInFront(player:State,wall:Block,height:number,requireFloor=false){
   const surface=this.surfaces.find(s=>s.block===wall&&!s.glass&&!s.invisible);
   if(!surface||player.dropFrom)return false;
   const fromLeft=player.x<wall.x+wall.w/2;
@@ -302,7 +302,7 @@ export class Room{
   const front=Math.max(surface.z+surface.depth/2+HALF,
    this.foregroundClearance(left,right,player.y,player.y+height));
   const inFront=this.z>=front-.001;
-  if(inFront&&!player.ground)return true;
+  if(inFront&&(!player.ground||!requireFloor))return true;
   const entry=edge+(fromLeft?.025:-.025);
   const floorTop=(s:Surface)=>s.block.y+s.block.h;
   const floors=this.surfaces.filter(s=>{
