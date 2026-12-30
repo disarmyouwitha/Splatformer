@@ -1,0 +1,177 @@
+/** Draws the drawing as blocks, flags and marks, and reports what is wrong with it. */
+import * as T from 'three';
+import {BLOCKS,type Block,type Spot,blockHeight,toCourse,spotOf,supported,spotKey,LIMIT,keptProps,keptEnemies,
+ keptDrains} from '../corner-blocks.ts';
+import {FRIENDLY_INK,HOSTILE_INK} from '../ink-palette.ts';
+import {chamberPanel,areaTheme} from '../chamber-art.ts';
+import {type Platform,panelTexture,BONUS,faces,type Course} from '../maps.ts';
+import {markColors,checkpointColor,drawPreviews} from '../corner-preview.ts';
+import {drainSpot} from '../room-spots.ts';
+import {courseProblem} from '../level-data.ts';
+import {MAP} from './level.ts';
+import {BLOCK_KINDS,unit,ed,$,depthOf,cubeBlocks,SIDES} from './state.ts';
+import {cube,edgeGeometry,blocks,marks,updateStageCenter,grid} from './view.ts';
+import {showSelection} from './surfaces.ts';
+import {showMonsters,showObjects} from './placed.ts';
+import {onRedraw} from './draft.ts';
+
+const edgeLook=new T.LineBasicMaterial({color:'#101820',transparent:true,opacity:.4});
+const solid=(color:T.ColorRepresentation,
+ opacity=1)=>new T.MeshStandardMaterial({color,roughness:.9,transparent:opacity<1,opacity,depthWrite:opacity===1});
+const looks=Object.fromEntries(BLOCK_KINDS.map(t=>[t,
+ solid(BLOCKS[t].color,t==='glass'?.3:t==='ghost'?.25:1)])) as unknown as Record<Block,T.Material>;
+const friendly=solid(FRIENDLY_INK.top),hostile=solid(HOSTILE_INK.top);
+
+const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(unit()*i,j+1-blockHeight(t)/2,unit()*k);
+
+const texturePreviews=new Map<number,T.Material>();
+function previewTexture(index:number){
+ let material=texturePreviews.get(index);
+ if(!material){
+  material=chamberPanel(index,3.7,3.15,index<0,areaTheme(MAP));
+  texturePreviews.set(index,material);
+ }
+ return material;
+}
+
+const topLook=new T.MeshBasicMaterial({color:'#fbe28d'});
+const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacity:.65,depthWrite:false});
+const sealedLook=new T.MeshBasicMaterial({color:'#f9ac68',transparent:true,opacity:.55,depthWrite:false});
+/** A block or platform on screen, which the pointer can find. */
+function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
+ const mesh=new T.Mesh<T.BoxGeometry,T.Material|T.Material[]>(cube,looks[type]);
+ mesh.position.copy(at);mesh.scale.set(...size);
+ mesh.add(new T.LineSegments(edgeGeometry,edgeLook));
+ blocks.add(mesh);ed.picks.push(mesh);
+ return mesh;
+}
+export function cellBox([i,j,k]:Spot,type:Block):Platform{
+ return [(i-.5)*unit(),j+1,unit(),blockHeight(type),BLOCKS[type].coat,null,k*unit(),unit()];
+}
+function build(){
+ blocks.clear();marks.clear();ed.picks=[];
+ const course=toCourse(ed.drawing);
+ updateStageCenter(course);
+ $('blocks').setAttribute('aria-pressed',String(!ed.surfaces));
+ $('surfaces').setAttribute('aria-pressed',String(ed.surfaces));
+ $('add-block').hidden=!ed.surfaces;
+ if(ed.tool!=='select')ed.selected=[];
+ if(!ed.selected.length)ed.textureSource=undefined;
+ if(!ed.surfaces)for(const [key,type] of Object.entries(ed.drawing.cells)){
+  const spot=spotOf(key);
+  if(spot[1]>ed.cut&&!ed.flat)continue;
+  const mesh=addSolid(type,centre(spot,type),[unit(),blockHeight(type),unit()]);
+  mesh.userData.spot=spot;
+  const box=cellBox(spot,type);
+  if(ed.drawing.settings?.[key])box[8]=ed.drawing.settings[key];
+  mesh.userData.box=box;
+  // In a flat view, shrink everything off the depth being edited.
+  if(ed.flat&&depthOf(spot)!==ed.slice)mesh.scale.multiplyScalar(.7);
+  mesh.updateMatrixWorld();
+  if(ed.tool!=='select')showCoat(spot,type);
+ }
+ const shapes=ed.surfaces?course.platforms.slice(course.ghostFloor?1:0):ed.drawing.keep?.fixed??[];
+ for(const box of shapes){
+  const [left,top,width,height,coat,,z,depth]=box;
+  const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&(!BLOCKS[t].thin||BLOCKS[t].thin===height))??'stone';
+  const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
+  if(!ed.surfaces||ed.drawing.keep?.fixed?.includes(box))mesh.userData.piece=ed.drawing.keep?.fixed?.indexOf(box);
+  mesh.userData.box=box;
+  if(ed.surfaces&&coat!=='glass'&&coat!=='invisible'){
+   mesh.material=previewTexture(panelTexture(box,course.platforms.indexOf(box),MAP<BONUS));
+  }
+  mesh.updateMatrixWorld();
+ }
+ if(ed.selected.length){
+  const boxes=ed.picks.map(mesh=>mesh.userData.box as Platform);
+  ed.selected=ed.selected.flatMap(old=>{
+   const box=boxes.find(p=>p===old||JSON.stringify(p)===JSON.stringify(old)||
+    p[8]?.building===old[8]?.building&&p.slice(0,8).every((n,i)=>n===old[i]));
+   return box?[box]:[];
+  });
+ }
+ for(const mesh of ed.picks){
+  const box=mesh.userData.box as Platform;
+  const base=mesh.material as T.Material;
+  const height=box[3];
+  const marked=ed.selected.includes(box);
+  if(box[8]?.topOnly){
+   const rim=new T.Mesh(cube,topLook);
+   rim.scale.set(1.01,.035/height,1.01);
+   rim.position.y=.5;
+   mesh.add(rim);
+  }
+  if(marked||box[8]?.uninkableFaces?.length){
+   mesh.material=faces.map(face=>marked&&(box!==ed.selected[0]||ed.side===face)?highlight:
+    box[8]?.uninkableFaces?.includes(face)?sealedLook:base);
+  }
+  mesh.updateMatrixWorld();
+ }
+ if(supported(ed.drawing,ed.drawing.spawn))showFlag(ed.drawing.spawn,markColors.spawn,1.3);
+ ed.drawing.checkpoints.forEach((spot,n)=>showFlag(spot,checkpointColor(ed.drawing,n),1.7));
+ showSelection();
+ for(const drain of course.drains??[])showDrain(course,drain);
+ showMonsters(course);showObjects(course);
+ grid.visible=!ed.flat;
+}
+/** The ink a block starts with, on the faces that no other block covers. */
+function showCoat([i,j,k]:Spot,type:Block){
+ if(type!=='floor'&&type!=='hostile'&&type!=='wall')return;
+ const strip=(x:number,y:number,z:number,w:number,h:number,d:number)=>{
+  const mesh=new T.Mesh(cube,type==='hostile'?hostile:friendly);
+  mesh.position.set(x,y,z);mesh.scale.set(w,h,d);blocks.add(mesh);
+ };
+ const x=unit()*i,z=unit()*k;
+ if(!ed.drawing.cells[spotKey([i,j+1,k])])strip(x,j+1.02,z,unit()*.98,.08,unit()*.98);
+ if(type==='hostile')return;
+ for(const [di,dk] of [[1,0],[-1,0],[0,1],[0,-1]])
+  if(!ed.drawing.cells[spotKey([i+di,j,k+dk])])strip(x+di*(unit()/2+.02),j+.5,z+dk*(unit()/2+.02),di?.08:unit()*.9,.98,dk?.08:unit()*.9);
+}
+function showFlag([i,j,k]:Spot,color:string,height:number){
+ const flag=new T.Mesh(new T.ConeGeometry(.55,height,5),new T.MeshBasicMaterial({color}));
+ flag.position.set(unit()*i,j+1+height/2,unit()*k);marks.add(flag);
+}
+/** Drains hang where the game puts them, with a line down to the landing spot. */
+function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
+ const {x,y,z}=drain,{mouth}=drainSpot(course,drain),look=new T.MeshBasicMaterial({color:markColors.drain});
+ const pipe=new T.Mesh(new T.CylinderGeometry(.75,.75,1.1,16),look);
+ const line=new T.Mesh(cube,look);
+ const pad=new T.Mesh(new T.CylinderGeometry(.6,.6,.08,16),look);
+ pipe.position.set(x,mouth+.55,z);
+ line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);
+ pad.position.set(x,y+.1,z);
+ if(course.blockSize===1){pipe.scale.set(.56,1,.56);pad.scale.set(.8,1,.8);}
+ marks.add(pipe,line,pad);
+}
+
+function problem(course:Course){
+ if(!supported(ed.drawing,ed.drawing.spawn))return 'Place the spawn on a block.';
+ if(ed.drawing.checkpoints.some(spot=>!supported(ed.drawing,spot)))return 'A checkpoint has lost its block.';
+ if(course.platforms.length>LIMIT.platforms)return `Too many separate shapes (${course.platforms.length} of ${LIMIT.platforms}). Join blocks of the same kind.`;
+ return courseProblem(course);
+}
+const several=(count:number,name:string)=>count?`${count} ${name}${count>1?'s':''}`:'';
+function lostMarkers(){
+ const {keep}=ed.drawing,{eggs=[],crates=[],gate}=keptProps(ed.drawing);
+ const monsters=(keep?.enemies.length??0)-keptEnemies(ed.drawing).length;
+ const props=(keep?.eggs?.length??0)+(keep?.crates?.length??0)+(keep?.gate?1:0)-eggs.length-crates.length-(gate?1:0);
+ const drains=(ed.drawing.drains?.length??0)-keptDrains(ed.drawing).length;
+ const lost=[several(drains,'drain'),several(monsters,'monster'),several(props,'prop')].filter(Boolean).join(' and ');
+ return lost?` · ${lost} without a block will be removed on save`:'';
+}
+function drawAll(){
+ build();
+ const pictures=[0,1,2,3].map(v=>$<HTMLCanvasElement>('preview'+v));
+ drawPreviews(pictures,ed.drawing);
+ pictures.forEach((picture,v)=>picture.classList.toggle('on',ed.flat&&v===ed.view));
+ cubeBlocks.checked=ed.drawing.blockSize===1;
+ const course=toCourse(ed.drawing),wrong=problem(course);
+ $('report').textContent=wrong
+  ??`Ready · ${Object.keys(ed.drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${ed.drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
+ $('report').classList.toggle('bad',!!wrong);
+ $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save-as').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
+ for(const kind of ['drain','monster','object'])$(kind+'-options').hidden=ed.tool!==kind;
+ $('mode').textContent=ed.flat?`Flat ${SIDES[ed.view]} view · depth ${ed.slice} ([ and ] to move)`:'Free 3D view';
+ for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===ed.tool);
+}
+onRedraw(drawAll);
