@@ -29,7 +29,7 @@ The four small pictures show what the player sees from each side. Click one to e
 
 **Blocks** is for single grid cells. Touching blocks of the same kind join by themselves in Surfaces and when you save. Gaps are never filled.
 
-New levels use 1 × 1 × 1 m cubes. **1 m cube blocks** changes the grid of an existing level without moving what is there. Shapes that are off the grid, or overlap others, stay as exact surfaces. **Snap to blocks** fits one to the grid so you can edit it in Blocks, which can make it wider and round its height.
+Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap others, stay as exact surfaces. **Snap to blocks** fits one to the grid so you can edit it in Blocks, which can make it wider and round its height.
 
 ## Monsters and objects
 

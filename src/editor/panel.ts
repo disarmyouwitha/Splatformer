@@ -1,5 +1,5 @@
 /** The buttons and lists beside the view. */
-import {BLOCKS,type Block,fromCourse,toCourse,type Drawing,starterDrawing} from '../corner-blocks.ts';
+import {BLOCKS,type Block,fromCourse,type Drawing,starterDrawing} from '../corner-blocks.ts';
 import {enemyStats} from '../enemy-stats.ts';
 import {objectKinds} from '../placed-objects.ts';
 import {drainKinds} from '../maps.ts';
@@ -7,7 +7,7 @@ import {validCourse} from '../level-data.ts';
 import {previewCourse} from '../world.ts';
 import {drawnCourse} from './saving.ts';
 import {MAP} from './level.ts';
-import {TOOLS,OTHER_TOOLS,ed,$,cubeBlocks,depthOf,undo,redo} from './state.ts';
+import {TOOLS,OTHER_TOOLS,ed,$,undo,redo} from './state.ts';
 import {refresh,change,step} from './draft.ts';
 import {setFlat} from './camera.ts';
 
@@ -24,18 +24,6 @@ for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('mons
  kind==='smallfry'));
 for(const [kind,name] of Object.entries(objectKinds))$<HTMLSelectElement>('object-kind').add(new Option(name,kind));
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
-cubeBlocks.onchange=()=>{
- const width=cubeBlocks.checked?1:2;
- const next=Object.keys(ed.drawing.cells).length||ed.drawing.keep?.fixed?.length
-  ?fromCourse(toCourse(ed.drawing),width,true)
-  :{...ed.drawing,blockSize:width===1?1 as const:undefined};
- if(!next){
-  $('status').textContent='Put the spawn on a surface before changing the block size.';
-  cubeBlocks.checked=ed.drawing.blockSize===1;
-  return;
- }
- change(()=>{ed.drawing=next;ed.selected=[];if(ed.flat)ed.slice=depthOf(ed.drawing.spawn);});
-};
 for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
 $('free').onclick=()=>{ed.flat=false;refresh();};
 $('undo').onclick=()=>step(undo,redo);
@@ -47,13 +35,11 @@ function startOver(question:string,next:Drawing){
  change(()=>{
   ed.selected=[];
   const keep=ed.drawing.keep&&{...ed.drawing.keep,fixed:[]};
-  const blockSize=ed.drawing.blockSize;
-  ed.drawing=blockSize&&Object.keys(next.cells).length?fromCourse(toCourse({...next,keep}),blockSize,true)??next
-   :{...next,keep,blockSize};
+  ed.drawing={...next,keep};
  });
 }
 $('clear').onclick=()=>startOver('Remove every block? Undo brings them back until you reload.',
- {cells:{},spawn:[0,-1,0],checkpoints:[]});
+ {blockSize:1,cells:{},spawn:[.5,-1,.5],checkpoints:[]});
 $('fresh').onclick=()=>startOver('Replace the drawing with the starter towers? Undo brings it back until you reload.',starterDrawing());
 $('export').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(drawnCourse(),null,2)],{type:'application/json'}));

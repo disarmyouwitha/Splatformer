@@ -58,19 +58,19 @@ test('levels check their drains',()=>{
 
 test('drains survive the block editor and leave with their block',()=>{
  const drawing=starterDrawing();
- drawing.drains=[{at:[6,10,-6],kind:'chum',count:1},{at:[-6,3,6],kind:'chum',count:1}];
+ drawing.drains=[{at:[12,10,-12],kind:'chum',count:1},{at:[-12,3,12],kind:'chum',count:1}];
  const built=toCourse(drawing);
  assert.equal(courseProblem(built),null);
  assert.deepEqual(built.drains,[{x:12,y:11,z:-12,kind:'chum',count:1}],'a buried spot is dropped');
  assert.deepEqual(toCourse(fromCourse(built)!).drains,built.drains);
- delete drawing.cells['6,10,-6'];
+ for(const x of [11.5,12.5])for(const z of [-11.5,-12.5])delete drawing.cells[x+',10,'+z];
  assert.equal(keptDrains(drawing).length,0);
 });
 
 test('drains sit on the exact platforms of a copied level',()=>{
  const lockbox=courses.find(c=>c.name.endsWith('Lockbox Depot'))!,drawing=fromCourse(lockbox)!;
  const [left,top,width]=drawing.keep!.fixed!.at(-1)!;
- drawing.drains=[{at:[Math.round((left+width/2)/2),top-1,0],kind:'smallfry',count:3}];
+ drawing.drains=[{at:[left+width/2,top-1,0],kind:'smallfry',count:3}];
  const built=toCourse(drawing);
  assert.equal(courseProblem(built),null);
  assert.equal(built.drains?.length,1);

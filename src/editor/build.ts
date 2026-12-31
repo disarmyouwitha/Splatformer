@@ -9,7 +9,7 @@ import {markColors,checkpointColor,drawPreviews} from '../corner-preview.ts';
 import {drainSpot} from '../room-spots.ts';
 import {courseProblem} from '../level-data.ts';
 import {MAP} from './level.ts';
-import {BLOCK_KINDS,unit,ed,$,depthOf,cubeBlocks,SIDES} from './state.ts';
+import {BLOCK_KINDS,ed,$,depthOf,SIDES,MOST_CHECKPOINTS} from './state.ts';
 import {cube,edgeGeometry,blocks,marks,updateStageCenter,grid} from './view.ts';
 import {showSelection} from './surfaces.ts';
 import {showMonsters,showObjects} from './placed.ts';
@@ -22,7 +22,7 @@ const looks=Object.fromEntries(BLOCK_KINDS.map(t=>[t,
  solid(BLOCKS[t].color,t==='glass'?.3:t==='ghost'?.25:1)])) as unknown as Record<Block,T.Material>;
 const friendly=solid(FRIENDLY_INK.top),hostile=solid(HOSTILE_INK.top);
 
-const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(unit()*i,j+1-blockHeight(t)/2,unit()*k);
+const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(i,j+1-blockHeight(t)/2,k);
 
 const texturePreviews=new Map<number,T.Material>();
 function previewTexture(index:number){
@@ -46,7 +46,7 @@ function addSolid(type:Block,at:T.Vector3,size:[number,number,number]){
  return mesh;
 }
 export function cellBox([i,j,k]:Spot,type:Block):Platform{
- return [(i-.5)*unit(),j+1,unit(),blockHeight(type),BLOCKS[type].coat,null,k*unit(),unit()];
+ return [i-.5,j+1,1,blockHeight(type),BLOCKS[type].coat,null,k,1];
 }
 function build(){
  blocks.clear();marks.clear();ed.picks=[];
@@ -60,7 +60,7 @@ function build(){
  if(!ed.surfaces)for(const [key,type] of Object.entries(ed.drawing.cells)){
   const spot=spotOf(key);
   if(spot[1]>ed.cut&&!ed.flat)continue;
-  const mesh=addSolid(type,centre(spot,type),[unit(),blockHeight(type),unit()]);
+  const mesh=addSolid(type,centre(spot,type),[1,blockHeight(type),1]);
   mesh.userData.spot=spot;
   const box=cellBox(spot,type);
   if(ed.drawing.settings?.[key])box[8]=ed.drawing.settings[key];
@@ -121,15 +121,15 @@ function showCoat([i,j,k]:Spot,type:Block){
   const mesh=new T.Mesh(cube,type==='hostile'?hostile:friendly);
   mesh.position.set(x,y,z);mesh.scale.set(w,h,d);blocks.add(mesh);
  };
- const x=unit()*i,z=unit()*k;
- if(!ed.drawing.cells[spotKey([i,j+1,k])])strip(x,j+1.02,z,unit()*.98,.08,unit()*.98);
+ const x=i,z=k;
+ if(!ed.drawing.cells[spotKey([i,j+1,k])])strip(x,j+1.02,z,.98,.08,.98);
  if(type==='hostile')return;
  for(const [di,dk] of [[1,0],[-1,0],[0,1],[0,-1]])
-  if(!ed.drawing.cells[spotKey([i+di,j,k+dk])])strip(x+di*(unit()/2+.02),j+.5,z+dk*(unit()/2+.02),di?.08:unit()*.9,.98,dk?.08:unit()*.9);
+  if(!ed.drawing.cells[spotKey([i+di,j,k+dk])])strip(x+di*.52,j+.5,z+dk*.52,di?.08:.9,.98,dk?.08:.9);
 }
 function showFlag([i,j,k]:Spot,color:string,height:number){
  const flag=new T.Mesh(new T.ConeGeometry(.55,height,5),new T.MeshBasicMaterial({color}));
- flag.position.set(unit()*i,j+1+height/2,unit()*k);marks.add(flag);
+ flag.position.set(i,j+1+height/2,k);marks.add(flag);
 }
 /** Drains hang where the game puts them, with a line down to the landing spot. */
 function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
@@ -140,7 +140,7 @@ function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
  pipe.position.set(x,mouth+.55,z);
  line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);
  pad.position.set(x,y+.1,z);
- if(course.blockSize===1){pipe.scale.set(.56,1,.56);pad.scale.set(.8,1,.8);}
+ pipe.scale.set(.56,1,.56);pad.scale.set(.8,1,.8);
  marks.add(pipe,line,pad);
 }
 
@@ -164,10 +164,9 @@ function drawAll(){
  const pictures=[0,1,2,3].map(v=>$<HTMLCanvasElement>('preview'+v));
  drawPreviews(pictures,ed.drawing);
  pictures.forEach((picture,v)=>picture.classList.toggle('on',ed.flat&&v===ed.view));
- cubeBlocks.checked=ed.drawing.blockSize===1;
  const course=toCourse(ed.drawing),wrong=problem(course);
  $('report').textContent=wrong
-  ??`Ready · ${Object.keys(ed.drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${ed.drawing.checkpoints.length} of 3 checkpoints`+lostMarkers();
+  ??`Ready · ${Object.keys(ed.drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${ed.drawing.checkpoints.length} of ${MOST_CHECKPOINTS} checkpoints`+lostMarkers();
  $('report').classList.toggle('bad',!!wrong);
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save-as').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
  for(const kind of ['drain','monster','object'])$(kind+'-options').hidden=ed.tool!==kind;

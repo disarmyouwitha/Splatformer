@@ -5,7 +5,7 @@ import {ObjectMarks} from '../object-marks.ts';
 import {toCourse,type Spot,cellIndex} from '../corner-blocks.ts';
 import {type Course} from '../maps.ts';
 import {roomPlatform} from '../room-shape.ts';
-import {$,ed,unit} from './state.ts';
+import {$,ed} from './state.ts';
 
 /** Where the 3D camera is, and how close either view is. */
 export const look={yaw:.65,pitch:.6,distance:62,zoom:30,orthographicOrbit:false};
@@ -85,7 +85,7 @@ export function aim(x:number,y:number){
 }
 export const up=new T.Vector3(0,1,0);
 /** The cell a point is in. */
-export const cellAt=(x:number,y:number,z:number):Spot=>[cellIndex(x,unit()),Math.floor(y),cellIndex(z,unit())];
+export const cellAt=(x:number,y:number,z:number):Spot=>[cellIndex(x),Math.floor(y),cellIndex(z)];
 
 function sizeOrtho(height:number,aspect:number){
  ortho.top=height/2;ortho.bottom=-height/2;

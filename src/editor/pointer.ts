@@ -1,7 +1,7 @@
 /** The mouse and the keyboard. */
 import * as T from 'three';
 import {type Spot,spotKey,BLOCKS,type Block,separateSurfaces} from '../corner-blocks.ts';
-import {ed,deselect,pieceAt,$,unit,MARKERS,redo,undo,TOOLS} from './state.ts';
+import {ed,deselect,pieceAt,$,MARKERS,redo,undo,TOOLS} from './state.ts';
 import {canvas,cursor,aim,ray,up,cellAt,look,tiltTo,heading,target,zoomBy} from './view.ts';
 import {refresh,remember,update,change,step} from './draft.ts';
 import {MOVES,turnFlat,held,setFlat} from './camera.ts';
@@ -91,7 +91,7 @@ function hover(x:number,y:number){
  aim(x,y);
  const hit=ray.intersectObjects(ed.picks,false)[0];
  const point=hit?.point??ray.ray.intersectPlane(new T.Plane(up,0),new T.Vector3());
- const depth=ed.flat?ed.slice*unit():point?.z;
+ const depth=ed.flat?ed.slice:point?.z;
  $('depth').textContent=depth===undefined?'':'Depth '+depth.toFixed(2)+' m';
  if(ed.tool==='select'){canvas.style.cursor=hit?'pointer':'';return;}
  if(monster||object)return;

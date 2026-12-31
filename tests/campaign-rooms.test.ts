@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BONUS,backdropShift,courses,type Course} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
-import {LIMIT,CELL_WIDE,fromCourse,keptProps,spotKey,spotOf,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,fromCourse,keptProps,spotKey,spotOf,toCourse} from '../src/corner-blocks.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {Props} from '../src/sim/props.ts';
@@ -29,13 +29,23 @@ for(const course of rooms)test(course.name+' survives the block editor',()=>{
  assert.equal(courseProblem(saved),null);
  assert.ok(saved.platforms.length<=LIMIT.platforms);
  for(const key of Object.keys(drawing.cells))assert.ok(Math.abs(spotOf(key)[0])<=LIMIT.side,'in reach of the editor');
- assert.ok(room.every(([x,,width])=>Math.max(Math.abs(x),Math.abs(x+width))<=LIMIT.side*CELL_WIDE));
+ assert.ok(room.every(([x,,width])=>Math.max(Math.abs(x),Math.abs(x+width))<=LIMIT.side));
  for(const key of ['name','start','enemies','crates','gate','eggs','ghostFloor'] as const)assert.deepEqual(saved[key],course[key],key);
- const outline=(level:Course)=>level.platforms.slice(1).map(p=>JSON.stringify(p)).sort();
- assert.deepEqual(outline(saved),outline(course));
+ // Touching blocks may join along another seam, so compare what is solid and how it is painted.
+ const inside=(level:Course,x:number,y:number,z:number)=>{
+  const p=level.platforms.slice(1).find(([left,top,width,height,,,middle,depth])=>
+   x>left&&x<left+width&&y<top&&y>top-height&&Math.abs(z-(middle??0))<(depth??6)/2);
+  return p&&JSON.stringify([p[4]??null,p[8]??null]);
+ };
+ const levels=(edges:(p:Course['platforms'][number])=>number[])=>{
+  const all=[...new Set([...room,...saved.platforms.slice(1)].flatMap(edges))].sort((a,b)=>a-b);
+  return all.slice(1).map((end,i)=>(all[i]+end)/2);
+ };
+ for(const x of levels(p=>[p[0],p[0]+p[2]]))for(const y of levels(p=>[p[1]-p[3],p[1]]))for(const z of [-2,0,2])
+  assert.equal(inside(saved,x,y,z),inside(course,x,y,z),`${x}, ${y}, ${z}`);
  for(const [i,goal] of course.puzzles.entries()){
   const {ink,...rest}=goal,{ink:kept,...same}=saved.puzzles[i];
-  assert.deepEqual(same,rest);
+  assert.deepEqual(same,{...rest,z:rest.z??0});
   assert.equal(!!kept,!!ink);
   if(ink)near(saved.platforms[kept!.block][0]+kept!.at,course.platforms[ink.block][0]+ink.at,'bomb target');
  }

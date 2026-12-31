@@ -1,7 +1,7 @@
 /** Moving the view: WASD or right stick turn, arrows or left stick pan, D-pad and triggers zoom. */
 import {spotOf,cellIndex,toCourse} from '../corner-blocks.ts';
 import {type PadInput,decodePad,preferredGamepad} from '../gamepad.ts';
-import {ed,depthOf,unit,$} from './state.ts';
+import {ed,depthOf,$} from './state.ts';
 import {target,look,heading,tiltTo,zoomBy} from './view.ts';
 import {refresh} from './draft.ts';
 
@@ -13,7 +13,7 @@ export function setFlat(v:number){
   const depth=depthOf(spot);
   count.set(depth,(count.get(depth)??0)+1);
  }
- ed.slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??cellIndex(0,unit());
+ ed.slice=[...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??cellIndex(0);
  refresh();
 }
 /** Turn a flat view by quarters. */
@@ -29,7 +29,7 @@ export function moveCamera(dt:number){
  lastPad=pad;
  if(pad?.cameraReset&&!previous?.cameraReset){
   const [i,j,k]=ed.drawing.spawn;
-  target.set(i*unit(),j+1+2.25,k*unit());
+  target.set(i,j+1+2.25,k);
   look.yaw=0;look.pitch=0;look.distance=framingDistance();look.zoom=30;
   // Use a flat projection while keeping the orbit controls available.
   look.orthographicOrbit=true;ed.flat=false;ed.view=0;

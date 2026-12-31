@@ -629,7 +629,7 @@ test('a turn beside a wall keeps a clear position',()=>{
 
 test('a grounded turn keeps an overhanging runner on the same narrow support',()=>{
  for(const dir of [-1,1] as const){
-  const room=new Room({name:'Narrow support',square:true,blockSize:1,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
+  const room=new Room({name:'Narrow support',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-3,0,6,1,null,null,0,6],[.2,3,.6,1,null,null,.5,.6]]});
   const p=player(.5,3);
   p.ground=room.surfaces[1].block;
@@ -891,7 +891,7 @@ test('solid sides require clearance while top-only sides allow passage',()=>{
 
 test('wall bypass uses a connected camera-side floor and a clear approach',()=>{
  for(const dir of [-1,1] as const)for(const route of ['open','missing floor','gap','blocked']){
-  const room=new Room({name:'Bypass',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  const room=new Room({name:'Bypass',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-4,0,8,1,null,null,0,1],[dir===1?0:-2,3,2,3,null,null,0,1],
     [route==='missing floor'&&dir===-1?0:-4,0,route==='missing floor'?4:8,1,null,null,route==='gap'?2:1,1],
     ...(route==='blocked'?[[dir===1?-1:0,2,1,2,null,null,1,1] as Course['platforms'][number]]:[])]});
@@ -918,7 +918,7 @@ test('wall bypass uses a connected camera-side floor and a clear approach',()=>{
 
 test('approaching a crate from either side prefers the open camera lane over passing behind it',()=>{
  for(const dir of [-1,1])for(const blocked of [false,true])for(const fluid of [false,true]){
-  const room=new Room({name:'Crate',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  const room=new Room({name:'Crate',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,'friendly',null,0,3],[-1,2,2,2,null,null,1,1],
     [-5,0,10,1,'friendly',null,2,1],
     ...(blocked?[[-1,2,2,2,null,null,2,1] as Course['platforms'][number]]:[])]});
@@ -968,7 +968,7 @@ test('walking around a block keeps a visible lane, and otherwise takes the front
 
 test('the approach takes the camera-most lane before the corner narrows',()=>{
  for(const dir of [-1,1]){
-  const room=new Room({name:'Corner',square:true,blockSize:1,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
+  const room=new Room({name:'Corner',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,3],[-1,2,2,2,null,null,1,1],
     [-5,0,10,1,null,null,3,3],[dir===1?-1.5:1,2,.5,2,null,null,2,1]]});
   const p=player(-dir*2.5,0);
@@ -1209,7 +1209,7 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
 
 test('cube turns keep a clear supported position beside a projected wall',()=>{
  for(const near of [2,.82]){
-  const room=new Room({name:'Cube turn',square:true,blockSize:1,start:{x:.5,y:0,z:.5},puzzles:[],enemies:[],
+  const room=new Room({name:'Cube turn',square:true,start:{x:.5,y:0,z:.5},puzzles:[],enemies:[],
    platforms:[[0,0,1,1,null,null,.5,1],[near,3,1,3,null,null,.5,1]]});
   const p=player(-.3,0);
   p.ground=room.surfaces[0].block;

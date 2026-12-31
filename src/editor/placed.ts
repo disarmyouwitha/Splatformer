@@ -76,7 +76,7 @@ export function grabMonster(hit:MonsterHit){
 }
 function snapOnDeck(course:Course,index:number,x:number,z:number){
  if(index<0)return;
- const at=course.blockSize===1?cubeRoofCenter(course,index,x,z):{x:snapHalf(x),z:snapHalf(z)};
+ const at=cubeRoofCenter(course,index,x,z);
  if(at)return {index,...at};
 }
 /** The platform the pointer means, and where on it, for something being dragged from a spot. Call aim() first. */
@@ -84,8 +84,8 @@ function deckUnder(course:Course,from:{x:number;y:number},depth:number,now:numbe
  if(ed.flat){
   const {origin}=ray.ray,u=quarterTurn(origin.x,origin.z,ed.view).x,here=quarterTurn(from.x,depth,ed.view);
   const index=platformInView(course,u,origin.y-.8,ed.view,here.z);
-  const at=quarterTurn(course.blockSize===1?u:snapHalf(u),here.z,(4-ed.view)%4);
-  return course.blockSize===1?snapOnDeck(course,index,at.x,at.z):index<0?undefined:{index,x:at.x,z:at.z};
+  const at=quarterTurn(u,here.z,(4-ed.view)%4);
+  return snapOnDeck(course,index,at.x,at.z);
  }
  const hit=ray.intersectObjects(ed.picks,false)[0];
  let index=-1,at:T.Vector3|undefined=hit?.point;
@@ -176,7 +176,7 @@ export function carryObject(x:number,y:number){
  aim(x,y);
  const at=deckUnder(course,now,objectDepth(course,now),deckAt(course,now.x,now.y,now.z));
  if(!at)return;
- const next=settle(course,ed.picked!.kind,at.index,at.x,at.z);
+ const next=settle(course,at.index,at.x,at.z);
  if(next.x===now.x&&next.y===now.y&&next.z===now.z)return;
  carrying!.moved=true;moveObject(ed.drawing.keep!,ed.picked!,next);showObjects(course);
 }

@@ -9,7 +9,7 @@ import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft} from '../src/corner-blocks.ts';
 import {followSupport,touchable} from '../src/runner-depth.ts';
 
 /** Moves one shape to a new height. */
@@ -62,8 +62,8 @@ test('a saved block course loads back as the same drawing',()=>{
  assert.deepEqual(toCourse(loaded).puzzles,toCourse(drawing).puzzles);
 });
 
-test('a hand-made course is left alone rather than squashed into blocks',()=>{
- assert.equal(fromCourse(testRoom),undefined);
+test('a level whose spawn is on nothing cannot be drawn',()=>{
+ assert.equal(fromCourse({...testRoom,start:{x:500,y:0,z:0}}),undefined);
 });
 
 test('a course with monsters and an open floor survives the editor',()=>{
@@ -77,7 +77,7 @@ test('a course with monsters and an open floor survives the editor',()=>{
  assert.equal(saved.ghostFloor,true);
  assert.deepEqual(saved.platforms[0],course.platforms[0]);
  assert.deepEqual(saved.enemies,course.enemies);
- assert.deepEqual(saved.puzzles,course.puzzles);
+ assert.deepEqual(saved.puzzles,[{...course.puzzles[0],z:0}]);
  assert.deepEqual(saved.start,course.start);
 });
 
@@ -87,7 +87,8 @@ test('platforms off the block grid are kept exactly, with their markers',()=>{
   puzzles:[{x:-20.5,y:16.8,name:'01',tip:'t'}],enemies:[{kind:'lobber',x:-7,y:13}]};
  const saved=toCourse(fromCourse(course)!);
  assert.equal(courseProblem(saved),null);
- for(const key of ['platforms','puzzles','enemies','start'] as const)assert.deepEqual(saved[key],course[key]);
+ for(const key of ['platforms','enemies','start'] as const)assert.deepEqual(saved[key],course[key]);
+ assert.deepEqual(saved.puzzles,[{...course.puzzles[0],z:0}]);
 });
 
 test('a baked side stays uninkable, including after reload',()=>{
@@ -188,12 +189,12 @@ test('reopening a baked roof allows one block to be removed without losing the o
  const course:Course={name:'Roof',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
   platforms:[[-1,0,2,1,null,null,0,2],[1,2,4,2,null,null,-2,2,{baked:true,topOnly:true,uninkableFaces:['east']}]]};
  const drawing=fromCourse(course)!;
- const key=spotKey([1,1,-1]);
+ const key=spotKey([1.5,1,-1.5]);
  assert.ok(drawing.cells[key]);
  delete drawing.cells[key];
  const saved=toCourse(drawing);
  const roofs=saved.platforms.filter(b=>b[8]?.topOnly);
- assert.equal(roofs.length,2);
+ assert.equal(roofs.length,3);
  assert.ok(roofs.every(b=>b[8]?.uninkableFaces?.includes('east')));
  const reopened=fromCourse(saved)!;
  assert.deepEqual(reopened.cells,drawing.cells);
@@ -235,7 +236,7 @@ test('moving a surface keeps its shape, face settings and attached markers throu
  assert.deepEqual(toCourse(loaded),saved);
  moveSurface(loaded,loaded.keep!.fixed![0],1,course.name);
  assert.equal(loaded.keep!.fixed!.length,0);
- assert.ok(loaded.cells['3,0,-1']);
+ assert.ok(loaded.cells['5.5,0,-1.5']);
 });
 
 test('bake history does not split a wall but explicit building boundaries survive reload',()=>{
@@ -260,12 +261,12 @@ test('extruding in six directions adds editable cells with the original face and
    platforms:[[-1,0,2,1,null,null,0,2,{topOnly:true,uninkableFaces:['east']}]]})!;
   const box=toCourse(drawing).platforms[0];
   const next=extrudeSurface(drawing,box,axis,steps)!;
-  assert.equal([next[2],next[3],next[7]][axis],axis===1?3:6);
-  assert.equal(Object.keys(drawing.cells).length,3);
+  assert.equal([next[2],next[3],next[7]][axis],axis===1?3:4);
+  assert.equal(Object.keys(drawing.cells).length,axis===1?12:8);
   const restored=fromCourse(toCourse(drawing))!;
-  assert.equal(Object.keys(restored.cells).length,3);
+  assert.equal(Object.keys(restored.cells).length,axis===1?12:8);
   assert.ok(Object.values(restored.settings!).every(o=>o.topOnly&&o.uninkableFaces?.includes('east')));
-  const key=[0,-1,0];
+  const key=[steps>0?.5:-.5,-1,steps>0?.5:-.5];
   key[axis]+=steps;
   assert.equal(restored.cells[key.join(',')],'stone');
  }
@@ -273,7 +274,7 @@ test('extruding in six directions adds editable cells with the original face and
 
 test('pushing any face removes whole cube layers and leaves the opposite face fixed',()=>{
  for(const axis of [0,1,2] as const)for(const face of [-1,1] as const){
-  const drawing=fromCourse({name:'Cubes',square:true,blockSize:1,start:{x:1.5,y:3,z:1.5},enemies:[],puzzles:[],
+  const drawing=fromCourse({name:'Cubes',square:true,start:{x:1.5,y:3,z:1.5},enemies:[],puzzles:[],
    platforms:[[0,3,3,3,null,null,1.5,3,{building:2,topOnly:true,uninkableFaces:['east']}]]})!;
   const box=toCourse(drawing).platforms[0];
   const next=resizeSurface(drawing,box,axis,face,-1)!;
@@ -307,10 +308,10 @@ test('a stepped selection fuses into one collision box and preserves editable ce
  assert.deepEqual(saved.platforms[0][8]?.uninkableFaces,['east']);
  assert.equal(saved.platforms[0][8]?.topOnly,true);
  const restored=fromCourse(saved)!;
- assert.equal(Object.keys(restored.cells).length,4);
+ assert.equal(Object.keys(restored.cells).length,16);
  assert.equal(new Room(toCourse(restored)).surfaces.length,1);
  assert.ok(extrudeSurface(restored,toCourse(restored).platforms[0],0,1));
- assert.equal(toCourse(restored).platforms[0][2],6);
+ assert.equal(toCourse(restored).platforms[0][2],5);
 });
 
 test('fusion cannot absorb unselected geometry',()=>{
@@ -358,12 +359,12 @@ test('a half-offset ledge can extrude in whole blocks and retain its collision a
  const ledge=toCourse(drawing).platforms.find(box=>box[8]?.building===2)!;
  const inset=moveSurface(drawing,ledge,2.5,'Ledge',-1)!;
  const pulled=extrudeSurface(drawing,inset,0,1)!;
- assert.deepEqual(pulled.slice(0,4),[0,2.5,4,1]);
- assert.equal(extrudeSurface(drawing,pulled,0,1),undefined,'another solid blocks the extension');
+ assert.deepEqual(pulled.slice(0,4),[0,2.5,3,1]);
+ assert.equal(extrudeSurface(drawing,pulled,0,3),undefined,'another solid blocks the extension');
  const saved=toCourse(drawing);
  assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
  const pushed=resizeSurface(drawing,pulled,0,-1,-1)!;
- assert.deepEqual(pushed.slice(0,4),[2,2.5,2,1]);
+ assert.deepEqual(pushed.slice(0,4),[1,2.5,2,1]);
  assert.deepEqual(pushed[8]?.uninkableFaces,['west']);
 });
 
@@ -380,20 +381,19 @@ test('all-sides surfaces can overlap as separate pieces without erasing cells',(
  assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
 });
 
-test('cube cells subdivide old surfaces without moving geometry, and bake again on save',()=>{
- const original=toCourse(starterDrawing());
- const drawing=fromCourse(cloneCourse(original),1,true)!;
- const cubes=toCourse(drawing);
- assert.equal(cubes.blockSize,1);
- assert.equal(Object.keys(drawing.cells).length,Object.keys(starterDrawing().cells).length*4);
- assert.deepEqual(cubes.start,original.start);
- assert.deepEqual(cubes.platforms,original.platforms);
- assert.equal(courseProblem(cubes),null);
- const loaded=fromCourse(cloneCourse(cubes))!;
- assert.equal(loaded.blockSize,1);
- assert.deepEqual(loaded.cells,drawing.cells);
- const added=extrudeSurface(loaded,toCourse(loaded).platforms[0],0,1)!;
- assert.equal(added[2],cubes.platforms[0][2]+1);
+test('a draft from the days of 2 m cells opens in the same place, in 1 m cells',()=>{
+ const old={cells:{'0,-1,0':'stone','1,-1,0':'floor'} as const,settings:{'1,-1,0':{topOnly:true as const}},
+  spawn:[0,-1,0] as [number,number,number],checkpoints:[[1,-1,0]] as [number,number,number][],
+  drains:[{at:[1,-1,0] as [number,number,number],kind:'chum' as const,count:1}],
+  keep:{name:'Old',start:{x:.35,y:0,z:0},puzzles:[],enemies:[]}};
+ const drawing=upgradeDraft(old),saved=toCourse(drawing);
+ assert.equal(Object.keys(drawing.cells).length,8);
+ assert.deepEqual(saved.platforms.map(p=>[p[0],p[2],p[6],p[7]]),[[-1,2,0,2],[1,2,0,2]]);
+ assert.ok(saved.platforms[1][8]?.topOnly);
+ assert.deepEqual(saved.start,{x:.35,y:0,z:0},'the exact spawn is kept');
+ assert.deepEqual([saved.puzzles[0].x,saved.puzzles[0].z],[2,0]);
+ assert.deepEqual([saved.drains![0].x,saved.drains![0].z],[2,0]);
+ assert.deepEqual(upgradeDraft(drawing),drawing,'and only once');
 });
 
 test('a single cube placed off the old grid remains individually editable after saving',()=>{
@@ -405,13 +405,13 @@ test('a single cube placed off the old grid remains individually editable after 
 });
 
 test('cube placement snaps to a complete footprint and saves the exact checkpoint lane',()=>{
- const level:Course={name:'Cube markers',square:true,blockSize:1,start:{x:.5,y:0,z:.5},
+ const level:Course={name:'Cube markers',square:true,start:{x:.5,y:0,z:.5},
   platforms:[[0,0,2,1,null,null,1,2],[3.25,0,1,1,null,null,1,2,{baked:true}]],
   enemies:[],puzzles:[{x:1.5,y:0,z:1.5,name:'Exit',tip:'Finish'}]};
  assert.deepEqual(cubeRoofCenter(level,0,1.8,.2),{x:1.5,z:.5});
  assert.equal(cubeRoofCenter(level,1,3.5,.5),undefined);
  const lane=cubeRoofCenter(level,0,.2,1.8)!;
- assert.deepEqual(settle(level,'crate',0,lane.x,lane.z),{x:.5,y:0,z:1.5});
+ assert.deepEqual(settle(level,0,lane.x,lane.z),{x:.5,y:0,z:1.5});
  const monster=standOn(level,{kind:'chum',x:0,y:0},0,lane.x,lane.z);
  assert.equal(monster.x,.5);
  assert.equal(monster.z,1.5);
@@ -423,7 +423,7 @@ test('cube placement snaps to a complete footprint and saves the exact checkpoin
 });
 
 test('an extruded off-grid ledge can snap to editable cubes and bake back into one surface',()=>{
- const course:Course={name:'Snap ledge',square:true,blockSize:1,start:{x:.5,y:0,z:.5},enemies:[],puzzles:[],
+ const course:Course={name:'Snap ledge',square:true,start:{x:.5,y:0,z:.5},enemies:[],puzzles:[],
   platforms:[[0,0,6,1,null,null,.5,1],[.25,2.5,2,1,null,null,.75,1,{building:5,topOnly:true}]]};
  const drawing=fromCourse(course)!;
  const ledge=drawing.keep!.fixed![0];

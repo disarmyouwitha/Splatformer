@@ -16,10 +16,10 @@ test('a monster can stand on the far one of two overlapping paths',()=>{
  assert.equal(enemyDeck(course,far),2);
  assert.equal(monsterDepth(course,far),-10);
  assert.equal(roomSpot(course,far).deck,2);
- // Moving back to the near one needs no depth.
+ // Moving back to the near one.
  const near=standOn(course,far,1,3,0);
  assert.equal(enemyDeck(course,near),1);
- assert.equal(near.z,undefined);
+ assert.equal(near.z,0);
 });
 
 test('a moved monster keeps its patrol, cut short at the platform end',()=>{

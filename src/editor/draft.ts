@@ -1,7 +1,7 @@
 /** Every edit goes through here, so it can be undone and survives a reload. */
 import {cellIndex} from '../corner-blocks.ts';
 import {DRAFT} from './level.ts';
-import {$,ed,undo,redo,unit} from './state.ts';
+import {$,ed,undo,redo} from './state.ts';
 
 export const discard=$<HTMLButtonElement>('discard');
 
@@ -34,6 +34,6 @@ export function step(from:string[],to:string[]){
  const text=from.pop();if(!text)return;
  ed.selected=[];
  to.push(JSON.stringify(ed.drawing));
- const depth=ed.slice*unit();
- ed.drawing=JSON.parse(text);ed.slice=cellIndex(depth,unit());update();
+ const depth=ed.slice;
+ ed.drawing=JSON.parse(text);ed.slice=cellIndex(depth);update();
 }

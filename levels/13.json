@@ -1,7 +1,6 @@
 {
   "name": "FEZ LAB",
   "square": true,
-  "blockSize": 1,
   "start": {
     "x": -22.5,
     "y": 0,

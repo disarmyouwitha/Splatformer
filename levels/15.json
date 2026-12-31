@@ -1,7 +1,6 @@
 {
   "name": "MONSTER WALLS",
   "square": true,
-  "blockSize": 1,
   "start": {
     "x": -6,
     "y": 0,

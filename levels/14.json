@@ -1,7 +1,6 @@
 {
   "name": "PIVOT TOWER",
   "square": true,
-  "blockSize": 1,
   "start": {
     "x": -5.5,
     "y": 0,

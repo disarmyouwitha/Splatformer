@@ -19,9 +19,7 @@ export function standOn(course:Course,enemy:EnemySpawn,index:number,x:number,z:n
  const deck=roomPlatform(course,index),[left,top,width]=course.platforms[index];
  const side=Math.min(.18,width/2),{z:_,...rest}=enemy;
  const next:EnemySpawn={...rest,x:tidy(clamp(x,left+side,left+width-side)),y:top};
- // Paths up to 6 m deep are walked down the middle. Only wider floors have lanes to choose from.
- const depth=course.blockSize===1?z:deck.depth<=6?deck.z:clamp(z,deck.z-deck.depth/2+1,deck.z+deck.depth/2-1);
- if(course.blockSize===1||depth!==deck.z||enemyDeck(course,next)!==index)next.z=tidy(depth);
+ next.z=tidy(clamp(z,deck.z-deck.depth/2,deck.z+deck.depth/2));
  const limits=patrolLimits(enemy),room={left:next.x-left,right:left+width-next.x};
  if(limits.left>room.left||limits.right>room.right){
   delete next.range;

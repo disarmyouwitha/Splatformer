@@ -6,7 +6,7 @@ import {moveSurfaces,resizedSurface,resizeSurface,cloneTexture,planFusion,fuseSu
 import {type Platform,faces,BONUS} from '../maps.ts';
 import {bake} from '../bake.ts';
 import {NAME,MAP} from './level.ts';
-import {ed,deselect,$,unit} from './state.ts';
+import {ed,deselect,$} from './state.ts';
 import {orbit,canvas,scene,aim,ray} from './view.ts';
 import {refresh,remember,update,change} from './draft.ts';
 
@@ -75,17 +75,16 @@ gizmo.addEventListener('objectChange',()=>{
  if(extrude.checked){
   if(!resize)return;
   const {axis,face}=resize;
-  const increment=axis===1?1:unit();
-  resize.steps=Math.round(face*delta.getComponent(axis)/increment);
+  resize.steps=Math.round(face*delta.getComponent(axis));
   const box=ed.selected[0];
-  const next=resizedSurface(box,axis,face,resize.steps,unit())??box;
+  const next=resizedSurface(box,axis,face,resize.steps)??box;
   moving.scale.set(next[2],next[3],next[7]??6);
   moving.position.set(next[0]+next[2]/2,next[1]-next[3]/2,next[6]??0);
   elevation.value=String(next[1]);
   return;
  }
  // Free height never changes the horizontal lanes.
- const horizontalStep=halfSnap.checked?unit()/2:unit();
+ const horizontalStep=halfSnap.checked?.5:1;
  delta.x=Math.round(delta.x/horizontalStep)*horizontalStep;
  delta.z=Math.round(delta.z/horizontalStep)*horizontalStep;
  if(snap.checked&&gizmo.axis?.includes('Y')){

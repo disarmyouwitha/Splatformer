@@ -7,7 +7,7 @@ import {type EnemyKind,type DrainSpawn} from '../maps.ts';
 import {enemyDeck} from '../level-data.ts';
 import {standOn} from '../monster-place.ts';
 import {type ObjectKind,addObject,settle} from '../placed-objects.ts';
-import {ed,MARKERS,$,unit,pieceAt,MOST_CHECKPOINTS,MOST_MONSTERS,MOST_DRAINS} from './state.ts';
+import {ed,MARKERS,$,pieceAt,MOST_CHECKPOINTS,MOST_MONSTERS,MOST_DRAINS} from './state.ts';
 import {aim,ray,up,cellAt,cursor} from './view.ts';
 import {monsterList} from './placed.ts';
 
@@ -16,7 +16,7 @@ function sliceSpot(u:number,j:number):Spot{
  const p=quarterTurn(u,ed.slice,(4-ed.view)%4);return [p.x+0,j,p.z+0];
 }
 export function apply(spot:Spot,erase:boolean){
- if(!erase&&ed.drawing.blockSize===1&&MARKERS.includes(ed.tool)){
+ if(!erase&&MARKERS.includes(ed.tool)){
   const [x,j,z]=spot,course=toCourse(ed.drawing),deck=deckAt(course,x,topOf(spot),z);
   const center=deck<0?undefined:cubeRoofCenter(course,deck,x,z);
   if(!center){
@@ -27,7 +27,7 @@ export function apply(spot:Spot,erase:boolean){
   $('status').textContent='';
  }
  const [i,j,k]=spot,key=spotKey(spot);
- if(Math.abs(i*unit())>LIMIT.side*2||Math.abs(k*unit())>LIMIT.side*2||j<LIMIT.low||j>LIMIT.high)return;
+ if(Math.abs(i)>LIMIT.side||Math.abs(k)>LIMIT.side||j<LIMIT.low||j>LIMIT.high)return;
  if(erase){
   const piece=ed.drawing.cells[key]?-1:pieceAt(spot);
   if(piece<0){delete ed.drawing.cells[key];if(ed.drawing.settings)delete ed.drawing.settings[key];
@@ -61,7 +61,7 @@ function addMonster(spot:Spot){
  const at=landingNear(spot),list=monsterList();
  if(!at||list.length>=MOST_MONSTERS)return;
  const course=toCourse(ed.drawing),kind=$<HTMLSelectElement>('monster-kind').value as EnemyKind;
- const fresh={kind,x:unit()*at[0],y:topOf(at),z:unit()*at[2]},deck=enemyDeck(course,fresh);
+ const fresh={kind,x:at[0],y:topOf(at),z:at[2]},deck=enemyDeck(course,fresh);
  if(deck<0)return;
  list.push(standOn(course,fresh,deck,fresh.x,fresh.z));
  ed.chosen=list.length-1;ed.picked=undefined;
@@ -71,9 +71,9 @@ function placeObject(spot:Spot){
  if(!at)return;
  monsterList();
  const course=toCourse(ed.drawing),kind=$<HTMLSelectElement>('object-kind').value as ObjectKind;
- const x=unit()*at[0],z=unit()*at[2],deck=deckAt(course,x,topOf(at),z);
+ const x=at[0],z=at[2],deck=deckAt(course,x,topOf(at),z);
  if(deck<0)return;
- const added=addObject(ed.drawing,course,kind,settle(course,kind,deck,x,z));
+ const added=addObject(ed.drawing,course,kind,settle(course,deck,x,z));
  if(typeof added==='string'){$('status').textContent=added;return;}
  ed.picked=added;ed.chosen=-1;$('status').textContent='';
 }
@@ -91,7 +91,7 @@ function toggleDrain(spot:Spot){
 export function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|undefined{
  aim(x,y);
  if(ed.flat){
-  const o=ray.ray.origin,u=cellIndex(quarterTurn(o.x,o.z,ed.view).x,unit());
+  const o=ray.ray.origin,u=cellIndex(quarterTurn(o.x,o.z,ed.view).x);
   return {spot:sliceSpot(u,Math.floor(o.y)),plane:new T.Plane()};
  }
  const hit=ray.intersectObjects(ed.picks,false)[0];
@@ -103,9 +103,9 @@ export function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|u
  const n=hit.face!.normal,p=hit.point,{piece}=hit.object.userData;
  if(piece!==undefined){
   // An exact platform: markers sit on its top, and new blocks go against the face clicked.
-  const top=ed.drawing.keep!.fixed![piece][1],cubes=unit()===1;
-  const spot=cellAt(p.x+n.x*(cubes?.01:1),p.y+n.y*(cubes?.01:.5),p.z+n.z*(cubes?.01:1));
-  const marker:Spot=[cubes?p.x:Math.round(p.x/unit()),top-1,cubes?p.z:Math.round(p.z/unit())];
+  const top=ed.drawing.keep!.fixed![piece][1];
+  const spot=cellAt(p.x+n.x*.01,p.y+n.y*.01,p.z+n.z*.01);
+  const marker:Spot=[p.x,top-1,p.z];
   return {spot:onto?marker:spot,plane:new T.Plane(up,-p.y)};
  }
  if(ed.surfaces){
@@ -117,13 +117,13 @@ export function pick(x:number,y:number,onto:boolean):{spot:Spot;plane:T.Plane}|u
  const spot:Spot=onto?[i,j,k]:[i+n.x,j+n.y,k+n.z];
  // A drag keeps painting on the layer of the face that was clicked.
  const axis=new T.Vector3(Math.abs(n.x),Math.abs(n.y),Math.abs(n.z));
- const middle=new T.Vector3(unit()*spot[0],spot[1]+.5,unit()*spot[2]);
+ const middle=new T.Vector3(spot[0],spot[1]+.5,spot[2]);
  return {spot,plane:new T.Plane().setFromNormalAndCoplanarPoint(axis,middle)};
 }
 /** Show the outline around every cell from one spot to another. */
 export function outline(a:Spot,b=a){
  cursor.visible=true;
- cursor.position.set((a[0]+b[0])*unit()/2,(a[1]+b[1])/2+.5,(a[2]+b[2])*unit()/2);
- cursor.scale.set((Math.abs(a[0]-b[0])+1)*unit(),Math.abs(a[1]-b[1])+1,(Math.abs(a[2]-b[2])+1)*unit());
+ cursor.position.set((a[0]+b[0])/2,(a[1]+b[1])/2+.5,(a[2]+b[2])/2);
+ cursor.scale.set((Math.abs(a[0]-b[0])+1),Math.abs(a[1]-b[1])+1,(Math.abs(a[2]-b[2])+1));
 }
 export const onto=(erase:boolean)=>erase||MARKERS.includes(ed.tool);

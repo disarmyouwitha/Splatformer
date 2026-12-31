@@ -10,7 +10,7 @@ import {HOSTILE_INK} from '../ink-palette';
 import {DrainView} from '../sewer-drain';
 import type {Drain} from '../sim/drain';
 import {hover} from '../sim/enemies';
-import {course,room} from '../sim/level';
+import {room} from '../sim/level';
 import {game,tuning,type Enemy} from '../sim/state';
 import {cameraOrbit,flatSide} from './camera';
 import {hostileInkMat,salmonInkMat} from './paint';
@@ -59,7 +59,7 @@ function draw(e:Enemy,{root,visual,bar,warning}:Shown){
 export function drawMonsters(){
  for(const d of game.drains){
   let view=drains.get(d);
-  if(!view){drains.set(d,view=new DrainView(d,course().blockSize===1,modelLook));scene.add(view.group);}
+  if(!view){drains.set(d,view=new DrainView(d,modelLook));scene.add(view.group);}
   view.draw(game.elapsed,flatSide()?room.foregroundDepth-.1:d.z);
  }
  for(const e of game.enemies){

@@ -1,7 +1,6 @@
 {
   "name": "new",
   "square": true,
-  "blockSize": 1,
   "start": {
     "x": 1.5,
     "y": 0,

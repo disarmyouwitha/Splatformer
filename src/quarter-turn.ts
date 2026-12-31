@@ -1,5 +1,3 @@
-export const CELL_WIDE=2;
-
 /** Where a spot ends up after the room turns by this many quarters. */
 export function quarterTurn(x:number,z:number,turn:number){
  switch((turn%4+4)%4){

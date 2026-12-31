@@ -10,10 +10,10 @@ export class DrainView{
  private readonly hinge=new T.Group();
  private readonly drips:T.Mesh[]=[];
  private readonly own:T.Material[];
- /** `small` fits a level built on the one metre grid. */
- constructor(drain:Drain,small:boolean,look?:ModelLook){
+ constructor(drain:Drain,look?:ModelLook){
   this.drain=drain;
-  if(small)this.group.scale.set(.56,1,.56);
+  // As wide as one block.
+  this.group.scale.set(.56,1,.56);
   const flat=(color:string)=>new T.MeshBasicMaterial({color,toneMapped:false});
   const pipe=flat('#4b5a68'),rim=flat('#77899a'),hole=flat('#10161c'),slime=flat(SALMON_INK.top);
   this.own=[pipe,rim,hole,slime];
