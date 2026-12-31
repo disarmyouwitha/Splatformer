@@ -134,17 +134,4 @@ export class InkBurial{
   this.faces.set(key,kept);
   return buried;
  }
- /** The stroke that would be missed least: the one with the least left to see whose cells newer ink has claimed. */
- faintest():number|undefined{
-  let least=Infinity,id:number|undefined;
-  for(const list of this.faces.values())for(const {mark,left,ranges} of list){
-   if(left>=least||ranges[0].length||ranges[1].length)continue;
-   least=left;id=mark.id;
-  }
-  return id;
- }
- remove(mark:InkStamp){
-  const key=this.side(mark);
-  this.faces.set(key,(this.faces.get(key)??[]).filter(old=>old.mark.id!==mark.id));
- }
 }

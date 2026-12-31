@@ -60,7 +60,19 @@ export function updatePads(now:number,inFlight:boolean){
  if(launchPad)launchPad.trail.position.z=0;
  if(spawnPad)spawnPad.trail.position.z=0;
 }
+function showTurf(){
+ const {total,player,top,paintedTop}=room.surfaceInk.coverage();
+ const percent=(covered:number,available:number)=>available?(100*covered/available).toFixed(1)+'%':'—';
+ const banner=el('turf-result');
+ banner.style.setProperty('--turf-color',friendlyPalette.top);
+ banner.querySelector('strong')!.textContent=percent(paintedTop,top);
+ banner.querySelector('span')!.textContent=player.toFixed(1)+' m² · '+percent(player,total);
+ banner.style.setProperty('--turf-width',percent(paintedTop,top));
+ banner.hidden=false;
+ banner.onanimationend=()=>{banner.hidden=true;};
+}
 export function startLaunch(){
+ showTurf();
  const goal=exitGoal();
  game.launch={x:goal.x,y:goal.y,time:0,arriving:false};
  burst(goal.x,goal.y+.18);

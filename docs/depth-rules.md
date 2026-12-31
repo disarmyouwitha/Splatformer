@@ -126,7 +126,9 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 `src/room.ts` holds the ink, and `src/sim/weapons.ts` flies the shots.
 
-- A stroke belongs to one side of one block, and stays there however the room turns.
+- Starting ink and painted ink belong to physical faces. Only geometry touching a face can bury it. Turning changes the view of the ink.
+- The game merges adjacent patches of the same ink and removes fully buried stroke shapes. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
+- At the exit, **Top view** shows the percentage of visible paintable roofs covered by player ink. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Starting ink only counts where the player paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
 - What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
 - Monsters that leave a trail look at the ink in their own lane.
 - A shot travels at the depth it was fired from.

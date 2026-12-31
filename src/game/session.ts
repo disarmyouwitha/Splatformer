@@ -25,6 +25,7 @@ export function showDeath(){
 function reset(){
  if(!characterReady)return;
  game.launch=null;
+ el('turf-result').hidden=true;
  el('launch-veil').style.opacity='0';
  game.checkpoint=0;
  game.deaths=0;

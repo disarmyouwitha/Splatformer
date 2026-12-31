@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {type Course} from '../src/maps.ts';
 import {player} from '../src/physics.ts';
-import {MOST_STAMPS,Room} from '../src/room.ts';
+import {Room} from '../src/room.ts';
 
 const floor:Course={name:'Floor',square:true,ghostFloor:true,start:{x:0,y:0,z:0},
  platforms:[[-20,0,40,1.4],[-20,0,40,2,null,null,0,6],[4,5,2,5,null,null,0,6]],puzzles:[],enemies:[]};
@@ -39,11 +39,21 @@ test('ink of another colour never buries a stroke, and neither does ink on anoth
  assert.ok(made.stamps.some(({id})=>id===1));
 });
 
-test('a long fight stays within the limit without bare patches appearing behind the runner',()=>{
+test('a long fight keeps every painted cell through four turns',()=>{
  const made=room(),{block}=made.surfaces[1];
  for(let k=0;k<2500;k++)made.splat(block,'top',Math.abs((k*.31)%80-40),0,.72,.62,1);
- assert.equal(made.stamps.length,MOST_STAMPS);
+
  assert.ok(block.ink.top.every(owner=>owner===1));
  for(let i=0;i<4;i++)made.rotate(player(0,0),1);
  assert.ok(made.surfaces[1].block.ink.top.every(owner=>owner===1));
+});
+
+test('more than 2,000 unrelated strokes cannot erase a climbable wall',()=>{
+ const made=room(),[,deck,tower]=made.surfaces;
+ made.splat(tower.block,'left',2.2,0,.5,.5,1);
+ for(let k=0;k<2000;k++)made.splat(deck.block,'top',.2+(k%80)*.5,-2.9+Math.floor(k/80)*.23,.15,.1,1+k%3);
+ made.forgetLooks();
+ for(let i=0;i<4;i++)made.rotate(player(0,0),1);
+ assert.equal(made.inkInLane(tower.block,'left',2.2,0),1);
+ assert.equal(tower.block.ink.left[5],1);
 });

@@ -62,13 +62,14 @@ export const backdropShift=(index:number)=>backdropShifts[index]??0;
 export function nextCampaignCourse(levels:readonly Course[],index:number){
  return index>=BONUS||index+1>=levels.length?-1:index+1;
 }
-export function courseBlocks(course:Course):Block[]{
+export function courseBlocks(course:Course,prepaint=true):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>
   block(x,top-height,width,height,coat!=='sealed'&&!unsupporting(coat)&&coat!=='invisible'));
  const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&!unsupporting(course.platforms[i][4]));
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
   if(platform[8]?.topOnly)b.topOnly=true;
+  if(!prepaint)return;
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
   const neighbors=lane?blocks.filter((_,

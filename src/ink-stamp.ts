@@ -45,8 +45,3 @@ export function stampIn(stamp:InkStamp,solid:Solid,view:number){
  const at=stampPoint(stamp,solid),{x,z}=quarterTurn(at.x,at.z,view),turned=(view-stamp.turn)%2!==0;
  return {x,y:at.y,z,across:turned?stamp.rv:stamp.ru,deep:turned?stamp.ru:stamp.rv};
 }
-/** Whether a stroke covers a spot on its side. It ignores the ragged edge. */
-export function stampCovers({side,u,v,ru,rv,turn}:InkStamp,at:{u:number;v:number}){
- const across=isFlat(side)&&turn%2?rv:ru,deep=isFlat(side)&&turn%2?ru:rv;
- return Math.abs(at.u-u)<=across&&Math.abs(at.v-v)<=deep;
-}

@@ -2,7 +2,8 @@
 import {courseBlocks,unsupporting,type Course,type Platform} from './maps.ts';
 import type {Solid} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
-import {faceCellCenter,faceExposed,type Block} from './physics.ts';
+import type {Block} from './physics.ts';
+import {LevelInk} from './surface-ink.ts';
 
 const cornerWidth=4.8;
 const spawnDeckTolerance=.5;
@@ -70,27 +71,11 @@ function resolveSpawn(course:Course){
  return {x,y:deck<0?y:course.platforms[deck][1],z,pad:buried?index:-1};
 }
 
-/** Friendly blocks start inked on top and on every side. Only a part covered through its whole depth stays bare. */
-function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coat?:Platform[4]}[],spans:readonly Span[]){
- const covers=(i:number)=>!(i===0&&course.ghostFloor)&&!unsupporting(solids[i].coat);
- for(const [index,block] of blocks.entries()){
-  if(solids[index].coat!=='friendly'||(index===0&&course.ghostFloor))continue;
-  const {lo,hi}=spans[index];
-  for(const face of ['top','left','right'] as const){
-   const cells=block.ink[face];
-   for(let i=0;i<cells.length;i++){
-    const at=faceCellCenter(block,face,i);
-    const covering=spans.filter((_,n)=>n!==index&&covers(n)&&!faceExposed(block,face,at,[blocks[n]]));
-    cells[i]=joinSpans(covering).some(span=>span.lo<=lo+.001&&span.hi>=hi-.001)?0:1;
-   }
-  }
- }
-}
-
 export class RoomShape{
  protected index=0;
  /** The blocks as they really are, which no turn changes. The four views are worked out from the level, and only read. */
  readonly solids:readonly Solid[];
+ readonly surfaceInk:LevelInk;
  readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  constructor(course:Course){
   const deck=roomPlatform(course,0);
@@ -104,11 +89,7 @@ export class RoomShape{
     const authored=course.platforms[i];
     return [center.x-span/2,authored[1],span,solid.height,solid.coat,authored[5],null,null,authored[8]];
    });
-   const blocks=courseBlocks({...course,platforms});
-   inkOpenSides(blocks,course,solids,solids.map(({x,z,width,depth})=>{
-    const middle=project(x,z).z,half=(turn%2?width:depth)/2;
-    return {lo:middle-half,hi:middle+half};
-   }));
+   const blocks=courseBlocks({...course,platforms},false);
    const surfaces=blocks.map((block,i)=>{
     const sealed=course.platforms[i][8]?.uninkableFaces;
     if(sealed?.length){
@@ -120,7 +101,7 @@ export class RoomShape{
     const {x,z,width,depth:deep,coat}=solids[i],middle=project(x,z).z,depth=turn%2?width:deep;
     const invisible=coat==='invisible',glass=coat==='glass',background=coat==='background',ghost=(i===0&&course.ghostFloor)||i===spawn.pad||background;
     return {block,invisible,glass,ghost,background,opaque:!invisible&&!glass&&!ghost,z:middle,depth,front:middle+depth/2,back:middle-depth/2,
-     initial:structuredClone(block.ink)};
+     initial:block.ink};
    });
    const point=({x,y,z:authoredDepth}:{x:number;y:number;z?:number}):Point=>{
     const index=deckAt(course,x,y,authoredDepth);
@@ -137,6 +118,7 @@ export class RoomShape{
   });
   this.solids=this.views[0].surfaces.map(({block:{x,y,w,h},z,depth},id)=>
    ({id,center:{x:x+w/2,y:y+h/2,z},size:{x:w,y:h,z:depth}}));
+  this.surfaceInk=new LevelInk(course,this.solids,this.views);
  }
 
  get view(){return this.index;}

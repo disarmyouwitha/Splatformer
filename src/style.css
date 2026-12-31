@@ -249,3 +249,14 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #runner-reset{margin-top:9px;width:100%}
 
 #save-level-zoom{grid-column:1/-1;margin-top:5px}
+
+#turf-result{position:absolute;z-index:4;left:50%;bottom:12%;transform:translateX(-50%) rotate(-2deg);width:min(330px,90vw);padding:14px 20px;background:#132d3cf5;color:#fff3dc;box-shadow:5px 5px #dc865d;border:2px solid #f5e4c9;pointer-events:none;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;font-weight:800;font-variant-numeric:tabular-nums;animation:turf-pop 3.8s both}
+#turf-result[hidden]{display:none}
+#turf-result b{font-size:11px;letter-spacing:1.4px}
+#turf-result strong{font-size:34px;font-style:italic;color:var(--turf-color);text-shadow:2px 2px #081525}
+#turf-result div{grid-column:1/-1;height:12px;background:#061522;transform:skew(-12deg);overflow:hidden}
+#turf-result i{display:block;height:100%;width:var(--turf-width);background:var(--turf-color)}
+#turf-result span{text-align:right;font-size:14px}
+@keyframes turf-pop{0%{opacity:0;scale:.8}7%,86%{opacity:1;scale:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#turf-result{animation-name:turf-fade}}
+@keyframes turf-fade{0%,86%{opacity:1}100%{opacity:0}}

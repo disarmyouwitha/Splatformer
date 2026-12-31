@@ -1,6 +1,6 @@
 /** A room as it is played: its shape, and all the ink on it. */
 import {InkBurial} from './ink-burial.ts';
-import {faceOf,isFlat,onSide,sideOf,stampCovers,stampIn,viewOf,type InkStamp} from './ink-stamp.ts';
+import {faceOf,isFlat,onSide,sideOf,stampIn,viewOf,type InkStamp} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
 import {CELL,takesInk,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
 import {joinSpans,RoomShape,type Surface} from './room-shape.ts';
@@ -8,9 +8,6 @@ import {moveToLane,turnLanding} from './runner-depth.ts';
 
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
-/** The most strokes a room keeps. Buried ones are dropped long before this. A big room painted all over in three colours
-    needs most of them, and looking for one to give up costs more than keeping it. */
-export const MOST_STAMPS=2000;
 const blockFaces=['top','bottom','left','right'] as const;
 type Newest=Partial<Record<Face,number[]>>;
 /** `touched` is the last stroke that reached each face, so whoever draws it knows when to look again. */
@@ -22,8 +19,7 @@ export type Wall={newest:number[];touched:number};
 
 export class Room extends RoomShape{
  private nextStamp=0;
- /** The ink that is really there, oldest first. Everything else about ink is worked out from this and from the ink
-     the level starts with. */
+ /** Stroke shapes retained for drawing and projected contact. Physical ownership lives on each surface. */
  readonly stamps:InkStamp[]=[];
  private readonly burial=new InkBurial();
  // What each view makes of the stamps. It is only ever worked out from them, and only the new ones are added, so a turn
@@ -139,14 +135,9 @@ export class Room extends RoomShape{
   const side=sideOf(face,this.view);
   const mark:InkStamp={id:this.nextStamp++,solid:index,side,...onSide(side,{...quarterTurn(x,impact,-this.view),y},solid),
    ru:radius,rv:width,turn:this.view,owner,trail};
+  this.surfaceInk.paint(mark);
   this.stamps.push(mark);
   for(const id of this.burial.add(mark,solid))this.drop(id);
-  if(this.stamps.length>MOST_STAMPS){
-   const faintest=this.burial.faintest(),gone=this.stamps.find(s=>s.id===faintest)??this.stamps[0];
-   this.burial.remove(gone);this.drop(gone.id);
-   // Its cells were not all claimed by newer ink, so the room has to be sampled without it.
-   if(gone.id!==faintest)this.forgetLooks();
-  }
   this.sampleInk();
   return mark;
  }
@@ -175,12 +166,7 @@ export class Room extends RoomShape{
   if(index<0)return 0;
   const side=sideOf(face,this.view),{x,y}=facePoint(block,face,at);
   const spot=onSide(side,{...quarterTurn(x,z,-this.view),y},this.solids[index]);
-  for(let i=this.stamps.length-1;i>=0;i--){
-   const mark=this.stamps[i];
-   if(mark.solid===index&&mark.side===side&&stampCovers(mark,spot))return mark.owner;
-  }
-  const start=this.surfaces[index].initial[face];
-  return start[Math.max(0,Math.min(start.length-1,Math.floor(at/CELL)))]??0;
+  return this.surfaceInk.at(index,side,spot.u,spot.v);
  }
 
  private drop(id:number){this.stamps.splice(this.stamps.findIndex(s=>s.id===id),1);}
