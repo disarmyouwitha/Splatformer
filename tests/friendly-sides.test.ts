@@ -46,13 +46,13 @@ test('a projected tower cannot remove starting hostile ink from the floor when t
 test('coverage counts player ink once, excludes starting ink and follows ownership',()=>{
  const r=room([-2,0,4,1,'friendly',null,0,4]);
  const b=r.surfaces[1].block;
- assert.deepEqual(r.surfaceInk.coverage(),{total:48,player:0,top:16,paintedTop:0});
+ assert.deepEqual(r.surfaceInk.coverage(),{total:48,player:0,top:16,paintedTop:0,projected:32,paintedProjected:0});
  for(let i=0;i<2;i++)r.splat(b,'top',2,0,1,1,1);
  r.splat(b,'top',3,0,1,1,1);
  assert.equal(r.surfaceInk.coverage().player,6);
  r.splat(b,'top',2,0,.5,.5,3);
  r.splat(b,'right',.5,0,.5,1,1);
- const score={total:48,player:7,top:16,paintedTop:5};
+ const score={total:48,player:7,top:16,paintedTop:5,projected:32,paintedProjected:7};
  assert.deepEqual(r.surfaceInk.coverage(),score);
  for(let i=0;i<4;i++){
   r.rotate(player(0,0),1);
@@ -63,5 +63,18 @@ test('coverage counts player ink once, excludes starting ink and follows ownersh
 test('a higher deck hides the lower roof in the overhead score but both count as surfaces',()=>{
  const r=room([-2,0,4,1,null,null,0,4],[-1,3,2,1,null,null,0,2]);
  r.splat(r.surfaces[1].block,'top',2,0,2,2,1);
- assert.deepEqual(r.surfaceInk.coverage(),{total:64,player:16,top:16,paintedTop:12});
+ assert.deepEqual(r.surfaceInk.coverage(),{total:64,player:16,top:16,paintedTop:12,projected:40,paintedProjected:12});
+});
+
+test('projected coverage hides painted walls behind a nearer face but counts their physical area',()=>{
+ const r=room([-2,2,4,2,null,null,0,4],[-2,2,4,2,null,null,5,4]);
+ const wall=r.surfaces[1].block;
+ r.rotate(player(0,0),1);
+ const back=r.surfaces[1].block;
+ r.splat(back,'left',1,0,1,2,1);
+ assert.equal(r.surfaceInk.coverage().player,8);
+ assert.equal(r.surfaceInk.coverage().paintedProjected,0);
+ r.rotate(player(0,0),-1);
+ r.splat(wall,'left',1,0,1,2,1);
+ assert.equal(r.surfaceInk.coverage().paintedProjected,8);
 });

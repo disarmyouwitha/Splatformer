@@ -8,12 +8,12 @@ import {patrolLimits,type EnemySpawn} from '../maps.ts';
 import {HALF,hitBlock,faceCellCenter,type Block} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
-import {bs,wallsAt} from './contacts.ts';
+import {bs,clearSight,physicalSight,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
 import {course,props,protectedBySpawn,room,shield} from './level.ts';
 import {announce,burst,flash,game,p,rand,tuning,type Enemy} from './state.ts';
 import {sideSight} from './turn.ts';
-import {damage,fire,inkBlast,spawnShot} from './weapons.ts';
+import {damage,inkBlast,spawnShot} from './weapons.ts';
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 /** A new monster, at a place in the view being shown. */
@@ -65,6 +65,9 @@ function enemyDeck(e:Enemy):Block|undefined{
 /** Whether a monster can touch her. It has to be in her lane, give or take half of each of them. With FEZ depth on, any
     lane will do. */
 const inHerLane=(e:Enemy)=>!!tuning.fezDepth||Math.abs(p.z-e.z)<enemyStats[e.kind].width/2+HALF;
+function seesRunner(e:Enemy){
+ return clearSight({x:e.x,y:e.y+enemyStats[e.kind].height*.5,z:e.z},{x:p.x,y:p.y+.5,z:p.z});
+}
 /** Salmonids leave a strip of ink behind them. */
 function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
@@ -103,7 +106,7 @@ const SCRAPPER_TRAIL=.5;
 function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const deck=enemyDeck(e);
  if(!deck)return;
- const nearby=playerDeck===deck;
+ const nearby=playerDeck===deck&&seesRunner(e);
  const margin=e.kind==='scrapper' ? .82 : .15;
  const {from,patrol}=beat(e);
  const left=Math.max(deck.x+margin,from-patrol.left);
@@ -185,6 +188,7 @@ function strike(e:Enemy,spec:Spec,{nearby,smallfry}:Reach,wasAttacking:number){
  }
  if(!smallfry&&wasAttacking>.14&&e.attackTime<=.14){
   const strikeX=e.x+e.direction*spec.reach*.66;
+  if(!clearSight({x:e.x,y:e.y+.35,z:e.z},{x:strikeX,y:e.y+.07,z:e.z}))return;
   inkBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
   burst(strikeX,e.y+.15,false,SALMON_INK);
   if(nearby&&inHerLane(e)&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
@@ -226,7 +230,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
 }
 function updateSalmon(e:Enemy,dt:number,playerDeck:Block|null,wasAttacking:number){
  const oldX=e.x,spec=salmonStats[e.kind as keyof typeof salmonStats],deck=enemyDeck(e);
- const reach:Reach={deck,nearby:!!deck&&playerDeck===deck,smallfry:e.kind==='smallfry'||e.kind==='goldie'};
+ const reach:Reach={deck,nearby:!!deck&&playerDeck===deck&&seesRunner(e),smallfry:e.kind==='smallfry'||e.kind==='goldie'};
  strike(e,spec,reach,wasAttacking);
  if(!e.attackTime)walk(e,spec,reach,dt);
  e.moving=Math.abs(e.x-oldX)>.12*dt;
@@ -246,7 +250,9 @@ function drift(e:Enemy,dt:number){
 }
 function updateGunner(e:Enemy,dt:number){
  const stats=enemyStats[e.kind],oldX=e.x;
- const target=enemyTarget(e.attention,e.x,e.y,p,dt,stats.range);
+ const visible=seesRunner(e);
+ if(!visible)e.attention.lastSeen=null;
+ const target=visible?enemyTarget(e.attention,e.x,e.y,p,dt,stats.range):null;
  drift(e,dt);
  e.warning=undefined;
  if(!target){if(e.moving)e.direction=e.x<oldX?-1:1;return;}
@@ -256,6 +262,8 @@ function updateGunner(e:Enemy,dt:number){
  const slot=e.kind==='boss'?(guns===2?e.attackCount%2:guns===1?1:2):0;
  const origin=enemyMuzzle(e.kind,stats.width,stats.height,e.direction,slot);
  const x=e.x+origin.x,y=e.y+hover(e)+origin.y;
+ if(!clearSight({x:e.x,y:e.y+stats.height*.5,z:e.z},{x,y,z:e.z})||
+  !clearSight({x,y,z:e.z},{...target,z:p.z}))return;
  const aimX=target.x-x,aimY=target.y-y,d=Math.hypot(aimX,aimY)||1,angle=Math.atan2(aimY,aimX);
  e.aimAngle=Math.atan2(aimY,Math.abs(aimX));
  if(e.kind==='sentry'&&e.timer<.65&&e.timer>0)e.warning={fromX:origin.x,fromY:origin.y,x:target.x-e.x,y:target.y-e.y-hover(e)};
@@ -265,16 +273,17 @@ function updateGunner(e:Enemy,dt:number){
 type Aimed={x:number;y:number;aimX:number;aimY:number;d:number;angle:number;guns:number;slot:number};
 function shoot(e:Enemy,{x,y,aimX,aimY,d,angle,guns,slot}:Aimed){
  e.attackTime=.24;e.attackSlot=slot;e.attackCount++;
+ const z=physicalSight()?e.z:p.z;
  flash(x,y,e.kind==='boss'?1.1:.55);
  if(e.kind==='lobber'||(e.kind==='boss'&&slot===1)){
   const time=Math.max(.75,Math.min(1.5,Math.abs(aimX)/8));
-  spawnShot(x,y,aimX/time,aimY/time+7*time,true,false,14,true);
+  spawnShot(x,y,aimX/time,aimY/time+7*time,true,false,14,true,1,z);
   e.timer=e.kind==='boss'?(guns===2?1.35:1.75):2.45;
  }else if(e.kind==='sentry'){
-  spawnShot(x,y,aimX/d*24,aimY/d*24,true,false,0);e.timer=2.3;
+  spawnShot(x,y,aimX/d*24,aimY/d*24,true,false,0,false,1,z);e.timer=2.3;
  }else{
   const spread=e.kind==='boss'?(slot===2?[-.36,-.18,0,.18,.36]:[-.25,0,.25]):e.kind==='rival'?[-.075,.075]:[0];
-  for(const offset of spread)fire(x,y,Math.cos(angle+offset),Math.sin(angle+offset),true);
+  for(const offset of spread)spawnShot(x,y,11*Math.cos(angle+offset),11*Math.sin(angle+offset),true,false,.7,false,1,z);
   e.timer=e.kind==='boss'?(slot===2?1.5:1.05):e.kind==='rival'?1.15:1.45;
  }
 }

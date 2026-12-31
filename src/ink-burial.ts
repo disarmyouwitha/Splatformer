@@ -1,5 +1,5 @@
-// Finds strokes that newer ink of the same colour has covered completely. Taking one away changes neither what the
-// player sees nor which cells can be swum.
+// Repeated footprints keep their newest impression. For different footprints,
+// only discard a stroke when same-color ink covers its shape and contact ranges.
 import {fanReach,strokeFans,type Fan} from './ink-stroke.ts';
 import {isFlat,stampIn,stampPoint,type InkStamp,type Solid} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
@@ -54,6 +54,12 @@ export class InkBurial{
  private readonly faces=new Map<string,Stroke[]>();
 
  private side({solid,side,owner}:InkStamp){return `${solid}:${side}:${owner}`;}
+ /** Repeated impressions of the same brush share one footprint. The newest
+  * impression supplies its color, edge detail and contact cells. */
+ private overwritten(old:InkStamp,mark:InkStamp){
+  return old.u===mark.u&&old.v===mark.v&&old.ru===mark.ru&&old.rv===mark.rv&&
+   (old.turn-mark.turn)%2===0;
+ }
  private outline(mark:InkStamp,solid:Solid):Stroke{
   const {turn}=mark,flat=isFlat(mark.side),at=stampPoint(mark,solid),seen=stampIn(mark,solid,turn),{center,size}=solid;
   const [body,...drops]=strokeFans(mark),reach=fanReach(body),{ru,rv}=body,step=Math.min(ru,rv)*.12,gap=step*.71;
@@ -111,7 +117,19 @@ export class InkBurial{
 
  /** Adds a stroke, and names the older ones it finishes covering. */
  add(mark:InkStamp,solid:Solid):number[]{
-  const key=this.side(mark),list=this.faces.get(key)??[],stroke=this.outline(mark,solid),buried:number[]=[];
+  const key=this.side(mark),stroke=this.outline(mark,solid),buried:number[]=[];
+  for(const owner of [1,2,3]){
+
+   const other=this.side({...mark,owner});
+   const prior=this.faces.get(other);
+   if(!prior)continue;
+   this.faces.set(other,prior.filter(({mark:old})=>{
+    if(!this.overwritten(old,mark))return true;
+    buried.push(old.id);
+    return false;
+   }));
+  }
+  const list=this.faces.get(key)??[];
   const {flat,at,seen}=stroke,claimed=claims(mark,at,flat),size=Math.max(mark.ru,mark.rv),least=Math.min(mark.ru,mark.rv);
   const cos=[1,0,-1,0][mark.turn],sin=[0,1,0,-1][mark.turn];
   const kept=list.filter(old=>{

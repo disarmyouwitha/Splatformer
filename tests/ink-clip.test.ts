@@ -36,7 +36,9 @@ test('a monster crossing the runner strip takes back only its own stretch',()=>{
 test('an older trail does not come back when a new one crosses it',()=>{
  const room=new Room(course),deck=room.surfaces[1].block;
  for(const owner of [SALMON_INK_OWNER,1,SALMON_INK_OWNER])room.splat(deck,'top',10,0,1,.4,owner);
- assert.deepEqual(held(room,0)?.filter(([a,b])=>a<.9&&b>-.9),[]);
+ assert.equal(room.stamps.length,1);
+ assert.equal(room.stamps[0].owner,SALMON_INK_OWNER);
+ assert.equal(held(room,0),undefined);
 });
 
 test('triangles are cut cleanly at a stretch',()=>{

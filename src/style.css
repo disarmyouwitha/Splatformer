@@ -256,7 +256,7 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 #turf-result strong{font-size:34px;font-style:italic;color:var(--turf-color);text-shadow:2px 2px #081525}
 #turf-result div{grid-column:1/-1;height:12px;background:#061522;transform:skew(-12deg);overflow:hidden}
 #turf-result i{display:block;height:100%;width:var(--turf-width);background:var(--turf-color)}
-#turf-result span{text-align:right;font-size:14px}
+#turf-result span,#turf-result output{text-align:right;font-size:14px}
 @keyframes turf-pop{0%{opacity:0;scale:.8}7%,86%{opacity:1;scale:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#turf-result{animation-name:turf-fade}}
 @keyframes turf-fade{0%,86%{opacity:1}100%{opacity:0}}

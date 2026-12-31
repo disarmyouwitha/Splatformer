@@ -6,14 +6,14 @@ import {enemyBulletHits} from '../enemy.ts';
 import {bossCannons,enemyMuzzle} from '../enemy-motion.ts';
 import {enemyStats} from '../enemy-stats.ts';
 import {mawsCanCatchBomb,SCRAPPER_STUN,shielded as shieldFaces} from '../enemy-tactics.ts';
-import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from '../ink-flight.ts';
+import {advanceInk,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from '../ink-flight.ts';
 import {HOSTILE_INK,playerInk,type InkPalette} from '../ink-palette.ts';
 import {combatPose} from '../input.ts';
 import {quarterTurn} from '../quarter-turn.ts';
 import {facePoint,faceVisibleFrom,hitBlock} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {aim,playerMuzzle,playerShotDirection} from './aim.ts';
-import {bs,blastTargets,bombSolids,inkRayTargets} from './contacts.ts';
+import {bs,blastTargets,bombSolids,clearSight,inkRayTargets,physicalSight} from './contacts.ts';
 import {exitGoal,exitReady,goals,props,protectedBySpawn,room,shield,unlockBombMarker} from './level.ts';
 import {announce,burst,flash,game,p,toast,tuning,type Enemy,type Shot} from './state.ts';
 
@@ -24,12 +24,14 @@ const shownAt=(view:number,x:number,z:number)=>quarterTurn(x,z,room.view-view);
 export const shownSpeed=({vx,view}:{vx:number;view:number})=>[1,0,-1,0][(room.view-view+4)%4]*vx;
 /** Ink from a blast, on every face it can see. */
 export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
- const solids=blastTargets(x,y,z);
+ const physical=owner!==1&&physicalSight();
+ const solids=physical?[...room.solidsAt(z),...props.inLane(z)]:blastTargets(x,y,z);
  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
   const horizontal=face==='top'||face==='bottom';
   const at=horizontal?Math.max(0,Math.min(block.w,x-block.x)):Math.max(0,Math.min(block.h,y-block.y));
   const point=facePoint(block,face,at);
   const distance=Math.hypot(x-point.x,y-point.y);
+  if(physical&&!clearSight({x,y,z},{...point,z}))continue;
   if(distance>=radius||!faceVisibleFrom(block,face,at,x,y,solids))continue;
   if(room.offDepth(block,z)&&(room.hiddenAt(x,y,z)||
    room.hiddenAt(point.x-point.nx*.015,point.y-point.ny*.015,z,block)))continue;
@@ -76,10 +78,6 @@ export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon],stick:boo
 }
 export function playerInkLaunch(muzzle:{x:number;y:number},z=p.z){
  return room.inkLaunch(inkRayTargets(z),{x:p.x,y:p.y+.73},muzzle,z);
-}
-export function fire(x:number,y:number,dx:number,dy:number,enemy=false){
- const speed=enemy?11:INK_SPEED;
- spawnShot(x,y,dx*speed,dy*speed,enemy);
 }
 function shedInk(s:Shot,nx:number,ny:number){
  // Simulate falling paint coverage without showing individual tiny sprinkles.
@@ -150,7 +148,10 @@ function explode(x:number,y:number,hostile=false,z=p.z){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
  inkBlast(x,y,radius,owner,z);
  announce({type:'blast',x,y,z,hostile});
- if(hostile){if(Math.hypot(p.x-x,p.y+.4-y)<2.2)damage();return;}
+ if(hostile){
+  if(Math.hypot(p.x-x,p.y+.4-y)<2.2&&clearSight({x,y,z},{x:p.x,y:p.y+.4,z:p.z}))damage();
+  return;
+ }
  const near=blastTargets(x,y,z);
  props.blast(bs,x,y,BLAST_RADIUS,near);
  goals().forEach((goal,i)=>{
@@ -187,7 +188,10 @@ export function updateShots(dt:number){
  // view that shows.
  const {next,z,hit}=room.asSeenFrom(s.view,()=>{
   const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet),{z}=s;
-  return {next,z,hit:room.inkHit(inkRayTargets(z),s.x,s.y,next.x,next.y,z,s.stayInLane)};
+  const hit=s.enemy&&physicalSight()
+   ?hitBlock([...room.solidsAt(z),...props.inLane(z)],s.x,s.y,next.x,next.y)
+   :room.inkHit(inkRayTargets(z),s.x,s.y,next.x,next.y,z,s.stayInLane);
+  return {next,z,hit};
  });
  const nx=shownAt(s.view,next.x,z).x,ny=next.y;
  s.life-=dt;
@@ -210,7 +214,8 @@ export function updateShots(dt:number){
   kill=true;
  }
  if(!kill){
-  if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)){
+  if(s.enemy&&!s.deflected&&enemyBulletHits(p,nx,ny)&&
+   clearSight({x:nx,y:ny,z:s.z},{x:p.x,y:p.y+.5,z:p.z})){
    if(s.blast)explode(nx,ny,true,s.z);else damage();
    kill=true;
   }else if(!s.enemy&&!s.droplet){

@@ -64,7 +64,7 @@ export class Props{
   });
  }
  /** How deep a prop is in the current view. */
- private span(body:Block){return body===this.gate?(this.room.view%2?gateWidth:gateDepth):body.w;}
+ span(body:Block){return body===this.gate?(this.room.view%2?gateWidth:gateDepth):body.w;}
  private reaches(body:Block,z:number,reach:number){return Math.abs(this.at(body).z-z)<reach||this.flatBody(body);}
  private remove(blocks:Block[],body:Block){
   const index=blocks.indexOf(body);

@@ -33,3 +33,31 @@ export const wallsAt=(z:number)=>kept(lanes,z,depth=>[...room.solidsAt(depth).fi
 export function blastTargets(x:number,y:number,z:number){
  return inkRayTargets(z).filter(b=>!room.offDepth(b,z)||x<=b.x||x>=b.x+b.w||y<=b.y||y>=b.y+b.h);
 }
+
+/** Free turns reveal the real separation between monsters and the runner. */
+export const physicalSight=()=>!!tuning.turnFreely&&!tuning.fezDepth;
+type Point={x:number;y:number;z:number};
+
+/** Clip the sight segment against each occupied box. A ray grazing a face
+ * or ending at the surface of a wall is clear up to that point. */
+export function clearSight(from:Point,to:Point){
+ if(!physicalSight())return true;
+ function crosses(b:Block,back:number,front:number){
+  let start=0,end=1;
+  for(const [a,d,lo,hi] of [[from.x,to.x-from.x,b.x,b.x+b.w],
+   [from.y,to.y-from.y,b.y,b.y+b.h],[from.z,to.z-from.z,back,front]]){
+   const min=lo+.0001,max=hi-.0001;
+   if(!d){if(a<=min||a>=max)return false;continue;}
+   const first=(min-a)/d,last=(max-a)/d;
+   start=Math.max(start,Math.min(first,last));
+   end=Math.min(end,Math.max(first,last));
+   if(start>=end)return false;
+  }
+  return true;
+ }
+ return !room.surfaces.some(s=>s.opaque&&crosses(s.block,s.back,s.front))&&
+  !props.all.some(b=>{
+   const z=props.at(b).z,half=props.span(b)/2;
+   return crosses(b,z-half,z+half);
+  });
+}

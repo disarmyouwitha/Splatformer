@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {courses,type Course} from '../src/maps.ts';
 import {packState} from '../src/depth-report.ts';
-import {wallsAt} from '../src/sim/contacts.ts';
-import {spawnEnemy} from '../src/sim/enemies.ts';
+import {clearSight,wallsAt} from '../src/sim/contacts.ts';
+import {spawnEnemy,updateEnemies} from '../src/sim/enemies.ts';
 import {placePlayer,props,room,setLevel} from '../src/sim/level.ts';
 import {respawn} from '../src/sim/respawn.ts';
 import {game,p,tuning} from '../src/sim/state.ts';
 import {simulate,type Controls} from '../src/sim/step.ts';
+import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
 import {monstersLeft,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
@@ -216,4 +217,38 @@ test('ink, broken crates and beaten monsters last through a respawn and a turn',
   assert.equal(props.crates.size,left);
   assert.ok(game.enemies.every(enemy=>enemy.hp===0));
  }
+});
+
+test('a wall between lanes blocks monster sight, fire and damage only in free-turn physical play',()=>{
+ for(const turnFreely of [0,1])for(const fezDepth of [0,1])for(const covered of [false,true]){
+  tuning.turnFreely=turnFreely;tuning.fezDepth=fezDepth;
+  open({...yard,crates:[],start:{x:-11,y:0,z:0},enemies:[{kind:'sentry',x:-3,y:0,z:-3,range:0}],
+   platforms:[...yard.platforms,[-1,4,5,4,covered?null:'background',null,0,1]]});
+  placePlayer(3,0,3);game.invuln=0;
+  const enemy=game.enemies[0];enemy.timer=0;
+  const blocked=!!(turnFreely&&!fezDepth&&covered);
+  assert.equal(clearSight({x:-3,y:1,z:-3},{x:3,y:.5,z:3}),!blocked);
+  updateEnemies(1/120);
+  assert.equal(game.shots.length===0,blocked);
+  if(blocked)assert.equal(enemy.attention.lastSeen,null);
+  if(turnFreely&&!fezDepth&&!covered)assert.equal(game.shots[0].z,enemy.z);
+  game.shots.length=0;
+  spawnShot(2.9,.5,12,0,true,false,0,false,1,-3);
+  updateShots(1/120);
+  assert.equal(p.health===100,blocked);
+ }
+ tuning.fezDepth=tuning.turnFreely=0;
+});
+
+test('monster ink stops at the near face of a wall and a blast cannot paint the far side',()=>{
+ tuning.turnFreely=1;tuning.fezDepth=0;
+ open({...yard,crates:[],platforms:[...yard.platforms,[-.1,3,.2,3,null,null,0,2],[.5,3,1,3,null,null,0,2]]});
+ placePlayer(2,0,0);
+ spawnShot(-.2,1,24,0,true,false,0,false,1,0);
+ updateShots(1/120);
+ assert.equal(game.shots.length,0);
+ assert.equal(room.stamps[0].solid,1);
+ inkBlast(-.2,1,2,3,0);
+ assert.ok(!room.stamps.some(mark=>mark.solid===2));
+ tuning.turnFreely=0;
 });

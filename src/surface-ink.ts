@@ -124,7 +124,7 @@ class SurfaceInk{
 type Faces=Partial<Record<Side,SurfaceInk>>;
 export class LevelInk{
  private readonly faces:Faces[];
- private readonly visibleRoofs:Rect[][];
+ private readonly visible:Partial<Record<Side,Rect[]>>[];
  constructor(course:Course,solids:readonly Solid[],views:{surfaces:Surface[]}[]){
   this.faces=solids.map(solid=>{
    const faces:Faces={};
@@ -140,21 +140,29 @@ export class LevelInk{
    }
    return faces;
   });
-  // Count only the uppermost visible roof at each overhead position.
-  this.visibleRoofs=solids.map(solid=>{
-   let roof=this.faces[solid.id].top?.open??[];
-   for(const other of solids){
-    const surface=views[0].surfaces[other.id];
-    if(!surface.opaque||other===solid)continue;
-    const height=other.center.y+other.size.y/2-solid.center.y-solid.size.y/2;
-    if(height<-.0001||Math.abs(height)<=.0001&&other.id>solid.id)continue;
-    const x=other.center.x-solid.center.x,z=other.center.z-solid.center.z;
-    const cut={left:x-other.size.x/2,right:x+other.size.x/2,bottom:z-other.size.z/2,top:z+other.size.z/2};
-    const next:Rect[]=[];
-    for(const part of roof)subtract(part,cut,next);
-    roof=next;
+  // Orthographic projections count the first opaque face along each ray.
+  // Each visible piece is measured in the same coordinates as its ink.
+  this.visible=solids.map(solid=>{
+   const projections:Partial<Record<Side,Rect[]>>={};
+   for(const side of ['top','east','west','north','south'] as const){
+    const face=this.faces[solid.id][side];
+    if(!face)continue;
+    const [u,v,n,sign]=axes(side);
+    let visible=face.open;
+    for(const other of solids){
+     if(other===solid||!views[0].surfaces[other.id].opaque)continue;
+     const distance=sign*(other.center[n]-solid.center[n])+(other.size[n]-solid.size[n])/2;
+     if(distance<-.0001||Math.abs(distance)<=.0001&&other.id>solid.id)continue;
+     const x=other.center[u]-solid.center[u],y=other.center[v]-solid.center[v];
+     const cut={left:x-other.size[u]/2,right:x+other.size[u]/2,
+      bottom:y-other.size[v]/2,top:y+other.size[v]/2};
+     const next:Rect[]=[];
+     for(const part of visible)subtract(part,cut,next);
+     visible=next;
+    }
+    projections[side]=visible;
    }
-   return roof;
+   return projections;
   });
   // Derive the starting contact cells from the same physical patches in every view.
   for(const [view,{surfaces}] of views.entries())for(const [id,surface] of surfaces.entries()){
@@ -175,17 +183,18 @@ export class LevelInk{
  paint(mark:InkStamp){this.faces[mark.solid][mark.side]?.paint(mark);}
  at(id:number,side:Side,u:number,v:number){return this.faces[id][side]?.at(u,v)??0;}
  coverage(){
-  let total=0,player=0,top=0,paintedTop=0;
+  let total=0,player=0,top=0,paintedTop=0,projected=0,paintedProjected=0;
   for(const [id,faces] of this.faces.entries())for(const [side,face] of Object.entries(faces)){
    const area=face.coverage();
    total+=area.total;
    player+=area.player;
-   if(side==='top'){
-    const visible=face.coverage(this.visibleRoofs[id]);
-    top+=visible.total;
-    paintedTop+=visible.player;
-   }
+   const mask=this.visible[id][side as Side];
+   if(!mask)continue;
+   const visible=face.coverage(mask);
+   projected+=visible.total;
+   paintedProjected+=visible.player;
+   if(side==='top'){top+=visible.total;paintedTop+=visible.player;}
   }
-  return {total,player,top,paintedTop};
+  return {total,player,top,paintedTop,projected,paintedProjected};
  }
 }

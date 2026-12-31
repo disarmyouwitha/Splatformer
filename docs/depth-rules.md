@@ -8,7 +8,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Walls, landings and climbs | Mostly the view, with the limits below. |
 | Shots and blasts | The view. If it looks like a hit, it is one. |
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
-| Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. Their shots go by the view, as hers do. |
+| Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. With free turns off, their shots go by the view. With free turns on, see the sight rule below. |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
 
@@ -82,6 +82,10 @@ When you build a bridge between towers, test the drop from both roofs in the sam
   - Each level can keep its own pivot and zoom. See [the level editor guide](level-editor.md#camera).
   - Compare them in **PIVOT TOWER**, which is compact, and **FEZ LAB**, which is long.
 
+### Free turns around monsters
+
+**Turn freely around monsters** defaults to off. With it on and **FEZ depth** off, an opaque block, crate or closed door between the monster and the Inkling interrupts sight. Monsters lose their target behind cover. Their shots start at the monster's depth, and a wall can stop a shot or shield the far side from splash. A wall that only overlaps the line on screen leaves the path open. Background blocks and glass do not hide the Inkling.
+
 ## FEZ depth (experiment)
 
 **Tune → Movement → FEZ depth** picks between two ways the world can work. It is one switch on purpose: new depth options should join one side or the other, not get a checkbox of their own.
@@ -127,8 +131,8 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 `src/room.ts` holds the ink, and `src/sim/weapons.ts` flies the shots.
 
 - Starting ink and painted ink belong to physical faces. Only geometry touching a face can bury it. Turning changes the view of the ink.
-- The game merges adjacent patches of the same ink and removes fully buried stroke shapes. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
-- At the exit, **Top view** shows the percentage of visible paintable roofs covered by player ink. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Starting ink only counts where the player paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
+- The game merges adjacent patches of the same ink and removes fully buried stroke shapes. Repainting an identical footprint keeps only its newest impression. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
+- At the exit, **Projected** combines the visible paintable area from above and the four side views, weighted by area. **Top view** shows the percentage of visible paintable roofs covered by player ink. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Starting ink only counts where the player paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
 - What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
 - Monsters that leave a trail look at the ink in their own lane.
 - A shot travels at the depth it was fired from.

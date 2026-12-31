@@ -29,7 +29,7 @@ test('strokes buried under newer ink go, and the ink that counts stays the same 
  }
 });
 
-test('ink of another colour never buries a stroke, and neither does ink on another side',()=>{
+test('partial coverage by another color and ink on another side preserve the original strokes',()=>{
  const made=room(),[,deck,tower]=made.surfaces;
  made.splat(deck.block,'top',10,0,.72,.6,2);
  made.splat(tower.block,'left',2,0,.72,.6,1);
@@ -56,4 +56,21 @@ test('more than 2,000 unrelated strokes cannot erase a climbable wall',()=>{
  for(let i=0;i<4;i++)made.rotate(player(0,0),1);
  assert.equal(made.inkInLane(tower.block,'left',2.2,0),1);
  assert.equal(tower.block.ink.left[5],1);
+});
+
+test('repainting one footprint keeps only the current stroke through every view',()=>{
+ for(const alternate of [false,true]){
+  const made=room(),{block}=made.surfaces[1];
+  for(let k=0;k<5000;k++)made.splat(block,'top',20,0,1,.86,alternate?1+k%2:1);
+  assert.equal(made.stamps.length,1);
+  assert.equal(made.inkInLane(block,'top',20,0),alternate?2:1);
+  for(let i=0;i<4;i++){
+   const before=structuredClone(cells(made));
+   made.forgetLooks();
+   made.rotate(player(0,0),1);
+   made.rotate(player(0,0),-1);
+   assert.deepEqual(cells(made),before);
+   made.rotate(player(0,0),1);
+  }
+ }
 });
