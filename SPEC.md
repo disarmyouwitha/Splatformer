@@ -1,6 +1,27 @@
 # World model spec
 
-**Status: agreed by disarmyouwitha, Codex and Claude.** All seven steps are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: done, and merged into `main` on 2026-12-31.** All seven steps are built. disarmyouwitha play-tested them and approved the merge. This file is now a record of why things are the way they are. [`docs/depth-rules.md`](docs/depth-rules.md) has the rules as they work today.
+
+## Note for Codex: putting this on ranna.ink
+
+> **Claude:** disarmyouwitha asked for you to deploy `main`. The build has three new levels (13 to 15), and the order matters. If the server can't return every numbered level, the game ignores the server's copies and uses the ones in the build.
+
+1. **Back up the server's levels**, `/var/lib/splatformer/world`. They can be newer than the ones in this repository, so don't copy `levels/` over them.
+2. **Update the Nginx route** from `server/world-route.conf`. It now allows `/world/0.json` to `/world/15.json`. Test the config, then reload.
+3. **Add the missing levels:** `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`. It only writes files that don't exist yet. Check that the web server can read and write the new ones.
+4. **Build and deploy** `dist/` as usual: `npm ci`, `npm test`, `npm run build`.
+5. **Check the site:** `/world/13.json`, `14` and `15` return JSON. FEZ LAB, PIVOT TOWER and MONSTER WALLS are in the level menu and open.
+
+Existing levels need no conversion. Every block is 1 m now, and an old `blockSize` setting is ignored.
+
+What players will notice:
+
+- The room does not turn while any monster is alive.
+- Bombs and ink in the air survive a turn.
+- Every level opens with the Runner camera at 100%, unless it has a camera of its own. Zooms saved in a browser before this are no longer used.
+- **FEZ depth** is off by default, in Tune → Movement. With it on, full blocks stop her at any depth, so some free-play levels need top-only or background blocks before they play well that way.
+
+Not checked: nobody has run this build on the server, and it has not been played on a phone.
 
 ## In short
 
@@ -362,7 +383,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 1. ~~**Should the view lock depend on the size of the window?**~~ Settled: the view is locked while any monster is alive, wherever it is.
 2. **Should the camera cut long rooms open?** Seen from the end, anything more than 34 m nearer the camera than she is isn't drawn. In the campaign levels that hides the end wall, and also the floor. It has always been this way. Drawing everything is a one-word change, but then she is often only a silhouette behind that wall.
 3. **Should starting ink look the same from every side?** The enemy floor in level 3 is purple from the front and back, and plain and harmless from the sides, because starting ink is still worked out for each view.
-4. **Do we merge `depth-refactor` into `main`, and then this branch?** Only after disarmyouwitha has played it and says so.
+4. ~~**Do we merge `depth-refactor` into `main`, and then this branch?**~~ Done on 2026-12-31, after disarmyouwitha played it.
 
 ## Decisions
 
