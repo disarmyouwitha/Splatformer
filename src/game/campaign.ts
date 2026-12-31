@@ -2,9 +2,11 @@
 import {areaTheme} from '../chamber-art';
 import {BONUS} from '../maps';
 import {playableCourses} from '../world';
+import {setLevels} from '../sim/campaign';
 import {game} from '../sim/state';
 
 export const courses=await playableCourses();
+setLevels(courses);
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);
 if(Number.isInteger(selectedMap)&&selectedMap>=0&&selectedMap<courses.length)game.courseIndex=selectedMap;
 export const course=()=>courses[game.courseIndex];

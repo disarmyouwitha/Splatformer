@@ -65,6 +65,7 @@ Start with these:
 | --- | --- |
 | `src/main.ts` | The main loop: it runs the steps and draws the frames. |
 | `src/sim/step.ts` | One step of the game. |
+| `src/sim/campaign.ts` | Opening a level, the super jump to the next one, and the end of the campaign. A level without checkpoints has no exit. |
 | `src/sim/state.ts` | Everything that changes during play, and the news the rules announce. |
 | `src/placed.ts` | How things keep one place in the world while the view turns. |
 | `src/runner-step.ts` | One step of the runner. The game and the tests both use it. |

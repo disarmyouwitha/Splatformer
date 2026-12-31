@@ -4,9 +4,11 @@ import {InklingMotion,motionFrame} from '../inkling-motion.ts';
 import {heldWeapon} from '../weapon-pose.ts';
 import {updateContacts} from './contacts.ts';
 import {goalDepth,goals,placePlayer,room} from './level.ts';
-import {game,p} from './state.ts';
+import {announce,game,p} from './state.ts';
 import {clearProjectiles} from './weapons.ts';
 
+/** How long the burst of ink lasts before she is back. */
+export const respawnTime=1.49;
 /** Lets go of every button, as far as she is concerned. */
 export function releaseRunner(){
  p.charge=0;p.dropJumpHeld=false;
@@ -17,7 +19,7 @@ export function releaseRunner(){
 export function respawn(atStart=false){
  const {x,y,z}=atStart||game.checkpoint===0?room.start:goals()[game.checkpoint-1];
  placePlayer(x,y+.02,goalDepth({x,y,z}));
- game.launchCharge=game.viewTurn=game.lastHostileOwner=game.cooldown=game.muzzleFlash=0;
+ game.launchCharge=game.respawnIn=game.viewTurn=game.lastHostileOwner=game.cooldown=game.muzzleFlash=0;
  game.leftSpawn=game.waitForStickNeutral=game.pointerAiming=false;
  game.centerAimDirection=null;
  game.invuln=1.2;
@@ -32,4 +34,5 @@ export function respawn(atStart=false){
  for(const d of game.drains)d.calm();
  game.turnedDrains=false;
  clearProjectiles();releaseRunner();updateContacts();
+ announce({type:'respawned'});
 }

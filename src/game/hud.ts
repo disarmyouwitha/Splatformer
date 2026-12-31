@@ -73,8 +73,9 @@ export function hud(){
  controlsHud();
  const stage=goals()[Math.min(game.checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};
  el('stage').textContent=course().name+' · '+stage.name;
+ const exit=exitGoal();
  el('tip').textContent=game.launch?'Squid jump in progress'
-  :exitReady()&&(stage===exitGoal()||exitGoal().guard!==undefined||exitGoal().ink!==undefined||course().gate!==undefined)
+  :exit&&exitReady()&&(stage===exit||exit.guard!==undefined||exit.ink!==undefined||course().gate!==undefined)
   ?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;
  el('ink').style.width=p.ink+'%';
  el('inknum').textContent=Math.round(p.ink)+'%';

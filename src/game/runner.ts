@@ -5,7 +5,7 @@ import type {Aiming} from '../sim/aim';
 import {room} from '../sim/level';
 import type {Watch} from '../sim/runner';
 import {p,tuning} from '../sim/state';
-import {simulate,STEP,type Controls} from '../sim/step';
+import {simulate,STEP,waiting,type Controls} from '../sim/step';
 import {overShoulder} from './camera';
 import {debugging,hearSearch,recorder} from './depth-debug';
 import {bombInput,directionalInput,firing,inputMode,jumpInput,keys,pad,pressed,shiftJumpInput,touchControls,travelCamera} from './input';
@@ -29,8 +29,12 @@ function readControls():Controls{
    surgeHeld:jump.jump,surgeReleased:jump.jumpReleased}};
 }
 const watch:Watch={before:moves=>recorder.before(room,p,moves),after:()=>recorder.after(room,p),explain:hearSearch};
-/** One step of play. */
+/** What she does while play waits. Presses are kept for when it goes on. */
+const still:Controls={stick:null,firing:false,bombHeld:false,bombReleased:false,
+ moves:{move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false}};
+/** One step of the game. */
 export function play(){
+ if(waiting()){simulate(still);return;}
  const {x}=p,controls=readControls();
  simulate(controls,debugging()?watch:undefined);
  if(overShoulder())travelCamera.track(STEP,controls.moves.move,(p.x-x)/STEP,tuning.cameraFlipDelay);

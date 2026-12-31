@@ -5,10 +5,11 @@ import {courses,type Course} from '../src/maps.ts';
 import {packState} from '../src/depth-report.ts';
 import {clearSight,wallsAt} from '../src/sim/contacts.ts';
 import {spawnEnemy,updateEnemies} from '../src/sim/enemies.ts';
-import {placePlayer,props,room,setLevel} from '../src/sim/level.ts';
-import {respawn} from '../src/sim/respawn.ts';
-import {game,p,tuning} from '../src/sim/state.ts';
-import {simulate,type Controls} from '../src/sim/step.ts';
+import {startLevel} from '../src/sim/campaign.ts';
+import {bombObjectives,course,exitGoal,exitReady,placePlayer,props,room,setLevel} from '../src/sim/level.ts';
+import {respawn,respawnTime} from '../src/sim/respawn.ts';
+import {game,onNews,p,tuning,type News} from '../src/sim/state.ts';
+import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
 import {monstersLeft,turnRoom} from '../src/sim/turn.ts';
 
@@ -274,4 +275,78 @@ test('monster ink stops at the near face of a wall and a blast cannot paint the 
  assert.equal(room.stamps[0].solid,1);
  inkBlast(-.2,1,2,3,0);
  assert.ok(!room.stamps.some(mark=>mark.solid===2));
+});
+
+/** Everything the rules announce while something happens, without a page to act on it. */
+function hear(act:()=>void){
+ const heard:News['type'][]=[];
+ onNews(({type})=>heard.push(type));
+ try{act();}finally{onNews(()=>{});}
+ return heard;
+}
+const squid:Controls={...still,moves:{...still.moves,fluid:true}};
+/** Does what the exit asks for, and stands her on it. */
+function reachExit(){
+ for(const e of game.enemies)e.hp=0;
+ game.checkpoint=course().puzzles.length-1;
+ bombObjectives.add(course().puzzles.length-1);
+ props.gateOpen=true;
+ const {x,y,z=0}=exitGoal()!;
+ placePlayer(x,y+.02,z);
+ assert.ok(exitReady(),`the exit of ${course().name} is open`);
+}
+test('the campaign plays from the first level to the end without a page',()=>{
+ const visited:number[]=[];
+ startLevel(0);game.active=true;
+ while(!game.complete){
+  const at=game.courseIndex;
+  visited.push(at);
+  // The bonus level may be free play.
+  if(!exitGoal())break;
+  reachExit();
+  const heard=hear(()=>{for(let i=0;i<720&&!game.complete&&!(game.courseIndex!==at&&!game.launch);i++)simulate(squid);});
+  const big=heard.filter(type=>['launch','opened','arriving','landed','finished'].includes(type));
+  assert.deepEqual(big,game.complete?['launch','finished']:['launch','opened','arriving','landed']);
+  if(game.complete)break;
+  assert.equal(game.courseIndex,at+1);
+  assert.deepEqual([game.checkpoint,game.deaths,game.launchCharge],[0,0,0]);
+  assert.ok(Math.hypot(p.x-room.start.x,p.y-room.start.y)<.1,'she lands at the start');
+ }
+ assert.deepEqual(visited,[0,1,2,3,4,5,6,7,8]);
+ if(game.complete){
+  const {x,y}=p;
+  simulate(squid);
+  assert.deepEqual([game.active,p.x,p.y,game.launch],[false,x,y,null],'nothing happens after the end');
+ }
+ startLevel(0);
+ assert.equal(game.complete,false);
+});
+
+test('a level without an exit is free play',()=>{
+ open({...yard,puzzles:[]});
+ const heard=hear(()=>{for(let i=0;i<400;i++)simulate(squid);});
+ assert.ok(!heard.includes('launch'));
+ assert.deepEqual([exitReady(),game.launch,game.launchCharge,game.checkpoint],[false,null,0,0]);
+});
+
+test('a death counts once, and she is back at the spawner after a while, without a page',()=>{
+ startLevel(9);
+ placePlayer(500,-10.5,0);
+ let steps=0;
+ const heard=hear(()=>{do simulate(still);while(p.dead&&++steps<1000);});
+ assert.equal(game.deaths,1);
+ assert.ok(Math.abs(steps*STEP-respawnTime)<2*STEP,`${steps} steps`);
+ assert.equal(heard.filter(type=>type==='died').length,1);
+ assert.equal(heard.filter(type=>type==='respawned').length,1);
+ assert.deepEqual([p.x,p.health],[room.start.x,100]);
+});
+
+test('play waits while the room turns',()=>{
+ startLevel(9);
+ game.viewTurn=3*STEP;
+ const {elapsed}=game;
+ for(let i=0;i<3;i++)simulate(still);
+ assert.equal(game.elapsed,elapsed);assert.ok(game.viewTurn<1e-9);
+ game.viewTurn=0;simulate(still);
+ assert.ok(game.elapsed>elapsed);
 });

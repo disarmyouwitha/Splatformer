@@ -49,6 +49,8 @@ export const game={
  complete:false,
  checkpoint:0,
  deaths:0,
+ /** Seconds until she is back at the spawner. */
+ respawnIn:0,
  lastHostileOwner:0,
  leftSpawn:false,
  // launch
@@ -88,7 +90,9 @@ export type News=
  |{type:'cannon';x:number;y:number;direction:number;slot:number}
  |{type:'crate';body:Block;hp:number;x:number;y:number;explosive:boolean}
  |{type:'secured';index:number}
- |{type:'surge ready'|'surge'|'throw'|'died'|'launch'};
+ |{type:'surge ready'|'surge'|'throw'|'died'|'respawned'}
+ /** The super jump: off the pad, a new level open, coming down into it, and on her feet. */
+ |{type:'launch'|'opened'|'arriving'|'landed'|'finished'};
 let listener:((news:News)=>void)|undefined;
 export function onNews(tell:(news:News)=>void){listener=tell;}
 export const announce=(news:News)=>listener?.(news);

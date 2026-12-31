@@ -1,17 +1,15 @@
 /** The exit: the cue that points to it and the super jump. */
 import * as T from 'three';
-import {launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from '../launch-timing';
+import {launchChargeTime,launchLegTime} from '../launch-timing';
 import {BONUS,nextCampaignCourse} from '../maps';
-import {el,toast} from './page';
+import {el} from './page';
 import {courses} from './campaign';
-import {inputMode,clearInput} from './input';
+import {inputMode} from './input';
 import {friendlyPalette} from './paint';
-import {clearProjectiles} from '../sim/weapons';
 import {launchPad,spawnPad} from './arena';
-import {openLevel} from './level';
 import {camera} from './camera';
-import {burst,game,p} from '../sim/state';
-import {course,exitGoal,exitReady,goalDepth,onLaunchPad,placePlayer,room} from '../sim/level';
+import {game,p} from '../sim/state';
+import {course,exitGoal,exitReady,goalDepth,onLaunchPad,room} from '../sim/level';
 import {display} from './display';
 
 const screenCue=new T.Vector3();
@@ -60,7 +58,8 @@ export function updatePads(now:number,inFlight:boolean){
  if(launchPad)launchPad.trail.position.z=0;
  if(spawnPad)spawnPad.trail.position.z=0;
 }
-function showTurf(){
+/** How much of the level she painted. */
+export function showTurf(){
  const {total,player,top,paintedTop,projected,paintedProjected}=room.surfaceInk.coverage();
  const percent=(covered:number,available:number)=>available?(100*covered/available).toFixed(1)+'%':'—';
  const banner=el('turf-result');
@@ -72,59 +71,15 @@ function showTurf(){
  banner.hidden=false;
  banner.onanimationend=()=>{banner.hidden=true;};
 }
-export function startLaunch(){
- showTurf();
- const goal=exitGoal();
- game.launch={x:goal.x,y:goal.y,time:0,arriving:false};
- burst(goal.x,goal.y+.18);
- game.checkpoint=course().puzzles.length;
- clearInput();
- clearProjectiles();
- const next=nextCampaignCourse(courses,game.courseIndex);
- toast(game.courseIndex===BONUS?'BONUS LEVEL CLEARED':next<0||next===BONUS?'CAMPAIGN CLEARED':'COURSE CLEARED — SQUID JUMP!');
-}
-export function updateLaunch(dt:number){
- if(!game.launch)return;
- game.launch.time+=dt;
- const offset=launchOffset(game.launch.time,game.launch.arriving);
- p.x=game.launch.x+offset.x;
- p.y=game.launch.y+offset.y;
- p.vx=offset.vx;
- p.vy=offset.vy;
- p.fluid=true;
- p.facing=1;
- p.ground=null;
- p.wall=null;
- const seam=game.launch.arriving?1-game.launch.time/.18:(game.launch.time-launchLegTime+.18)/.18;
+/** The flash that hides one level changing into the next. */
+export function drawLaunchVeil(){
+ const {launch}=game,seam=!launch?0:launch.arriving?1-launch.time/.18:(launch.time-launchLegTime+.18)/.18;
  el('launch-veil').style.opacity=String(.92*T.MathUtils.smoothstep(seam,0,1));
- if(game.launch.time<launchLegTime)return;
- const next=nextCampaignCourse(courses,game.courseIndex);
- if(!game.launch.arriving&&next>=0){
-  game.courseIndex=next;
-  game.checkpoint=0;game.deaths=0;game.elapsed=0;game.launchCharge=0;
-  openLevel();
-  const {x,y}=room.start;
-  game.launch={x,y,time:0,arriving:true};
-  placePlayer(x-3.4,y+7.6,room.start.z);
-  p.fluid=true;
-  display.cameraX=p.x+.55;display.cameraY=p.y-.7;
-  return;
- }
- if(game.launch.arriving){
-  p.fluid=false;
-  p.vx=p.vy=0;
-  if(game.launch.time<launchLegTime+landingSettleTime)return;
-  game.launch=null;
-  game.invuln=.6;
-  clearInput();
-  toast(game.courseIndex===BONUS?'BONUS LEVEL · '+course().name.replace(/^\d+ · /,''):course().name);
-  return;
- }
- game.launch=null;
- el('launch-veil').style.opacity='0';
+}
+/** The camera meets her as she comes down into the next level. */
+export function showArrival(){display.cameraX=p.x+.55;display.cameraY=p.y-.7;}
+export function showFinish(){
  launchPad?.showTrail(0,0,0,0);
- game.complete=true;
- game.active=false;
  el('overlay').hidden=false;delete el('overlay').dataset.paused;
  el('overlay').querySelector('h1')!.innerHTML=game.courseIndex===BONUS?'BONUS <span>CLEARED</span>':'CAMPAIGN <span>CLEARED</span>';
  el('overlay').querySelector('p')!.textContent=course().name+' · '+game.elapsed.toFixed(1)+' seconds · '+game.deaths+' reconstitutions';

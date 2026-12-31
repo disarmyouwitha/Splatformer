@@ -31,13 +31,14 @@ export function placePlayer(x:number,y:number,z:number){setPlayer(placed(room,pl
 export function protectedBySpawn(){return !p.dead&&(Math.abs(p.z-room.start.z)<1.25)&&shield.contains(p.x,p.y+.55);}
 
 export const goals=()=>room.puzzles;
-export const exitGoal=()=>goals().at(-1)!;
+/** The way out is the last checkpoint. A level without checkpoints has none, and is free play. */
+export const exitGoal=():ReturnType<typeof goals>[number]|undefined=>goals().at(-1);
 export const goalDepth=(goal:{x:number;y:number;z?:number})=>goal.z??0;
 export function goalInPlane(goal:{x:number;y:number;z?:number}){
  return !!p.ground&&room.goalOnSupport(p.ground,{...goal,z:goalDepth(goal)},!!tuning.fezDepth);
 }
 export function onLaunchPad(goal=exitGoal()){
- return !!p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
+ return !!goal&&!!p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
 }
 export const bombObjectives=new Set<number>();
 export function unlockBombMarker(index:number){

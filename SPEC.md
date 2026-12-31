@@ -416,6 +416,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 | 2026-12-31 | FEZ depth follows FEZ's three depth rules. A turn can leave her hidden, and a nearer floor alone does not move her. Any other difference from FEZ needs agreement. | disarmyouwitha |
 | 2026-12-31 | With FEZ depth on, only the front-most solid block counts where several line up. | disarmyouwitha |
+| 2026-12-31 | The simulation finishes levels, opens the next one and times the respawn by itself. The page only shows it. A test plays the whole campaign without a page. | Codex's review |
+| 2026-12-31 | A level may have no exit, for free play and worlds. Later, a door or something else could be a way out too. | disarmyouwitha |
 
 ## Review log
 

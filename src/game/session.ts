@@ -3,16 +3,15 @@ import {el,toast} from './page';
 import {deathEffect,damageVeil} from './stage';
 import {clearInput} from './input';
 import {characterReady,startButton,loadCharacter} from './look';
-import {clearEffects,mapSelect,openLevel} from './level';
-import {respawn as putBack} from '../sim/respawn';
+import {clearEffects,mapSelect} from './level';
+import {startLevel} from '../sim/campaign';
 import {viewH} from './camera';
 import {game,p} from '../sim/state';
 import {course} from '../sim/level';
 import {display} from './display';
 
-/** Back at the last checkpoint, or at the start of the level. */
-export function respawn(atStart=false){
- putBack(atStart);
+/** She is back at a checkpoint, or at the start of the level. */
+export function showRespawn(){
  deathEffect.stop();
  damageVeil.reset();
  clearEffects();clearInput();
@@ -22,27 +21,19 @@ export function showDeath(){
  // Keep the burst visible even when the player falls below the arena.
  deathEffect.play(p.x,Math.max(p.y,display.cameraY-viewH/2+.25));
 }
-function reset(){
+function reset(index=game.courseIndex){
  if(!characterReady)return;
- game.launch=null;
  el('turf-result').hidden=true;
- el('launch-veil').style.opacity='0';
- game.checkpoint=0;
- game.deaths=0;
- game.elapsed=0;
- game.complete=false;
- openLevel();
- respawn();
+ startLevel(index);
  game.active=true;
  el('overlay').hidden=true;
  toast(course().name);
 }
 export function nextCourse(){
  // The last level leads back to the first.
- game.courseIndex=0;
- reset();
+ reset(0);
 }
-mapSelect.addEventListener('change',()=>{game.courseIndex=Number(mapSelect.value);reset();mapSelect.blur();});
+mapSelect.addEventListener('change',()=>{reset(Number(mapSelect.value));mapSelect.blur();});
 export function toggle(){
  if(game.launch||!characterReady)return;
  if(game.complete){nextCourse();return}
@@ -65,4 +56,4 @@ startButton.addEventListener('click',()=>{
  }
  if(game.complete){nextCourse();return}game.active=true;el('overlay').hidden=true;});
 el('pause').onclick=toggle;
-el('reset').onclick=reset;
+el('reset').onclick=()=>reset();

@@ -11,7 +11,7 @@ import {DrainView} from '../sewer-drain';
 import type {Drain} from '../sim/drain';
 import {hover} from '../sim/enemies';
 import {room} from '../sim/level';
-import {game,tuning,type Enemy} from '../sim/state';
+import {game,type Enemy} from '../sim/state';
 import {cameraOrbit,flatSide} from './camera';
 import {hostileInkMat,salmonInkMat} from './paint';
 import {modelLook,scene} from './stage';

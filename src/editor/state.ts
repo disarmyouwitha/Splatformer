@@ -30,7 +30,7 @@ export const TOOLS:Record<Tool,{label:string;help:string;color?:string}>={
  block:{label:'Block',help:'Place blocks of the type below'},
  erase:{label:'Erase',help:'Remove blocks, or whole shapes'},
  spawn:{label:'Spawn',help:'Place the player’s starting point',color:markColors.spawn},
- checkpoint:{label:'Checkpoint',help:'Place a checkpoint. The last one is the exit.',color:markColors.checkpoint},
+ checkpoint:{label:'Checkpoint',help:'Place a checkpoint. The last one is the exit. With none, the level is free play.',color:markColors.checkpoint},
  monster:{label:'Monster',help:'Place an enemy on a surface',color:markColors.monster},
  object:{label:'Object',help:'Place an egg, crate, door, or bomb target',color:markColors.object},
  drain:{label:'Sewer drain',help:'Drops monsters here after a turn',color:markColors.drain}

@@ -10,11 +10,8 @@ import type {Solid} from '../ink-stamp';
 import {placed} from '../placed';
 import {roomSpot} from '../room-spots';
 import {runnerContacts} from '../runner-step';
-import {updateContacts} from '../sim/contacts';
-import {spawnEnemy} from '../sim/enemies';
-import {bombObjectives,course,exitGoal,goalDepth,goals,placePlayer,room,setLevel} from '../sim/level';
+import {bombObjectives,course,exitGoal,goalDepth,goals,room} from '../sim/level';
 import {game,p} from '../sim/state';
-import {clearProjectiles} from '../sim/weapons';
 import {blockPanels,bombMarkers,clearPads,roomBounds,roomCenter,setLaunchPad,setSpawnPad,showBombSecured,showProps} from './arena';
 import {courses,courseTheme,scenic} from './campaign';
 import {loadLevelCamera,resize,setCameraView} from './camera';
@@ -147,14 +144,8 @@ function bombMarker(index:number){
  bombMarkers.set(index,{material,ring,locked,unlocked});
  return marker;
 }
-/** Opens a level from its file, with her at the start. */
-export function openLevel(){
- setLevel(courses[game.courseIndex]);
- const {x,y,z}=room.start;
- placePlayer(x,y,z);
- updateContacts();
- game.enemies=(course().enemies).map(spawn=>spawnEnemy(spawn));
- clearProjectiles();
+/** Shows the level that has just been opened. */
+export function showLevel(){
  display.refusedTurn=display.unlockedFor=0;
  loadLevelCamera();
  setCameraView('side');

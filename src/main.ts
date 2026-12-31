@@ -16,20 +16,19 @@ import {display} from './game/display';
 import {kineticFX,updateParticles,updateWake} from './game/effects';
 import {hud} from './game/hud';
 import {directionalInput,inputMode,touchControls} from './game/input';
-import {updateJumpPadCue,updateLaunch,updatePads} from './game/launch';
-import {openLevel} from './game/level';
+import {drawLaunchVeil,updateJumpPadCue,updatePads} from './game/launch';
 import {friendAlias,gameLook,gameLookPass,loadCharacter,tintPlayerInk,updateCharacter} from './game/look';
 import {drawMonsters} from './game/monsters';
 import './game/news';
-import {toast} from './game/page';
 import {coatings,drawInkStreams,inkMats,roomInk,runoff,shapeFacingInk} from './game/paint';
 import {drawProjectiles} from './game/projectiles';
 import {play} from './game/runner';
 import {poseRunner} from './game/runner-pose';
-import {respawn} from './game/session';
+import './game/session';
 import {chamber,damageVeil,deathEffect,floorHaz,hazard,overviewCamera,renderer,scene,surveyWater} from './game/stage';
 import {showTurnLock,stepTurns} from './game/turn';
 import {playerMuzzle,playerShotDirection} from './sim/aim';
+import {startLevel} from './sim/campaign';
 import {bs} from './sim/contacts';
 import {bombObjectives,protectedBySpawn,room} from './sim/level';
 import {game,p} from './sim/state';
@@ -37,14 +36,12 @@ import {STEP} from './sim/step';
 import {playerInkLaunch} from './sim/weapons';
 
 let last=performance.now(),acc=0,hudTick=0;
-/** Runs the steps that fit in this frame. Play waits while the room turns and during a super jump. */
+/** Runs the steps that fit in this frame. A pause lets a turn finish. */
 function runClock(dt:number){
  acc+=dt;
  while(acc>=STEP){
   acc-=STEP;
-  if(game.launch)updateLaunch(STEP);
-  else if(game.viewTurn>0)game.viewTurn=Math.max(0,game.viewTurn-STEP);
-  else if(game.active&&!p.dead)play();
+  if(game.active||game.viewTurn>0)play();
   stepTurns(STEP);
  }
 }
@@ -96,7 +93,7 @@ function frame(now:number){
  readPointer();
  const {facing,clinging}=poseRunner(dt,now,at,inFlight,roomSide);
  placeReticle(facing,roomSide);
- updatePads(now,inFlight);
+ updatePads(now,inFlight);drawLaunchVeil();
  updateJumpPadCue();
  drawProjectiles();
  updateWake(now,clinging);
@@ -109,15 +106,10 @@ function frame(now:number){
  if(friendAlias)renderer.render(scene,camera);else gameLookPass.render(renderer,scene,camera,gameLook);
  deathEffect.update(game.active?dt:0,display.cameraX,display.cameraY,viewH);
  damageVeil.update(p.health,dt);
- if(p.dead&&!deathEffect.playing){
-  respawn(true);
-  toast('RESPAWNED AT SPAWNER');
- }
  requestAnimationFrame(frame);
 }
 resize();
-openLevel();
-respawn();
+startLevel();
 tintPlayerInk();
 loadCharacter();
 requestAnimationFrame(frame);
