@@ -162,7 +162,7 @@ A Tune checkbox, **Depth debug**, off by default. It only reads the game and nev
 It turned out smaller than planned, so there is no `DepthPolicy`. The rule is one function, `comeForward` in `src/fez-depth.ts`, which `advanceRunner` calls after each step when the setting is on. A turn needs nothing extra, because the first step after it does the work.
 
 - Down + jump uses the usual search, but may come out in front of a wall that hides her.
-- Walking around walls stays on, and so does "Minimize depth shifts". All our walls are full blocks, so without it a wall nearer the camera would stop her.
+- Walking around walls stays on. All our walls are full blocks, so without it a wall nearer the camera would stop her.
 - Her lane and floor change together, and what she can touch is refreshed at once, so weapons, ink and monsters don't use the old lane for the rest of that step.
 
 To delete the experiment, remove that file and the places that read `fezDepth`.
@@ -178,7 +178,7 @@ To delete the experiment, remove that file and the places that read `fezDepth`.
 
 ### What it leaves out
 
-FEZ also lets only the front-most thing in the view collide. That needs levels where many walls are top-only or not solid at all. Ten of our 13 levels have only full blocks, and the other three have five top-only blocks among them. With that rule, each full wall she now walks in front of would stop her. So this step changes **where she is placed**, not **what blocks her**.
+FEZ also lets only the front-most thing in the view collide. That needs levels where many walls are top-only or not solid at all. Ten of our 13 levels have only full blocks, and the other three have five top-only blocks among them. With that rule, each full wall she now walks in front of would stop her. So this step changes **where she is placed**, not **what blocks her**. After the first play test, full ledges above her floor were added to what blocks her.
 
 **Tests:** a nearer floor, hidden after a turn, hidden in the air, a wall she would lose hold of, a crate or door in the way, a drop only FEZ depth allows, switching off mid-drop, and a checkpoint on the farther floor.
 
@@ -381,7 +381,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | A bomb in the air survives a turn and behaves as she does when she turns in mid-air. Ink shots don't, unless a Tune checkbox says so. | disarmyouwitha |
 | 2026-12-30 | Crates keep their different behaviour from each side. A Tune checkbox makes them the same from every side, for testing. | disarmyouwitha |
 | 2026-12-30 | After the first play test, this replaces the row above: bombs and ink both survive a turn and go on as thrown, with no checkbox. | disarmyouwitha |
-| 2026-12-30 | A full ledge at head height nearer the camera stops her, and one behind her never does, walking or standing up. Checkboxes try the other ways. | disarmyouwitha asked for one rule, Claude picked the default |
+| 2026-12-30 | A full ledge at head height nearer the camera stops her, and one behind her never does, walking or standing up. | disarmyouwitha asked for one rule, Claude picked the default |
+| 2026-12-30 | FEZ depth is the only depth switch. On, ledges block at any depth. Off, nothing behind her is in the way, jumping and climbing included. Minimize depth shifts is gone. | disarmyouwitha |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 
 ## Review log

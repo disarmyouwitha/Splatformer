@@ -36,23 +36,46 @@ test('a ledge nearer the camera stops her at its edge, and a squid still fits un
  assert.ok(p.x>4);assert.equal(p.fluid,false);
 });
 
-test('with low ledges set to block at any depth, one behind her stops her too, and holds a squid down',()=>{
- const room=under(behind),p=start(room),flat={...DEFAULT_PHYSICS,flatLedges:1};
- run(room,p,120,{move:1},flat);
+const fez={...DEFAULT_PHYSICS,fezDepth:1};
+test('with FEZ depth, a ledge behind her stops her too, and holds a squid down',()=>{
+ const room=under(behind),p=start(room);
+ run(room,p,120,{move:1},fez);
  assert.ok(Math.abs(p.x+.39)<.02,`she is at ${p.x}`);
- run(room,p,40,{move:1,fluid:true},flat);run(room,p,10,{},flat);
+ run(room,p,40,{move:1,fluid:true},fez);run(room,p,10,{},fez);
  assert.ok(p.x>0);assert.equal(p.fluid,true);
 });
 
-test('a squid under a ledge behind her bumps it when she jumps, unless Tune lets her go up in front',()=>{
- for(const jumpHitsBehind of [1,0]){
-  const room=under(behind),p=start(room,2),tuning={...DEFAULT_PHYSICS,jumpHitsBehind};
+test('a squid under a ledge behind her goes up in front of it, and bumps it with FEZ depth',()=>{
+ for(const fezDepth of [1,0]){
+  const room=under(behind),p=start(room,2),tuning={...DEFAULT_PHYSICS,fezDepth};
   run(room,p,20,{fluid:true},tuning);
   run(room,p,1,{fluid:true,jump:true,jumpPressed:true},tuning);
   let peak=0;
   for(let i=0;i<60;i++){run(room,p,1,{fluid:true,jump:true},tuning);peak=Math.max(peak,p.y);}
-  assert.equal(peak>.5,!jumpHitsBehind);
+  assert.equal(peak>.5,!fezDepth);
  }
+});
+
+test('with FEZ depth she cannot jump in under a ledge behind her, or drop from it to stand there',()=>{
+ for(const [tuning,gets] of [[DEFAULT_PHYSICS,true],[fez,false]] as const){
+  const room=under(behind),p=start(room,-2.2);let inside=false;
+  run(room,p,5,{},tuning);
+  for(let i=0;i<240;i++){
+   run(room,p,1,{move:1,jump:i%60<20,jumpPressed:i%60===0},tuning);
+   inside||=!!p.ground&&p.y<.1&&p.x>.1&&p.x<3.9&&!p.fluid;
+  }
+  assert.equal(inside||p.x>4,gets,`she is at ${p.x}`);
+  const top=player(2,1.8,behind);top.ground=room.surfaces[1].block;
+  run(room,top,1,{down:true,drop:true,jump:true,jumpPressed:true},tuning);run(room,top,120,{},tuning);
+  assert.equal(top.y===0,gets);
+ }
+});
+
+test('with FEZ depth she still walks past a tower that stands on her floor',()=>{
+ const room=new Room({name:'Tower',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,1,null,null,0,20],[0,6,4,6,null,null,-6,2]]}),p=start(room);
+ run(room,p,200,{move:1},fez);
+ assert.ok(p.x>4.5);
 });
 
 test('after a turn leaves her behind a ledge she can walk back out',()=>{

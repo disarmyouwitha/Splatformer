@@ -666,7 +666,7 @@ test('a held charge rests on projected roofs in a collapsed lane',()=>{
  }
 });
 
-test('collapsed wall swims collide with projected ledges above and below the grip',()=>{
+test('wall swims land on ledges at any depth, and only a ledge behind her lets them up past it',()=>{
  for(const down of [false,true])for(const depth of [-3,.8,3]){
   const room=new Room({name:'Wall lanes',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,10],[-4,6,4,6,null,null,0,2],[0,3,3,1,null,null,depth,1]]});
@@ -678,17 +678,19 @@ test('collapsed wall swims collide with projected ledges above and below the gri
   const input:Moves={move:0,up:!down,down,fluid:true,jump:false,jumpPressed:false,jumpReleased:false};
   for(let frame=0;frame<90&&!p.ground&&(down||p.y<3.5);frame++){
    const contacts=wallSwimContacts(room,p,input);
-   assert.ok(contacts?.includes(wall)&&contacts.includes(ledge));
+   assert.ok(contacts?.includes(wall));
+   assert.equal(contacts.includes(ledge),depth>=0||p.y>=2.985);
    advanceRunner(room,p,input);
-   if(!p.ground)assert.equal(p.wall?.b,wall);
+   if(!p.ground&&p.y<3.5)assert.equal(p.wall?.b,wall);
   }
   if(down)assert.equal(p.ground,ledge);
+  else if(depth<0)assert.ok(p.y>=3.5);
   else assert.ok(p.y<2&&p.vy===0);
  }
 });
 
-test('an off-lane wall swim stops under a ledge at any depth',()=>{
- for(const ledgeDepth of [-3,2,4,6]){
+test('an off-lane wall swim goes up past ledges behind her, and stops under any ledge with FEZ depth',()=>{
+ for(const fezDepth of [0,1])for(const ledgeDepth of [-3,2,4,6]){
   const room=new Room({name:'Projected grip',square:true,start:{x:0,y:0,z:4},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,12],[-4,6,4,6,null,null,0,2],
     [0,3,3,1,null,null,ledgeDepth,1]]});
@@ -700,9 +702,11 @@ test('an off-lane wall swim stops under a ledge at any depth',()=>{
   assert.equal(canGrip(room,wall,'right',p,.62),true);
   p.wall={b:wall,face:'right'};
   for(let frame=0;frame<80&&p.y<3.5;frame++){
-   advanceRunner(room,p,input);
+   advanceRunner(room,p,input,{tuning:{...DEFAULT_PHYSICS,fezDepth}});
   }
-  assert.ok(p.y+(p.swimHeight??.62)<=2.025);
+  // The one at 2 is behind her, but between her and the wall she holds.
+  if(ledgeDepth<0&&!fezDepth)assert.ok(p.y>=3.5);
+  else assert.ok(p.y+(p.swimHeight??.62)<=2.025);
   assert.equal(p.z,4);
  }
 });
@@ -961,18 +965,18 @@ test('FEZ takes the foreground path around the top-only purple block when walkin
  assert.ok(p.x<purple.block.x&&p.ground===floor.block);
 });
 
-test('both routing policies preserve a visible lane and only differ when a shift is needed',()=>{
- for(const topOnly of [true,false])for(const minimize of [true,false]){
+test('walking around a block keeps a visible lane, and otherwise takes the frontmost clear one',()=>{
+ for(const topOnly of [true,false]){
   const room=new Room({name:'Depth',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,8],[-1,2,2,2,null,null,0,2,{topOnly}]]});
   const p=player(1.8,0);
   p.ground=room.surfaces[0].block;
   p.z=2;
-  assert.equal(walkAroundWall(room,p,1.8,1.75,1.15,undefined,minimize),false);
+  assert.equal(walkAroundWall(room,p,1.8,1.75,1.15),false);
   assert.equal(p.z,2);
   p.z=0;
-  assert.ok(walkAroundWall(room,p,1.8,1.75,1.15,undefined,minimize));
-  assert.ok(Math.abs(p.z-(minimize?1.39:3.61))<.001);
+  assert.ok(walkAroundWall(room,p,1.8,1.75,1.15));
+  assert.ok(Math.abs(p.z-3.61)<.001);
  }
 });
 

@@ -57,8 +57,6 @@ When she walks or swims along the ground toward an opaque block, **prefer the cl
 - With no route in front, she can pass behind a top-only block or through its side. A full block stops her, whether it crosses her lane or stands nearer the camera.
 - The check looks ahead to the corner only. It does not plan a route across the level.
 
-**Tune → Movement → Minimize depth shifts around walls** takes the smallest clear step toward the camera instead of the frontmost lane. It is an experiment and is off by default.
-
 To check it, approach the purple block in FEZ from the right with the blue floor open in front, and walk left. She should stay visible all the way across, with the block set to full or top-only. Then block the way to the front lane and check the side.
 
 ### Dropping (Down + jump)
@@ -79,13 +77,23 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 - If she would be inside a block or lose her floor, she moves to a clear block center, or the closest clear spot on that floor.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
 
-### Low ledges at any depth (experiment)
-
-**Tune → Movement → Low ledges block at any depth** is off by default. With it on, a full ledge at head height stops her whether it is in front of her or behind, and holds a squid down. That is our reading of FEZ, where collisions happen in the flat view and the front-most block wins. Its developer does not describe this exact case.
-
 ## FEZ depth (experiment)
 
-**Tune → Movement → FEZ depth** is off by default. With it on, she always comes to the front (`comeForward` in `src/fez-depth.ts`):
+**Tune → Movement → FEZ depth** picks between two ways the world can work. It is one switch on purpose: new depth options should join one side or the other, not get a checkbox of their own.
+
+- **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
+- **On:** the view is flat, as in FEZ. She comes to the front, and full ledges block her at any depth.
+
+With it on, full ledges above her floor work like this:
+
+- They stop her at their edge, walking or jumping, and she bumps her head on them.
+- They hold a squid down, and Down + jump will not leave her standing under one.
+- A turn can still leave her standing in front of one. She can walk back out.
+- Top-only ledges never do any of this.
+
+Walls that reach down to her floor are the exception. She still walks in front of those, or every tower on a wide deck would stop her. This is our reading of FEZ, where the front-most block in the flat view wins. Its developer does not describe this exact case.
+
+She also always comes to the front (`comeForward` in `src/fez-depth.ts`):
 
 - On the ground, she moves to the floor nearest the camera at her height, if she would show there and has room.
 - If a block hides her, she moves in front of it. That includes a top-only block she is standing inside. On the ground it needs floor there. On a wall, she must still be able to hold it.
@@ -103,7 +111,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 - She needs friendly ink she can reach.
 - Holding on to a wall in another lane also needs clear space between her and the wall, for the whole climb.
-- Full ledges that cross the climb in the view stop climbs and jumps, even ones behind her. **Tune → Movement → Jumps and climbs hit blocks behind her** can turn that off.
+- Full ledges that cross the climb in the view stop climbs and jumps, unless they are behind her. She goes up in front of those, and can still land on them. With FEZ depth on, they stop her at any depth.
 
 ## Ink
 
