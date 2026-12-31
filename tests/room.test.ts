@@ -10,7 +10,7 @@ import {roomPlatform} from '../src/room-shape.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {quarterTurn} from '../src/quarter-turn.ts';
 import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
-import {canGrip,canLand,emergeDepth,followSupport,nearbyProjectedLedge,passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts} from '../src/runner-depth.ts';
+import {canGrip,canLand,drawnDepth,emergeDepth,followSupport,nearbyProjectedLedge,passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts} from '../src/runner-depth.ts';
 
 const course=testRoom;
 // An open-floor room with only its spawn ledge, for tests to build on.
@@ -1244,4 +1244,15 @@ test('FEZ can pass the tower from both lower lanes and hits it from the upper la
    assert.ok(p.x>tower.block.x,JSON.stringify({start,x:p.x,wall:p.wall?.b.x}));
   }
  }
+});
+
+test('a block in her own lane never hides her, and one wholly in front of her does',()=>{
+ const room=new Room({name:'Beside',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,1,null,null,0,20],[1,4,2,4,null,null,0,6],[-4,4,2,4,null,null,5,2],[5,4,2,4,null,null,0,2],[5.5,4,2,4,null,null,5,2]]});
+ const drawn=(x:number,z:number)=>drawnDepth(room,{x,y:0,z},1.6,2);
+ assert.equal(drawn(-8,0),0,'nothing near her, and her own floor does not count');
+ assert.ok(drawn(.5,0)>3,'in front of the block she touches');
+ assert.equal(drawn(-3,0),0,'still behind the one nearer the camera');
+ assert.ok(drawn(4.5,0)>1&&drawn(4.5,0)<4,'in front of one, and behind the other');
+ assert.equal(drawn(.5,6),6,'already in front');
 });

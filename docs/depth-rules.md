@@ -45,6 +45,7 @@ Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
   - **In her lane or nearer the camera:** it stops her at its edge, and she cannot stand up under it. A squid still fits if the gap is at least 0.4 m.
   - If a turn leaves her standing behind one, she can walk back out.
 - She can walk and stand up through a top-only ledge.
+- A block that crosses her lane never hides her. If her arms reach past its edge, or she jumps through a top-only block, she is drawn in front of it. Only blocks wholly nearer the camera turn her into a silhouette.
 - Letting go of squid form under a low full ceiling draws the squid in front. Her floor and lane stay the same.
 
 ### Walking around a wall

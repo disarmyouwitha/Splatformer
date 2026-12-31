@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {BOMB_COST} from '../bomb';
 import {moveBomb} from '../bomb-depth';
+import {drawnDepth} from '../runner-depth';
 import {inkEffect} from '../chamber-art';
 import {bombSolids} from '../sim/contacts';
 import {room} from '../sim/level';
@@ -36,8 +37,9 @@ export function drawProjectiles(){
   }
   const {model,hidden}=drawn;
   model.update(b.x,b.y,b.roll,b.landed,b.fuse,b.onSurface);
-  model.group.position.z=b.z;
-  hidden.show(model.group,flatSide()&&covered(room,b.x,b.y,b.z,.6,.9));
+  const z=flatSide()?drawnDepth(room,b,.6,.9):b.z;
+  model.group.position.z=z;
+  hidden.show(model.group,flatSide()&&covered(room,b.x,b.y,z,.6,.9));
  }
  bombPreview.group.position.z=drawDepth()-3.3;
  if(game.active&&!game.launch&&!p.dead&&game.bombPlan)

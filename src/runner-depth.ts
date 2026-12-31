@@ -165,6 +165,15 @@ export function hasLowCeiling(room:RoomShape,player:State,fez=false){
   (!s.glass||inStandingLane(room,s.block,player.z)));
 }
 
+/** The depth to draw something at. A block that crosses its lane is beside it, or something it passes through, so whatever
+    pokes past the edge shows in front of that block. Blocks wholly nearer the camera still hide it. */
+export function drawnDepth(room:RoomShape,{x,y,z}:{x:number;y:number;z:number},reach:number,height:number){
+ const near=room.surfaces.filter(({block:b,opaque,background})=>(opaque||background)&&
+  b.x<x+reach&&b.x+b.w>x-reach&&b.y<y+height&&b.y+b.h>y+.01);
+ const front=Math.max(z,...near.filter(s=>s.back<z&&s.front>z).map(s=>s.front+HALF));
+ return Math.max(z,Math.min(front,...near.filter(s=>s.back>=z).map(s=>s.back-.05)));
+}
+
 /** Presentation depth for surfacing under a ledge. The gameplay lane stays put. */
 export function emergeDepth(room:RoomShape,player:State){
  const cover=overheadLedges(room,player).filter(s=>!s.block.topOnly&&!s.glass&&!s.invisible&&s.front>player.z+.01);
