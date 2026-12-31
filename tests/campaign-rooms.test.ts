@@ -56,7 +56,8 @@ test('a bomb target stays on its spot of the deck from every side',()=>{
 test('crates and the locked door turn with the room and only block a runner at their depth',()=>{
  const course=rooms.find(course=>course.crates)!;
  const from={view:0},props=new Props(course,from),crates=course.crates!;
- assert.equal(props.bodies(3).length,crates.length+1,'seen from the front, depth does not matter');
+ assert.equal(props.bodies(0).length,crates.length+1,'seen from the front, all of them are in the starting lane');
+ assert.deepEqual(props.bodies(3),[]);
  from.view=1;
  assert.deepEqual(props.bodies(999),[]);
  for(const crate of crates){

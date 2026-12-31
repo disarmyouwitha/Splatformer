@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PropsView} from '../src/course-props.ts';
 import {courseBlocks,courses} from '../src/maps.ts';
-import {hitBlock} from '../src/physics.ts';
+import {hitBlock,player} from '../src/physics.ts';
+import {Room} from '../src/room.ts';
+import {advanceRunner} from '../src/runner-step.ts';
 import {Props} from '../src/sim/props.ts';
 import {onNews,tuning} from '../src/sim/state.ts';
 
@@ -61,13 +63,41 @@ test('ink and blasts reach a crate at another depth when the view shows it, but 
  assert.ok(!props.isCrate(crate));
 });
 
-test('Tune can make crates block by lane from every side',()=>{
+test('crates and doors block only in their own lane, and with FEZ depth wherever they show',()=>{
  for(const view of [0,1,2,3]){
-  const props=new Props(course,{view}),before=props.bodies(500).length;
-  assert.equal(before,view%2?0:props.all.length);
-  tuning.cratesByLane=1;
-  assert.equal(props.bodies(500).length,0);
-  for(const body of props.all)assert.ok(props.bodies(props.at(body).z).includes(body));
-  tuning.cratesByLane=0;
+  const props=new Props(course,{view}),covered=new Props(course,{view,hiddenAt:()=>true});
+  for(const fezDepth of [0,1]){
+   tuning.fezDepth=fezDepth;
+   assert.equal(props.bodies(500).length,fezDepth?props.all.length:0);
+   assert.equal(covered.bodies(500).length,0);
+   for(const body of props.all)assert.ok(covered.bodies(covered.at(covered.all[props.all.indexOf(body)]).z).length>0);
+  }
+  tuning.fezDepth=0;
  }
+});
+
+test('she opens the door and takes the key from her own lane, or with FEZ depth from any lane they show in',()=>{
+ for(const fezDepth of [0,1]){
+  tuning.fezDepth=fezDepth;
+  const {props,blocks}=setUp(),crate=course.crates!.find(c=>c.key)!,body=props.all.find(b=>props.crates.get(b)?.key)!;
+  props.damage(blocks,body,3);
+  if(!fezDepth)assert.equal(props.update(blocks,crate.x,0,0,2.6),undefined);
+  assert.equal(props.update(blocks,crate.x,0,0,fezDepth?2.6:0),'key');
+  assert.equal(props.update(blocks,course.gate!.x+1,0,0,fezDepth?2.6:0),'gate');
+ }
+ tuning.fezDepth=0;
+});
+
+test('a turn that leaves her inside a crate, as the view shows it, does not hold her',()=>{
+ const room=new Room({name:'Crate',square:true,start:{x:0,y:0},puzzles:[],enemies:[],crates:[{x:0,y:0,z:-6}],
+  platforms:[[-10,0,20,1,null,null,0,20]]}),props=new Props({...course,gate:undefined,crates:[{x:0,y:0,z:-6}],
+  platforms:[[-10,0,20,1,null,null,0,20]]},room),p=player(0,0,5),moves={move:1,up:false,down:false,fluid:false,jump:false,
+  jumpPressed:false,jumpReleased:false},options={tuning:{...tuning,fezDepth:1},props};
+ tuning.fezDepth=1;
+ p.ground=room.surfaces[0].block;p.fluid=true;
+ for(let i=0;i<60;i++)advanceRunner(room,p,moves,options);
+ assert.equal(p.fluid,false);assert.ok(p.x>1);
+ for(let i=0;i<150;i++)advanceRunner(room,p,{...moves,move:-1},options);
+ assert.ok(Math.abs(p.x-.575-.39)<.02,`she is at ${p.x}`);
+ tuning.fezDepth=0;
 });

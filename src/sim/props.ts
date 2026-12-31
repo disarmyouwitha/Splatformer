@@ -8,8 +8,9 @@ import {announce,tuning} from './state.ts';
 /** How wide the door is seen from its side. */
 const gateDepth=2.8;
 export type Crate={body:Block;hp:number;key:boolean};
+type PropsRoom={readonly view:number;hiddenAt?(x:number,y:number,depth:number):boolean};
 export class Props{
- private readonly room:{readonly view:number};
+ private readonly room:PropsRoom;
  /** Where the middle of each prop is. */
  private readonly homes=new Map<Block,Placed<RoomSpot>>();
  readonly crates=new Map<Block,Crate>();
@@ -19,7 +20,7 @@ export class Props{
  opening?:{body:Block;started:number};
  hasKey=false;
  gateOpen=false;
- constructor(course:Course,room:{readonly view:number}){
+ constructor(course:Course,room:PropsRoom){
   this.room=room;
   for(const spawn of course.crates??[]){
    const body=this.stand(roomSpot(course,spawn),spawn.y,()=>crateSize,crateSize);
@@ -38,10 +39,10 @@ export class Props{
  /** The middle of a prop, as this view sees it. */
  at(body:Block){return this.homes.get(body)!;}
  get all():Block[]{return [...this.crates.keys(),...(this.gate?[this.gate]:[])];}
- /** From the first view and its opposite, a prop is in the way at any depth. That is how the campaign rooms were
-     built. Tune can make it the same from every side. */
- private get everyDepth(){return this.room.view%2===0&&!tuning.cratesByLane;}
- /** Everything still solid. Seen from the side, a prop only meets a runner at its own depth. */
+ /** With FEZ depth on, a prop that shows counts at any depth. Otherwise it only counts in its own lane. */
+ private flat(x:number,y:number,z:number){return !!tuning.fezDepth&&!this.room.hiddenAt?.(x,y,z);}
+ private flatBody(body:Block){return this.flat(body.x+body.w/2,body.y+body.h/2,this.at(body).z);}
+ /** What is solid for a runner or a bomb at this depth. */
  bodies(z=0):Block[]{
   return this.all.filter(body=>this.reaches(body,z,this.span(body)/2+HALF-.01));
  }
@@ -57,12 +58,12 @@ export class Props{
    const {z}=this.at(body),reach=this.span(body)/2+HALF-.01;
    const beside=fromX+HALF>body.x+.015&&fromX-HALF<body.x+body.w-.015;
    const ahead=Math.max(fromX,toX)+HALF>body.x+.015&&Math.min(fromX,toX)-HALF<body.x+body.w-.015;
-   return beside&&(this.everyDepth||z-reach<toZ&&z+reach>fromZ)||ahead&&this.reaches(body,toZ,reach);
+   return beside&&(z-reach<toZ&&z+reach>fromZ||this.flatBody(body))||ahead&&this.reaches(body,toZ,reach);
   });
  }
  /** How deep a prop is in the current view. */
  private span(body:Block){return body===this.gate?(this.room.view%2?gateWidth:gateDepth):body.w;}
- private reaches(body:Block,z:number,reach:number){return this.everyDepth||Math.abs(this.at(body).z-z)<reach;}
+ private reaches(body:Block,z:number,reach:number){return Math.abs(this.at(body).z-z)<reach||this.flatBody(body);}
  private remove(blocks:Block[],body:Block){
   const index=blocks.indexOf(body);
   if(index>=0)blocks.splice(index,1);
@@ -90,7 +91,7 @@ export class Props{
  update(blocks:Block[],x:number,y:number,elapsed:number,z=0){
   if(this.key){
    const {home,y:height}=this.key;
-   if(Math.abs(x-home.x)<.78&&Math.abs(y+.45-height)<.65&&(this.everyDepth||Math.abs(home.z-z)<.78)){
+   if(Math.abs(x-home.x)<.78&&Math.abs(y+.45-height)<.65&&(Math.abs(home.z-z)<.78||this.flat(home.x,height,home.z))){
     this.key=undefined;this.hasKey=true;
     return 'key';
    }

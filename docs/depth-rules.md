@@ -82,7 +82,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 **Tune → Movement → FEZ depth** picks between two ways the world can work. It is one switch on purpose: new depth options should join one side or the other, not get a checkbox of their own.
 
 - **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
-- **On:** the view is flat, as in FEZ. She comes to the front, and full ledges block her at any depth.
+- **On:** the view is flat, as in FEZ. She comes to the front, and full ledges, crates and doors block her at any depth.
 
 With it on, full ledges above her floor work like this:
 
@@ -90,6 +90,8 @@ With it on, full ledges above her floor work like this:
 - They hold a squid down, and Down + jump will not leave her standing under one.
 - A turn can still leave her standing in front of one. She can walk back out.
 - Top-only ledges never do any of this.
+
+Crates and doors block her and her bombs from any lane where they show. She can also open the door and pick up the key from any of those lanes. With it off, all of that needs her own lane, whichever side the room is seen from.
 
 Walls that reach down to her floor are the exception. She still walks in front of those, or every tower on a wide deck would stop her. This is our reading of FEZ, where the front-most block in the flat view wins. Its developer does not describe this exact case.
 
@@ -136,6 +138,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - It bounces off the underside of full ledges at any depth, as her head does. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
+- A bomb behind a block shows as a silhouette, as she does.
 - Bombs and ink in the air survive a turn, and go on exactly as they were thrown. A throw to the right keeps going that way in the world, so after a quarter turn it heads toward or away from the camera. Until it lands or goes off, blocks stop it by the view it was thrown in (`Room.asSeenFrom`). Monsters, her and the blast itself go by the view that shows.
 - A block at another depth does not shield a blast that goes off in front of it or behind it.
 

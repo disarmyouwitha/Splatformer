@@ -3,7 +3,7 @@ import {step,type Block,type Input,type State} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
 import {comeForward} from './fez-depth.ts';
-import {canGrip,canLand,emergeDepth,followSupport,hasLowCeiling,inStandingLane,jumpCeilings,landingRoofs,
+import {besideBody,bodyHeight,canGrip,canLand,emergeDepth,followSupport,hasLowCeiling,inStandingLane,jumpCeilings,landingRoofs,
  passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
@@ -39,9 +39,10 @@ function drop(room:Room,p:State,moves:Moves,{tuning=DEFAULT_PHYSICS,props=noProp
  p.dropJumpHeld=moves.jump;
  return {...moves,jump:false,jumpPressed:false,jumpReleased:false,surgeHeld:false,surgeReleased:false};
 }
-/** What she can touch from where she is, props included. */
+/** What she can touch from where she is, props included. A turn can leave her inside a crate as the view shows it. That one
+    does not hold her. */
 export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS)=>
- [...touchable(room,p,!!tuning.fezDepth),...props.bodies(p.z)];
+ [...touchable(room,p,!!tuning.fezDepth),...props.bodies(p.z).filter(b=>!(p.x>b.x+.05&&p.x<b.x+b.w-.05&&besideBody(b,p.y,bodyHeight(p))))];
 
 /** Moves her on by one step. Returns the moves that counted. */
 export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions={}):Moves{

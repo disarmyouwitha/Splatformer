@@ -351,7 +351,7 @@ Keep them quick. The full set should stay near a minute, with no long automatic 
 | Every ordinary move has a clear path. A jump between lanes with FEZ depth ends in a clear place. | 2 |
 | The same moves give the same result, from the same start | 1 for her, 4 for the whole game |
 | The simulation does not import Three.js | 3, and complete in 4 |
-| Blocks and her movement work the same from all four sides. Crates and patrols don't, on purpose. | 4 |
+| Blocks and her movement work the same from all four sides. Patrols don't, on purpose. | 4 |
 | A turn never changes a block or a stamp | 5 |
 | Throwing a view away changes nothing | 5 |
 
@@ -383,6 +383,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | After the first play test, this replaces the row above: bombs and ink both survive a turn and go on as thrown, with no checkbox. | disarmyouwitha |
 | 2026-12-30 | A full ledge at head height nearer the camera stops her, and one behind her never does, walking or standing up. | disarmyouwitha asked for one rule, Claude picked the default |
 | 2026-12-30 | FEZ depth is the only depth switch. On, ledges block at any depth. Off, nothing behind her is in the way, jumping and climbing included. Minimize depth shifts is gone. | disarmyouwitha |
+| 2026-12-30 | Crates and doors follow FEZ depth too, which replaces their different behaviour from each side and its checkbox. On, they block wherever they show. Off, only in their own lane. | disarmyouwitha |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 
 ## Review log
