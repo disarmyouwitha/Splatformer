@@ -18,7 +18,10 @@ export function joinSpans(spans:Span[]){
  return joined;
 }
 export type Point={x:number;y:number;z:number};
-export type Surface={invisible:boolean;ghost?:boolean;block:Block;z:number;depth:number;glass:boolean;initial:Block['ink']};
+/** A block as one view sees it. `front` and `back` are how near the camera it starts and ends.
+    `opaque` blocks hide what is behind them. */
+export type Surface={block:Block;z:number;depth:number;front:number;back:number;
+ invisible:boolean;ghost?:boolean;glass:boolean;opaque:boolean;initial:Block['ink']};
 
 // Shared by the four game views and the level editor.
 export function roomPlatform(course:Course,index:number){
@@ -119,9 +122,10 @@ export class RoomShape{
      block.sealed=(['top','bottom','left','right'] as const).filter(face=>sealed.includes(face==='left'?left:face==='right'?right:face));
      for(const face of block.sealed)block.ink[face].fill(0);
     }
-    const {x,z,width,depth}=solids[i];
-    return {block,invisible:solids[i].coat==='invisible',ghost:(i===0&&course.ghostFloor)||i===spawn.pad,z:project(x,z).z,
-     depth:turn%2?width:depth,glass:solids[i].coat==='glass',initial:structuredClone(block.ink)};
+    const {x,z,width,depth:deep,coat}=solids[i],middle=project(x,z).z,depth=turn%2?width:deep;
+    const invisible=coat==='invisible',glass=coat==='glass',ghost=(i===0&&course.ghostFloor)||i===spawn.pad;
+    return {block,invisible,glass,ghost,opaque:!invisible&&!glass&&!ghost,z:middle,depth,front:middle+depth/2,back:middle-depth/2,
+     initial:structuredClone(block.ink)};
    });
    const point=({x,y,z:authoredDepth}:{x:number;y:number;z?:number}):Point=>{
     const index=deckAt(course,x,y,authoredDepth);
@@ -142,7 +146,7 @@ export class RoomShape{
 
  get view(){return this.index;}
 
- get foregroundDepth(){return Math.max(...this.surfaces.map(surface=>surface.z+surface.depth/2))+.13;}
+ get foregroundDepth(){return Math.max(...this.surfaces.map(surface=>surface.front))+.13;}
 
  get surfaces(){return this.views[this.index].surfaces;}
 
@@ -154,15 +158,15 @@ export class RoomShape{
 
  /** A projected contact is only available through an open gap in the view. */
  hiddenAt(x:number,y:number,depth:number,except?:Block){
-  return this.surfaces.some(s=>!s.ghost&&!s.glass&&!s.invisible&&s.block!==except&&
-   s.z-s.depth/2>=depth-.001&&s.z+s.depth/2>depth+.001&&
+  return this.surfaces.some(s=>s.opaque&&s.block!==except&&
+   s.back>=depth-.001&&s.front>depth+.001&&
    x>s.block.x+.001&&x<s.block.x+s.block.w-.001&&y>s.block.y+.001&&y<s.block.y+s.block.h-.001);
  }
 
  faceDepth(block:Block,depth:number){
   const surface=this.surfaceOf(block);
   if(!surface)return depth;
-  return Math.max(surface.z-surface.depth/2,Math.min(surface.z+surface.depth/2,depth));
+  return Math.max(surface.back,Math.min(surface.front,depth));
  }
 
  /** Whether standing on this floor counts for a goal. With FEZ depth on, it is enough that the goal shows. */
@@ -175,7 +179,7 @@ export class RoomShape{
 
  isProjectedLedge(block:Block){
   const surface=this.surfaceOf(block);
-  return !!surface&&!surface.ghost&&!surface.glass&&!surface.invisible&&
+  return !!surface&&surface.opaque&&
    block.h<=1.4;
  }
 
@@ -183,7 +187,7 @@ export class RoomShape{
  inkRayTargets(depth:number){
   return this.surfaces.filter(s=>!s.ghost&&(!s.glass||this.containsDepth(s,depth)))
    .sort((a,b)=>Number(this.containsDepth(b,depth))-Number(this.containsDepth(a,depth))||
-    (b.z+b.depth/2)-(a.z+a.depth/2)).map(s=>s.block);
+    (b.front)-(a.front)).map(s=>s.block);
  }
 
  containsDepth(surface:Surface,depth:number){
@@ -204,9 +208,9 @@ export class RoomShape{
 
  visibleRim(block:Block,x:number,y:number){
   const surface=this.surfaceOf(block);
-  if(!surface||surface.glass||surface.ghost||surface.invisible)return undefined;
-  const front=surface.z+surface.depth/2;
-  return this.surfaces.some(other=>!other.ghost&&!other.glass&&!other.invisible&&other!==surface&&other.z+other.depth/2>front+.001&&
+  if(!surface||!surface.opaque)return undefined;
+  const front=surface.front;
+  return this.surfaces.some(other=>other.opaque&&other!==surface&&other.front>front+.001&&
    x>other.block.x&&x<other.block.x+other.block.w&&y>other.block.y&&y<other.block.y+other.block.h)
    ?undefined:front;
  }

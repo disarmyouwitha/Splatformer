@@ -130,3 +130,17 @@ test('a turn never changes a stroke, and every view can be worked out again from
  }
  assert.deepEqual(room.stamps,stamps);
 });
+
+test('ink, broken crates and beaten monsters last through a respawn and a turn',()=>{
+ open(courses[4]);
+ room.splat(room.surfaces[1].block,'top',5,0,1,.9,1);
+ const [crate]=props.crates.keys(),stamps=structuredClone(room.stamps),left=props.crates.size-1;
+ props.damage([],crate,3);
+ for(const enemy of game.enemies)enemy.hp=0;
+ for(const again of [()=>respawn(true),()=>turnRoom(1),()=>respawn()]){
+  again();
+  assert.deepEqual(room.stamps,stamps);
+  assert.equal(props.crates.size,left);
+  assert.ok(game.enemies.every(enemy=>enemy.hp===0));
+ }
+});

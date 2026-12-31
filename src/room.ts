@@ -4,7 +4,7 @@ import {faceOf,isFlat,onSide,sideOf,stampCovers,stampIn,viewOf,type InkStamp} fr
 import {quarterTurn} from './quarter-turn.ts';
 import {CELL,takesInk,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
 import {joinSpans,RoomShape,type Surface} from './room-shape.ts';
-import {turnLanding} from './runner-depth.ts';
+import {moveToLane,turnLanding} from './runner-depth.ts';
 
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
@@ -60,17 +60,17 @@ export class Room extends RoomShape{
    if(!projected||face==='top'||face==='bottom')return false;
    // Touching structures can form one continuous edge in the side view
    // even when the shot and both faces lie in different lanes.
-   const front=surface.z+surface.depth/2;
-   const touching=this.surfaces.filter(s=>s!==surface&&!s.ghost&&!s.glass&&!s.invisible&&
-    s.z+s.depth/2>=front-.001&&s.z-s.depth/2<=front+.001).map(s=>s.block);
+   const front=surface.front;
+   const touching=this.surfaces.filter(s=>s!==surface&&s.opaque&&
+    s.front>=front-.001&&s.back<=front+.001).map(s=>s.block);
    return !faceExposed(b,face,at,touching);
   });
  }
 
  private impactDepth(surface:Surface,z:number,face:Face,width=.6){
   if(this.containsDepth(surface,z))return this.faceDepth(surface.block,z);
-  if(face==='left'||face==='right')return surface.z+surface.depth/2-Math.min(.001,surface.depth/2);
-  return surface.z+surface.depth/2-Math.min(.15,width*.25);
+  if(face==='left'||face==='right')return surface.front-Math.min(.001,surface.depth/2);
+  return surface.front-Math.min(.15,width*.25);
  }
 
  // A projected edge can be open at the impact depth even when another
@@ -119,8 +119,8 @@ export class Room extends RoomShape{
   const back=z-depth/2,front=z+depth/2;
   const cuts=new Set([back,front]);
   for(const s of cover){
-   cuts.add(Math.max(back,s.z-s.depth/2));
-   cuts.add(Math.min(front,s.z+s.depth/2));
+   cuts.add(Math.max(back,s.back));
+   cuts.add(Math.min(front,s.front));
   }
   const edges=[...cuts].sort((a,b)=>a-b);
   return edges.slice(1).map((end,i)=>({start:edges[i],end,spans:this.openWallSpans(mark,(edges[i]+end)/2)}));
@@ -245,7 +245,7 @@ export class Room extends RoomShape{
   for(const {surface,target} of targets){
    const cells=target.ink[face];
    if(rims)(target as RimBlock).touched[face]=mark.id;
-   const depth=rims?surface.z+surface.depth/2:this.faceDepth(surface.block,center.z);
+   const depth=rims?surface.front:this.faceDepth(surface.block,center.z);
    const neighbors=horizontal?[]:this.wallNeighbors(surface.block,depth);
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
@@ -266,7 +266,7 @@ export class Room extends RoomShape{
   const ground=this.surfaces.findIndex(({block})=>block===player.ground);
   const point=turnLanding(this,player,dir,ground,center);
   this.index=(this.index+dir+4)%4;
-  player.z=point.z;
+  moveToLane(player,point.z);
   player.x=point.x;
   player.vx=0;
   player.ground=this.surfaces[ground]?.block??null;

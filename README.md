@@ -57,18 +57,23 @@ On a touchscreen, drag the left thumb to move and tilt it down to swim. Tap the 
 
 ## Find your way in the code
 
+The rules are in `src/sim`. They are plain data and what happens to it, and they run without the page or Three.js. `src/game` reads that data and draws it, plays the sounds, and passes on what the player presses.
+
 Start with these:
 
 | File | What it does |
 | --- | --- |
-| `src/main.ts` | The main loop: one step of the game, one drawn frame. |
-| `src/game/state.ts` | The values that several parts of the game change. |
+| `src/main.ts` | The main loop: it runs the steps and draws the frames. |
+| `src/sim/step.ts` | One step of the game. |
+| `src/sim/state.ts` | Everything that changes during play, and the news the rules announce. |
+| `src/placed.ts` | How things keep one place in the world while the view turns. |
 | `src/runner-step.ts` | One step of the runner. The game and the tests both use it. |
 | `src/runner-depth.ts` | What she can touch from her depth, and the moves that change it. |
 | `src/physics.ts` | Speed, collisions, wall charge and paint cells. 120 steps a second, always the same result. |
 | `src/room-shape.ts` | A level as a room, with every block in each of the four views. |
 | `src/room.ts` | That room with its ink. |
-| `src/game/contacts.ts` | What the runner, ink and bombs, and monsters can each touch. |
+| `src/ink-stamp.ts` | A stroke of ink, on one side of one block. |
+| `src/sim/contacts.ts` | What the runner, ink and bombs, and monsters can each touch. |
 | `src/maps.ts`, `src/world.ts` | The list of levels, and loading and saving them. |
 
 Then by area:
@@ -76,10 +81,12 @@ Then by area:
 | To change | Look in |
 | --- | --- |
 | Buttons and keys | `src/game/input.ts` (what is pressed), `src/game/controls.ts` (what it does), `src/gamepad.ts` |
-| Camera and turning | `src/game/camera.ts`, `src/game/turn.ts`, `src/view-turn.ts` |
-| Shots and bombs | `src/game/weapons.ts`, `src/ink-flight.ts`, `src/bomb.ts`, `src/bomb-depth.ts` |
-| Monsters | `src/game/enemies.ts`, `src/enemy-tactics.ts` |
-| Crates, keys, doors, drains | `src/course-props.ts`, `src/sewer-drain.ts` |
+| Camera and turning | `src/sim/turn.ts` (the rules), `src/game/turn.ts`, `src/game/camera.ts`, `src/view-turn.ts` |
+| Shots and bombs | `src/sim/weapons.ts`, `src/ink-flight.ts`, `src/bomb.ts`, `src/bomb-depth.ts`. Drawn by `src/game/projectiles.ts` |
+| How she holds her weapon | `src/weapon-pose.ts` |
+| Monsters | `src/sim/enemies.ts`, `src/enemy-stats.ts`, `src/enemy-tactics.ts`. Drawn by `src/game/monsters.ts` |
+| Crates, keys, doors, drains | `src/sim/props.ts`, `src/sim/drain.ts`. Drawn by `src/course-props.ts`, `src/sewer-drain.ts` |
+| What the player sees and hears when something happens | `src/game/news.ts` |
 | How ink looks | `src/game/paint.ts`, `src/room-ink.ts`, `src/ink-material.ts` |
 | The character | `src/actors.ts`, `src/game/runner-pose.ts`, `src/friend-alias.ts` |
 | Building a level's scenery | `src/game/level.ts` |
@@ -91,7 +98,10 @@ Most files say what they are for in their first lines.
 ### Keep it this way
 
 - The runner moves through `advanceRunner` only, in the game and in tests. Use it in new tests too.
-- Her depth is `z` on her `State`. Only the moves in `src/runner-depth.ts` and a turn of the room change it during play.
+- Nothing in `src/sim` may reach Three.js or the page. A test checks this. If the rules need something from the page, pass it in with the player's input.
+- Things keep one place in the world. Never convert a position by hand when the room turns.
+- Ink gets onto a block through `Room.splat` only. The cells on a block are worked out from the strokes, so never write to them.
+- Her depth is `z` on her `State`. Only `moveToLane` in `src/runner-depth.ts` changes it during play.
 - What she can touch depends on where she stands. What ink, bombs and monsters can touch depends on where they are, not on her. Keep those lists apart.
 - Every edit in the level editor goes through `src/editor/draft.ts`, so it can be undone.
 - Imports go one way. Avoid circles.

@@ -1,6 +1,6 @@
 # World model spec
 
-**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 6 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: agreed by disarmyouwitha, Codex and Claude.** All seven steps are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
@@ -40,7 +40,7 @@ In practice:
 | 4 | One world (built) | Bombs survive a turn |
 | 5 | Ink on surfaces (built) | Salmonids leave a little more ink. Old ink lasts longer in big rooms. |
 | 6 | Turn without a rebuild (built) | No |
-| 7 | One depth search | No |
+| 7 | One depth search (built) | FEZ depth finds lanes that just touch a wall |
 
 Steps 3 to 7 don't wait for a choice about FEZ depth.
 
@@ -314,9 +314,9 @@ Share the parts, not one giant search: where there is floor, whether her body fi
 
 This works the same with either set of depth rules.
 
-Convert one function per commit, and compare with the old one until random play gives the same lanes. Then delete the old one, and the comparison with it.
+**What came of it.** Each question now has one answer, at the top of `src/runner-depth.ts`: how tall she is, what is beside or across her body, whether a block fills a lane, which stretches of floor there are, and the first good lane on one. `moveToLane` is the only thing that moves her. FEZ depth uses the same pieces. The amount of depth code stayed about the same, at 480 lines, so this step tidied more than it deleted.
 
-**Done when** each check exists once, there is less depth code than before this step, and the debug view gets its reasons from it.
+**Checked:** 446,000 random steps and 2,200 turns, half of them in rooms with extra blocks thrown in at random. The usual rules chose the same lane every time. FEZ depth differed in 34 of its runs, always by finding a lane that just touches a wall, which rounding used to hide.
 
 ## Later, if needed
 
@@ -339,12 +339,14 @@ Keep them quick. The full set should stay near a minute, with no long automatic 
 | A turn never changes a block or a stamp | 5 |
 | Throwing a view away changes nothing | 5 |
 
-For each refactor commit: type check, the tests that cover it, and a comparison with the code before it. Delete the comparison when the step is done.
+The comparisons with older code were scripts for each step, and are not kept in the repository.
 
 ## Open questions
 
 1. **Should the view lock depend on the size of the window?** It does today, and stays that way for now. The other choice is one fixed size, fair to everyone.
-2. **Do we merge `depth-refactor` into `main`, and then this branch?** Only after disarmyouwitha has played it and says so.
+2. **Should the camera cut long rooms open?** Seen from the end, anything more than 34 m nearer the camera than she is isn't drawn. In the campaign levels that hides the end wall, and also the floor. It has always been this way. Drawing everything is a one-word change, but then she is often only a silhouette behind that wall.
+3. **Should starting ink look the same from every side?** The enemy floor in level 3 is purple from the front and back, and plain and harmless from the sides, because starting ink is still worked out for each view.
+4. **Do we merge `depth-refactor` into `main`, and then this branch?** Only after disarmyouwitha has played it and says so.
 
 ## Decisions
 

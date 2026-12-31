@@ -48,7 +48,7 @@ export class SupportSilhouette{
    this.lastSupport=surface.block;
    const {x,y,w,h,ink}=surface.block;
    this.deck.clear();
-   this.deck.position.z=surface.z+surface.depth/2+.32;
+   this.deck.position.z=surface.front+.32;
    this.strip(x+w/2,y+h/2,w,h,this.shade);
    this.strip(x+w/2,y+h,w,.06,this.edge);
    for(const face of ['top','left','right'] as const){

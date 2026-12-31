@@ -99,8 +99,11 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 ## Ink
 
-`src/room.ts` holds the ink, and `src/game/weapons.ts` flies the shots.
+`src/room.ts` holds the ink, and `src/sim/weapons.ts` flies the shots.
 
+- A stroke belongs to one side of one block, and stays there however the room turns.
+- What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
+- Monsters that leave a trail look at the ink in their own lane. **Tune → Ink → Salmonids use physical ink** can bring back the old way, where ink at another depth counted too.
 - A shot travels at the depth it was fired from.
 - Ink fired in front can hit the visible edges of blocks at other depths, and paint on several lanes can show at once. Edges that line up can share paint.
 - Ink fired from behind a wall stays in its lane.
@@ -109,7 +112,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 ## Shots, bombs and blasts
 
-`src/game/contacts.ts` lists what each one can hit, and `src/bomb-depth.ts` moves the bombs.
+`src/sim/contacts.ts` lists what each one can hit, and `src/bomb-depth.ts` moves the bombs.
 
 - Shots and blasts reach crates, the locked door and bomb targets at any depth where the view shows them.
 - A bomb starts in her lane. It flies and rolls in front of walls that stand behind its lane. It bounces off walls in its lane, and off walls nearer the camera, where she would stop too.
@@ -117,6 +120,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - It bounces off the underside of full ledges at any depth, as her head does. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
+- A bomb in the air survives a turn. As with her, it loses its sideways speed and goes on falling. Ink shots are gone after a turn, unless **Tune → Ink → Ink shots survive a turn** is on.
 - A block at another depth does not shield a blast that goes off in front of it or behind it.
 
 ## Where these rules come from
