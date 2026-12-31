@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {crateSize as size,type CrateSpawn} from './maps.ts';
+import {crateSize as size} from './maps.ts';
 import type {ModelLook} from './model-look.ts';
-import {block,hitBlock,type Block} from './physics.ts';
+import {hitBlock,type Block} from './physics.ts';
 
 const boardGeometry=new T.BoxGeometry(1,1,1);
 const splinterGeometry=boardGeometry.clone();
@@ -47,7 +47,7 @@ const timber=['#d78e4a','#bf713c','#efad65','#f2bd7e','#a15d34'].map(color=>
 const clamp=T.MathUtils.clamp;
 type Impact={x:number;y:number};
 type Fragment={mesh:T.Object3D;vx:number;vy:number;spin:number;life:number;length:number;width:number;resting:boolean};
-export type WoodCrate={body:Block;group:T.Group;hp:number;key:boolean;shake:number;boards:T.Mesh[];
+export type WoodCrate={group:T.Group;shake:number;boards:T.Mesh[];
  /** Where its planked face is, in front of its middle. */
  face:number};
 
@@ -61,11 +61,10 @@ function plank(parent:T.Group,x:number,y:number,z:number,length:number,width:num
 }
 
 /** A cube with planks on every side looks the same from all four views of a room. */
-export function woodenCrate({x,y,key=false}:CrateSpawn):WoodCrate{
+export function woodenCrate():WoodCrate{
  const depth=1.12,back=(2.57-depth)/2;
  const group=new T.Group();
  group.name='Breakable shipping crate';
- group.position.set(x,y,0);
  const core=new T.Mesh(boardGeometry,backing);
  core.scale.set(size,size,depth);
  core.position.y=size/2;group.add(core);
@@ -89,7 +88,7 @@ export function woodenCrate({x,y,key=false}:CrateSpawn):WoodCrate{
   const side=new T.Group();side.rotation.y=turn*Math.PI/2;
   side.add(...planks.map(part=>part.clone()));group.add(side);
  }
- return {face:1.525-back,body:block(x-size/2,y,size,size,false),group,hp:3,key,shake:0,boards};
+ return {face:1.525-back,group,shake:0,boards};
 }
 
 /** Reuse the original planks. Splinters and boards have no gameplay collision body. */
@@ -98,12 +97,13 @@ export class CrateBreakup{
  private launch(mesh:T.Object3D,length:number,width:number,vx:number,vy:number,spin:number){
   this.fragments.push({mesh,length,width,vx,vy,spin,life:1.35+Math.random()*.55,resting:false});
  }
- impact(parent:T.Group,crate:WoodCrate,source:Impact,explosive:boolean,look?:ModelLook){
-  const home=crate.body.x+size/2,centerY=crate.body.y+size/2;
+ /** `hp` is what the crate has left after this hit. */
+ impact(parent:T.Group,crate:WoodCrate,body:Block,hp:number,source:Impact,explosive:boolean,look?:ModelLook){
+  const home=body.x+size/2,centerY=body.y+size/2;
   const direction=Math.sign(home-source.x)||1;
   const x=clamp(source.x,home-.55,home+.55);
   const y=clamp(source.y,centerY-.48,centerY+.48);
-  const broken=crate.hp<=0,middle=crate.group.position.z;
+  const broken=hp<=0,middle=crate.group.position.z;
   for(let i=0;i<(broken?11:4);i++){
    const length=.06+.20*Math.random(),width=.018+.03*Math.random();
    const chip=plank(parent,x,y,middle+crate.face+.275+Math.random()*.5,length,width,Math.random()*Math.PI,i%4);
@@ -115,7 +115,7 @@ export class CrateBreakup{
   if(!broken){
    crate.shake=.13;
    const edge=x-home;
-   let dx=edge,dy=y-crate.body.y;
+   let dx=edge,dy=y-body.y;
    for(let i=0;i<4;i++){
     const endX=clamp(dx+(Math.random()-.5)*.16-edge*.34,-.545,.545);
     const endY=clamp(dy+(Math.random()-.5)*.29+(dy>.6?-.08:.08),.05,1.1);
@@ -129,12 +129,12 @@ export class CrateBreakup{
    }
    // The first hit loosens a brace. The second takes it off.
    const loose=crate.boards.at(-1)!;
-   if(crate.hp===2){loose.rotation.z+=.23;loose.position.y-=.048;return;}
+   if(hp===2){loose.rotation.z+=.23;loose.position.y-=.048;return;}
   }
   const pieces=broken?crate.boards:[crate.boards.pop()!];
   for(const part of pieces){
    const {x:length,y:width}=part.scale;
-   part.position.x+=home;part.position.y+=crate.body.y;
+   part.position.x+=home;part.position.y+=body.y;
    part.position.z+=middle+.22+Math.random()*.3;
    parent.add(part);
    const impulse=explosive?1.45:1;

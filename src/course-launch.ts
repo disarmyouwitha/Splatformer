@@ -2,19 +2,6 @@ import * as T from 'three';
 import type {ModelLook} from './model-look.ts';
 import {CUTTLE_INK,type InkPalette} from './ink-palette.ts';
 
-export const launchChargeTime=1.5;
-export const launchLegTime=.68;
-export const landingSettleTime=.26;
-export function launchOffset(time:number,arriving:boolean){
- const t=T.MathUtils.clamp(time/launchLegTime,0,1);
- return {
-  x:3.4*(arriving?t-1:t),
-  y:7.6*(arriving?1-t*t:2*t-t*t),
-  vx:3.4/launchLegTime,
-  vy:(arriving?-t:1-t)*15.2/launchLegTime
- };
-}
-
 export class CourseLaunchPad{
  readonly group=new T.Group();
  private readonly light=new T.MeshBasicMaterial({color:0x697389,toneMapped:false});

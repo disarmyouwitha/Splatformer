@@ -1,16 +1,18 @@
 /** What the keys and controller buttons do. */
 import {el,physicsConsole,toast} from './page';
-import {keys,p,game} from './state';
 import {readPad,listening,useKeyboard,jumpInput,shiftJumpInput,bombInput} from './input';
 import {connectingController} from './controller-setup';
 import {characterReady,cycleRenderLook,cycleInkFinish} from './look';
 import {cameraView,setCameraView,resize} from './camera';
 import {turnView,resetView} from './turn';
 import {toggle,nextCourse,respawn} from './session';
+import {keys} from './input';
+import {p,game} from '../sim/state';
+import {display} from './display';
 
 export function pollController(){
  const next=readPad();
- if(next.activity&&!connectingController){game.controllerReadyUntil=0;el('pad-help').hidden=true;}
+ if(next.activity&&!connectingController){display.controllerReadyUntil=0;el('pad-help').hidden=true;}
  if(!listening()||game.launch)return;
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
@@ -42,7 +44,7 @@ window.addEventListener('keydown',e=>{
  if(['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
  if(e.code==='Escape'&&!e.repeat){toggle();return;}
  if(e.code==='KeyV'&&!e.repeat){cycleRenderLook();return;}
- if(e.code==='KeyC'&&!e.repeat){game.closeView=!game.closeView;resize();toast(game.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}
+ if(e.code==='KeyC'&&!e.repeat){display.closeView=!display.closeView;resize();toast(display.closeView?'CLOSE CAMERA':'STANDARD CAMERA');return;}
  if(e.code==='KeyB'&&!e.repeat&&game.active&&!game.launch&&!p.dead){respawn();toast('CHECKPOINT RELOADED');return}
  if((e.code==='KeyR'||e.code==='Quote')&&game.active)bombInput.set(e.code,true);
  if(e.code==='Space'&&game.active)jumpInput.set('space',true);

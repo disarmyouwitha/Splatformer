@@ -1,8 +1,8 @@
 /** Connecting a Switch 2 Pro Controller over USB. */
 import {connectSwitch2,type Switch2Usb} from '../switch2-usb';
 import {el} from './page';
-import {game} from './state';
 import {clearInput} from './input';
+import {display} from './display';
 
 export const connectButton=el('padstatus') as HTMLButtonElement;
 export let connectingController=false;
@@ -22,11 +22,11 @@ async function setupController(){
  connectingController=true;
  connectButton.disabled=setupButton.disabled=true;
  clearInput();
- game.controllerReadyUntil=0;
+ display.controllerReadyUntil=0;
  controllerHelp('Choose the Switch 2 Pro Controller in the USB prompt, then click Connect.');
  try{
   await connectSwitch2(usb);
-  game.controllerReadyUntil=performance.now()+15000;
+  display.controllerReadyUntil=performance.now()+15000;
   controllerHelp('USB setup complete. Press B with this tab focused so the browser can detect input.');
  }catch(error){
   const name=error instanceof Error?error.name:'';

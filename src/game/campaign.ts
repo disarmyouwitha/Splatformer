@@ -2,7 +2,7 @@
 import {areaTheme} from '../chamber-art';
 import {BONUS} from '../maps';
 import {playableCourses} from '../world';
-import {game} from './state';
+import {game} from '../sim/state';
 
 export const courses=await playableCourses();
 const selectedMap=Number(new URLSearchParams(location.search).get('map')??0);

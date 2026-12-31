@@ -1,6 +1,6 @@
 # World model spec
 
-**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 3 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 4 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
@@ -37,7 +37,7 @@ In practice:
 | 1 | Depth debug view (built) | No |
 | 2 | FEZ depth checkbox (built) | Only when switched on |
 | 3 | Rules stop reading the renderer (built) | Shots start a few centimetres from where they did |
-| 4 | One world | Bombs survive a turn |
+| 4 | One world (built) | Bombs survive a turn |
 | 5 | Ink on surfaces | Salmonids leave a little more ink |
 | 6 | Turn without a rebuild | No |
 | 7 | One depth search | No |
@@ -223,7 +223,9 @@ One table gives the direction of `u` and `v` on each of the six sides.
 
 Blocks still carry ink cells until step 5, so views can only be thrown away freely once that step is done.
 
-**Who moves.** Everything stores its position in the world and its state as plain data. The renderer keeps the meshes, found by ID. A step reads her position through the view, runs the same flat physics, and writes the result back. `physics.ts` does not learn about 3D.
+**Where things are.** `placed` in `src/placed.ts` gives a thing its place in the world. Its `x` and `z` then read and write that place through the view being shown. So the flat physics works as before, there is only one position, and turning the room moves nothing.
+
+**The rules** are in `src/sim`: plain data, and what happens to it. They run in Node with no page and no Three.js. When something should be seen or heard, they announce it, and nothing in them depends on whether anyone listens. The files in `src/game` read the state each frame and draw it.
 
 Facing, aim and input stay relative to the view. Speed, home and patrol belong to the world.
 
@@ -243,6 +245,8 @@ Each commit moves that kind's state away from its mesh and deletes its turning c
 **Deletes:** `turnEnemy`, `turnTo`, the turning half of `reattach`, and every mesh held in game state.
 
 **Done when** a turn changes one view number and runs one event, and a level can be played in Node without loading Three.js.
+
+**Checked:** the rules before and after this step were given the same moves on all 13 levels, for 117,000 steps and 345 turns, with shots, bombs, monsters and deaths. Everything matched to seven decimals.
 
 ## Step 5: Ink on surfaces
 

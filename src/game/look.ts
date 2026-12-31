@@ -1,8 +1,7 @@
 /** Ink style, render look, and the character and her weapon. */
 import {setInkMatchLook} from '../ink-match-look';
 import {activeInkMaterial,tintInkCoat} from '../ink-coating';
-import {currentInkFinish,customInksKey,inkChoices,inkKey,inkUniforms,ownStyle,refreshCustomInks,
- savedInkFinish,setInkFinish} from '../ink-finish';
+import {currentInkFinish,customInksKey,inkChoices,inkKey,inkUniforms,ownStyle,refreshCustomInks,savedInkFinish,setInkFinish} from '../ink-finish';
 import {refreshInkEffects} from '../chamber-art';
 import * as T from 'three';
 import {playerInk} from '../ink-palette';
@@ -11,12 +10,12 @@ import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColor
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,saveShownLook,watchGameLook} from '../render-looks';
 import {RenderLookPass} from '../render-look-pass';
 import {el,toast,physicsConsole} from './page';
-import {game} from './state';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
 import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,paintGroups,drawInk} from './paint';
 import {wakeMats} from './effects';
 import {retMat} from './aim';
 import {resize} from './camera';
+import {game} from '../sim/state';
 
 export const startButton=el('start') as HTMLButtonElement;
 let liveLoad:Promise<void>|undefined;

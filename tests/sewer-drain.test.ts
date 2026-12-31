@@ -4,7 +4,7 @@ import {courses,type Course,type DrainSpawn} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {drainSpot,drainsInSight} from '../src/room-spots.ts';
-import {SewerDrain,drainGap,drainWarning} from '../src/sewer-drain.ts';
+import {Drain,drainGap,drainWarning} from '../src/sim/drain.ts';
 import {fromCourse,keptDrains,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
 const drain:DrainSpawn={x:9,y:4,z:4,kind:'smallfry',count:2};
@@ -12,10 +12,9 @@ const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzl
  platforms:[[-12,0,24,1.4],[-9,0,6,1,null,null,0,6],[5,4,8,1,null,null,3,6]]};
 
 test('a drain stays over its platform in all four views',()=>{
- const room=new Room(course),hung=new SewerDrain(course,drain);
+ const room=new Room(course),hung=new Drain(course,drain,room);
  const player={x:0,y:0,vx:0,ground:null,wall:null} as never;
  for(let turn=0;turn<4;turn++){
-  hung.turnTo(room.view);
   const {block,z,depth}=room.surfaces[hung.deck];
   assert.ok(hung.x>=block.x&&hung.x<=block.x+block.w,`view ${room.view}: x ${hung.x}`);
   assert.ok(Math.abs(hung.z-z)<=depth/2,`view ${room.view}: z ${hung.z}`);
@@ -24,7 +23,7 @@ test('a drain stays over its platform in all four views',()=>{
 });
 
 test('a drain warns first, drops its count and then stays shut',()=>{
- const hung=new SewerDrain(course,drain),drops:number[]=[];
+ const hung=new Drain(course,drain,{view:0}),drops:number[]=[];
  assert.equal(hung.advance(5),undefined,'nothing falls until a turn opens it');
  hung.start();
  for(let t=0;t<4;t+=1/60)if(hung.advance(1/60)!==undefined)drops.push(t);
@@ -35,7 +34,7 @@ test('a drain warns first, drops its count and then stays shut',()=>{
 });
 
 test('a respawn during the warning calls the drain off, ready for the next turn',()=>{
- const hung=new SewerDrain(course,drain);
+ const hung=new Drain(course,drain,{view:0});
  hung.start();hung.advance(.3);hung.calm();
  assert.ok(hung.waiting&&!hung.opening);
 });

@@ -1,45 +1,33 @@
-/** Turning the room a quarter, and the monsters that hold the view. */
-import {turnLock,type TurnLock} from '../room-spots';
-import {enemyStats} from '../combat-art';
+/** Turning the view: what the player sees and hears of it. */
+import {room} from '../sim/level';
+import {game,p} from '../sim/state';
+import {findTurnLock,stepTurnLock,turnRoom} from '../sim/turn';
+import {propsView} from './arena';
+import {refuseTurn,resetCamera,startTurn} from './camera';
+import {display} from './display';
+import {clearEffects,drawLevel} from './level';
 import {el,toast} from './page';
-import {p,game} from './state';
-import {room} from './arena';
-import {sideSight,startTurn,refuseTurn,resetCamera} from './camera';
-import {turnEnemy} from './enemies';
-import {rebuild} from './level';
 
 /** The lock is only mentioned once the player tries to turn. */
 let lockNotice=0,triedTurn=false;
-/** Whether monsters are holding this view, judged by what the side view shows. */
-function findTurnLock():TurnLock{
- if(game.launch)return undefined;
- const living=game.enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
- // A drain that is opening counts as the monsters it is about to drop.
- for(const d of game.drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
- const {here,width,height}=sideSight();
- return turnLock(living,here,{x:p.z,y:p.y+2.25,width,height});
-}
 /** One step of the game, whether or not the room is turning. */
-export function stepTurnLock(dt:number){
+export function stepTurns(dt:number){
  turnHome();
- game.refusedTurn=Math.max(0,game.refusedTurn-dt);
- // Hold on briefly, so a monster pacing at the edge does not flicker the lock.
- const found=findTurnLock(),was=game.viewLock;
- if(found){game.viewLock=found;game.lockLinger=.35;}
- // Falling away from monsters does not count as beating them.
- else if((p.ground||p.wall)&&!p.dead&&(game.lockLinger-=dt)<=0)game.viewLock=undefined;
- if(game.viewLock)game.unlockedFor=0;
- else if(was&&triedTurn)game.unlockedFor=1.3;
- else game.unlockedFor=Math.max(0,game.unlockedFor-dt);
+ display.refusedTurn=Math.max(0,display.refusedTurn-dt);
+ const was=game.viewLock;
+ stepTurnLock(dt);
+ if(game.viewLock)display.unlockedFor=0;
+ else if(was&&triedTurn)display.unlockedFor=1.3;
+ else display.unlockedFor=Math.max(0,display.unlockedFor-dt);
  lockNotice=Math.max(0,lockNotice-dt);
  if(!game.viewLock){lockNotice=0;triedTurn=false;}
 }
 /** The badge that says monsters hold the view. */
 export function showTurnLock(){
  const badge=el('turn-lock');
- badge.hidden=!game.active||!!game.launch||!(game.viewLock?lockNotice:game.unlockedFor);
+ badge.hidden=!game.active||!!game.launch||!(game.viewLock?lockNotice:display.unlockedFor);
  badge.dataset.state=game.viewLock??'open';
- badge.dataset.refused=String(game.refusedTurn>0);
+ badge.dataset.refused=String(display.refusedTurn>0);
  const title=game.viewLock?'VIEW LOCKED':'VIEW UNLOCKED';
  if(el('turn-lock-title').textContent!==title)el('turn-lock-title').textContent=title;
  const reason=game.viewLock?'Monsters are waiting around the corner':'Free to turn';
@@ -54,15 +42,10 @@ export function turnView(dir:-1|1){
   return;
  }
  const before={x:p.x,z:p.z};
- const centered=room.rotate(p,dir,true);
- for(const e of game.enemies)turnEnemy(e,dir);
- game.turnedDrains=true;
+ const centered=turnRoom(dir);
  startTurn(before,dir,centered);
- rebuild(true);
- game.cameraX=p.x;
- game.centerAimDirection=p.facing;
- const side=['South','East','North','West'][room.view];
- el('view-heading').textContent=side+' view';
+ clearEffects();propsView.sweep();drawLevel();
+ display.cameraX=p.x;
 }
 /** Back to the side view from the South at its normal zoom. Monsters that lock the view keep the room where it is. */
 export function resetView(){

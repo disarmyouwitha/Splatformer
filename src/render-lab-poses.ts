@@ -1,10 +1,9 @@
 // The poses Render Lab plays: what the chosen animation asks of the Inkling, and of an enemy.
 import {HOSTILE_SPEED_MULTIPLIER} from './physics';
+import {enemyStats,isSalmon,salmonStats} from './enemy-stats';
 import {DEFAULT_PHYSICS} from './physics-tuning';
 import {motionFrame,inklingLabFrame} from './inkling-motion';
-import {enemyStats} from './combat-art';
 import {hasEnemyModel} from './enemy-model';
-import {isSalmon,salmonStats} from './salmon-enemy';
 import type {CuttleFrame} from './cuttle-live';
 import type {EnemyKind} from './maps';
 

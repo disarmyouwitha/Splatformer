@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group} from 'three';
 import {courses,type Course} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
 import {fromCourse,keptProps,toCourse} from '../src/corner-blocks.ts';
 import {addObject,assignTarget,doorHeight,moveObject,placedObjects,removeObject,settle} from '../src/placed-objects.ts';
-import {CourseProps} from '../src/course-props.ts';
+import {Props} from '../src/sim/props.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
 
@@ -33,8 +32,8 @@ test('an object stays inside the ends of its platform and on the deck it was put
  assert.equal(validCourse(course),true);
  assert.equal(validCourse({...course,eggs:[{x:-3,y:0,z:-30}]}),false);
  // Seen from the side, each stands where the far deck is, at its own depth.
- const props=new CourseProps(course,[],new Group());
- props.reattach(new Group(),1);
+ const from={view:0},props=new Props(course,from);
+ from.view=1;
  for(const at of [1,5]){
   const [body,...others]=props.bodies(at);
   assert.equal(others.length,0);assert.ok(Math.abs(Math.abs(body.x+body.w/2)-8)<1e-9);

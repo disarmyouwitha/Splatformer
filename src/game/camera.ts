@@ -6,12 +6,14 @@ import {easeTurn,turnSwing} from '../view-turn';
 import * as T from 'three';
 import {HALF} from '../physics';
 import {el,physicsConsole,toast} from './page';
-import {type CameraView,p,game} from './state';
 import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
-import {room,blockPanels,roomBounds,roomCenter,playDepth} from './arena';
-import {bs} from './contacts';
+import {blockPanels,roomBounds,roomCenter} from './arena';
 import {pad,travelCamera} from './input';
 import {emergeDepth} from '../runner-depth';
+import {type CameraView,display} from './display';
+import {p,game} from '../sim/state';
+import {room} from '../sim/level';
+import {bs} from '../sim/contacts';
 
 const shoulderCamera=new ShoulderCamera();
 export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
@@ -34,7 +36,7 @@ export function setCameraView(view:CameraView){
  syncZoom();
  resize();
  for(const key of ['side','top','angle'])el('view-'+key).setAttribute('aria-pressed',String(view===key));
- if(view==='side'){game.cameraX=p.x;game.cameraY=p.y+2.25;}
+ if(view==='side'){display.cameraX=p.x;display.cameraY=p.y+2.25;}
 }
 const shoulderToggle=el('view-shoulder') as HTMLInputElement;
 // Each view keeps its own scale. The slider and D-pad edit the same value.
@@ -76,7 +78,7 @@ el('save-level-zoom').onclick=()=>{
 loadLevelZoom();
 export function resetCamera(){
  loadLevelZoom();
- game.closeView=false;
+ display.closeView=false;
  if(cameraView!=='side')setCameraView('side');else resize();
 }
 /** Zoomed in, the runner stays nearer the middle. */
@@ -86,14 +88,14 @@ const closeHeight=()=>physicsConsole.settings.friendAlias?7.6:8.8;
 /** Following the runner through a room from behind. The overhead views and the super jump take over from it. */
 export const overShoulder=()=>cameraView==='side'&&!game.launch&&!!physicsConsole.settings.shoulderCamera;
 export const flatSide=()=>cameraView==='side'&&game.viewTurn===0&&!overShoulder();
-export const drawDepth=()=>flatSide()?room.foregroundDepth+.26:playDepth();
+export const drawDepth=()=>flatSide()?room.foregroundDepth+.26:p.z;
 export function playerDepth(){
- if(!flatSide())return playDepth();
+ if(!flatSide())return p.z;
  const support=p.ground??p.wall?.b;
  const surface=room.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
- const supportDepth=surface?room.faceDepth(surface.block,playDepth()):playDepth();
- return Math.max(playDepth(),supportDepth,p.emergeForeground?emergeDepth(room,p)??-Infinity:-Infinity);
+ const supportDepth=surface?room.faceDepth(surface.block,p.z):p.z;
+ return Math.max(p.z,supportDepth,p.emergeForeground?emergeDepth(room,p)??-Infinity:-Infinity);
 }
 let shownDepth=0;
 /** FEZ depth jumps between lanes. Views that show depth glide there instead. Only the drawing does. */
@@ -105,7 +107,7 @@ export function glideDepth(dt:number){
 }
 /** Tells the game how much of the room the player sees. Monsters on screen hold the view. */
 export function shareSight(){
- const height=game.closeView?closeHeight():10.8;
+ const height=display.closeView?closeHeight():10.8;
  game.sight={width:height*viewW/viewH,height};
 }
 /** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
@@ -135,7 +137,7 @@ export function startTurn(before:{x:number;z:number},dir:-1|1,centered:boolean){
 }
 /** Starts to turn, then rattles back. */
 export function refuseTurn(dir:-1|1){
- if(!game.refusedTurn){game.refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
+ if(!display.refusedTurn){display.refusedTurn=refusedTurnSeconds;refusedTurnDir=dir;}
 }
 export function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -144,7 +146,7 @@ export function resize(){
 }
 function fitSideCamera(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
- viewH=game.closeView?closeHeight():cameraView!=='side'?(17+closeHeight())/2:10.8;
+ viewH=display.closeView?closeHeight():cameraView!=='side'?(17+closeHeight())/2:10.8;
  if(cameraView==='side')viewH/=zoom.side;
  viewW=viewH*w/h;
  sideCamera.left=-viewW/2;sideCamera.right=viewW/2;
@@ -206,10 +208,10 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
  const zoomBy=Number(pad.zoomIn)-Number(pad.zoomOut);
  if(zoomBy&&game.active&&!game.launch)setZoom(zoom[zoomKind()]*Math.exp(zoomBy*dt*1.2));
  const cx=game.launch?p.x+.55:p.x,cy=game.launch?p.y-.7:p.y+lookAbove();
- game.cameraX+=(cx-game.cameraX)*Math.min(1,dt*5);
- game.cameraY+=(cy-game.cameraY)*Math.min(1,dt*5);
- if(inFlight){game.cameraX=cx;game.cameraY=cy;}
- else game.cameraX=p.x;
+ display.cameraX+=(cx-display.cameraX)*Math.min(1,dt*5);
+ display.cameraY+=(cy-display.cameraY)*Math.min(1,dt*5);
+ if(inFlight){display.cameraX=cx;display.cameraY=cy;}
+ else display.cameraX=p.x;
  const fromShoulder=overShoulder();
  if(shoulderToggle.checked!==!!physicsConsole.settings.shoulderCamera)shoulderToggle.checked=!shoulderToggle.checked;
  const roomSide=cameraView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;
@@ -228,7 +230,7 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
   const {turnSoftness,turnZoomOut,turnLift}=physicsConsole.settings;
   const turn=easeTurn(game.viewTurn/turnSeconds,turnSoftness),swing=turnSwing(turn);
   // A refused turn starts the right way, then rattles back into place.
-  const strain=game.refusedTurn/refusedTurnSeconds;
+  const strain=display.refusedTurn/refusedTurnSeconds;
   const spin=-turn*turnDir*Math.PI/2+refusedTurnDir*.075*strain*Math.sin((1-strain)*Math.PI*5);
   const runner={x:renderX,y:p.y,z:renderZ};
   if(cameraView==='side'){
@@ -237,7 +239,7 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
    if(roomSide){
     camera=overviewCamera;
     frameOverview(cameraOrbit,lift,runner,true);
-   }else placeOrbitCamera(sideCamera,game.cameraX+renderX-p.x,game.cameraY,34,cameraOrbit,lift,renderZ);
+   }else placeOrbitCamera(sideCamera,display.cameraX+renderX-p.x,display.cameraY,34,cameraOrbit,lift,renderZ);
   }else{
    camera=overviewCamera;
    cameraOrbit=spin+(cameraView==='angle'?Math.PI/5:0);

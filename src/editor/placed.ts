@@ -1,10 +1,10 @@
 /** Monsters and objects: drag one to move it. A monster has arrows that set how far it patrols. */
 import * as T from 'three';
+import {enemyStats} from '../enemy-stats.ts';
 import {toCourse,cubeRoofCenter} from '../corner-blocks.ts';
 import {enemyDeck} from '../level-data.ts';
 import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn} from '../monster-place.ts';
 import {patrolMargin,type MonsterHit} from '../monster-marks.ts';
-import {enemyStats} from '../combat-art.ts';
 import {type EnemySpawn,type Course} from '../maps.ts';
 import {quarterTurn} from '../quarter-turn.ts';
 import {type Placed,placedObjects,objectKinds,removeObject,settle,moveObject,holdKey,doorHeight,assignTarget} from '../placed-objects.ts';

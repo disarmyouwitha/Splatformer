@@ -1,7 +1,8 @@
 import * as T from 'three';
-import {enemyStats,enemySpriteMaterial} from './combat-art';
+import {enemyStats,isSalmon,salmonStats} from './enemy-stats';
+import {enemySpriteMaterial} from './combat-art';
 import {bossArtStage,enemyVertex} from './enemy-motion';
-import {isSalmon,salmonModel,salmonStats} from './salmon-enemy';
+import {salmonModel} from './salmon-enemy';
 import type {ModelLook} from './model-look';
 import type {EnemyKind} from './maps';
 

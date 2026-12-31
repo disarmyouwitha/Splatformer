@@ -1,29 +1,29 @@
 /** Building the level: blocks, signs, beacons, bomb targets and pads. */
-import {Room} from '../room';
-import {quarterTurn} from '../quarter-turn';
-import {roomSpot} from '../room-spots';
-import {SewerDrain} from '../sewer-drain';
-import {SpawnShield} from '../spawn-shield';
-import {areaTheme,terrainMaterials} from '../chamber-art';
 import * as T from 'three';
-import {mesh,cube} from '../actors';
-import {type Block} from '../physics';
-import {CourseProps} from '../course-props';
-import {CourseLaunchPad} from '../course-launch';
-import {BONUS,panelTexture,courses as campaignCourses} from '../maps';
+import {cube,mesh} from '../actors';
 import {BOMB_MARK_HALF_WIDTH} from '../bomb';
+import {areaTheme,terrainMaterials} from '../chamber-art';
+import {CourseLaunchPad} from '../course-launch';
 import {goldenEgg} from '../enemy-model';
+import {BONUS,panelTexture,courses as campaignCourses} from '../maps';
+import type {Block} from '../physics';
+import {placed} from '../placed';
+import {roomSpot} from '../room-spots';
+import {runnerContacts} from '../runner-step';
+import {updateContacts} from '../sim/contacts';
+import {spawnEnemy} from '../sim/enemies';
+import {bombObjectives,course,exitGoal,goalDepth,goals,placePlayer,room,setLevel} from '../sim/level';
+import {game,p} from '../sim/state';
+import {clearProjectiles} from '../sim/weapons';
+import {blockPanels,bombMarkers,clearPads,roomBounds,roomCenter,setLaunchPad,setSpawnPad,showBombSecured,showProps,spawnPad} from './arena';
+import {courses,courseTheme,scenic} from './campaign';
+import {loadLevelZoom,resize,setCameraView} from './camera';
+import {display} from './display';
+import {clearParticles} from './effects';
+import {clearMonsters} from './monsters';
 import {el} from './page';
-import {p,game} from './state';
-import {courses,course,scenic,courseTheme} from './campaign';
-import {group,trim,teal,hazard,floorHaz,chamber,surveyWater,modelLook,scene,batch} from './stage';
-import {paintGroups,drawInk,runoff,clearPaint} from './paint';
-import {room,courseProps,spawnPad,spawnShield,setRoom,setCourseProps,setLaunchPad,setSpawn,clearPads,roomBounds,roomCenter,
- blockPanels,goals,exitGoal,goalDepth,bombObjectives,bombMarkers,showBombSecured} from './arena';
-import {bs,updateContacts} from './contacts';
-import {clearProjectiles} from './weapons';
-import {makeEnemy} from './enemies';
-import {setCameraView,resize,loadLevelZoom} from './camera';
+import {clearPaint,drawInk,paintGroups,runoff} from './paint';
+import {batch,chamber,floorHaz,group,hazard,modelLook,scene,surveyWater,teal,trim} from './stage';
 
 export const mapSelect=el('mapSelect') as HTMLSelectElement;
 mapSelect.replaceChildren(...courses.map((level,i)=>new Option(level.name.replace(/^\d+ · /,'')+(i===BONUS?' (bonus)':i>=campaignCourses.length?' (local)':''),String(i))));
@@ -51,7 +51,7 @@ function sign(label:string,x:number,y:number,z=0){
  // Edited ledges can cross the label. Keep it above the highest obstruction
  // in its path without moving the checkpoint or changing the collision map.
  const halfWidth=2.3,halfHeight=.575,clearance=.25;
- const obstacles=bs.filter(b=>b.x<x+halfWidth&&b.x+b.w>x-halfWidth);
+ const obstacles=runnerContacts(room,p).filter(b=>b.x<x+halfWidth&&b.x+b.w>x-halfWidth);
  for(const b of obstacles.sort((a,b)=>a.y-b.y)){
   if(b.y<y+halfHeight+clearance&&b.y+b.h>y-halfHeight-clearance)
    y=b.y+b.h+halfHeight+clearance;
@@ -137,20 +137,31 @@ function bombMarker(index:number,x:number,y:number,z=0){
  marker.add(locked,unlocked);group.add(marker);
  bombMarkers.set(index,{material,ring,locked,unlocked});
 }
-export function rebuild(turning=false){
- if(!turning){
-  setRoom(new Room(course()));
-  game.viewTurn=game.refusedTurn=game.lockLinger=game.unlockedFor=0;game.viewLock=undefined;
-  p.z=room.start.z;p.supportTop=undefined;
-  loadLevelZoom();
-  setCameraView('side');
-  resize();
- }
+/** Opens a level from its file, with her at the start. */
+export function openLevel(){
+ setLevel(courses[game.courseIndex]);
+ const {x,y,z}=room.start;
+ placePlayer(x,y,z);
+ updateContacts();
+ game.enemies=(course().enemies).map(spawn=>spawnEnemy(spawn));
+ clearProjectiles();
+ display.refusedTurn=display.unlockedFor=0;
+ loadLevelZoom();
+ setCameraView('side');
+ resize();
+ clearMonsters();showProps();clearEffects();
  hazard.visible=floorHaz.visible=scenic();
  chamber.root.visible=true;
  chamber.setTheme(courseTheme());
+ mapSelect.value=String(game.courseIndex);
+ (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+game.courseIndex;
+ drawLevel();
+}
+/** Takes away drips, splashes and sparks. They belong to one view. */
+export function clearEffects(){runoff.clear();clearParticles();}
+/** Draws the blocks, signs and pads as this view sees them. */
+export function drawLevel(){
  clearPads();
- runoff.clear();
  for(const paintGroup of paintGroups.values())clearPaint(paintGroup);
  for(const slab of group.children){
   if(slab instanceof T.Mesh&&slab.userData.checkpointSign){
@@ -166,10 +177,6 @@ export function rebuild(turning=false){
   for(const material of materials){material.map?.dispose();material.dispose();}
  }
  group.clear();blockPanels.clear();paintGroups.clear();bombMarkers.clear();
- // A turn or respawn redraws the same room: monsters, crates and targets keep their state.
- if(!turning)bombObjectives.clear();
- 
- updateContacts(false);
  roomBounds.makeEmpty();
  room.surfaces.forEach(({block,z,depth,glass,ghost},index)=>{
   if(!ghost)makeBlock(block,index,z,depth,glass);
@@ -191,13 +198,11 @@ export function rebuild(turning=false){
   paintGroups.set(block,paintGroup);
   drawInk(block);
  }
- if(turning)courseProps.reattach(group,room.view);else setCourseProps(new CourseProps(course(),bs,group,modelLook));
- updateContacts();
  const start=room.start;
- setSpawn(new CourseLaunchPad(start.x,start.y,false,modelLook),new SpawnShield(start.x,start.y,modelLook));
- spawnPad!.group.position.z=spawnShield.group.position.z=goalDepth(start);
+ setSpawnPad(new CourseLaunchPad(start.x,start.y,false,modelLook));
+ spawnPad!.group.position.z=goalDepth(start);
  if(course().blockSize===1)spawnPad!.group.scale.set(.68,1,.68);
- group.add(spawnPad!.group,spawnShield.group);
+ group.add(spawnPad!.group);
  scene.add(spawnPad!.trail);
  goals().forEach((stage,i)=>{
   if(stage===exitGoal()){
@@ -219,20 +224,10 @@ export function rebuild(turning=false){
  });
  for(const at of course().eggs??[]){
   const egg=goldenEgg(modelLook);
-  const spot=roomSpot(course(),at),seen=quarterTurn(spot.x,spot.z,room.view);
+  const seen=placed(room,{x:0,z:0},roomSpot(course(),at));
   egg.position.set(seen.x,at.y,seen.z);
   group.add(egg);
  }
- if(turning)for(const e of game.enemies)group.add(e.mesh);else game.enemies=course().enemies.map(makeEnemy);
- if(!turning){
-  for(const d of game.drains)d.dispose();
-  game.drains=(course().drains??[]).map(d=>new SewerDrain(course(),d,modelLook));
-  game.turnedDrains=false;
- }
- for(const d of game.drains){d.turnTo(room.view);group.add(d.group);}
- batch(group);clearProjectiles();
- for(const s of game.particles)scene.remove(s.mesh);game.particles=[];
- mapSelect.value=String(game.courseIndex);
- (el('editor-link') as HTMLAnchorElement).href='/corner-editor.html?level='+game.courseIndex;
+ batch(group);
  el('view-heading').textContent=['South','East','North','West'][room.view]+' view';
 }

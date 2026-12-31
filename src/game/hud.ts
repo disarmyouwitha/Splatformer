@@ -1,19 +1,19 @@
 /** The meters, the controls chart and the help text. */
 import {createControlsHud} from '../controls-hud';
+import {enemyStats} from '../enemy-stats';
 import {submerged} from '../enemy';
 import {hostileInkContact} from '../physics';
 import {FRIENDLY_INK,HOSTILE_INK} from '../ink-palette';
 import {BOMB_COST} from '../bomb';
-import {enemyStats} from '../combat-art';
 import {el,physicsConsole} from './page';
-import {p,game} from './state';
-import {course} from './campaign';
 import {padConnected,inputMode,padMapping,padId,pad,pressed,mouseChord,firing,bombInput,touchControls} from './input';
 import {controllerHelp,setupButton,connectingController,connectButton} from './controller-setup';
 import {friendAlias} from './look';
-import {goals,exitGoal,exitReady,protectedBySpawn} from './arena';
 import {jumpPadControl} from './launch';
 import {toggle} from './session';
+import {p,game} from '../sim/state';
+import {course,goals,exitGoal,exitReady,protectedBySpawn} from '../sim/level';
+import {display} from './display';
 
 el('ink').style.backgroundColor=FRIENDLY_INK.top;
 el('bosshealth').style.backgroundColor=HOSTILE_INK.top;
@@ -39,9 +39,9 @@ const gamepadInstructions=[
 let lastHelpMode='';
 const controls=createControlsHud(el('controls-dock'),el('controls-chart'),()=>{if(game.active)toggle();});
 function controlsHud(){
- const ready=performance.now()<game.controllerReadyUntil;
- if(game.controllerReadyUntil&&!ready){
-  game.controllerReadyUntil=0;
+ const ready=performance.now()<display.controllerReadyUntil;
+ if(display.controllerReadyUntil&&!ready){
+  display.controllerReadyUntil=0;
   if(!padConnected&&!el('pad-help').hidden)controllerHelp('USB initialized, but no gamepad input arrived. Press B with the game focused, or reconnect directly using a USB data cable.');
  }
  setupButton.hidden=padConnected||inputMode==='touch';

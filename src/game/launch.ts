@@ -1,18 +1,18 @@
 /** The exit: the cue that points to it and the super jump. */
 import * as T from 'three';
-import {player} from '../physics';
-import {launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from '../course-launch';
+import {launchChargeTime,launchLegTime,landingSettleTime,launchOffset} from '../launch-timing';
 import {BONUS,nextCampaignCourse} from '../maps';
 import {el,toast} from './page';
-import {p,setPlayer,game} from './state';
-import {course,courses} from './campaign';
+import {courses} from './campaign';
 import {inputMode,clearInput} from './input';
 import {friendlyPalette} from './paint';
-import {burst} from './effects';
-import {clearProjectiles} from './weapons';
-import {exitGoal,exitReady,goalInPlane,goalDepth,room,launchPad,spawnPad} from './arena';
-import {rebuild} from './level';
+import {clearProjectiles} from '../sim/weapons';
+import {launchPad,spawnPad} from './arena';
+import {openLevel} from './level';
 import {camera} from './camera';
+import {burst,game,p} from '../sim/state';
+import {course,exitGoal,exitReady,goalDepth,onLaunchPad,placePlayer,room} from '../sim/level';
+import {display} from './display';
 
 const screenCue=new T.Vector3();
 
@@ -23,10 +23,6 @@ const jumpPadInstruction=el('jump-pad-instruction');
 export function jumpPadControl(){
  return inputMode==='touch'?'down on the left stick':inputMode==='gamepad'?'ZL':'Left Shift';
 }
-export function onLaunchPad(goal=exitGoal()){
- return !!p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<.86&&Math.abs(p.y-goal.y)<.15;
-}
-
 export function updateJumpPadCue(){
  const goal=exitGoal();
  if(!goal){jumpPadCue.hidden=true;return;}
@@ -93,12 +89,12 @@ export function updateLaunch(dt:number){
  if(!game.launch.arriving&&next>=0){
   game.courseIndex=next;
   game.checkpoint=0;game.deaths=0;game.elapsed=0;game.launchCharge=0;
-  rebuild();
+  openLevel();
   const {x,y}=room.start;
   game.launch={x,y,time:0,arriving:true};
-  setPlayer(player(x-3.4,y+7.6,room.start.z));
+  placePlayer(x-3.4,y+7.6,room.start.z);
   p.fluid=true;
-  game.cameraX=p.x+.55;game.cameraY=p.y-.7;
+  display.cameraX=p.x+.55;display.cameraY=p.y-.7;
   return;
  }
  if(game.launch.arriving){

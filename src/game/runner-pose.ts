@@ -4,16 +4,18 @@ import {submerged} from '../enemy';
 import {overlapsCeiling,HEIGHT,SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
 import {weaponMuzzle} from '../weapon-pose';
 import {physicsConsole} from './page';
-import {p,game} from './state';
 import {actors,sideCamera,silhouette} from './stage';
-import {room} from './arena';
-import {bs} from './contacts';
-import {bombInput,inputMode,pressed,pad,touchControls} from './input';
+import {bombInput,directionalInput,inputMode,pressed,pad,touchControls} from './input';
 import {camera,flatSide} from './camera';
 import {distanceToLanding} from './effects';
-import {playerMuzzle,playerShotDirection,weaponUse} from './aim';
+import {playerMuzzle,playerShotDirection,weaponUse} from '../sim/aim';
+import {readAiming} from './runner';
 import {friendAlias} from './look';
 import {jumpCeilings} from '../runner-depth';
+import {p,game} from '../sim/state';
+import {room} from '../sim/level';
+import {bs} from '../sim/contacts';
+import {display} from './display';
 
 type Wall=State['wall'];
 /** Whether the player is keeping her on the wall she touches. */
@@ -77,7 +79,7 @@ function fitJumpPose(){
 /** `now` is in milliseconds. Returns what the rest of the frame needs to know about the pose. */
 export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:boolean,roomSide:boolean){
  const {characterAngle,squidTilt}=physicsConsole.settings;
- const {combat,aiming,shooting}=weaponUse();
+ const {combat,aiming,shooting}=weaponUse(readAiming());
  const surgingWall=p.fluid&&!p.ground&&p.surgeCrest!==null;
  const onWall=holdsWall(surgingWall);
  const coatContact=p.wall??(p.wallCoatDelay>0?p.coatWall:null);
@@ -88,7 +90,7 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
  const wallNormal=wallPose?(wallPose.face==='left'?-1:1):undefined;
  const {overhang,ledgeEdge}=overLip(onWall);
  actors.setCharacterAngle(camera===sideCamera||roomSide?characterAngle:90,squidTilt);
- const weaponDirection=playerShotDirection(playerMuzzle(combat.facing));
+ const weaponDirection=playerShotDirection(playerMuzzle(combat.facing),!!directionalInput());
  actors.group.position.set(p.x,p.y,0);
  actors.group.visible=!p.dead&&(!!game.launch||game.invuln<=0||Math.floor(now/80)%2===0);
  actors.runner.visible=!p.fluid;
@@ -98,10 +100,10 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
   aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,
   landingDistance:distanceToLanding(),shooting,
   weapon:{...weaponMuzzle(game.held,game.weapon),...game.held},sprite:game.active?game.sprite.frame:undefined,
-  bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,
+  bombHeld:bombInput.held,bombThrown:display.bombThrown,visible:!p.fluid,
   rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});
  fitJumpPose();
- game.bombThrown=false;
+ display.bombThrown=false;
  placeSquid(onWall,wallPose,surgingWall||struggling,surgingWall,overhang,ledgeEdge);
  actors.group.position.x=at.x;
  actors.group.position.z=at.z;

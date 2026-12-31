@@ -1,39 +1,26 @@
 /** Starting, pausing, respawning and moving between levels. */
-import {enemyAttention} from '../enemy';
-import {player} from '../physics';
 import {el,toast} from './page';
-import {setPlayer,game} from './state';
-import {course} from './campaign';
 import {deathEffect,damageVeil} from './stage';
 import {clearInput} from './input';
 import {characterReady,startButton,loadCharacter} from './look';
-import {clearProjectiles} from './weapons';
-import {room,goals,goalDepth} from './arena';
-import {rebuild,mapSelect} from './level';
+import {clearEffects,mapSelect,openLevel} from './level';
+import {respawn as putBack} from '../sim/respawn';
+import {viewH} from './camera';
+import {game,p} from '../sim/state';
+import {course} from '../sim/level';
+import {display} from './display';
 
-export function respawn(atSpawner=false){
- game.launchCharge=0;
- const cp=atSpawner||game.checkpoint===0?room.start:goals()[game.checkpoint-1];
- game.viewTurn=0;setPlayer(player(cp.x,cp.y+.02,goalDepth(cp)));rebuild(true);
+/** Back at the last checkpoint, or at the start of the level. */
+export function respawn(atStart=false){
+ putBack(atStart);
  deathEffect.stop();
- game.lastHostileOwner=0;
- game.leftSpawn=false;
  damageVeil.reset();
- game.centerAimDirection=null;
- game.waitForStickNeutral=false;
- game.pointerAiming=false;
- game.invuln=1.2;
- game.cooldown=0;
- game.muzzleFlash=0;
- for(const e of game.enemies){
-  e.attention=enemyAttention();
-  e.timer=.7;
-  e.warning.visible=false;
-  e.attackTime=0;
-  e.rise=e.exposed=e.stun=e.shieldHits=0;
- }
- for(const d of game.drains)d.calm();game.turnedDrains=false;
- clearProjectiles();clearInput();game.cameraX=cp.x+6;game.cameraY=cp.y+3.5;
+ clearEffects();clearInput();
+ display.cameraX=p.x+6;display.cameraY=p.y+3.48;
+}
+export function showDeath(){
+ // Keep the burst visible even when the player falls below the arena.
+ deathEffect.play(p.x,Math.max(p.y,display.cameraY-viewH/2+.25));
 }
 function reset(){
  if(!characterReady)return;
@@ -43,7 +30,7 @@ function reset(){
  game.deaths=0;
  game.elapsed=0;
  game.complete=false;
- rebuild();
+ openLevel();
  respawn();
  game.active=true;
  el('overlay').hidden=true;

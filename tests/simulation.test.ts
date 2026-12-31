@@ -1,22 +1,102 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {courses,type Course} from '../src/maps.ts';
+import {packState} from '../src/depth-report.ts';
+import {spawnEnemy} from '../src/sim/enemies.ts';
+import {placePlayer,props,room,setLevel} from '../src/sim/level.ts';
+import {respawn} from '../src/sim/respawn.ts';
+import {game,p,tuning} from '../src/sim/state.ts';
+import {simulate,type Controls} from '../src/sim/step.ts';
+import {turnRoom} from '../src/sim/turn.ts';
 
-/** Files the rules are made of. None of them may lead to Three.js or to the page. */
-const rules=['runner-step','bomb-depth','fez-depth','depth-report','weapon-pose','sprite-frames'];
-
-test('the rules never reach Three.js',()=>{
+test('the rules never reach Three.js or the page',()=>{
  const seen=new Set<string>();
  const follow=(file:URL,path:string[])=>{
   if(seen.has(file.href))return;
   seen.add(file.href);
-  for(const [line,from] of readFileSync(file,'utf8').matchAll(/^(?:import|export)\b[^;]*?from\s*'([^']+)'/gm)){
+  const text=readFileSync(file,'utf8');
+  assert.ok(!/\b(?:document|window|localStorage)\./.test(text)&&!/from '\.\.\/game\//.test(text),path.join(' → '));
+  for(const [line,from] of text.matchAll(/^(?:import|export)\b[^;]*?from\s*'([^']+)'/gm)){
    // Types are gone by the time the game runs.
    if(/^(?:import|export)\s+type\b/.test(line))continue;
-   assert.ok(from.startsWith('.'),`${[...path,from].join(' → ')}`);
+   assert.ok(from.startsWith('.'),[...path,from].join(' → '));
    const next=new URL(/\.(ts|json)$/.test(from)?from:from+'.ts',file);
    if(next.href.endsWith('.ts'))follow(next,[...path,from]);
   }
  };
- for(const name of rules)follow(new URL(`../src/${name}.ts`,import.meta.url),[name]);
+ const folder=new URL('../src/sim/',import.meta.url);
+ for(const name of readdirSync(folder))follow(new URL(name,folder),[name]);
+ assert.ok(seen.size>20);
+});
+
+const still:Controls={stick:null,firing:false,bombHeld:false,bombReleased:false,
+ moves:{move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false}};
+function open(course:Course){
+ setLevel(course);
+ game.checkpoint=0;game.elapsed=0;
+ game.enemies=course.enemies.map(spawn=>spawnEnemy(spawn));
+ respawn();
+}
+/** A few seconds of running, jumping, swimming, shooting, bombing and turning, the same every time. */
+function playThrough(course:Course){
+ open(course);
+ const story:string[]=[];
+ for(let i=0;i<900;i++){
+  const beat=i%240,aim=i*.013;
+  simulate({stick:{aiming:true,aimX:Math.cos(aim),aimY:Math.sin(aim)},firing:beat<90,bombHeld:beat>150&&beat<170,bombReleased:beat===170,
+   moves:{...still.moves,move:i%400<260?1:-1,fluid:beat>95&&beat<145,jump:beat%60<12,jumpPressed:beat%60===0,jumpReleased:beat%60===12}});
+  if(i%310===309&&!p.dead)turnRoom(1);
+  if(p.dead)respawn(true);
+  if(i%30===0)story.push(JSON.stringify([packState(room,p),room.view,game.enemies.map(e=>[e.x,e.z,e.hp,e.timer]),game.shots.map(s=>[s.x,s.y]),
+   room.splats.length]));
+ }
+ return story;
+}
+test('the whole game plays without a page, and the same moves always give the same result',()=>{
+ for(const course of [courses[0],courses[4],courses[9]]){
+  const first=playThrough(course);
+  assert.deepEqual(playThrough(course),first);
+  assert.ok(room.splats.length>10,'she painted something');
+ }
+});
+
+const yard:Course={name:'Yard',square:true,start:{x:0,y:0},puzzles:[],enemies:[],crates:[{x:4,y:0,z:-6}],
+ platforms:[[-12,0,24,1,null,null,0,24]]};
+test('nothing in the world moves when the room turns',()=>{
+ open({...yard,enemies:[{kind:'chum',x:-6,y:0,z:5}]});
+ placePlayer(2,0,3);p.ground=room.surfaces[0].block;
+ const things=()=>[p,game.enemies[0],props.at(props.all[0])].map(thing=>({...(thing as unknown as {world:object}).world}));
+ const before=things(),seen=new Set<string>();
+ for(let i=0;i<4;i++){
+  turnRoom(1);
+  assert.deepEqual(things(),before);
+  seen.add([p.x,p.z].join());
+ }
+ assert.equal(seen.size,4,'but each side sees her somewhere else');
+ assert.deepEqual([p.x,p.z],[2,3]);
+});
+
+test('a bomb in the air survives a turn and falls straight down, and ink does so only if Tune says',()=>{
+ for(const survives of [0,1]){
+  tuning.shotsSurviveTurns=survives;
+  open(yard);
+  placePlayer(0,0,0);
+  simulate({...still,bombHeld:true});
+  simulate({...still,bombReleased:true});
+  for(let i=0;i<20;i++)simulate({...still,firing:true});
+  assert.equal(game.bombs.length,1);assert.ok(game.shots.length>0);
+  const [bomb]=game.bombs,{world}=bomb as unknown as {world:{x:number;z:number}},at={...world},{y,vy}=bomb;
+  assert.ok(bomb.vx>0);
+  turnRoom(1);
+  assert.deepEqual(world,at);assert.deepEqual([bomb.y,bomb.vy,bomb.vx],[y,vy,0]);
+  assert.equal(game.shots.length>0,survives===1);
+  assert.ok(game.shots.every(shot=>shot.vx===0));
+  const paint=room.splats.length;
+  for(let i=0;i<300&&game.bombs.length;i++)simulate(still);
+  assert.equal(game.bombs.length,0,'it still goes off');
+  assert.ok(room.splats.length>paint);
+  assert.ok(Math.hypot(world.x-at.x,world.z-at.z)<.1,'it only settles where it lands');
+ }
+ tuning.shotsSurviveTurns=0;
 });

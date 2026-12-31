@@ -1,9 +1,9 @@
 // The monsters as the block editor shows them: the game's own art, with a bar and two arrows for the patrol.
 import * as T from 'three';
+import {isSalmon,enemyStats} from './enemy-stats';
 import {createEnemyVisual} from './enemy-visual';
 import {hasEnemyModel} from './enemy-model';
-import {isSalmon} from './salmon-enemy';
-import {enemyMaterial,enemyStats} from './combat-art';
+import {enemyMaterial} from './combat-art';
 import type {EnemyKind,EnemySpawn} from './maps';
 
 /** How far from a platform's end each kind turns round, as in the game. */

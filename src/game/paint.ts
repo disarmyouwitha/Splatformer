@@ -4,13 +4,13 @@ import {InkRunoff} from '../ink-runoff';
 import {faceInk,inkCoatMaterials,activeInkMaterial} from '../ink-coating';
 import {inkUniforms,styleInk} from '../ink-finish';
 import {InkStream,type MuzzleSplash} from '../ink-stream';
-import type {Shot} from './state';
+import type {Shot} from '../sim/state';
 import * as T from 'three';
 import {CELL,type Block,type Face} from '../physics';
 import {FRIENDLY_INK,HOSTILE_INK,SALMON_INK,playerInk,type InkPalette} from '../ink-palette';
 import {scene,batch} from './stage';
-import {room} from './arena';
 import {cameraOrbit,cameraView,overShoulder} from './camera';
+import {room} from '../sim/level';
 
 export const roomInk=new RoomInkRender();
 scene.add(roomInk.group,roomInk.rims);

@@ -1,6 +1,6 @@
 /** The buttons and lists beside the view. */
 import {BLOCKS,type Block,fromCourse,toCourse,type Drawing,starterDrawing} from '../corner-blocks.ts';
-import {enemyStats} from '../combat-art.ts';
+import {enemyStats} from '../enemy-stats.ts';
 import {objectKinds} from '../placed-objects.ts';
 import {drainKinds} from '../maps.ts';
 import {validCourse} from '../level-data.ts';

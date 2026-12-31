@@ -56,7 +56,6 @@ export function batch(g:T.Group){
 }
 export const teal=basic(0x17d8b9),trim=basic(0x2e253e);
 const stripe=basic(0xf4d05a);
-export const rand=(i:number)=>{const x=Math.sin(i*437.37+14.7)*43758.5453;return x-Math.floor(x)};
 export const chamber=new ChamberBackdrop();
 bg.add(chamber.root);
 export const surveyWater=new T.Mesh(new T.PlaneGeometry(260,260),new T.ShaderMaterial({

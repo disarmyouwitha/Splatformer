@@ -33,7 +33,7 @@ export class ObjectMarks{
     return mesh;
    };
    if(kind==='crate'){
-    const crate=this.crates[crates]??=woodenCrate({x:0,y:0}).group;crates++;
+    const crate=this.crates[crates]??=woodenCrate().group;crates++;
     mark.add(crate);
     if(keep!.crates![index].key)box(gold,[.5,.12,.5],crateSize+.08);
    }else if(kind==='egg'){

@@ -1,7 +1,7 @@
 import * as T from 'three';
+import {shieldHeight,shieldWidth,type Shield} from './sim/shield.ts';
 import {inklingDither,monochromeFinish,type ModelLook} from './model-look.ts';
 
-const radiusX=1.42, radiusY=1.16;
 const color=0x8ff5ff;
 
 export function protectionBubble(look?:ModelLook,cutAt:number|null=null){
@@ -44,51 +44,27 @@ export function protectionBubble(look?:ModelLook,cutAt:number|null=null){
  return {mesh,level,flicker};
 }
 
-export class SpawnShield {
+export class ShieldView{
  readonly group=new T.Group();
+ private readonly shield:Shield;
  private readonly dome:ReturnType<typeof protectionBubble>;
  private readonly pulseMaterial=new T.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
  private readonly pulse=new T.Mesh(new T.RingGeometry(.79,1,32),this.pulseMaterial);
  private impact=0;
  private strength=0;
- readonly centerY:number;
- constructor(readonly x:number,readonly y:number,look?:ModelLook){
-  this.centerY=y+.56;
-  this.group.position.set(x,this.centerY,1.77);
-  this.dome=protectionBubble(look,-.56/radiusY);
+ constructor(shield:Shield,look?:ModelLook){
+  this.shield=shield;
+  this.dome=protectionBubble(look,-.56/shieldHeight);
   const dome=this.dome.mesh;
-  dome.scale.set(radiusX,radiusY,.97);
+  dome.scale.set(shieldWidth,shieldHeight,.97);
   this.group.add(dome,this.pulse);
- }
- contains(x:number,y:number){
-  return ((x-this.x)/radiusX)**2+((y-this.centerY)/radiusY)**2<1;
- }
- enemyBoundary(x:number,y:number,halfWidth:number){
-  const section=1-((y-this.centerY)/radiusY)**2;
-  if(section<=0)return x;
-  const limit=radiusX*Math.sqrt(section)+halfWidth;
-  const dx=x-this.x;
-  return Math.abs(dx)<limit?this.x+(Math.sign(dx)||1)*limit:x;
- }
- intercept(x:number,y:number,nx:number,ny:number){
-  const ox=(x-this.x)/radiusX,oy=(y-this.centerY)/radiusY;
-  const dx=(nx-x)/radiusX,dy=(ny-y)/radiusY;
-  const a=dx*dx+dy*dy;
-  const b=ox*dx+oy*dy,c=ox*ox+oy*oy-1;
-  const discriminant=b*b-a*c;
-  if(a===0||discriminant<0)return null;
-  const t=c<0?0:(-b-Math.sqrt(discriminant))/a;
-  if(t<0||t>1)return null;
-  const px=T.MathUtils.lerp(x,nx,t),py=T.MathUtils.lerp(y,ny,t);
-  const normal=new T.Vector2((px-this.x)/radiusX**2,(py-this.centerY)/radiusY**2).normalize();
-  if(c<0)normal.set(x-nx,y-ny).normalize();
-  return {t,x:px,y:py,normal};
  }
  flash(x:number,y:number){
   this.impact=1;
-  this.pulse.position.set(x-this.x,y-this.centerY,1.02);
+  this.pulse.position.set(x-this.shield.x,y-this.shield.centerY,1.02);
  }
  update(dt:number,protectedNow:boolean){
+  this.group.position.set(this.shield.x,this.shield.centerY,this.shield.z);
   this.strength+=(Number(protectedNow)-this.strength)*(1-Math.exp(-dt*16));
   this.impact=Math.max(0,this.impact-dt*3.5);
   this.dome.level.value=this.strength;

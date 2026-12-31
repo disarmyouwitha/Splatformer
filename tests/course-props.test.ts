@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group} from 'three';
+import {PropsView} from '../src/course-props.ts';
 import {courseBlocks,courses} from '../src/maps.ts';
-import {CourseProps} from '../src/course-props.ts';
 import {hitBlock} from '../src/physics.ts';
+import {Props} from '../src/sim/props.ts';
+import {onNews,tuning} from '../src/sim/state.ts';
+
+const course=courses.find(c=>c.name.endsWith('Lockbox Depot'))!;
+/** The level's blocks and its crates, as the runner touches them. */
+const setUp=()=>{const props=new Props(course,{view:0});return {props,blocks:[...courseBlocks(course),...props.all]};};
 
 test('crates take damage, expose their key and open the door only on return',()=>{
- const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
- const blocks=courseBlocks(course);
- const props=new CourseProps(course,blocks,new Group());
+ const {props,blocks}=setUp();
  const crate=course.crates!.find(c=>c.key)!;
  const hit=hitBlock(blocks,crate.x-2,.5,crate.x,.5)!;
  assert.ok(props.isCrate(hit.b));
@@ -25,12 +28,11 @@ test('crates take damage, expose their key and open the door only on return',()=
 });
 
 test('crates shed the original planks, clear their collider, and retire debris after a blast',()=>{
- const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
- const blocks=courseBlocks(course),scene=new Group();
- const props=new CourseProps(course,blocks,scene);
+ const {props,blocks}=setUp(),view=new PropsView(props),{root}=view;
+ onNews(news=>{if(news.type==='crate')view.hit(news);});
  const spawn=course.crates![0];
  const body=hitBlock(blocks,spawn.x-2,.45,spawn.x,.45)!.b;
- const root=scene.children[0],crate=root.getObjectByName('Breakable shipping crate')!;
+ const crate=root.getObjectByName('Breakable shipping crate')!;
  const boards=[...crate.children];
  props.damage(blocks,body,1);
  assert.equal(body.paintable,false);
@@ -40,14 +42,13 @@ test('crates shed the original planks, clear their collider, and retire debris a
  props.blast(blocks,spawn.x,.55,2);
  assert.ok(!blocks.includes(body));
  assert.ok(boards.filter(piece=>piece.parent===root).length>=10);
- for(let i=0;i<250;i++)props.stepDebris(blocks,1/120);
+ for(let i=0;i<250;i++)view.step(blocks,1/120);
  assert.ok(boards.every(piece=>piece.parent!==root));
+ onNews(()=>{});
 });
 
 test('ink and blasts reach a crate at another depth when the view shows it, but the runner walks past',()=>{
- const course=courses.find(c=>c.name.endsWith("Lockbox Depot"))!;
- const props=new CourseProps(course,[],new Group());
- props.reattach(new Group(),1);
+ const props=new Props(course,{view:1});
  const far=500,open=()=>false,covered=()=>true;
  assert.equal(props.bodies(far).length,0);
  const seen=props.targets(far,open);
@@ -58,4 +59,15 @@ test('ink and blasts reach a crate at another depth when the view shows it, but 
  assert.ok(props.isCrate(crate));
  props.blast([],crate.x,crate.y,1,seen);
  assert.ok(!props.isCrate(crate));
+});
+
+test('Tune can make crates block by lane from every side',()=>{
+ for(const view of [0,1,2,3]){
+  const props=new Props(course,{view}),before=props.bodies(500).length;
+  assert.equal(before,view%2?0:props.all.length);
+  tuning.cratesByLane=1;
+  assert.equal(props.bodies(500).length,0);
+  for(const body of props.all)assert.ok(props.bodies(props.at(body).z).includes(body));
+  tuning.cratesByLane=0;
+ }
 });

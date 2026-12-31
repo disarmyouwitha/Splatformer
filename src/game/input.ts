@@ -5,9 +5,12 @@ import {createTouchControls} from '../touch-controls';
 import {TravelCamera} from '../travel-camera';
 import {PadTracker,preferredGamepad,isSwitch2ProRaw,EMPTY_PAD,type PadInput} from '../gamepad';
 import {JumpInput,MouseChord} from '../input';
-import {keys,p,game} from './state';
-import {canvas,bombPreview} from './stage';
+import {canvas} from './stage';
+import {releaseRunner} from '../sim/respawn';
+import {p,game} from '../sim/state';
 
+/** The keys being held, by name. */
+export const keys=new Set<string>();
 /** Which way is forward when following the runner from behind. */
 export const travelCamera=new TravelCamera();
 /** The mouse, from -1 to 1 across the view. */
@@ -20,16 +23,11 @@ export function clearInput(){
  travelCamera.clearReversal();
  touchControls.clear();
  bombInput.cancel();
- bombPreview.cancel();
- game.bombAimDirection=null;
  keys.clear();
  mouseChord.clear();
  jumpInput.cancel();
  shiftJumpInput.cancel();
- p.charge=0;
- p.dropJumpHeld=false;
- p.rollInput.reverseTime=0;
- p.rollInput.wallJumpTime=0;
+ releaseRunner();
 }
 const padTracker=new PadTracker();
 export let pad:PadInput={...EMPTY_PAD},inputMode:'keyboard'|'gamepad'|'touch'=matchMedia('(pointer: coarse)').matches?'touch':'keyboard',
@@ -41,7 +39,7 @@ export const touchControls=createTouchControls({
  jump:held=>jumpInput.set('touch',held),
  cancelJump:()=>{jumpInput.cancel('touch');p.charge=0;},
  bomb:held=>bombInput.set('touch',held),
- cancelBomb:()=>{bombInput.cancel('touch');bombPreview.cancel();game.bombAimDirection=null;}
+ cancelBomb:()=>{bombInput.cancel('touch');game.bombPlan=game.bombAimDirection=null;}
 });
 document.getElementById('game')!.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'){inputMode='touch';touchControls.setVisible(game.active);}
@@ -52,7 +50,7 @@ export const pressed=(...names:string[])=>names.some(n=>keys.has(n));
 export const listening=()=>!document.hidden&&(document.hasFocus()||inputMode==='touch');
 function leaveTouch(){
  if(inputMode!=='touch')return;
- touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');bombPreview.cancel();
+ touchControls.clear();jumpInput.cancel('touch');bombInput.cancel('touch');game.bombPlan=null;
 }
 export function useKeyboard(){leaveTouch();inputMode='keyboard';}
 export function readPad(){
@@ -62,7 +60,7 @@ export function readPad(){
  padConnected=next.connected;padId=device?.id||'';padMapping=isSwitch2ProRaw(device)?'standard':device?.mapping||'';
  if(next.changed&&!next.connected){
   bombInput.cancel('pad');
-  if(!bombInput.held){bombPreview.cancel();game.bombAimDirection=null;}
+  if(!bombInput.held){game.bombPlan=game.bombAimDirection=null;}
   if(inputMode==='gamepad'){inputMode='keyboard';p.charge=0;jumpInput.cancel('pad');}
  }
  if(next.activity){

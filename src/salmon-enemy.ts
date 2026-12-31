@@ -3,20 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {fetchCharacterAsset} from './character-assets';
 import type {ModelLook} from './model-look';
-import type {EnemyKind} from './maps';
+import type {SalmonKind} from './enemy-stats';
 
-const smallfry={speed:4.9,pace:1.65,reach:.64,recovery:.85,damage:12,windup:.23,trail:.28};
-const salmonStats={
- goldie:smallfry,
- smallfry,
- chum:{speed:2.8,pace:1.15,reach:1.08,recovery:1.25,damage:20,windup:.40,trail:.36},
- cohock:{speed:1.35,pace:.7,reach:1.5,recovery:1.85,damage:32,windup:.55,trail:.58}
-};
-type SalmonKind=keyof typeof salmonStats;
-export function isSalmon(kind:EnemyKind):kind is SalmonKind{
- return Object.hasOwn(salmonStats,kind);
-}
-export {salmonStats};
 
 const loader=new GLTFLoader();
 const models=new Map<string,Promise<T.Group>>();

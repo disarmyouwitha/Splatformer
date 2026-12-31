@@ -1,33 +1,19 @@
-// A sewer drain over a platform. After a quarter turn it rattles, swings open and drops its monsters, once.
+/** How a sewer drain looks: it drips, rattles, and swings open. `Drain` in the simulation says when. */
 import * as T from 'three';
 import type {ModelLook} from './model-look.ts';
 import {SALMON_INK} from './ink-palette.ts';
-import {drainSpot,type RoomSpot} from './room-spots.ts';
-import {quarterTurn} from './quarter-turn.ts';
-import type {Course,DrainSpawn} from './maps.ts';
+import {drainWarning,type Drain} from './sim/drain.ts';
 
-/** Seconds of warning before the first monster, and between monsters. */
-export const drainWarning=.9,drainGap=.55;
-
-export class SewerDrain{
+export class DrainView{
  readonly group=new T.Group();
- readonly spawn:DrainSpawn;
- readonly deck:number;
- readonly mouth:number;
- /** Its place in the first view; the room's turns are applied on top. */
- private readonly home:RoomSpot;
+ private readonly drain:Drain;
  private readonly hinge=new T.Group();
  private readonly drips:T.Mesh[]=[];
  private readonly own:T.Material[];
- /** Seconds since it started to open, or nothing while it waits. */
- private open:number|undefined;
- private dropped=0;
- x=0;z=0;
-
- constructor(course:Course,spawn:DrainSpawn,look?:ModelLook){
-  const {deck,mouth,x,z}=drainSpot(course,spawn);
-  if(course.blockSize===1)this.group.scale.set(.56,1,.56);
-  this.spawn=spawn;this.deck=deck;this.mouth=mouth;this.home={x,z};
+ /** `small` fits a level built on the one metre grid. */
+ constructor(drain:Drain,small:boolean,look?:ModelLook){
+  this.drain=drain;
+  if(small)this.group.scale.set(.56,1,.56);
   const flat=(color:string)=>new T.MeshBasicMaterial({color,toneMapped:false});
   const pipe=flat('#4b5a68'),rim=flat('#77899a'),hole=flat('#10161c'),slime=flat(SALMON_INK.top);
   this.own=[pipe,rim,hole,slime];
@@ -50,25 +36,12 @@ export class SewerDrain{
   add(new T.BoxGeometry(1.4,.07,.1),rim,0,this.hinge).position.x=.72;
   for(const side of [-.3,.28]){const drip=add(new T.SphereGeometry(.09,10,8),slime,-.15);drip.position.x=side;this.drips.push(drip);}
  }
- get waiting(){return this.open===undefined&&!this.dropped;}
- /** Open, with monsters still to come. */
- get opening(){return this.open!==undefined&&this.dropped<this.spawn.count;}
- start(){if(this.waiting)this.open=0;}
- /** A respawn calls off a drain that has not dropped anything yet. */
- calm(){if(!this.dropped)this.open=undefined;}
- turnTo(view:number){({x:this.x,z:this.z}=quarterTurn(this.home.x,this.home.z,view));}
- /** The number of the next monster if it is due, or nothing. */
- advance(dt:number):number|undefined{
-  if(this.open===undefined)return undefined;
-  this.open+=dt;
-  return this.opening&&this.open>=drainWarning+this.dropped*drainGap?this.dropped++:undefined;
- }
  draw(time:number,z:number){
-  const open=this.open,shake=open!==undefined&&open<drainWarning?Math.sin(open*70)*.06*(open/drainWarning):0;
-  this.group.position.set(this.x+shake,this.mouth,z);
+  const {open}=this.drain,shake=open!==undefined&&open<drainWarning?Math.sin(open*70)*.06*(open/drainWarning):0;
+  this.group.position.set(this.drain.x+shake,this.drain.mouth,z);
   const swing=open===undefined?0:T.MathUtils.smoothstep(open,drainWarning-.16,drainWarning+.06);
   this.hinge.rotation.z=-swing*1.75-(shake?Math.abs(shake)*2:0);
-  const spent=!this.waiting&&!this.opening;
+  const spent=!this.drain.waiting&&!this.drain.opening;
   this.own[3].visible=!spent;
   for(const [i,drip] of this.drips.entries()){
    const speed=open===undefined?.45:1.7,t=(time*speed+i*.47)%1;

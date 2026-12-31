@@ -5,37 +5,62 @@ import {submerged} from '../enemy';
 import * as T from 'three';
 import {HALF,ROLL_ARMOR,SURGE_ARMOR} from '../physics';
 import {FRIENDLY_INK} from '../ink-palette';
-import {p,game} from './state';
-import {rand,scene,actors,modelLook} from './stage';
+import {scene,actors,modelLook} from './stage';
+import {basic} from '../art';
+import {mesh} from '../actors';
 import {friendlyPalette} from './paint';
-import {playDepth} from './arena';
-import {bs} from './contacts';
 import {drawDepth} from './camera';
+import {game,p,rand,type News} from '../sim/state';
+import {bs} from '../sim/contacts';
+import {display} from './display';
 
-export function burst(x:number,y:number,enemy=false,palette=friendlyPalette,z=playDepth()){
+type Of<Type extends News['type']>=Extract<News,{type:Type}>;
+export function burstFX({x,y,z,enemy,palette}:Of<'burst'>){
  for(let i=0;i<8;i++){
   const sz=.13+rand(i)*.22;
   const m=inkEffect(enemy,i===0?'hit':'drop',sz,sz,palette);
   m.position.set(x,y,z+.12);
   m.rotation.z=rand(i+10)*6.28;
   scene.add(m);
-  game.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});
+  display.particles.push({mesh:m,vx:(rand(i+2)-.5)*5,vy:rand(i+30)*4,life:.3+rand(i+1)*.23});
  }
 }
-export function enemyFlash(x:number,y:number,size=.65){
+export function flashFX({x,y,size}:Of<'flash'>){
  const flash=inkEffect(true,'hit',size,size*.75);flash.position.set(x,y,2.45);scene.add(flash);
- game.particles.push({mesh:flash,vx:0,vy:.7,life:.16});
+ display.particles.push({mesh:flash,vx:0,vy:.7,life:.16});
+}
+export function blastFX({x,y,z,hostile}:Of<'blast'>){
+ const flash=inkEffect(hostile,'hit',hostile?3.8:6,hostile?3.8:6,friendlyPalette);
+ flash.position.set(x,y+.35,z+2.5);scene.add(flash);display.particles.push({mesh:flash,vx:0,vy:1,life:.27});
+ for(let i=0;i<9;i++){
+  const angle=i*Math.PI/4,drop=inkEffect(hostile,'drop',.38+rand(i)*.45,.26+rand(i+7)*.24,friendlyPalette);
+  drop.position.set(x,y+.3,z+2.4);drop.rotation.z=angle;scene.add(drop);
+  display.particles.push({mesh:drop,vx:Math.cos(angle)*5,vy:Math.sin(angle)*4+2,life:.32+rand(i)*.16});
+ }
+}
+/** A boss loses one of its guns. */
+export function cannonFX({x,y,direction,slot}:Of<'cannon'>){
+ for(let i=0;i<14;i++){
+  const size=.12+rand(i+slot*20)*.21,material=basic(i%3===0?0x302833:i%3===1?0xffb545:0xe56b2e);
+  const chunk=mesh(new T.PlaneGeometry(size,size*.58),material,x,y,2.5);
+  chunk.rotation.z=rand(i+2)*6.28;scene.add(chunk);
+  display.particles.push({mesh:chunk,vx:(rand(i+8)-.5)*9+direction*2,vy:2+rand(i+13)*5,life:.4+rand(i+22)*.45});
+ }
+}
+export function clearParticles(){
+ for(const {mesh} of display.particles)scene.remove(mesh);
+ display.particles=[];
 }
 export function updateParticles(dt:number){
- for(let i=game.particles.length-1;i>=0;i--){
-  const s=game.particles[i];
+ for(let i=display.particles.length-1;i>=0;i--){
+  const s=display.particles[i];
   s.life-=dt;
   s.vy-=11*dt;
   s.mesh.position.x+=s.vx*dt;
   s.mesh.position.y+=s.vy*dt;
   s.mesh.rotation.z+=dt*3;
-  s.mesh.scale.multiplyScalar(.985);
-  if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();game.particles.splice(i,1);}
+  s.mesh.scale.multiplyScalar(.985**(dt*120));
+  if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();(s.mesh.material as T.Material).dispose();display.particles.splice(i,1);}
  }
 }
 const wake=new T.Group();
@@ -70,8 +95,8 @@ const streaks=Array.from({length:7},(_,i)=>{const m=inkEffect(false,'speed',.9,.
 const rollShield=protectionBubble(modelLook);
 scene.add(rollShield.mesh);
 export function kineticFX(dt:number,now:number){
- const velocity=Math.hypot(p.vx,p.vy);game.surgeFlash=Math.max(0,game.surgeFlash-dt*2.5);
- speedFX.visible=game.active&&(velocity>7||p.charge>.15||game.surgeFlash>0);
+ const velocity=Math.hypot(p.vx,p.vy);display.surgeFlash=Math.max(0,display.surgeFlash-dt*2.5);
+ speedFX.visible=game.active&&(velocity>7||p.charge>.15||display.surgeFlash>0);
  speedFX.position.set(p.x,p.y+(p.fluid?.27:.65),drawDepth());
  speedFX.rotation.z=Math.atan2(p.vy,p.vx||p.facing);
  for(let i=0;i<streaks.length;i++){
@@ -94,7 +119,7 @@ export function kineticFX(dt:number,now:number){
  rollShield.mesh.position.set(p.x,p.y+.34,drawDepth());
  rollShield.mesh.scale.setScalar(.49*(1+(1-protection)*.35));
  rollShield.level.value=.35+.65*protection;
- rollShield.flicker.value=game.surgeFlash*.32;
+ rollShield.flicker.value=display.surgeFlash*.32;
 }
 export function distanceToLanding(){
  if(p.ground||p.vy>=0)return undefined;

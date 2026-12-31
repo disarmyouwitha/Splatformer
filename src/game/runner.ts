@@ -1,26 +1,19 @@
-/** The runner's own turn in each step of the game: moving, inking walls, and what the ink underfoot does. */
-import {healInFriendlyInk,damageInHostileInk} from '../enemy';
-import {advanceWallCoat,isSquidRolling,CELL,hostileInkOwner,friendlyWallContact} from '../physics';
-import {advanceRunner,type Moves} from '../runner-step';
-import {HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER} from '../ink-palette';
-import {keyboardMovement,type JumpInput} from '../input';
-import {physicsConsole,toast} from './page';
-import {keys,p,game} from './state';
-import {damageVeil} from './stage';
-import {room,courseProps,playDepth,protectedBySpawn} from './arena';
-import {setContacts} from './contacts';
-import {debugging,hearSearch,recorder} from './depth-debug';
-import {jumpInput,shiftJumpInput,inputMode,pressed,pad,touchControls,directionalInput,travelCamera} from './input';
+/** What the player asks for in each step of the game. */
+import {keyboardMovement} from '../input';
+import {friendlyWallContact} from '../physics';
+import type {Aiming} from '../sim/aim';
+import {room} from '../sim/level';
+import type {Watch} from '../sim/runner';
+import {p,tuning} from '../sim/state';
+import {simulate,STEP,type Controls} from '../sim/step';
 import {overShoulder} from './camera';
-import {burst} from './effects';
+import {debugging,hearSearch,recorder} from './depth-debug';
+import {bombInput,directionalInput,firing,inputMode,jumpInput,keys,pad,pressed,shiftJumpInput,touchControls,travelCamera} from './input';
 
-const surgeReadyCue=new Audio('/surge-ready.wav');
-surgeReadyCue.preload='auto';
-surgeReadyCue.volume=.55;
-
-/** What the player asks of the runner. Aiming a bomb brings the squid out of the ink. */
-function readMoves(bomb:ReturnType<JumpInput['consume']>):Moves{
- const keyboard=keyboardMovement(keys);
+export const readAiming=():Aiming=>({stick:directionalInput(),firing:firing(),bombHeld:bombInput.held});
+/** Aiming a bomb brings the squid out of the ink. */
+function readControls():Controls{
+ const bomb=bombInput.consume(),keyboard=keyboardMovement(keys);
  const jump=jumpInput.consume(),shift=shiftJumpInput.consume();
  const mobile=inputMode==='touch';
  const fluidHeld=pressed('ShiftLeft')||pad.fluid||(mobile&&touchControls.fluid&&!touchControls.fire);
@@ -28,81 +21,17 @@ function readMoves(bomb:ReturnType<JumpInput['consume']>):Moves{
  const horizontal=keyboard.move||pad.move||(mobile?touchControls.move:0);
  const forward=Number(keyboard.up)-Number(keyboard.down)||pad.forward;
  const move=overShoulder()?travelCamera.movement(horizontal,wallControl?0:forward):horizontal;
- const climbUp=keyboard.up||pad.forward>=physicsConsole.settings.climbThreshold/100;
- return {move,climbUp,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
-  drop:pad.down||pressed('KeyS','ArrowDown'),
-  fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,
-  surgeHeld:jump.jump,surgeReleased:jump.jumpReleased};
+ const climbUp=keyboard.up||pad.forward>=tuning.climbThreshold/100;
+ return {...readAiming(),bombReleased:bomb.jumpReleased,
+  moves:{move,climbUp,up:keyboard.up||pad.up,down:keyboard.down||pad.down||(mobile&&touchControls.down&&!!p.wall),
+   drop:pad.down||pressed('KeyS','ArrowDown'),
+   fluid:fluidHeld&&!bomb.jump&&!bomb.jumpReleased,...jump,jump:jump.jump||shift.jump,jumpPressed:jump.jumpPressed||shift.jumpPressed,
+   surgeHeld:jump.jump,surgeReleased:jump.jumpReleased}};
 }
-/** At the edge of the ink on a wall, swimming on up splashes a little more of it. */
-function inkWallAhead(input:Moves){
- if(input.down||!p.wall)return;
- const climbUp=p.wall.b.topOnly?input.up:input.climbUp;
- if(!climbUp)return;
- const wallNeighbors=room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block);
- const newWallInk=advanceWallCoat(p,wallNeighbors);
- if(newWallInk){
-  if(p.coatWall){
-   const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   room.splat(newWallInk,p.coatWall.face,at,playDepth(),.24,.26,1,true);
-  }
-  burst(p.x,p.y+.32);
- }
-}
-/** Hostile ink hurts, friendly ink heals, and neither counts inside the spawn shield. */
-function feelInk(dt:number){
- const shielded=protectedBySpawn();
- p.spawnInk=shielded;
- if(!shielded)game.leftSpawn=true;
- const hostileOwner=shielded?0:hostileInkOwner(p);
- const surfaceInk=hostileOwner===SALMON_INK_OWNER?SALMON_INK:HOSTILE_INK;
- const inkDamaged=!shielded&&damageInHostileInk(p,dt);
- if(hostileOwner&&p.health<100&&(inkDamaged||hostileOwner!==game.lastHostileOwner)){
-  damageVeil.setPalette(surfaceInk);
-  if(inkDamaged&&hostileOwner!==game.lastHostileOwner){
-   damageVeil.hit(surfaceInk);
-   burst(p.x,p.y+.1,false,surfaceInk);
-  }
- }
- game.lastHostileOwner=hostileOwner;
- if(!hostileOwner)healInFriendlyInk(p,dt);
-}
-type Before={rolling:boolean;rollDirection:number|null;facing:number};
-/** A roll or a turn on the ground points the aim ahead again. */
-function aimAhead(before:Before){
- const rolling=isSquidRolling(p);
- if(!before.rolling&&rolling){
-  game.centerAimDirection=p.rollDirection;game.waitForStickNeutral=directionalInput()?.aiming??false;
-  if(p.rollDirection!==before.rollDirection){burst(p.x,p.y+.12);toast(p.surgeFlight>0?'SQUID SURGE!':'SQUID ROLL!');}
- }else if(before.rolling&&!rolling){
-  game.centerAimDirection=game.pointerAiming&&!directionalInput()?null:p.facing;game.waitForStickNeutral=directionalInput()?.aiming??false;
- }else if(!rolling&&before.facing!==p.facing&&(!directionalInput()?.aiming)&&!(inputMode==='keyboard'&&game.pointerAiming)){
-  // A turn restores the forward aim when the right stick is neutral.
-  // An intentional right-stick deflection continues to control the weapon.
-  game.centerAimDirection=p.facing;
-  game.waitForStickNeutral=false;
- }
-}
-export function moveRunner(dt:number,bomb:ReturnType<JumpInput['consume']>){
- const {x,charge}=p,hadSurgeArmor=p.surgeArmor>0;
- const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
- const moves=readMoves(bomb),watched=debugging();
- if(watched)recorder.before(room,p,moves);
- const input=advanceRunner(room,p,moves,{dt,explain:watched?hearSearch:undefined,tuning:physicsConsole.settings,props:courseProps,ready:contacts=>{
-  setContacts(contacts);
-  p.spawnInk=protectedBySpawn();
- }});
- if(watched)recorder.after(room,p);
- if(overShoulder())travelCamera.track(dt,input.move,(p.x-x)/dt,physicsConsole.settings.cameraFlipDelay);
- if(charge<1&&p.charge===1){
-  surgeReadyCue.currentTime=0;
-  void surgeReadyCue.play().catch(()=>{});
-  game.surgeFlash=1;
- }
- inkWallAhead(input);
- feelInk(dt);
- aimAhead(before);
- if(!hadSurgeArmor&&p.surgeArmor>0){burst(p.x,p.y+.35);toast('SURGE ARMOR!');}
- if(input.jumpReleased&&charge>0&&p.vy>9){burst(p.x,p.y+.3);game.surgeFlash=1;toast('SQUID SURGE!');}
- return input;
+const watch:Watch={before:moves=>recorder.before(room,p,moves),after:()=>recorder.after(room,p),explain:hearSearch};
+/** One step of play. */
+export function play(){
+ const {x}=p,controls=readControls();
+ simulate(controls,debugging()?watch:undefined);
+ if(overShoulder())travelCamera.track(STEP,controls.moves.move,(p.x-x)/STEP,tuning.cameraFlipDelay);
 }

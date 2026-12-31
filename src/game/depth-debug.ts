@@ -5,11 +5,10 @@ import {HALF,HEIGHT,SWIM_HEIGHT,sample,type Block,type Face} from '../physics';
 import type {LaneSearch} from '../runner-step';
 import type {Surface} from '../room-shape';
 import {el,physicsConsole,toast} from './page';
-import {p} from './state';
-import {course} from './campaign';
 import {scene} from './stage';
-import {room} from './arena';
-import {bs} from './contacts';
+import {p} from '../sim/state';
+import {course,room} from '../sim/level';
+import {bs} from '../sim/contacts';
 
 export const recorder=new StepRecorder();
 export const debugging=()=>!!physicsConsole.settings.depthDebug;

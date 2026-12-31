@@ -1,4 +1,5 @@
 import {InkGallery} from './ink-gallery';
+import {enemyStats,isSalmon} from './enemy-stats';
 import {diveDuration,emergeDuration} from './inkling-transform';
 import {loadWorkshopClip,workshopNames} from './inkling-workshop';
 import {RaivoSpawn} from './raivo-spawn';
@@ -22,9 +23,7 @@ import {defaultCuttleLook,defaultPreset,modelDitherPreset,lookKeys,lookRanges,ne
 import {ModelLook} from './model-look';
 import {RenderLookPass} from './render-look-pass';
 import {createEnemyVisual} from './enemy-visual';
-import {enemyStats} from './combat-art';
 import {hasEnemyModel} from './enemy-model';
-import {isSalmon} from './salmon-enemy';
 import type {EnemyKind} from './maps';
 import './render-lab.css';
 

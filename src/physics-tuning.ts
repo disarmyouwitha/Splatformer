@@ -3,6 +3,9 @@ export const DEFAULT_PHYSICS={
  upJumpAssist:0,
  minimizeDepthShift:0,
  fezDepth:0,
+ shotsSurviveTurns:0,
+ cratesByLane:0,
+ salmonInkByLane:1,
  depthDebug:0,
  shoulderCamera:0,
  friendAlias:0,
@@ -36,7 +39,7 @@ export const DEFAULT_PHYSICS={
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 /** Checkboxes, saved as 0 or 1 with the rest. */
-const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','minimizeDepthShift','fezDepth','depthDebug'] as const;
+const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','minimizeDepthShift','fezDepth','shotsSurviveTurns','cratesByLane','salmonInkByLane','depthDebug'] as const;
 export type TuningSwitch=typeof tuningSwitches[number];
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
@@ -69,6 +72,7 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
   {key:'climbThreshold',label:'Wall climb · stick up',unit:'%',min:25,max:90,step:1},
   {key:'wallSwimSpeed',label:'Wall swim speed',unit:'m/s',min:2,max:13,step:.1}
  ]},
+ {name:'Ink',controls:[]},
  {name:'Squid techniques',controls:[
   {key:'rollJumpHeight',label:'Squid roll height',unit:'m',min:.3,max:3.5,step:.01},
   {key:'wallRollJumpHeight',label:'Wall roll height',unit:'m',min:.4,max:4,step:.01},
