@@ -37,7 +37,7 @@ export function validCourse(value:unknown):value is Course{
  const c=value as Course;
  if(typeof c.name!=='string'||!c.name.trim()||c.name.length>140||!point(c.start)||!Array.isArray(c.platforms)||c.platforms.length<1
   ||c.platforms.length>120||
-    !Array.isArray(c.puzzles)||c.puzzles.length>3||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
+    !Array.isArray(c.puzzles)||c.puzzles.length>12||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
  // Levels of the old side-scrolling game have no `square`. They no longer load.
  if(c.square!==true||(c.blockSize!==undefined&&c.blockSize!==1)||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass')return false;
  if(!c.platforms.every(p=>Array.isArray(p)&&(p as unknown[]).length<=9&&validPlatformDepth(p)&&p.slice(0,4).length===4

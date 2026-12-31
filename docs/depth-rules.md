@@ -81,6 +81,8 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 
 **Tune → Movement → FEZ depth** picks between two ways the world can work. It is one switch on purpose: new depth options should join one side or the other, not get a checkbox of their own.
 
+The **FEZ LAB** level has a station for each difference, with what to expect on screen.
+
 - **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
 - **On:** the view is flat, as in FEZ. She comes to the front, and full ledges, crates and doors block her at any depth.
 
