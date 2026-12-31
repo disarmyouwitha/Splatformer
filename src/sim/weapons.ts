@@ -132,7 +132,7 @@ function hurtEnemy(e:Enemy,amount:number){
 /** The throw she would make now. */
 export function aimedBomb(stick:boolean){
  const direction=playerShotDirection(playerMuzzle(combatPose(p.facing,aim.x,aim.y,true).facing),stick);
- return {...launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,tuning,p.vx,p.z),floor:p.ground?p.y:p.supportTop};
+ return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,tuning,p.vx,p.z);
 }
 export function directBombHit(b:Bomb){
  return game.enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):

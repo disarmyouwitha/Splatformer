@@ -71,11 +71,14 @@ test('with FEZ depth she cannot jump in under a ledge behind her, or drop from i
  }
 });
 
-test('with FEZ depth she still walks past a tower that stands on her floor',()=>{
- const room=new Room({name:'Tower',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
-  platforms:[[-10,0,20,1,null,null,0,20],[0,6,4,6,null,null,-6,2]]}),p=start(room);
- run(room,p,200,{move:1},fez);
- assert.ok(p.x>4.5);
+test('with FEZ depth a tower behind her stops her, unless it is top-only or background',()=>{
+ for(const [tuning,settings,coat,passes] of [[DEFAULT_PHYSICS,{},null,true],[fez,{},null,false],[fez,{topOnly:true},null,true],
+  [fez,{},'background',true]] as const){
+  const room=new Room({name:'Tower',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+   platforms:[[-10,0,20,1,null,null,0,20],[0,6,4,6,coat,null,-6,2,settings]]}),p=start(room);
+  run(room,p,200,{move:1},tuning);
+  assert.equal(p.x>4.5,passes,`she is at ${p.x}`);
+ }
 });
 
 test('after a turn leaves her behind a ledge she can walk back out',()=>{

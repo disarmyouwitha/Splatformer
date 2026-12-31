@@ -203,7 +203,7 @@
       "y": 0,
       "z": 2,
       "name": "6 / TURN",
-      "tip": "Stop left of the tower and turn right (E). FEZ off: you stay behind it as a silhouette. FEZ on: you pop out in front. Turn back with Q."
+      "tip": "Stop left of the tower and turn right (E). FEZ off: you stay behind it as a silhouette. FEZ on: you pop out in front. Turn back with Q and you are past it."
     },
     {
       "x": 44,

@@ -4,7 +4,7 @@ import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 export const BOMB_COST=60, BLAST_RADIUS=3.3, LETHAL_RADIUS=1.15;
 export const BOMB_PREVIEW_MAX_POINTS=80;
 const THROW_REFERENCE_SPEED=11; // Calibrates vertical lift independently of the selected default.
-export type Bomb={x:number;y:number;/** The lane it is in. */z:number;/** The height of the floor it was thrown from, or last came down on. */floor?:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;spin:number;landed:boolean;
+export type Bomb={x:number;y:number;/** The lane it is in. */z:number;vx:number;vy:number;age:number;fuse:number;flightTimeout:number;roll:number;spin:number;landed:boolean;
  onSurface:boolean;/** What it came down on in this step. */ground:Block|null};
 export function launchBomb(x:number,y:number,dx:number,dy:number,
  tuning:Readonly<Pick<PhysicsTuning,'bombThrowSpeed'|'bombFuse'>>=DEFAULT_PHYSICS,carrierVx=0,z=0):Bomb{

@@ -65,7 +65,7 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  // asks where she can land and how to get around a wall.
  const climb=wallSwimContacts(room,p,input,depth=>props.bodies(depth),fez);
  // What is between her and the wall she holds still stops her.
- if(!fez)input.risesPast=b=>!climb?.includes(b)&&passInFront(room,p,b);
+ input.risesPast=b=>!climb?.includes(b)&&passInFront(room,p,b,fez);
  const contacts=climb??(p.dropFrom?near.filter(b=>b!==p.dropFrom):near);
  if(!climb){
   input.canLand=b=>canLand(room,b,p);

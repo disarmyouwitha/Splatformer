@@ -78,4 +78,7 @@ test('station 6: after a turn right, the tower hides her only without FEZ depth'
  turnRoom(1);go(10);
  assert.equal(room.hiddenAt(p.x,p.y+.5,p.z),!fez);
  assert.equal(p.y,0);
+ // Turning back leaves her past the tower with FEZ depth. Without it, she walks around the front.
+ turnRoom(-1);go(200,{move:1});
+ assert.ok(x()>38,`she is at ${x()}`);
 }));

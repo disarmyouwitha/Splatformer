@@ -387,6 +387,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | Monsters hit her only in her lane, or from any lane with FEZ depth on. Bombs follow the same ledge rule as she does. The Salmonid ink checkbox is gone, and they always read ink in their own lane. | disarmyouwitha |
 | 2026-12-30 | Every level uses 1 m blocks, and the 2 m size is gone. Old drafts are converted when opened. | disarmyouwitha |
 | 2026-12-30 | The room does not turn while any monster is alive, unless fighting across depths turns out to be fun. | disarmyouwitha |
+| 2026-12-30 | With FEZ depth on, every full block stops her, towers that reach her floor included. Levels use top-only or background blocks instead. | disarmyouwitha |
 | 2026-12-30 | Background blocks, which nothing touches. The editor has one block with a type, and no small pictures of the four sides. | disarmyouwitha |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 

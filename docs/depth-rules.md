@@ -88,20 +88,18 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 The **FEZ LAB** level has a station for each difference, with what to expect on screen.
 
 - **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
-- **On:** the view is flat, as in FEZ. She comes to the front, and full ledges, crates and doors block her at any depth.
+- **On:** the view is flat, as in FEZ. She comes to the front, and whatever lines up with her blocks her, at any depth.
 
-With it on, full ledges above her floor work like this:
+Every rule asks the same question, `goesInFront` in `src/runner-depth.ts`: does she go by in front of this block? With it on, the answer is always no:
 
-- They stop her at their edge, walking or jumping, and she bumps her head on them.
-- They hold a squid down, and Down + jump will not leave her standing under one.
-- A turn can still leave her standing in front of one. She can walk back out.
-- Top-only ledges never do any of this.
+- Full walls and ledges stop her at their edge, walking, jumping or climbing, and she bumps her head on them.
+- Full ledges hold a squid down, and Down + jump will not leave her standing under one.
+- The same goes for her bombs. Monsters can hit her from any lane, as long as she is on their floor.
+- A turn, or coming to the front, can still leave her standing in front of a wall or ledge. She can walk back out.
 
-The same goes for her bombs. Monsters can hit her from any lane, as long as she is on their floor.
+So a tower stops her wherever it stands. Make it **top-only** in the editor if she should walk past it and land on it, or **background** if it is only scenery. This is our reading of FEZ, where the front-most block in the flat view wins. Its developer does not describe every case.
 
 Crates and doors block her and her bombs from any lane where they show. She can also open the door and pick up the key from any of those lanes. With it off, all of that needs her own lane, whichever side the room is seen from.
-
-Walls that reach down to her floor are the exception. She still walks in front of those, or every tower on a wide deck would stop her. This is our reading of FEZ, where the front-most block in the flat view wins. Its developer does not describe this exact case.
 
 She also always comes to the front (`comeForward` in `src/fez-depth.ts`):
 
@@ -143,7 +141,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - Shots and blasts reach crates, the locked door and bomb targets at any depth where the view shows them.
 - A bomb starts in her lane. It flies and rolls in front of walls that stand behind its lane. It bounces off walls in its lane, and off walls nearer the camera, where she would stop too.
 - It lands on a floor the view shows under it, and takes that floor's lane. From then on, the new lane decides which walls stop it.
-- It goes up in front of ledges behind it, as she does, and bounces off the underside of the rest. With FEZ depth on, ledges above the floor it was thrown from stop it at any depth. It goes through top-only blocks from the side and from below.
+- It goes up in front of ledges behind it, as she does, and bounces off the underside of the rest. With FEZ depth on, walls and ledges stop it at any depth. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
 - The spawn shield only works in its own lane. Monsters and shots at another depth pass it by.

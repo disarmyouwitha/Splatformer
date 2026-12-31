@@ -19,8 +19,9 @@ export const besideBody=(b:Block,y:number,height:number,slack=.015)=>b.y<y+heigh
 export const acrossBody=(b:Block,x:number,slack=.015)=>x>b.x-HALF+slack&&x<b.x+b.w+HALF-slack;
 /** Whether a block's depth leaves no room for her in this lane. Just touching it is fine, give or take `slack`. */
 const fillsLane=(s:Surface,z:number,slack=.001)=>Math.abs(s.z-z)<s.depth/2+HALF-slack;
-/** Whether she is wholly on the camera side of a block, so she can pass in front of it. */
-export const inFrontOf=(s:Surface,z:number)=>z>=s.front+HALF-.001;
+/** Whether something in this lane goes by in front of a block, so that the block is not in its way. This is where the two
+    sets of rules part. With depth real, it does if the block is wholly behind it. With `fez` the view is flat, and nothing is. */
+export const goesInFront=(s:Surface,z:number,fez:boolean)=>!fez&&z>=s.front+HALF-.001;
 /** The stretches of depth these floors cover. */
 export const floorSpans=(floors:readonly Surface[])=>joinSpans(floors.map(({back:lo,front:hi})=>({lo,hi})));
 /** The one place that moves her to another lane. */
@@ -115,7 +116,7 @@ export function touchable(room:RoomShape,player:State,fez=false){
   }))return false;
   // A ledge behind her must not catch her head while her floor goes on in front of it.
   // One nearer the camera stops her, as a wall would. She would be hidden behind it.
-  if(!fez&&inFrontOf(surface,player.z)&&ground&&b.y>player.y+.015&&b.y<player.y+height&&
+  if(goesInFront(surface,player.z,fez)&&ground&&b.y>player.y+.015&&b.y<player.y+height&&
    b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
   // Turning behind a silhouette or standing on a lower overlapping
   // ledge must not trap the player inside a different solid.
@@ -149,15 +150,10 @@ export function foregroundClearance(room:RoomShape,left:number,right:number,bott
 /** Whether a block's underside is lower than her head, with room below it. */
 const atHeadHeight=(b:Block,player:State)=>b.y>player.y+.015&&b.y<player.y+HEIGHT-.001;
 
-/** Whether a block hangs above the floor she is on, or was last on. */
-const hangs=(b:Block,player:State)=>b.y>(player.ground?player.y:player.supportTop??player.y)+.015;
-
-/** Sideways movement keeps its lane and clears projected walls on the camera side. With `fez`, she only passes walls that
-    reach down to her floor. Without that, every tower on a wide deck would stop her. */
+/** Sideways movement keeps its lane and clears projected walls on the camera side. */
 export function passInFront(room:RoomShape,player:State,wall:Block,fez=false){
  const surface=room.surfaceOf(wall);
- return !!surface&&!surface.glass&&!surface.invisible&&!player.dropFrom&&inFrontOf(surface,player.z)&&
-  !(fez&&hangs(wall,player));
+ return !!surface&&!surface.glass&&!surface.invisible&&!player.dropFrom&&goesInFront(surface,player.z,fez);
 }
 
 const overheadLedges=(room:RoomShape,player:State)=>
@@ -165,7 +161,7 @@ const overheadLedges=(room:RoomShape,player:State)=>
 
 /** Whether a ledge keeps her from standing up. It has to agree with `touchable` on which ledges she can walk past. */
 export function hasLowCeiling(room:RoomShape,player:State,fez=false){
- return overheadLedges(room,player).some(s=>!s.block.topOnly&&(fez||!inFrontOf(s,player.z))&&
+ return overheadLedges(room,player).some(s=>!s.block.topOnly&&!goesInFront(s,player.z,fez)&&
   (!s.glass||inStandingLane(room,s.block,player.z)));
 }
 
@@ -337,7 +333,7 @@ export function wallSwimContacts(room:RoomShape,player:State,input:Input,bodiesA
   if(!!s.ghost||s===wall)return false;
   const near=s.back,far=s.front;
   return (far>back+.001&&near<front-.001)||
-   (!s.glass&&!s.invisible&&(fez||!inFrontOf(s,player.z)||player.y>=s.block.y+s.block.h-.015));
+   (!s.glass&&!s.invisible&&(!goesInFront(s,player.z,fez)||player.y>=s.block.y+s.block.h-.015));
  }).map(s=>s.block);
  const props=new Set([...bodiesAtDepth(player.z),...(depth===player.z?[]:bodiesAtDepth(depth))]);
  // Where faces line up, prefer the wall the squid is already holding.
