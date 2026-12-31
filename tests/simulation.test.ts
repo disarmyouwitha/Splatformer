@@ -77,28 +77,32 @@ test('nothing in the world moves when the room turns',()=>{
  assert.deepEqual([p.x,p.z],[2,3]);
 });
 
-test('a bomb in the air survives a turn and falls straight down, and ink does so only if Tune says',()=>{
- for(const survives of [0,1]){
-  tuning.shotsSurviveTurns=survives;
-  open(yard);
+test('bombs and ink in the air go on exactly as thrown, whichever way the room turns',()=>{
+ // A wall for the ink to hit, off to the side she faces.
+ const walled:Course={...yard,crates:[],platforms:[...yard.platforms,[6,6,2,6,null,null,0,8]]};
+ const flight=(turns:readonly (-1|1)[])=>{
+  open(walled);
   placePlayer(0,0,0);
   simulate({...still,bombHeld:true});
   simulate({...still,bombReleased:true});
   for(let i=0;i<20;i++)simulate({...still,firing:true});
   assert.equal(game.bombs.length,1);assert.ok(game.shots.length>0);
-  const [bomb]=game.bombs,{world}=bomb as unknown as {world:{x:number;z:number}},at={...world},{y,vy}=bomb;
-  assert.ok(bomb.vx>0);
-  turnRoom(1);
-  assert.deepEqual(world,at);assert.deepEqual([bomb.y,bomb.vy,bomb.vx],[y,vy,0]);
-  assert.equal(game.shots.length>0,survives===1);
-  assert.ok(game.shots.every(shot=>shot.vx===0));
-  const paint=room.stamps.length;
-  for(let i=0;i<300&&game.bombs.length;i++)simulate(still);
+  const {world}=game.bombs[0] as unknown as {world:{x:number;z:number}},from=world.x,shots=game.shots.length;
+  for(const dir of turns)turnRoom(dir);
+  assert.equal(game.shots.length,shots);
+  const path:number[][]=[],inkOnWall=()=>room.stamps.filter(s=>s.solid===1&&s.side==='west').length;
+  let y=0;
+  for(let i=0;i<400&&game.bombs.length;i++){
+   simulate(still);
+   if(game.bombs.length)path.push([world.x,y=game.bombs[0].y,world.z]);
+   if(i===60)assert.ok(inkOnWall()>0,'the ink reaches the wall');
+  }
   assert.equal(game.bombs.length,0,'it still goes off');
-  assert.ok(room.stamps.length>paint);
-  assert.ok(Math.hypot(world.x-at.x,world.z-at.z)<.1,'it only settles where it lands');
- }
- tuning.shotsSurviveTurns=0;
+  assert.ok(world.x>from+1,'it keeps going');assert.ok(y>=0);
+  return path;
+ };
+ const straight=flight([]);
+ for(const turns of [[1],[-1],[1,1]] as const)assert.deepEqual(flight(turns),straight);
 });
 
 const twoLanes:Course={name:'Lanes',square:true,start:{x:-9,y:0,z:8},puzzles:[],enemies:[{kind:'chum',x:0,y:0,z:-6}],

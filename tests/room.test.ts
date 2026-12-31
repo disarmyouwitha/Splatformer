@@ -374,7 +374,7 @@ test('collapsed contacts prioritize the visible wall over a nearer lane with the
  assert.equal(p.z,0);
 });
 
-test('surfacing in a collapsed gap keeps the floor and respects the ledge collision type at any depth',()=>{
+test('surfacing in a collapsed gap keeps the floor and stands her up in front of a ledge behind her or a top-only one',()=>{
  for(const depth of [-2,0,2])for(const topOnly of [false,true]){
   const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-3,0,6,1,'friendly',null,0,1],[-1,1.8,2,1,null,null,depth,1,{topOnly}]]});
@@ -388,7 +388,7 @@ test('surfacing in a collapsed gap keeps the floor and respects the ledge collis
   else assert.equal(drawnDepth,undefined);
   for(let frame=0;frame<8;frame++){
    advanceRunner(room,p,input);
-   assert.equal(p.fluid,!topOnly);
+   assert.equal(p.fluid,!topOnly&&depth>=0);
    assert.equal(p.ground,floor);
    assert.equal(p.y,0);
    assert.equal(p.z,0);
@@ -425,7 +425,7 @@ test('jumping under an off-depth ceiling stops at the underside unless it is top
  }
 });
 
-test('a projected overhead ledge does not block a runner following the floor',()=>{
+test('an overhead ledge stops a runner following the floor only when it is nearer the camera',()=>{
  const draft=cloneCourse(blankRoom);
  draft.start.y=12;
  draft.platforms.push([-6,12,12,16,null,null,0,12],[6,14.1,4,1,null,null,0,4]);
@@ -439,11 +439,11 @@ test('a projected overhead ledge does not block a runner following the floor',()
   p.ground=room.surfaces[2].block;
   for(let i=0;i<150;i++){
    advanceRunner(room,p,input);
-   assert.equal(p.wall,null);
   }
-  assert.ok(p.x>2);
+  const ledge=room.surfaces[3].block,nearer=room.surfaces[3].front>p.z;
+  assert.equal(nearer,dir===1);
+  if(nearer)assert.ok(Math.abs(p.x+.39-ledge.x)<.02);else assert.ok(p.x>2);
   assert.equal(p.z,4);
-  const ledge=room.surfaces[3].block;
   p.ground=null;
   p.x=0;p.y=ledge.y+ledge.h+.01;p.vy=-3;
   advanceRunner(room,p,{...input,move:0});

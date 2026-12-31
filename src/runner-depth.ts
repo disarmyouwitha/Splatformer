@@ -19,6 +19,8 @@ export const besideBody=(b:Block,y:number,height:number,slack=.015)=>b.y<y+heigh
 export const acrossBody=(b:Block,x:number,slack=.015)=>x>b.x-HALF+slack&&x<b.x+b.w+HALF-slack;
 /** Whether a block's depth leaves no room for her in this lane. Just touching it is fine, give or take `slack`. */
 const fillsLane=(s:Surface,z:number,slack=.001)=>Math.abs(s.z-z)<s.depth/2+HALF-slack;
+/** Whether she is wholly on the camera side of a block, so she can pass in front of it. */
+const inFrontOf=(s:Surface,z:number)=>z>=s.front+HALF-.001;
 /** The stretches of depth these floors cover. */
 export const floorSpans=(floors:readonly Surface[])=>joinSpans(floors.map(({back:lo,front:hi})=>({lo,hi})));
 /** The one place that moves her to another lane. */
@@ -83,8 +85,8 @@ export function canGrip(room:RoomShape,block:Block,face:'left'|'right',player:St
  });
 }
 
-/** Everything the runner can touch from where she is. */
-export function touchable(room:RoomShape,player:State){
+/** Everything the runner can touch from where she is. `flatLedges` makes a ledge at head height count at any depth. */
+export function touchable(room:RoomShape,player:State,flatLedges=false){
  const height=bodyHeight(player);
  const ground=room.surfaces.find(s=>s.block===player.ground&&!s.ghost);
  // Resolve each projected contact at the runner's height. A lower tower
@@ -111,9 +113,9 @@ export function touchable(room:RoomShape,player:State){
    if(other===ground)return true;
    return other.front>surface.front;
   }))return false;
-  // An overhead platform projected from another lane must not catch
-  // the runner's head while the current floor continues underneath it.
-  if(ground&&b.y>player.y+.015&&b.y<player.y+height&&
+  // A ledge behind her must not catch her head while her floor goes on in front of it.
+  // One nearer the camera stops her, as a wall would. She would be hidden behind it.
+  if(!flatLedges&&inFrontOf(surface,player.z)&&ground&&b.y>player.y+.015&&b.y<player.y+height&&
    b.x<ground.block.x+ground.block.w&&b.x+b.w>ground.block.x)return false;
   // Turning behind a silhouette or standing on a lower overlapping
   // ledge must not trap the player inside a different solid.
@@ -144,23 +146,23 @@ export function foregroundClearance(room:RoomShape,left:number,right:number,bott
  return front;
 }
 
+/** Whether a block's underside is lower than her head, with room below it. */
+const atHeadHeight=(b:Block,player:State)=>b.y>player.y+.015&&b.y<player.y+HEIGHT-.001;
+
 /** Sideways movement keeps its lane and clears projected walls on the camera side. */
-export function passInFront(room:RoomShape,player:State,wall:Block){
+export function passInFront(room:RoomShape,player:State,wall:Block,flatLedges=false){
  const surface=room.surfaceOf(wall);
- return !!surface&&!surface.glass&&!surface.invisible&&!player.dropFrom&&player.z>=surface.front+HALF-.001;
+ return !!surface&&!surface.glass&&!surface.invisible&&!player.dropFrom&&inFrontOf(surface,player.z)&&
+  !(flatLedges&&player.ground&&atHeadHeight(wall,player));
 }
 
-function overheadLedges(room:RoomShape,player:State){
- return room.surfaces.filter(s=>{
-  const b=s.block;
-  return !s.ghost&&acrossBody(b,player.x)&&
-   b.y>player.y+.015&&b.y<player.y+HEIGHT-.001;
- });
-}
+const overheadLedges=(room:RoomShape,player:State)=>
+ room.surfaces.filter(s=>!s.ghost&&acrossBody(s.block,player.x)&&atHeadHeight(s.block,player));
 
-/** Standing clearance uses the collapsed gap between the floor and the ledge. */
-export function hasLowCeiling(room:RoomShape,player:State){
- return overheadLedges(room,player).some(s=>!s.block.topOnly&&(!s.glass||inStandingLane(room,s.block,player.z)));
+/** Whether a ledge keeps her from standing up. It has to agree with `touchable` on which ledges she can walk past. */
+export function hasLowCeiling(room:RoomShape,player:State,flatLedges=false){
+ return overheadLedges(room,player).some(s=>!s.block.topOnly&&(flatLedges||!inFrontOf(s,player.z))&&
+  (!s.glass||inStandingLane(room,s.block,player.z)));
 }
 
 /** Presentation depth for surfacing under a ledge. The gameplay lane stays put. */
@@ -316,8 +318,9 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
  return true;
 }
 
-/** An attached squid uses the wall's lane while swimming or holding a charge. */
-export function wallSwimContacts(room:RoomShape,player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[]){
+/** An attached squid uses the wall's lane while swimming or holding a charge. `behind` is whether ledges
+    behind her are in the way. */
+export function wallSwimContacts(room:RoomShape,player:State,input:Input,bodiesAtDepth:(depth:number)=>Block[]=()=>[],behind=true){
  const grip=player.wall;
  if(!input.fluid||player.dropFrom||!grip||!friendlyWallContact(player)||
   !(input.up||input.climbUp||input.down||(input.surgeHeld??input.jump)||player.rollWall))return;
@@ -331,7 +334,7 @@ export function wallSwimContacts(room:RoomShape,player:State,input:Input,bodiesA
   if(!!s.ghost||s===wall)return false;
   const near=s.back,far=s.front;
   return (far>back+.001&&near<front-.001)||
-   (!s.glass&&!s.invisible);
+   (!s.glass&&!s.invisible&&(behind||!inFrontOf(s,player.z)));
  }).map(s=>s.block);
  const props=new Set([...bodiesAtDepth(player.z),...(depth===player.z?[]:bodiesAtDepth(depth))]);
  // Where faces line up, prefer the wall the squid is already holding.

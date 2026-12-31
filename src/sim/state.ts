@@ -30,7 +30,9 @@ export type Enemy=Placed<{x:number;z:number}>&{y:number;kind:EnemyKind;
  direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;
  speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
 export type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;
- deflected?:boolean;stayInLane?:boolean;distance:number;nextDrip:number};
+ deflected?:boolean;stayInLane?:boolean;distance:number;nextDrip:number;
+ /** The view it was fired in. `vx` runs across that one. */view:number};
+export type Thrown=Bomb&{/** The view it was thrown in. */view:number};
 
 export const game={
  // view
@@ -60,7 +62,7 @@ export const game={
  /** FriendAlias is a flat picture, so her weapon is wherever her current frame has it. */
  sprite:{motion:new InklingMotion(),frame:motionFrame('idle',0)},
  shots:[] as Shot[],
- bombs:[] as Bomb[],
+ bombs:[] as Thrown[],
  /** The throw being aimed. Letting go commits it, even if the aim changes as the button comes up. */
  bombPlan:null as Bomb|null,
  invuln:0,

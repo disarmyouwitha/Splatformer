@@ -1,22 +1,24 @@
 /** What can be touched in this view: by the runner, by ink and bombs, and by monsters. */
 import type {Block} from '../physics.ts';
 import {runnerContacts} from '../runner-step.ts';
-import {p} from './state.ts';
+import {p,tuning} from './state.ts';
 import {room,props} from './level.ts';
 
 /** What the runner can touch from where she is. Only she uses this list, as it depends on where she stands. */
 export let bs:Block[]=[];
-const seen=new Map<number,Block[]>(),thrown=new Map<number,Block[]>(),lanes=new Map<number,Block[]>();
-export function updateContacts(){setContacts(runnerContacts(room,p,props));}
+type Lists=Map<number,Block[]>[];
+/** One list for each view and depth. Something thrown before a turn still flies by the view it was thrown in. */
+const lists=():Lists=>[0,1,2,3].map(()=>new Map());
+const seen=lists(),thrown=lists(),lanes=lists();
+export function updateContacts(){setContacts(runnerContacts(room,p,props,tuning));}
 export function setContacts(contacts:Block[]){
  bs=contacts;
- seen.clear();
- thrown.clear();
- lanes.clear();
+ for(const kind of [seen,thrown,lanes])for(const view of kind)view.clear();
 }
-function kept(lists:Map<number,Block[]>,z:number,find:(z:number)=>Block[]){
- let blocks=lists.get(z);
- if(!blocks)lists.set(z,blocks=find(z));
+function kept(kind:Lists,z:number,find:(z:number)=>Block[]){
+ const view=kind[room.view];
+ let blocks=view.get(z);
+ if(!blocks)view.set(z,blocks=find(z));
  return blocks;
 }
 /** What ink and blasts can hit from this depth: whatever is in the way as the view shows it.

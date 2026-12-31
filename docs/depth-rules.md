@@ -40,7 +40,11 @@ Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
 - She does not slip behind a full wall that shows in front of her lane. She goes around its front, or stops at its edge if no floor leads there.
 - Walking off an open edge is a fall.
 - Jumps, rolls and climbs use their own contacts. After a landing on another floor, she may be placed a little inside its edge.
-- Standing up needs headroom in the gap as the view shows it. Full ledges can hold her in squid form. She can stand up through a top-only ledge.
+- A full ledge at head height follows the same rule as a wall, whether she walks up to it or stands up from squid form:
+  - **Behind her:** it is not in the way. She walks past in front of it, and can stand up there.
+  - **In her lane or nearer the camera:** it stops her at its edge, and she cannot stand up under it. A squid still fits if the gap is at least 0.4 m.
+  - If a turn leaves her standing behind one, she can walk back out.
+- She can walk and stand up through a top-only ledge.
 - Letting go of squid form under a low full ceiling draws the squid in front. Her floor and lane stay the same.
 
 ### Walking around a wall
@@ -75,6 +79,10 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 - If she would be inside a block or lose her floor, she moves to a clear block center, or the closest clear spot on that floor.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
 
+### Low ledges at any depth (experiment)
+
+**Tune → Movement → Low ledges block at any depth** is off by default. With it on, a full ledge at head height stops her whether it is in front of her or behind, and holds a squid down. That is our reading of FEZ, where collisions happen in the flat view and the front-most block wins. Its developer does not describe this exact case.
+
 ## FEZ depth (experiment)
 
 **Tune → Movement → FEZ depth** is off by default. With it on, she always comes to the front (`comeForward` in `src/fez-depth.ts`):
@@ -95,7 +103,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 - She needs friendly ink she can reach.
 - Holding on to a wall in another lane also needs clear space between her and the wall, for the whole climb.
-- Full ledges that cross the climb in the view stop climbs and jumps.
+- Full ledges that cross the climb in the view stop climbs and jumps, even ones behind her. **Tune → Movement → Jumps and climbs hit blocks behind her** can turn that off.
 
 ## Ink
 
@@ -120,7 +128,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - It bounces off the underside of full ledges at any depth, as her head does. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
-- A bomb in the air survives a turn. As with her, it loses its sideways speed and goes on falling. Ink shots are gone after a turn, unless **Tune → Ink → Ink shots survive a turn** is on.
+- Bombs and ink in the air survive a turn, and go on exactly as they were thrown. A throw to the right keeps going that way in the world, so after a quarter turn it heads toward or away from the camera. Until it lands or goes off, blocks stop it by the view it was thrown in (`Room.asSeenFrom`). Monsters, her and the blast itself go by the view that shows.
 - A block at another depth does not shield a blast that goes off in front of it or behind it.
 
 ## Where these rules come from

@@ -40,7 +40,8 @@ function drop(room:Room,p:State,moves:Moves,{tuning=DEFAULT_PHYSICS,props=noProp
  return {...moves,jump:false,jumpPressed:false,jumpReleased:false,surgeHeld:false,surgeReleased:false};
 }
 /** What she can touch from where she is, props included. */
-export const runnerContacts=(room:Room,p:State,props:Props=noProps)=>[...touchable(room,p),...props.bodies(p.z)];
+export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS)=>
+ [...touchable(room,p,!!tuning.flatLedges),...props.bodies(p.z)];
 
 /** Moves her on by one step. Returns the moves that counted. */
 export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
@@ -49,27 +50,29 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  if(moves.fluid)p.emergeForeground=false;
  else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p)!==undefined;
  p.swimHeld=moves.fluid;
- const near=runnerContacts(room,p,props);
+ const flat=!!tuning.flatLedges,behind=!!tuning.jumpHitsBehind;
+ const near=runnerContacts(room,p,props,tuning);
  ready?.(near);
  const input:Input={...moves,
   offDepth:b=>room.offDepth(b,p.z),
   inStandingLane:b=>inStandingLane(room,b,p.z),
-  hasLowCeiling:()=>hasLowCeiling(room,p),
+  hasLowCeiling:()=>hasLowCeiling(room,p,flat),
   jumpCeilings:()=>jumpCeilings(room,p),
+  risesPast:behind?undefined:b=>passInFront(room,p,b),
   canGrip:(b,face,height)=>canGrip(room,b,face,p,height),
   projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
  // The wall contacts already hold the climb's route, so only an ordinary move
  // asks where she can land and how to get around a wall.
- const climb=wallSwimContacts(room,p,input,depth=>props.bodies(depth));
+ const climb=wallSwimContacts(room,p,input,depth=>props.bodies(depth),behind);
  const contacts=climb??(p.dropFrom?near.filter(b=>b!==p.dropFrom):near);
  if(!climb){
   input.canLand=b=>canLand(room,b,p);
   input.walkAround=(fromX,toX,height)=>!!search('walk around',p,explain,tried=>walkAroundWall(room,p,fromX,toX,height,
    (entry,lane)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane),!!tuning.minimizeDepthShift,tried));
  }
- step(p,input,contacts,dt,tuning,climb?[]:landingRoofs(room,p,contacts),wall=>!climb&&passInFront(room,p,wall));
+ step(p,input,contacts,dt,tuning,climb?[]:landingRoofs(room,p,contacts),wall=>!climb&&passInFront(room,p,wall,flat));
  search('floor',p,explain,tried=>followSupport(room,p,tried));
- if(tuning.fezDepth&&search('FEZ depth',p,explain,tried=>comeForward(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props));
+ if(tuning.fezDepth&&search('FEZ depth',p,explain,tried=>comeForward(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
  if(p.emergeForeground&&emergeDepth(room,p)===undefined)p.emergeForeground=false;
  return moves;
 }

@@ -1,18 +1,18 @@
 /** How shots and bombs look, and the line that shows where a bomb would go. */
 import * as T from 'three';
-import {BOMB_COST,type Bomb} from '../bomb';
+import {BOMB_COST} from '../bomb';
 import {moveBomb} from '../bomb-depth';
 import {inkEffect} from '../chamber-art';
 import {bombSolids} from '../sim/contacts';
 import {room} from '../sim/level';
-import {game,p,type Shot} from '../sim/state';
-import {directBombHit} from '../sim/weapons';
+import {game,p,type Shot,type Thrown} from '../sim/state';
+import {directBombHit,shownSpeed} from '../sim/weapons';
 import {SplatBombModel} from '../splat-bomb-model';
 import {cameraView,drawDepth} from './camera';
 import {friendlyPalette} from './paint';
 import {bombPreview,modelLook,scene} from './stage';
 
-const drops=new Map<Shot,T.Mesh>(),bombs=new Map<Bomb,SplatBombModel>();
+const drops=new Map<Shot,T.Mesh>(),bombs=new Map<Thrown,SplatBombModel>();
 /** Takes away whatever is no longer in the air. Her own ink is drawn as a stream, in `paint.ts`. */
 export function drawProjectiles(){
  for(const [shot,mesh] of drops)if(!game.shots.includes(shot)){
@@ -23,7 +23,7 @@ export function drawProjectiles(){
   if(!shot.enemy)continue;
   let mesh=drops.get(shot);
   if(!mesh){drops.set(shot,mesh=inkEffect(true,'drop',.43,.25));scene.add(mesh);}
-  mesh.position.set(shot.x,shot.y,shot.z);mesh.rotation.z=Math.atan2(shot.vy,shot.vx);
+  mesh.position.set(shot.x,shot.y,shot.z);mesh.rotation.z=Math.atan2(shot.vy,shownSpeed(shot));
  }
  for(const b of game.bombs){
   let model=bombs.get(b);

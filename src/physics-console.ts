@@ -42,11 +42,12 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
  }
  const options=[
   {section:'Movement',key:'fezDepth',label:'FEZ depth',tip:'An experiment. She always moves to the nearest floor and in front of whatever hides her.'},
+  {section:'Movement',key:'flatLedges',label:'Low ledges block at any depth',tip:'Off, a ledge at head height stops her only if it is in her lane or nearer the camera, and she walks in front of one behind her. On, it stops her at any depth, closer to FEZ. A squid fits under either way.'},
+  {section:'Movement',key:'jumpHitsBehind',label:'Jumps and climbs hit blocks behind her',tip:'On, she bumps her head on the underside of any block that lines up. Off, she goes up in front of the ones behind her.'},
   {section:'Movement',key:'cratesByLane',label:'Crates block by lane from every side',tip:'For testing. Off, a crate seen from the front or back is in the way at any depth, and from the sides only in its own lane.'},
   {section:'Movement',key:'depthDebug',label:'Depth debug',tip:'Shows the room from above, her lane, and why other lanes were turned down.'},
   {section:'Movement',key:'minimizeDepthShift',label:'Minimize depth shifts around walls',tip:'When a foreground route is needed, move only far enough to clear the wall. Leave off to take the closest clear lane to the camera.'},
   {section:'Ink',key:'salmonInkByLane',label:'Salmonids use physical ink',tip:'They paint any bare floor in their own lane. Off, ink at another depth that lines up with it counts as painted.'},
-  {section:'Ink',key:'shotsSurviveTurns',label:'Ink shots survive a turn',tip:'Bombs always do. On, ink in the air stops going sideways and falls, as she does.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();

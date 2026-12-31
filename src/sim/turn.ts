@@ -3,7 +3,7 @@ import {enemyStats} from '../enemy-stats.ts';
 import {turnLock,type TurnLock} from '../room-spots.ts';
 import {updateContacts} from './contacts.ts';
 import {room} from './level.ts';
-import {game,p,tuning} from './state.ts';
+import {game,p} from './state.ts';
 
 /** The part of the room around her that counts as on screen, wherever the camera looks. */
 export const sideSight=()=>({x:p.x,y:p.y+2.25,...game.sight});
@@ -28,10 +28,7 @@ export function turnRoom(dir:-1|1){
  const centered=room.rotate(p,dir,true);
  // A monster loses its swing, and its aim.
  for(const e of game.enemies){e.attackTime=0;e.warning=undefined;}
- // What is in the air loses its sideways speed, as she does, and goes on falling.
- for(const b of game.bombs)b.vx=b.spin=0;
- if(tuning.shotsSurviveTurns)for(const s of game.shots)s.vx=0;
- else game.shots=[];
+ // Ink and bombs in the air keep going the way they were thrown. See `room.asSeenFrom`.
  game.bombPlan=null;
  game.turnedDrains=true;
  game.centerAimDirection=p.facing;

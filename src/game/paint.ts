@@ -5,6 +5,8 @@ import {faceInk,inkCoatMaterials,activeInkMaterial} from '../ink-coating';
 import {inkUniforms,styleInk} from '../ink-finish';
 import {InkStream,type MuzzleSplash} from '../ink-stream';
 import type {Shot} from '../sim/state';
+import {shownSpeed} from '../sim/weapons';
+import type {InkFlight} from '../ink-flight';
 import * as T from 'three';
 import {CELL,type Face} from '../physics';
 import type {Surface} from '../room-shape';
@@ -25,13 +27,14 @@ export const coatings=[null,...[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map((palett
 export const inkGlow={value:0};
 const inkStreams:InkStream[]=[];
 export function drawInkStreams(shots:readonly Shot[],cx:number,cy:number,width:number,height:number,muzzle:MuzzleSplash|null,depth:number){
- const lanes=new Map<number,Shot[]>();
+ const lanes=new Map<number,InkFlight[]>();
  if(muzzle)lanes.set(depth,[]);
  for(const shot of shots){
   if(shot.enemy||shot.droplet)continue;
-  const lane=lanes.get(shot.z);
-  if(lane)lane.push(shot);
-  else lanes.set(shot.z,[shot]);
+  // The stream leans the way each shot goes on screen.
+  const {x,y,z,vy,age}=shot,seen={x,y,z,vy,age,vx:shownSpeed(shot)},lane=lanes.get(z);
+  if(lane)lane.push(seen);
+  else lanes.set(z,[seen]);
  }
  let index=0;
  for(const [z,lane] of lanes){

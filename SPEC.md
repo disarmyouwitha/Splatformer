@@ -380,6 +380,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | Salmonids read real ink in their own lane. A Tune checkbox, "Salmonids use physical ink", on by default, can bring back the old way. Both use the new ink. | disarmyouwitha |
 | 2026-12-30 | A bomb in the air survives a turn and behaves as she does when she turns in mid-air. Ink shots don't, unless a Tune checkbox says so. | disarmyouwitha |
 | 2026-12-30 | Crates keep their different behaviour from each side. A Tune checkbox makes them the same from every side, for testing. | disarmyouwitha |
+| 2026-12-30 | After the first play test, this replaces the row above: bombs and ink both survive a turn and go on as thrown, with no checkbox. | disarmyouwitha |
+| 2026-12-30 | A full ledge at head height nearer the camera stops her, and one behind her never does, walking or standing up. Checkboxes try the other ways. | disarmyouwitha asked for one rule, Claude picked the default |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 
 ## Review log

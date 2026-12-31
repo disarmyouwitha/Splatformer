@@ -9,6 +9,7 @@ import {mawsCanCatchBomb,SCRAPPER_STUN,shielded as shieldFaces} from '../enemy-t
 import {advanceInk,INK_SPEED,INK_LIFETIME,INK_DRIP_SPACING,INK_DRIP_RADIUS} from '../ink-flight.ts';
 import {HOSTILE_INK,playerInk,type InkPalette} from '../ink-palette.ts';
 import {combatPose} from '../input.ts';
+import {quarterTurn} from '../quarter-turn.ts';
 import {facePoint,faceVisibleFrom,hitBlock} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {aim,playerMuzzle,playerShotDirection} from './aim.ts';
@@ -17,6 +18,10 @@ import {exitGoal,exitReady,goals,props,protectedBySpawn,room,shield,unlockBombMa
 import {announce,burst,flash,game,p,toast,tuning,type Enemy,type Shot} from './state.ts';
 
 export function clearProjectiles(){game.shots=[];game.bombs=[];}
+/** Where a spot in the view something was thrown in shows now. */
+const shownAt=(view:number,x:number,z:number)=>quarterTurn(x,z,room.view-view);
+/** How fast something thrown in another view goes across the screen. After a quarter turn it only goes nearer or farther. */
+export const shownSpeed=({vx,view}:{vx:number;view:number})=>[1,0,-1,0][(room.view-view+4)%4]*vx;
 /** Ink from a blast, on every face it can see. */
 export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
  const solids=blastTargets(x,y,z);
@@ -36,27 +41,27 @@ export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
 }
 export function spawnShot(x:number,y:number,vx:number,vy:number,enemy:boolean,droplet=false,gravity=.7,blast=false,damage=1,z=p.z,
  stayInLane=room.hiddenAt(x,y,z)){
- game.shots.push(placed(room,{x,y,z,vx,vy,stayInLane,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3}));
+ game.shots.push(placed(room,{x,y,z,vx,vy,stayInLane,age:0,life:enemy?3:INK_LIFETIME,damage,enemy,droplet,gravity,blast,distance:0,nextDrip:.3,view:room.view}));
 }
-function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=p.z){
+function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,droplet:boolean,damage=1,z=p.z,view=room.view){
+ const shown=shownAt(view,hit.x,z);
  if(props.isCrate(hit.b)){
   if(!enemy&&!droplet){
-   props.damage(bs,hit.b,damage,hit);
-   burst(hit.x,hit.y);
+   props.damage(bs,hit.b,damage,{x:shown.x,y:hit.y});
+   burst(shown.x,hit.y);
   }
   return;
  }
  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
- const mark=room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
- if(!droplet){
+ const mark=room.asSeenFrom(view,()=>room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1));
+ // Drips are drawn on the side that shows, so ink that lands on another side goes without.
+ if(!droplet&&view!==room.view)burst(shown.x,hit.y,enemy,playerInk,mark?room.inView(mark).z:shown.z);
+ else if(!droplet){
   burst(hit.x,hit.y,enemy,playerInk,mark?room.inView(mark).z:room.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
   const rim=room.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
   if(mark&&rim!==undefined)announce({type:'splash',block:hit.b,face:hit.face,at:hit.at,owner:enemy?2:1,z:rim+.09});
  }
-}
-function playerInkHit(x:number,y:number,nx:number,ny:number,z=p.z,stayInLane?:boolean){
- return room.inkHit(inkRayTargets(z),x,y,nx,ny,z,stayInLane);
 }
 /** `stick` is whether she aims with one, and not with the mouse. */
 export function firePlayer(weapon:(typeof cuttleWeapons)[CuttleWeapon],stick:boolean){
@@ -139,7 +144,7 @@ export function throwBomb(stick:boolean){
  game.bombAimDirection=null;
  if(p.ink<BOMB_COST){toast('NOT ENOUGH INK');return;}
  p.ink-=BOMB_COST;announce({type:'throw'});
- game.bombs.push(placed(room,{...planned??aimedBomb(stick)}));
+ game.bombs.push(placed(room,{...planned??aimedBomb(stick),view:room.view}));
 }
 function explode(x:number,y:number,hostile=false,z=p.z){
  const radius=hostile?2.2:BLAST_RADIUS,owner=hostile?2:1;
@@ -166,7 +171,7 @@ function explode(x:number,y:number,hostile=false,z=p.z){
 export function updateBombs(dt:number){
  const {bombs}=game;
  for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=moveBomb(room,b,bombSolids,dt);
+  const b=bombs[i],expired=room.asSeenFrom(b.view,()=>moveBomb(room,b,bombSolids,dt));
   const trap=game.enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);
@@ -178,16 +183,20 @@ export function updateShots(dt:number){
  const {shots}=game;
  for(let i=shots.length-1;i>=0;i--){
  const s=shots[i];
- const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet);
- const nx=next.x,ny=next.y;
+ // It flies and hits blocks by the view it was fired in. What it does to her, monsters and the spawn shield goes by the
+ // view that shows.
+ const {next,z,hit}=room.asSeenFrom(s.view,()=>{
+  const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet),{z}=s;
+  return {next,z,hit:room.inkHit(inkRayTargets(z),s.x,s.y,next.x,next.y,z,s.stayInLane)};
+ });
+ const nx=shownAt(s.view,next.x,z).x,ny=next.y;
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const hit=s.enemy?room.inkHit(inkRayTargets(s.z),s.x,s.y,nx,ny,s.z,s.stayInLane)
-  :playerInkHit(s.x,s.y,nx,ny,s.z,s.stayInLane);
  const bounce=s.enemy&&!s.deflected?shield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&bounce&&(!hit||bounce.t<=hit.t)){
   announce({type:'shield',x:bounce.x,y:bounce.y});
+  s.vx=shownSpeed(s);s.view=room.view;
   const speed=s.vx*bounce.normal.x+s.vy*bounce.normal.y;
   s.vx=(s.vx-2*speed*bounce.normal.x)*.53;
   s.vy=(s.vy-2*speed*bounce.normal.y)*.53;
@@ -195,8 +204,9 @@ export function updateShots(dt:number){
   continue;
  }
  if(hit){
-  if(s.blast)explode(hit.x,hit.y,true,s.z);
-  else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage,s.z);
+  const at=shownAt(s.view,hit.x,z);
+  if(s.blast)explode(at.x,hit.y,true,at.z);
+  else if(!s.deflected)paintImpact(hit,s.enemy,s.droplet,s.damage,z,s.view);
   kill=true;
  }
  if(!kill){
@@ -220,8 +230,10 @@ export function updateShots(dt:number){
  kill=true;break;}}}
  if(kill)shots.splice(i,1);
  else{
-  if(!s.enemy&&!s.droplet)shedInk(s,nx,ny);
-  s.x=nx;
+  room.asSeenFrom(s.view,()=>{
+   if(!s.enemy&&!s.droplet)shedInk(s,next.x,ny);
+   s.x=next.x;
+  });
   s.y=ny;
  }}
 }

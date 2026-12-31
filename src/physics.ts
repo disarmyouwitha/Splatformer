@@ -94,7 +94,7 @@ export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spaw
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
+ jumpCeilings?:()=>Block[];/** Blocks whose underside she goes up in front of. */risesPast?:(block:Block)=>boolean;climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
 export function player(x=1,y=0,z=0):State{
  return{x,y,z,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -463,7 +463,7 @@ function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:n
  const headroom=p.fluid?height:UPRIGHT_JUMP_HEIGHT;
  const ceilings=p.vy>0&&input.jumpCeilings?[...bs,...input.jumpCeilings()]:bs;
  for(const b of ceilings){
-  if(p.vy>0&&p.y+headroom>=b.y&&overlapsCeiling(p.x,oldY+height,b)){
+  if(p.vy>0&&p.y+headroom>=b.y&&overlapsCeiling(p.x,oldY+height,b)&&!input.risesPast?.(b)){
    p.y=Math.max(oldY,b.y-headroom);
    p.vy=0;
   }

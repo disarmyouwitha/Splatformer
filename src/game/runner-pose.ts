@@ -11,8 +11,8 @@ import {distanceToLanding} from './effects';
 import {playerMuzzle,playerShotDirection,weaponUse} from '../sim/aim';
 import {readAiming} from './runner';
 import {friendAlias} from './look';
-import {jumpCeilings} from '../runner-depth';
-import {p,game} from '../sim/state';
+import {jumpCeilings,passInFront} from '../runner-depth';
+import {p,game,tuning} from '../sim/state';
 import {room} from '../sim/level';
 import {bs} from '../sim/contacts';
 import {display} from './display';
@@ -64,7 +64,7 @@ function fitJumpPose(){
  if(p.ground||p.fluid||friendAlias||!runner.visible||game.launch)return;
  let ceiling=Infinity;
  for(const b of [...bs,...jumpCeilings(room,p)]){
-  if(overlapsCeiling(p.x,p.y+HEIGHT,b))ceiling=Math.min(ceiling,b.y);
+  if(overlapsCeiling(p.x,p.y+HEIGHT,b)&&(tuning.jumpHitsBehind||!passInFront(room,p,b)))ceiling=Math.min(ceiling,b.y);
  }
  if(ceiling>p.y+1.9)return;
  const hair=runner.getObjectByName('Har_SQD000_F__M_TeamColor');

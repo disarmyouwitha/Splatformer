@@ -151,6 +151,20 @@ export class Room extends RoomShape{
   return mark;
  }
 
+ /** Does something as if the room still showed this side. Whatever flies keeps to the view it was thrown in, so a turn
+     never changes where it goes. */
+ asSeenFrom<Result>(view:number,act:()=>Result){
+  const shown=this.index;
+  if(view===shown)return act();
+  const painted=this.nextStamp;
+  this.index=view;
+  try{return act();}
+  finally{
+   this.index=shown;
+   if(this.nextStamp!==painted)this.sampleInk();
+  }
+ }
+
  /** Where a stroke is in this view, and how far it reaches. */
  inView(mark:InkStamp){return stampIn(mark,this.solids[mark.solid],this.view);}
 
