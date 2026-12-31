@@ -146,6 +146,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - It goes up in front of ledges behind it, as she does, and bounces off the underside of the rest. With FEZ depth on, ledges above the floor it was thrown from stop it at any depth. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
+- The spawn shield only works in its own lane. Monsters and shots at another depth pass it by.
 - A bomb behind a block shows as a silhouette, as she does.
 - Bombs and ink in the air survive a turn, and go on exactly as they were thrown. A throw to the right keeps going that way in the world, so after a quarter turn it heads toward or away from the camera. Until it lands or goes off, blocks stop it by the view it was thrown in (`Room.asSeenFrom`). Monsters, her and the blast itself go by the view that shows.
 - A block at another depth does not shield a blast that goes off in front of it or behind it.

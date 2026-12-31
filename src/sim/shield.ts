@@ -10,6 +10,8 @@ export class Shield{
   this.x=x;this.z=z;this.centerY=y+.56;
   placed(room,this);
  }
+ /** The bubble only works in its own lane, give or take `reach`. */
+ covers(z:number,reach=0){return Math.abs(z-this.z)<shieldWidth+reach;}
  contains(x:number,y:number){
   return ((x-this.x)/shieldWidth)**2+((y-this.centerY)/shieldHeight)**2<1;
  }

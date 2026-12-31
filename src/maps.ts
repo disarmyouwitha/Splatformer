@@ -12,6 +12,7 @@ import level11 from '../levels/11.json' with {type:'json'};
 import level12 from '../levels/12.json' with {type:'json'};
 import level13 from '../levels/13.json' with {type:'json'};
 import level14 from '../levels/14.json' with {type:'json'};
+import level15 from '../levels/15.json' with {type:'json'};
 import level9 from '../levels/9.json' with {type:'json'};
 import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './physics.ts';
 
@@ -48,7 +49,7 @@ export type Course={square:true;blockSize?:1;ghostFloor?:true;name:string;camera
  enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
 /** The campaign, bonus, and shared free-play levels, from the files in `levels`. Rooms count x from their middle, and a hidden floor comes first in their platforms.
  * Save to World on this computer writes those same files. */
-export const courses=[level0,level1,level2,level3,level4,level5,level6,level7,level8,level9,level10,level11,level12,level13,level14] as unknown as Course[];
+export const courses=[level0,level1,level2,level3,level4,level5,level6,level7,level8,level9,level10,level11,level12,level13,level14,level15] as unknown as Course[];
 /** The bonus level, after the eight of the campaign. */
 export const BONUS=8;
 /** How far left of its painted backdrop each campaign room stands. */

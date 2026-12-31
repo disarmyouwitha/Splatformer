@@ -130,6 +130,15 @@ test('monsters hit her only in her own lane, or from any lane with FEZ depth on'
  tuning.fezDepth=0;
 });
 
+test('the spawn shield pushes monsters away only in its own lane',()=>{
+ for(const z of [0,8]){
+  open({...twoLanes,start:{x:0,y:0,z:0},enemies:[{kind:'chum',x:.5,y:0,z,range:0}]});
+  placePlayer(-10,3,0);
+  for(let i=0;i<5;i++)simulate(still);
+  assert.equal(Math.abs(game.enemies[0].x-.5)>.3,z===0,`monster at depth ${z}`);
+ }
+});
+
 test('a monster walks past a crate in another lane, with FEZ depth on or off',()=>{
  for(const fezDepth of [0,1])for(const z of [9,-9]){
   tuning.fezDepth=fezDepth;

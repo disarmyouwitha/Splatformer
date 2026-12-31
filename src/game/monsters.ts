@@ -11,7 +11,7 @@ import {DrainView} from '../sewer-drain';
 import type {Drain} from '../sim/drain';
 import {hover} from '../sim/enemies';
 import {course,room} from '../sim/level';
-import {game,type Enemy} from '../sim/state';
+import {game,tuning,type Enemy} from '../sim/state';
 import {cameraOrbit,flatSide} from './camera';
 import {hostileInkMat,salmonInkMat} from './paint';
 import {modelLook,scene} from './stage';
@@ -37,8 +37,8 @@ export function clearMonsters(){
  monsters.clear();drains.clear();
 }
 function draw(e:Enemy,{root,visual,bar,warning}:Shown){
- // Seen flat, monsters draw in front of the scenery, as everything collides in 2D.
- root.position.set(e.x,e.y+hover(e),flatSide()?room.foregroundDepth:e.z);
+ // While monsters hold the view, they draw in front of the scenery so none is missed. Once turning is free, walls hide them.
+ root.position.set(e.x,e.y+hover(e),flatSide()&&!tuning.turnFreely?room.foregroundDepth:e.z);
  const alive=e.hp>0;
  root.visible=alive||e.deathTime>0;
  bar.visible=alive&&(e.kind!=='maws'||e.exposed>0);

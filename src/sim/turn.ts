@@ -3,13 +3,13 @@ import {enemyStats} from '../enemy-stats.ts';
 import {turnLock,type TurnLock} from '../room-spots.ts';
 import {updateContacts} from './contacts.ts';
 import {room} from './level.ts';
-import {game,p} from './state.ts';
+import {game,p,tuning} from './state.ts';
 
 /** The part of the room around her that counts as on screen, wherever the camera looks. */
 export const sideSight=()=>({x:p.x,y:p.y+2.25,...game.sight});
 /** Whether monsters are holding this view, judged by what the side view shows. */
 export function findTurnLock():TurnLock{
- if(game.launch)return undefined;
+ if(game.launch||tuning.turnFreely)return undefined;
  const living=game.enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
  // A drain that is opening counts as the monsters it is about to drop.
  for(const d of game.drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});

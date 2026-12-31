@@ -193,7 +193,7 @@ export function updateShots(dt:number){
  s.life-=dt;
  if(s.enemy)s.vy-=dt*(s.gravity??.7);
  let kill=s.life<=0;
- const bounce=s.enemy&&!s.deflected?shield.intercept(s.x,s.y,nx,ny):null;
+ const bounce=s.enemy&&!s.deflected&&shield.covers(s.z)?shield.intercept(s.x,s.y,nx,ny):null;
  if(!kill&&bounce&&(!hit||bounce.t<=hit.t)){
   announce({type:'shield',x:bounce.x,y:bounce.y});
   s.vx=shownSpeed(s);s.view=room.view;

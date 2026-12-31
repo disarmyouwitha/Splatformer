@@ -162,6 +162,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
 /** Slides a monster out of the spawn shield. True while it is on its way out. */
 function leaveSpawn(e:Enemy,dt:number){
  const stats=enemyStats[e.kind];
+ if(!shield.covers(e.z,stats.width*.45))return false;
  const outside=shield.enemyBoundary(e.x,e.y+Math.min(stats.height*.5,.7),stats.width*.45);
  if(outside!==e.x){
   const next=e.x+Math.sign(outside-e.x)*Math.min(Math.abs(outside-e.x),dt*13);
