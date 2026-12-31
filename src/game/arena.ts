@@ -2,7 +2,6 @@
 import * as T from 'three';
 import type {CourseLaunchPad} from '../course-launch';
 import {PropsView} from '../course-props';
-import type {Block} from '../physics';
 import {props,shield} from '../sim/level';
 import {ShieldView} from '../spawn-shield';
 import {modelLook,scene} from './stage';
@@ -19,8 +18,9 @@ export function setLaunchPad(next:CourseLaunchPad){launchPad=next;}
 export function setSpawnPad(pad:CourseLaunchPad){spawnPad=pad;}
 export function clearPads(){launchPad?.dispose();launchPad=undefined;spawnPad?.dispose();}
 export const roomBounds=new T.Box3(),roomCenter=new T.Vector3();
-/** What each block is drawn with, so it can be tinted. */
-export const blockPanels=new Map<Block,{materials:T.MeshBasicMaterial[];colors:T.Color[];slab:T.Mesh;edges:T.Group}>();
+type Panel=Record<'front'|'ends'|'deck',T.MeshBasicMaterial>;
+/** What each block is drawn with, by its place in the level, so it can be tinted. */
+export const blockPanels=new Map<number,Panel>();
 export const bombMarkers=new Map<number,{material:T.MeshBasicMaterial;ring:T.Mesh;locked:T.Sprite;unlocked:T.Sprite}>();
 export function showBombSecured(index:number){
  const mark=bombMarkers.get(index);

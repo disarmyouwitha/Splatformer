@@ -1,6 +1,6 @@
 # World model spec
 
-**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 5 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 6 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
@@ -39,7 +39,7 @@ In practice:
 | 3 | Rules stop reading the renderer (built) | Shots start a few centimetres from where they did |
 | 4 | One world (built) | Bombs survive a turn |
 | 5 | Ink on surfaces (built) | Salmonids leave a little more ink. Old ink lasts longer in big rooms. |
-| 6 | Turn without a rebuild | No |
+| 6 | Turn without a rebuild (built) | No |
 | 7 | One depth search | No |
 
 Steps 3 to 7 don't wait for a choice about FEZ depth.
@@ -287,15 +287,24 @@ Two rules change, one commit each:
 
 ## Step 6: Turn without a rebuild
 
-- Block meshes, signs, pads and paint are built once per level, in world space. The camera goes around them.
-- Only view-dependent parts update: visible rims, facing walls, contact ink and labels that face the camera.
-- `rebuild` becomes three named operations: **load a level**, **turn** and **respawn**. Each says what it resets. Broken crates, secured targets and ink last through a turn and a respawn, as now.
+- **Blocks and ink strokes** are built once, in the world. A turn rotates the group that holds them. Opposite sides of a block already had the same texture.
+- **Signs, beacons, pads, eggs and bomb targets** are built once and moved.
+- **What really differs from side to side** is kept for each side and switched: the ink a level starts with, the raised edges of ink, and where one colour has cut into another. A side keeps its cuts, and only new ink is worked out.
+- `openLevel` builds a level, `showView` shows it from a side, and `respawn` puts her back. Broken crates, secured targets and ink last through a turn and a respawn, as before.
 
 **Risk:** this touches how the level is drawn, more than any other step. Compare screenshots of all four views on three levels before and after.
 
 **Deletes:** the `turning` option, and rebuilding on a turn or respawn.
 
-**Done when** turning looks the same, and the work done at a turn stays under 4 ms on the four levels measured above, on the same PC and browser.
+**Checked:** about 115,000 drawn strokes and every raised edge match the version before this step to twelve decimals, and pictures of the four sides look the same.
+
+| Work at a turn, with about 550 strokes | Before | Now |
+| --- | --- | --- |
+| Blocks, signs and pads | 7–33 ms | 0.1–0.4 ms |
+| Ink, for a side seen before | redrawn in full | 1–3 ms |
+| Ink, the first time a side is seen in a level | redrawn in full | 3–25 ms |
+
+The first look at a side is still over the 4 ms goal, because its ink edges are shaped then. It happens once for each side, while play waits for the turn. If it shows, those edges could be shaped a few at a time before the first turn.
 
 ## Step 7: One depth search
 

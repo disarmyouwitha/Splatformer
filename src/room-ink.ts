@@ -3,16 +3,31 @@ import {coatShape,type CoatShape} from './ink-coating';
 import {CELL,facePoint,faceCellCenter} from './physics';
 import {clipTriangles,heldStretches,type Stretch} from './ink-clip';
 import {fanReach,strokeFans} from './ink-stroke';
-import {faceOf,isFlat,viewOf,type InkStamp} from './ink-stamp';
+import {faceOf,isFlat,stampPoint,viewOf,type InkStamp,type Side} from './ink-stamp';
 import {INK_OWNERS,type Room} from './room';
 import {quarterTurn} from './quarter-turn';
 
 type Paint=(owner:number)=>T.Material;
-/** One stroke, its triangles before any are cut away, and where the rest sit in its layer. */
-type Stroke={owner:number;shape:Float64Array;low:number;high:number;cut:string;points:Float64Array;at:number};
+/** One stroke: all its triangles in the world, how far they reach, and what is left after newer ink is cut out of them.
+    `at` is where that sits in its layer. The rest says when it was last looked at, so it is only cut again if something changed. */
+type Stroke={name:string;shape:Float64Array;low:number[];high:number[];
+ /** Which way its surface looks: along the first, second or third axis, forwards or back, from this far out. */
+ axis:number;way:number;surface:number;
+ points:Float64Array;at:number;shown:boolean;cut:string;
+ /** The cut each side last needed, so turning back to it is free. */
+ cuts:{cut:string;points:Float64Array}[];
+ view:number;touched:number;pass:number};
 const rimFaces=['top','left','right'] as const;
+/** How far a stroke stands off its surface at the rim and in the middle, and in the middle on the edge nearest the camera. */
+const rim=.008,middleUp=.025,raisedUp=.12;
+/** A stroke with its middle raised, so it stands out from what is behind it. */
+function raised({shape,axis,way,surface}:Stroke){
+ const points=shape.slice(),steeper=(raisedUp-rim)/(middleUp-rim);
+ for(let i=axis;i<points.length;i+=3)points[i]=surface+way*(rim+((points[i]-surface)*way-rim)*steeper);
+ return points;
+}
 
-/** All strokes of one owner in one mesh. New strokes go on the end; the rest of the buffer is left alone. */
+/** All strokes of one owner on one side of the world, in one mesh. New strokes go on the end; the rest of the buffer is left alone. */
 class InkLayer{
  readonly mesh:T.Mesh<T.BufferGeometry,T.Material>;
  private positions!:T.BufferAttribute;
@@ -21,10 +36,10 @@ class InkLayer{
  private used=0;
  private live=0;
 
- constructor(material:T.Material){
+ constructor(readonly owner:number,readonly side:Side,material:T.Material){
   this.mesh=new T.Mesh(new T.BufferGeometry(),material);
   this.mesh.frustumCulled=false;
-  this.make(36864);
+  this.make(9216);
  }
  /** Room for whole triangles only, of nine numbers each. */
  private make(size:number){
@@ -56,7 +71,7 @@ class InkLayer{
   const start=this.used;
   if(start+stroke.points.length>this.positions.array.length)this.pack();
   else{this.write(stroke);if(this.used>start)this.changed(start,this.used-start);}
-  this.show();
+  this.trim();
  }
  remove(stroke:Stroke){
   if(!this.strokes.delete(stroke)||!stroke.points.length)return;
@@ -64,7 +79,7 @@ class InkLayer{
   this.positions.array.fill(0,stroke.at,stroke.at+stroke.points.length);
   this.changed(stroke.at,stroke.points.length);
   if(this.used>65536&&this.used>2*this.live)this.pack();
-  this.show();
+  this.trim();
  }
  /** Close the gaps removed strokes left, with room to grow. */
  private pack(){
@@ -74,118 +89,134 @@ class InkLayer{
   for(const attribute of [this.positions,this.normals])attribute.clearUpdateRanges();
   this.changed(0,this.used);
  }
- private show(){
-  this.mesh.geometry.setDrawRange(0,this.used/3);
-  this.mesh.visible=this.live>0;
- }
+ private trim(){this.mesh.geometry.setDrawRange(0,this.used/3);}
+ show(wanted:boolean){this.mesh.visible=wanted&&this.live>0;}
 }
 
+type Edge={seen:Uint8Array[];drawn:Uint8Array;touched:number;meshes:T.Mesh[]};
 export class RoomInkRender{
+ /** The strokes, in the world. Whatever holds this has to turn with the room. */
  readonly group=new T.Group();
  private course:Room|undefined;
  private view=-1;
  private revision=-1;
  private hideFacing=false;
+ /** The edges of the ink nearest the camera, one set for each view. */
  readonly rims=new T.Group();
- private readonly layers=new Map<number,InkLayer>();
+ private sides:{group:T.Group;edges:Edge[]}[]=[];
+ private readonly layers=new Map<string,InkLayer>();
  private readonly strokes=new Map<number,Stroke>();
- /** For each platform: which rim cells the camera can see, and the owners last drawn there. */
- private edges:{seen:Uint8Array[];drawn:Uint8Array;meshes:T.Mesh[]}[]=[];
+ private pass=0;
 
- private stamp(arena:Room,mark:InkStamp){
-  const {block:b,z,depth}=arena.surfaces[mark.solid];
+ /** All of a stroke's triangles, in the world. */
+ private stamp(arena:Room,mark:InkStamp):Stroke{
+  const {block:b,z,depth}=arena.views[0].surfaces[mark.solid],at=stampPoint(mark,arena.solids[mark.solid]),flat=isFlat(mark.side);
+  const least=[b.x,b.y,z-depth/2],most=[b.x+b.w,b.y+b.h,z+depth/2];
   // The brush keeps the direction it was held in when it painted, so the ragged edge stays put as the room turns.
-  const delta=((arena.view-mark.turn)%4+4)%4,horizontal=isFlat(mark.side),held=faceOf(mark.side,mark.turn);
-  const normal=quarterTurn(horizontal?0:held==='left'?-1:1,0,delta);
-  const ny=horizontal?(mark.side==='top'?1:-1):0;
-  const main=arena.inView(mark);
-  // Raise the silhouette only for the solid on the camera side of the stack.
-  const screenX=main.x-normal.x*.035,screenY=main.y-ny*.035;
-  const edgeOn=normal.z===0;
-  const nearest=edgeOn&&arena.visibleRim(b,screenX,screenY)!==undefined;
-  const right=b.x+b.w,top=b.y+b.h,back=z-depth/2,front=z+depth/2;
-  const put=(to:Float64Array,at:number,u:number,v:number,lift:number)=>{
-   const along=horizontal?u:0,py=main.y+(horizontal?0:u);
-   const x=main.x+(delta===0?along:delta===1?-v:delta===2?-along:v),deep=main.z+(delta===0?v:delta===1?along:delta===2?-v:-along);
-   to[at]=Math.max(b.x,Math.min(right,x))+normal.x*lift;
-   to[at+1]=Math.max(b.y,Math.min(top,py))+ny*lift;
-   to[at+2]=Math.max(back,Math.min(front,deep))+normal.z*lift;
+  const held=faceOf(mark.side,mark.turn),out=quarterTurn(flat?0:held==='left'?-1:1,0,-mark.turn);
+  const lift=[out.x+0,flat?(mark.side==='top'?1:-1):0,out.z+0],middle=[at.x,at.y,at.z],facing=lift.findIndex(n=>n!==0);
+  const put=(to:Float64Array,n:number,u:number,v:number,off:number)=>{
+   const {x,z}=quarterTurn(flat?u:0,v,-mark.turn);
+   for(const [k,by] of [x,flat?0:u,z].entries())to[n+k]=Math.max(least[k],Math.min(most[k],middle[k]+by))+lift[k]*off;
   };
-  const fans=strokeFans(mark),shape=new Float64Array(fans.reduce((sum,fan)=>sum+fan.sides*9,0));
+  const fans=strokeFans(mark),raw=new Float64Array(fans.reduce((sum,fan)=>sum+fan.sides*9,0));
   const clockwise=held==='top'||held==='left',ring=new Float64Array(63);
   let n=0;
   for(const fan of fans){
    const reach=fanReach(fan),{sides}=fan;
    for(let i=0;i<sides;i++){
     const theta=i*Math.PI*2/sides;
-    put(ring,i*3,fan.u+Math.cos(theta)*fan.ru*reach[i],fan.v+Math.sin(theta)*fan.rv*reach[i],.008);
+    put(ring,i*3,fan.u+Math.cos(theta)*fan.ru*reach[i],fan.v+Math.sin(theta)*fan.rv*reach[i],rim);
    }
    for(let i=0;i<sides;i++,n+=9){
     const a=i*3,c=(i+1)%sides*3;
-    put(shape,n,fan.u,fan.v,nearest?.12:.025);
-    for(let k=0;k<3;k++){shape[n+3+k]=ring[(clockwise?c:a)+k];shape[n+6+k]=ring[(clockwise?a:c)+k];}
+    put(raw,n,fan.u,fan.v,middleUp);
+    for(let k=0;k<3;k++){raw[n+3+k]=ring[(clockwise?c:a)+k];raw[n+6+k]=ring[(clockwise?a:c)+k];}
    }
   }
-  return shape;
- }
-
- /** The parts of a stroke that nobody else has painted over since. */
- private held(arena:Room,mark:InkStamp,stroke:Stroke,ink:ReturnType<Room['rimInk']>,facing:ReturnType<Room['facingInk']>):Stretch[]|undefined{
-  const {block:b}=arena.surfaces[mark.solid],horizontal=isFlat(mark.side);
-  const wall=arena.facingWall(mark),face=faceOf(mark.side,arena.view);
-  const newest=wall?facing.get(wall):ink[mark.solid].newest[face!];
-  return newest&&heldStretches(newest,INK_OWNERS,CELL,horizontal?b.x:b.y,horizontal?b.w:b.h,mark.id,mark.owner,stroke.low,stroke.high);
+  // A neighbour can cover part of a wall. That is the same from every side, so it is cut out for good.
+  const bands=arena.wallBands(mark),from=viewOf(mark.side),along=from%2?0:2,flip=from===2||from===3;
+  const shape=bands?Float64Array.from(bands.flatMap(({start,end,spans})=>{
+   const part=clipTriangles(raw,along,[flip?[-end,-start]:[start,end]]);
+   return spans?clipTriangles(part,1,spans):part;
+  })):raw;
+  const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<shape.length;i++){low[i%3]=Math.min(low[i%3],shape[i]);high[i%3]=Math.max(high[i%3],shape[i]);}
+  return {name:mark.owner+mark.side,shape,low,high,axis:facing,way:lift[facing],surface:middle[facing],
+   points:shape,at:0,shown:false,cut:'',cuts:[],view:-1,touched:-1,pass:0};
  }
 
  private drawStrokes(arena:Room,material:Paint){
-  const ink=arena.rimInk(),facing=arena.facingInk(),gone=new Map(this.strokes);
+  const ink=arena.rimInk(),facing=arena.facingInk(),{view}=arena;
+  // Across the screen is one of the two directions of the world, one way or the other.
+  const across=view%2?2:0,back=view===1||view===2;
+  this.pass++;
   for(const mark of arena.stamps){
-   if(this.hideFacing&&arena.facingWall(mark))continue;
-   gone.delete(mark.id);
    let stroke=this.strokes.get(mark.id);
-   const fresh=!stroke;
-   if(!stroke){
-    const raw=this.stamp(arena,mark),axis=isFlat(mark.side)?0:1;
-    const bands=arena.wallBands(mark);
-    const delta=(arena.view-viewOf(mark.side)+4)%4;
-    const sign=delta===1||delta===2?-1:1;
-    const shape=bands?Float64Array.from(bands.flatMap(({start,end,spans})=>{
-     const range:Stretch=sign===1?[start,end]:[-end,-start];
-     const part=clipTriangles(Array.from(raw),delta%2?0:2,[range]);
-     return spans?clipTriangles(part,1,spans):part;
-    })):raw;
-    let low=Infinity,high=-Infinity;
-    for(let i=axis;i<shape.length;i+=3){low=Math.min(low,shape[i]);high=Math.max(high,shape[i]);}
-    this.strokes.set(mark.id,stroke={owner:mark.owner,shape,low,high,cut:'',points:shape,at:0});
+   if(!stroke)this.strokes.set(mark.id,stroke=this.stamp(arena,mark));
+   stroke.pass=this.pass;
+   const face=faceOf(mark.side,view),wall=face?undefined:facing.get(arena.facingWall(mark)!);
+   if(!face&&this.hideFacing)continue;
+   const {name}=stroke;
+   let layer=this.layers.get(name);
+   if(!layer){this.layers.set(name,layer=new InkLayer(mark.owner,mark.side,material(mark.owner)));this.group.add(layer.mesh);}
+   const touched=(face?ink[mark.solid].touched[face]:wall?.touched)??-1;
+   if(stroke.shown&&stroke.view===view&&stroke.touched===touched)continue;
+   stroke.view=view;stroke.touched=touched;
+   // Leave out what somebody else has painted over since, as far as this view can tell them apart.
+   const {block:b}=arena.surfaces[mark.solid],flat=isFlat(mark.side),axis=flat?across:1;
+   const newest=face?ink[mark.solid].newest[face]:wall?.newest;
+   const [low,high]=flat&&back?[-stroke.high[axis],-stroke.low[axis]]:[stroke.low[axis],stroke.high[axis]];
+   const start=flat?b.x:b.y,length=flat?b.w:b.h;
+   // The end of a block is worked out differently for each view, so leave room for rounding there.
+   const held=newest?heldStretches(newest,INK_OWNERS,CELL,start,length,mark.id,mark.owner,low,high):undefined;
+   const stretches=held?.map(([from,to]:Stretch):Stretch=>{
+    if(from<=start)from-=1e-6;
+    if(to>=start+length-1e-9)to+=1e-6;
+    return flat&&back?[-to,-from]:[from,to];
+   });
+   // The edge nearest the camera is raised.
+   const at=arena.inView(mark),out=face==='left'?-1:face==='right'?1:0;
+   const nearest=!!face&&arena.visibleRim(b,at.x-out*.035,at.y-(flat?stroke.way:0)*.035)!==undefined;
+   const cut=(nearest?'+':'')+(stretches?axis+JSON.stringify(stretches):'');
+   if(stroke.shown&&cut===stroke.cut)continue;
+   if(stroke.shown)layer.remove(stroke);
+   stroke.cut=cut;stroke.shown=true;
+   if(cut&&stroke.cuts[view]?.cut!==cut){
+    const points=nearest?raised(stroke):stroke.shape;
+    stroke.cuts[view]={cut,points:stretches?Float64Array.from(clipTriangles(points,axis as 0|1|2,stretches)):points};
    }
-   const stretches=this.held(arena,mark,stroke,ink,facing),cut=stretches?JSON.stringify(stretches):'';
-   if(!fresh&&cut===stroke.cut)continue;
-   let layer=this.layers.get(mark.owner);
-   if(!layer){this.layers.set(mark.owner,layer=new InkLayer(material(mark.owner)));this.group.add(layer.mesh);}
-   layer.remove(stroke);
-   stroke.cut=cut;
-   stroke.points=stretches?Float64Array.from(clipTriangles(Array.from(stroke.shape),isFlat(mark.side)?0:1,stretches))
-    :stroke.shape;
+   stroke.points=cut?stroke.cuts[view].points:stroke.shape;
    layer.add(stroke);
   }
-  for(const [id,stroke] of gone){this.layers.get(stroke.owner)?.remove(stroke);this.strokes.delete(id);}
+  if(this.strokes.size>arena.stamps.length)for(const [id,stroke] of this.strokes){
+   if(stroke.pass===this.pass)continue;
+   if(stroke.shown)this.layers.get(stroke.name)!.remove(stroke);
+   this.strokes.delete(id);
+  }
+  for(const layer of this.layers.values())layer.show(!this.hideFacing||!!faceOf(layer.side,view));
  }
 
  private drawRims(arena:Room,material:Paint){
-  const ink=arena.rimInk();
+  const ink=arena.rimInk(),side=this.sides[arena.view]??={group:new T.Group(),edges:[]};
+  if(!side.group.parent)this.rims.add(side.group);
+  for(const [view,shown] of this.sides.entries())if(shown)shown.group.visible=view===arena.view;
   for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
    if(glass||ghost)continue;
-   const edge=this.edges[index]??={drawn:new Uint8Array(0),meshes:[],seen:rimFaces.map(face=>
+   const edge=side.edges[index]??={drawn:new Uint8Array(0),meshes:[],touched:-2,seen:rimFaces.map(face=>
     Uint8Array.from(ink[index].ink[face],(_,k)=>{
      const {x,y,nx,ny}=facePoint(b,face,faceCellCenter(b,face,k));
      return Number(arena.visibleRim(b,x-nx*.035,y-ny*.035)!==undefined);
     }))};
+   const touched=Math.max(-1,...rimFaces.map(face=>ink[index].touched[face]??-1));
+   if(touched===edge.touched)continue;
+   edge.touched=touched;
    const owners=rimFaces.map((face,f)=>Array.from(ink[index].ink[face],(owner,k)=>
     owner&&edge.seen[f][k]&&!ink[index].trail?.[face]?.has(k)?owner:0));
    const now=Uint8Array.from(owners.flat());
    if(now.length===edge.drawn.length&&now.every((owner,i)=>owner===edge.drawn[i]))continue;
    edge.drawn=now;
-   for(const mesh of edge.meshes){mesh.geometry.dispose();this.rims.remove(mesh);}
+   for(const mesh of edge.meshes){mesh.geometry.dispose();side.group.remove(mesh);}
    edge.meshes=[];
    const runs=new Map<number,{shape:CoatShape;face:typeof rimFaces[number];x:number;y:number}[]>();
    for(const [f,face] of rimFaces.entries()){
@@ -223,28 +254,28 @@ export class RoomInkRender{
     geometry.setIndex(new T.BufferAttribute(indices,1));
     const mesh=new T.Mesh(geometry,material(owner));
     mesh.userData.owner=owner;
-    edge.meshes.push(mesh);this.rims.add(mesh);
+    edge.meshes.push(mesh);side.group.add(mesh);
    }
   }
  }
 
  private clear(){
   for(const {mesh} of this.layers.values())mesh.geometry.dispose();
-  for(const child of this.rims.children)(child as T.Mesh).geometry.dispose();
-  this.layers.clear();this.strokes.clear();this.edges=[];
+  for(const side of this.sides)for(const edge of side?.edges??[])for(const mesh of edge?.meshes??[])mesh.geometry.dispose();
+  this.layers.clear();this.strokes.clear();this.sides=[];
   this.group.clear();this.rims.clear();
  }
 
  update(arena:Room|undefined,material:Paint,hideFacing=false){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
-  if(this.course!==arena||this.view!==view)this.clear();
+  if(this.course!==arena)this.clear();
   if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision||this.hideFacing!==hideFacing)){
    this.hideFacing=hideFacing;
    this.drawStrokes(arena,material);
    this.drawRims(arena,material);
   }
   this.course=arena;this.view=view;this.revision=revision;
-  for(const [owner,{mesh}] of this.layers)mesh.material=material(owner);
-  for(const child of this.rims.children)(child as T.Mesh).material=material(child.userData.owner);
+  for(const {mesh,owner} of this.layers.values())mesh.material=material(owner);
+  for(const child of this.sides[view]?.group.children??[])(child as T.Mesh).material=material(child.userData.owner);
  }
 }

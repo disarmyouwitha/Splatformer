@@ -173,9 +173,12 @@ export function terrainMaterials(index:number,w:number,h:number,depth:number,sea
   material.color.set(color);
   return material;
  };
- const side=panel(depth,h,0xb9c5d0),deck=panel(w,depth,0xc8d2db),front=panel(w,h,0xffffff);
- return {faces:[side,side,deck,side,front,side],unique:[side,deck,front]};
+ // From the east or west, the ends of a block are its front.
+ const ends=panel(depth,h,0xb9c5d0),deck=panel(w,depth,0xc8d2db),front=panel(w,h,0xffffff);
+ return {faces:[ends,ends,deck,ends,front,front],unique:{ends,deck,front}};
 }
+/** How bright each side is. The one that faces the camera is as painted, and the ones beside it are a little darker. */
+export const sideTints={front:new T.Color(0xffffff),beside:new T.Color(0xb9c5d0),deck:new T.Color(0xc8d2db)};
 
 type InkEffectKind='drop'|'hit'|'speed';
 function effectTexture(p:InkPalette,kind:InkEffectKind){

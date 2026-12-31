@@ -1,6 +1,6 @@
 /** Ink style, render look, and the character and her weapon. */
 import {setInkMatchLook} from '../ink-match-look';
-import {activeInkMaterial,tintInkCoat} from '../ink-coating';
+import {tintInkCoat} from '../ink-coating';
 import {currentInkFinish,customInksKey,inkChoices,inkKey,inkUniforms,ownStyle,refreshCustomInks,savedInkFinish,setInkFinish} from '../ink-finish';
 import {refreshInkEffects} from '../chamber-art';
 import * as T from 'three';
@@ -11,7 +11,7 @@ import {nextRenderPreset,presetLook,readGameLook,renderLooks,saveShownLook,watch
 import {RenderLookPass} from '../render-look-pass';
 import {el,toast,physicsConsole} from './page';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
-import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,paintGroups,drawInk} from './paint';
+import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,drawCoats,restyleCoats} from './paint';
 import {wakeMats} from './effects';
 import {retMat} from './aim';
 import {resize} from './camera';
@@ -62,13 +62,7 @@ function selectInkFinish(mode:string){
  setInkFinish(mode,runnerColors);tintPlayerInk();
  inkSelect.value=mode;
  const next=inkUniforms.inkFinish.value;
- if((previous<0)!==(next<0)){
-  for(const block of paintGroups.keys())drawInk(block);
- }else{
-  for(const group of paintGroups.values())for(const coat of group.children){
-   if(coat instanceof T.Mesh&&coat.userData.inkCoat)coat.material=activeInkMaterial(coatings[coat.userData.inkCoat]!);
-  }
- }
+ if((previous<0)!==(next<0))drawCoats();else restyleCoats();
  try{localStorage.setItem(inkKey,inkSelect.value);}catch{}
  inkSelect.blur();
 }

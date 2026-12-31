@@ -33,8 +33,6 @@ scene.add(key);
 const rim=new T.DirectionalLight(0x70ebff,2.3);
 rim.position.set(5,6,-9);
 scene.add(rim);
-const world=new T.Group();
-scene.add(world);
 const bg=new T.Group();
 scene.add(bg);
 export function batch(g:T.Group){
@@ -77,6 +75,10 @@ scene.add(hazard);
 for(let i=0;i<48;i++){const x=i*2.7-12;const s=cube(stripe,x,-5.04,3,.95,.025,.36);s.rotation.y=.45;hazard.add(s);}
 batch(hazard);
 export const actors=avatar(true);
+/** Things built in the world, as the first view sees it. Turning the room turns this. */
+export const world=new T.Group();
+scene.add(world);
+/** Things placed for the view being shown. */
 export const group=new T.Group();
 scene.add(group);
 scene.add(actors.group);

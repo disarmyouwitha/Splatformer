@@ -13,9 +13,12 @@ export const INK_OWNERS=4;
 export const MOST_STAMPS=2000;
 const blockFaces=['top','bottom','left','right'] as const;
 type Newest=Partial<Record<Face,number[]>>;
-type RimBlock=Block&{newest:Newest};
+/** `touched` is the last stroke that reached each face, so whoever draws it knows when to look again. */
+type RimBlock=Block&{newest:Newest;touched:Partial<Record<Face,number>>};
 /** What one view has made of the ink so far, and the newest stroke each part has taken in. */
-type Look={contact:number;rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,number[]>;upTo:number}};
+type Look={contact:number;rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,Wall>;upTo:number}};
+/** The newest stroke of each owner at each height of a wall that faces the camera. */
+export type Wall={newest:number[];touched:number};
 
 export class Room extends RoomShape{
  private nextStamp=0;
@@ -194,7 +197,7 @@ export class Room extends RoomShape{
  rimInk(){
   const look=this.looks[this.view];
   const rims=look.rims??={upTo:-1,
-   blocks:this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{} as Newest}))};
+   blocks:this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{},touched:{}} as RimBlock))};
   rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks));
   return rims.blocks;
  }
@@ -206,16 +209,17 @@ export class Room extends RoomShape{
   return facing.walls;
  }
 
- private addFacing(walls:Map<string,number[]>,mark:InkStamp){
+ private addFacing(walls:Map<string,Wall>,mark:InkStamp){
   const key=this.facingWall(mark);
   if(!key)return;
   const {block}=this.surfaces[mark.solid],count=block.ink.left.length;
-  let newest=walls.get(key);
-  if(!newest)walls.set(key,newest=Array(count*INK_OWNERS).fill(-1));
+  let wall=walls.get(key);
+  if(!wall)walls.set(key,wall={newest:Array(count*INK_OWNERS).fill(-1),touched:-1});
+  wall.touched=mark.id;
   const exposed=this.openWallSpans(mark),middle=this.inView(mark).y;
   for(let i=0;i<count;i++){
    const y=block.y+faceCellCenter(block,'left',i);
-   if(Math.abs(y-middle)<=mark.ru&&(!exposed||exposed.some(([lo,hi])=>y>=lo&&y<=hi)))newest[i*INK_OWNERS+mark.owner]=mark.id;
+   if(Math.abs(y-middle)<=mark.ru&&(!exposed||exposed.some(([lo,hi])=>y>=lo&&y<=hi)))wall.newest[i*INK_OWNERS+mark.owner]=mark.id;
   }
  }
 
@@ -240,6 +244,7 @@ export class Room extends RoomShape{
   });
   for(const {surface,target} of targets){
    const cells=target.ink[face];
+   if(rims)(target as RimBlock).touched[face]=mark.id;
    const depth=rims?surface.z+surface.depth/2:this.faceDepth(surface.block,center.z);
    const neighbors=horizontal?[]:this.wallNeighbors(surface.block,depth);
    for(let i=0;i<cells.length;i++){

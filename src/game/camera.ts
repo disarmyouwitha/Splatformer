@@ -7,6 +7,7 @@ import * as T from 'three';
 import {HALF} from '../physics';
 import {el,physicsConsole,toast} from './page';
 import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
+import {sideTints} from '../chamber-art';
 import {blockPanels,roomBounds,roomCenter} from './arena';
 import {pad,travelCamera} from './input';
 import {emergeDepth} from '../runner-depth';
@@ -168,13 +169,16 @@ export const roomFraming=new T.Vector2();
 const offLaneTint=new T.Color(0x567f9a);
 export function updateLaneTint(){
  const depthView=flatSide();
- for(const {block,z,depth} of room.surfaces){
-  const entry=blockPanels.get(block);
-  if(!entry)continue;
+ const odd=room.view%2!==0;
+ for(const [index,{block,z,depth}] of room.surfaces.entries()){
+  const panel=blockPanels.get(index);
+  if(!panel)continue;
   const offLane=depthView&&!bs.includes(block)&&Math.abs(z-p.z)>depth/2+HALF;
-  for(const [i,material] of entry.materials.entries()){
+  panel.front.color.copy(odd?sideTints.beside:sideTints.front);
+  panel.ends.color.copy(odd?sideTints.front:sideTints.beside);
+  panel.deck.color.copy(sideTints.deck);
+  for(const material of [panel.front,panel.ends,panel.deck]){
    material.stencilRef=depthView&&z+depth/2>p.z+.01?1:0;
-   material.color.copy(entry.colors[i]);
    if(offLane)material.color.lerp(offLaneTint,.55);
   }
  }

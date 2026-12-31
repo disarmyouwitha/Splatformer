@@ -19,23 +19,34 @@ export function heldStretches(later:readonly number[],owners:number,cell:number,
  return held;
 }
 
+const before=new Float64Array(24),after=new Float64Array(24);
+/** Cuts a shape of `count` corners in `from` along one edge, keeping one side. Returns how many corners `to` has. */
+function cut(from:Float64Array,count:number,to:Float64Array,axis:number,edge:number,side:1|-1){
+ let kept=0;
+ for(let i=0;i<count;i++){
+  const a=i*3,b=(i+1)%count*3,da=(from[a+axis]-edge)*side,db=(from[b+axis]-edge)*side;
+  if(da>=0){to[kept]=from[a];to[kept+1]=from[a+1];to[kept+2]=from[a+2];kept+=3;}
+  if(da>=0!==db>=0){
+   const t=da/(da-db);
+   for(let k=0;k<3;k++)to[kept+k]=from[a+k]+(from[b+k]-from[a+k])*t;
+   kept+=3;
+  }
+ }
+ return kept/3;
+}
 /** Keep the parts of some triangles (nine numbers each) that lie within the stretches along one axis. */
-export function clipTriangles(points:readonly number[],axis:0|1|2,stretches:readonly Stretch[]):number[]{
+export function clipTriangles(points:ArrayLike<number>,axis:0|1|2,stretches:readonly Stretch[]):number[]{
  const out:number[]=[];
- const cut=(shape:number[][],edge:number,side:1|-1)=>shape.flatMap((a,i)=>{
-  const b=shape[(i+1)%shape.length],da=(a[axis]-edge)*side,db=(b[axis]-edge)*side;
-  const kept=da>=0?[a]:[];
-  if(da>=0!==db>=0){const t=da/(da-db);kept.push(a.map((n,k)=>n+(b[k]-n)*t));}
-  return kept;
- });
  for(let i=0;i<points.length;i+=9){
-  const triangle=[points.slice(i,i+3),points.slice(i+3,i+6),points.slice(i+6,i+9)];
-  const low=Math.min(...triangle.map(p=>p[axis])),high=Math.max(...triangle.map(p=>p[axis]));
-  for(const [from,to] of stretches){
+  const p=points[i+axis],q=points[i+3+axis],r=points[i+6+axis],low=Math.min(p,q,r),high=Math.max(p,q,r);
+  for(let n=0;n<stretches.length;n++){
+   const [from,to]=stretches[n];
    if(high<from||low>to)continue;
-   if(low>=from&&high<=to){out.push(...triangle.flat());break;}
-   const shape=cut(cut(triangle,from,1),to,-1);
-   for(let k=1;k+1<shape.length;k++)out.push(...shape[0],...shape[k],...shape[k+1]);
+   if(low>=from&&high<=to){for(let k=0;k<9;k++)out.push(points[i+k]);break;}
+   for(let k=0;k<9;k++)before[k]=points[i+k];
+   const count=cut(after,cut(before,3,after,axis,from,1),before,axis,to,-1);
+   for(let k=1;k+1<count;k++)out.push(before[0],before[1],before[2],before[k*3],before[k*3+1],before[k*3+2],
+    before[k*3+3],before[k*3+4],before[k*3+5]);
   }
  }
  return out;

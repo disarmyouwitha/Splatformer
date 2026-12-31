@@ -5,7 +5,7 @@ import {findTurnLock,stepTurnLock,turnRoom} from '../sim/turn';
 import {propsView} from './arena';
 import {refuseTurn,resetCamera,startTurn} from './camera';
 import {display} from './display';
-import {clearEffects,drawLevel} from './level';
+import {clearEffects,showView} from './level';
 import {el,toast} from './page';
 
 /** The lock is only mentioned once the player tries to turn. */
@@ -44,7 +44,7 @@ export function turnView(dir:-1|1){
  const before={x:p.x,z:p.z};
  const centered=turnRoom(dir);
  startTurn(before,dir,centered);
- clearEffects();propsView.sweep();drawLevel();
+ clearEffects();propsView.sweep();showView();
  display.cameraX=p.x;
 }
 /** Back to the side view from the South at its normal zoom. Monsters that lock the view keep the room where it is. */
