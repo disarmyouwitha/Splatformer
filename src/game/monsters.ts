@@ -37,8 +37,7 @@ export function clearMonsters(){
  monsters.clear();drains.clear();
 }
 function draw(e:Enemy,{root,visual,bar,warning}:Shown){
- // While monsters hold the view, they draw in front of the scenery so none is missed. Once turning is free, walls hide them.
- root.position.set(e.x,e.y+hover(e),flatSide()&&!tuning.turnFreely?room.foregroundDepth:e.z);
+ root.position.set(e.x,e.y+hover(e),e.z);
  const alive=e.hp>0;
  root.visible=alive||e.deathTime>0;
  bar.visible=alive&&(e.kind!=='maws'||e.exposed>0);

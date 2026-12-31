@@ -34,14 +34,20 @@ export function blastTargets(x:number,y:number,z:number){
  return inkRayTargets(z).filter(b=>!room.offDepth(b,z)||x<=b.x||x>=b.x+b.w||y<=b.y||y>=b.y+b.h);
 }
 
-/** Free turns reveal the real separation between monsters and the runner. */
-export const physicalSight=()=>!!tuning.turnFreely&&!tuning.fezDepth;
 type Point={x:number;y:number;z:number};
 
-/** Clip the sight segment against each occupied box. A ray grazing a face
- * or ending at the surface of a wall is clear up to that point. */
+/** In the flat view, both ends have to show, and a straight shot has to reach the end. */
+function clearOnScreen(from:Point,to:Point){
+ const {x,y,z}=from;
+ const behindProp=props.all.some(b=>props.at(b).z>z+.001&&x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h);
+ return !behindProp&&!room.hiddenAt(x,y,z)&&!room.hiddenAt(to.x,to.y,to.z)&&!room.inkHit(inkRayTargets(to.z),x,y,to.x,to.y,to.z);
+}
+
+/** Whether a monster, its shot or its blast can reach a spot with no wall in between. FEZ depth picks what "between"
+ * means: on the screen, or in the world. In the world, the segment is clipped against each occupied box. A ray grazing
+ * a face or ending at the surface of a wall is clear up to that point. */
 export function clearSight(from:Point,to:Point){
- if(!physicalSight())return true;
+ if(tuning.fezDepth)return clearOnScreen(from,to);
  function crosses(b:Block,back:number,front:number){
   let start=0,end=1;
   for(const [a,d,lo,hi] of [[from.x,to.x-from.x,b.x,b.x+b.w],

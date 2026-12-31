@@ -10,7 +10,7 @@ import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
 import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft,retype,canRetype,typeOf,supported} from '../src/corner-blocks.ts';
-import {followSupport,touchable} from '../src/runner-depth.ts';
+import {staySupported,touchable} from '../src/runner-depth.ts';
 
 /** Moves one shape to a new height. */
 const moveSurface=(drawing:Parameters<typeof moveSurfaces>[0],box:Course['platforms'][number],top:number,name:string,dx=0,dz=0)=>
@@ -46,7 +46,7 @@ test('landing back on the floor from a tower keeps a lane the floor supports',()
  const room=new Room(course);
  const [floor,tower]=room.surfaces.map(s=>s.block);
  const runner=player(6,0);
- const stand=(block:typeof floor,x:number)=>{runner.x=x;runner.y=block.y+block.h;runner.ground=block;followSupport(room,runner);};
+ const stand=(block:typeof floor,x:number)=>{runner.x=x;runner.y=block.y+block.h;runner.ground=block;staySupported(room,runner);};
  runner.z=room.start.z;  // depths are measured from the floor's centre; the spawn is 3
  stand(floor,6);assert.equal(runner.z,3);
  stand(tower,0);assert.equal(runner.z,-3,'centred on the 6 m tower');
@@ -125,7 +125,7 @@ test('a jump transfers between overlapping starter roofs in both camera modes',(
   const low=room.surfaces.find(({block:b})=>b.x===-15&&b.h===8)!.block;
   const high=room.surfaces.find(({block:b})=>b.x===-15&&b.h===9)!.block;
   p.ground=low;
-  followSupport(room,p);
+  staySupported(room,p);
   for(let i=0;i<100;i++){
    advanceRunner(room,p,{move,fluid:false,jump:i<10,jumpPressed:i===0,jumpReleased:i===10,up:false,down:false});
    if(p.ground)break;

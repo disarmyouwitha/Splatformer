@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
 import {block,player,type Block,type State} from '../src/physics.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
+import {launchBomb} from '../src/bomb.ts';
+import {moveBomb} from '../src/bomb-depth.ts';
 import {Room} from '../src/room.ts';
 import {advanceRunner,type LaneSearch,type Moves,type Props} from '../src/runner-step.ts';
 import {replay,StepRecorder} from '../src/depth-report.ts';
@@ -21,11 +23,11 @@ const twoFloors=()=>roomOf([-5,0,10,1,0,4],[-5,0,10,1,10,4]);
 /** She stands at the back of a deck, behind a tower. */
 const behindTower=()=>roomOf([-10,0,20,1,0,20],[-2,6,4,6,2,2]);
 
-test('FEZ depth brings her to the nearest floor at her height, and the usual rules leave her',()=>{
- for(const [tuning,z,floor] of [[DEFAULT_PHYSICS,0,0],[fez,10,1]] as const){
+test('a nearer floor alone is no reason to move her, with FEZ depth on or off',()=>{
+ for(const tuning of [DEFAULT_PHYSICS,fez]){
   const room=twoFloors(),p=player(0,.02,0);
-  run(room,p,30,{},tuning);
-  assert.equal(p.z,z);assert.equal(p.ground,room.surfaces[floor].block);
+  run(room,p,30,{},tuning);run(room,p,60,{move:1},tuning);
+  assert.equal(p.z,0);assert.equal(p.ground,room.surfaces[0].block);
  }
 });
 
@@ -62,13 +64,19 @@ test('FEZ depth steps out of a top-only block on the ground, and still jumps up 
  assert.equal(q.ground,ledge.surfaces[1].block);
 });
 
-test('a turn that hides her ends with her in front',()=>{
- const room=behindTower(),p=player(-6,.02,2);
- run(room,p,30);
- assert.equal(p.z,2);
- for(const dir of [1,1,1] as const){
-  room.rotate(p,dir);run(room,p,10);
-  assert.equal(room.hiddenAt(p.x,p.y+.5,p.z),false,`hidden in view ${room.view}`);
+test('a turn that hides her leaves her there until she walks out, and then FEZ depth goes on as usual',()=>{
+ for(const move of [1,-1]){
+  const room=behindTower(),p=player(-6,.02,2),hidden=()=>room.hiddenAt(p.x,p.y+.5,p.z);
+  run(room,p,30);
+  room.rotate(p,1);
+  const {x,z}=p;
+  run(room,p,60);
+  assert.ok(hidden());assert.deepEqual([p.x,p.z],[x,z]);
+  for(let i=0;i<400&&hidden();i++){assert.equal(p.z,z);run(room,p,1,{move});}
+  assert.ok(!hidden(),'she walked out');
+  // Hidden again without a turn, she comes to the front.
+  p.x=x;p.z=z;run(room,p,5);
+  assert.ok(!hidden());
  }
 });
 
@@ -87,6 +95,60 @@ test('FEZ depth never pulls her off a wall she is swimming on',()=>{
  const p=player(-.39,3,-4);p.fluid=true;p.wall={b:wall,face:'left'};
  run(room,p,1,{fluid:true,up:true,climbUp:true});
  assert.equal(p.z,-4);assert.equal(p.wall?.b,wall);
+});
+
+/** A full block far behind her, and maybe something in front of it. */
+const stacked=(full:Course['platforms'][number],cover?:Course['platforms'][number])=>new Room({name:'Stacked',square:true,start:{x:0,y:0},
+ puzzles:[],enemies:[],platforms:[[-10,0,20,1,null,null,0,20],full,...(cover?[cover]:[])]});
+const open={topOnly:true} as const;
+
+test('with FEZ depth, only the front-most solid block counts: walking',()=>{
+ const full:Course['platforms'][number]=[2,4,2,4,null,null,-5,2],end=(room:Room,tuning=fez)=>{
+  const p=player(-4,.02,5);run(room,p,240,{move:1},tuning);return p.x;
+ };
+ assert.ok(Math.abs(end(stacked(full))-1.61)<.02);
+ assert.ok(end(stacked(full,[1,5,4,5,null,null,2,2,open]))>5,'a top-only block covers it');
+ // Background blocks do not collide, so they are skipped. A cover that leaves part of her edge open does not count either.
+ assert.ok(Math.abs(end(stacked(full,[1,5,4,5,'background',null,2,2]))-1.61)<.02);
+ assert.ok(Math.abs(end(stacked(full,[1,.6,4,.6,null,null,2,2,open]))-1.61)<.02);
+ assert.ok(end(stacked(full),DEFAULT_PHYSICS)>5,'behind her, it never counts with depth real');
+});
+
+test('with FEZ depth, a wall that is really in her lane stops her even when covered',()=>{
+ // The floor ends before the cover, so she cannot go around.
+ const room=new Room({name:'Lane',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,1,null,null,0,4],[2,4,2,4,null,null,0,4],[1,5,4,5,null,null,6,2,open]]});
+ const p=player(-4,.02,0);run(room,p,240,{move:1});
+ assert.ok(Math.abs(p.x-1.61)<.02,`she is at ${p.x}`);
+});
+
+test('with FEZ depth, only the front-most solid block counts: jumping, standing up and bombs',()=>{
+ const ledge:Course['platforms'][number]=[-3,1.8,6,.6,null,null,-6,2],cover:Course['platforms'][number]=[-4,4,8,4,null,null,0,2,open];
+ const low:Course['platforms'][number]=[-3,1.4,6,.6,null,null,-6,2];
+ for(const [on,free] of [[undefined,false],[cover,true]] as const){
+  const room=stacked(ledge,on),p=player(0,.02,5);run(room,p,10);
+  let peak=0;
+  run(room,p,1,{jump:true,jumpPressed:true});
+  for(let i=0;i<60;i++){run(room,p,1,{jump:true});peak=Math.max(peak,p.y);}
+  assert.equal(peak>.6,free,`she rose to ${peak}`);
+  const under=stacked(low,on),q=player(0,.02,5);q.fluid=true;q.swimHeld=true;
+  run(under,q,10,{fluid:true});run(under,q,5);
+  assert.equal(!q.fluid,free,'she stands up');
+  const bomb=launchBomb(0,.4,0,1,DEFAULT_PHYSICS,0,5);
+  for(let i=0;i<30;i++)moveBomb(room,bomb,z=>room.inkRayTargets(z),true);
+  assert.equal(bomb.y>1.3,free,`the bomb is at ${bomb.y}`);
+ }
+});
+
+test('where two ledges line up and neither is in her lane, she lands on the front one',()=>{
+ const course=(front:number,back:number):Course=>({name:'Ledges',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,1,null,null,0,20],[-2,1.4,4,.4,null,null,back,2,open],[-2,1.4,4,.4,null,null,front,2,open]]});
+ for(const tuning of [fez,DEFAULT_PHYSICS])for(const z of [-4,0,4]){
+  const room=new Room(course(8,-8)),p=player(0,.02,z),jump={...tuning,jumpHeight:2.2};
+  run(room,p,10,{},jump);run(room,p,1,{jump:true,jumpPressed:true},jump);run(room,p,200,{jump:true},jump);
+  assert.equal(p.ground,room.surfaces[2].block,`from ${z}, FEZ ${tuning.fezDepth}`);
+  assert.ok(p.z>=7&&p.z<=9);
+ }
 });
 
 test('a hidden drop comes out in front with FEZ depth, and is refused without it',()=>{

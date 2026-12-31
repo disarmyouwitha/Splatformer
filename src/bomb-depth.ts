@@ -18,11 +18,11 @@ function restingDepth(room:RoomShape,block:Block,x:number,z:number){
   s!==surface&&!s.ghost&&room.containsDepth(s,depth)&&
   x>s.block.x+.001&&x<s.block.x+s.block.w-.001&&y>s.block.y&&y<s.block.y+s.block.h));
 }
-/** Whether a wall stops a bomb: one in its lane does, and so does one that shows in front of it, or anywhere with `fez`. */
+/** Whether a wall stops a bomb: one in its lane does, and so does one that shows in front of it, or anywhere with `fez`. A covered one does not. */
 function blocks(room:RoomShape,b:Bomb,wall:Block,face:Face,at:number,fez:boolean){
  if(inStandingLane(room,wall,b.z))return true;
- const edge=face==='left'?wall.x+.015:wall.x+wall.w-.015;
- const front=room.visibleRim(wall,edge,wall.y+at);
+ const under=face==='bottom',x=under?wall.x+at:face==='left'?wall.x+.015:wall.x+wall.w-.015;
+ const front=room.visibleRim(wall,x,wall.y+(under?.015:at));
  return front!==undefined&&(fez||front>b.z);
 }
 function passes(room:RoomShape,b:Bomb,block:Block,face:Face,at:number,fez:boolean){
@@ -31,7 +31,7 @@ function passes(room:RoomShape,b:Bomb,block:Block,face:Face,at:number,fez:boolea
  if(block.topOnly)return true;
  const surface=room.surfaceOf(block);
  if(surface?.opaque&&goesInFront(surface,b.z,fez))return true;
- return face!=='bottom'&&!blocks(room,b,block,face,at,fez);
+ return (face!=='bottom'||fez&&!!surface?.opaque)&&!blocks(room,b,block,face,at,fez);
 }
 /** Moves a bomb on by one step. `solids` lists what could be in its way from a depth. `fez` is whether FEZ depth is on.
     Returns whether it goes off. */

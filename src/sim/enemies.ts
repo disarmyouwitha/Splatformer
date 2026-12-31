@@ -8,7 +8,7 @@ import {patrolLimits,type EnemySpawn} from '../maps.ts';
 import {HALF,hitBlock,faceCellCenter,type Block} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
-import {bs,clearSight,physicalSight,wallsAt} from './contacts.ts';
+import {bs,clearSight,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
 import {course,props,protectedBySpawn,room,shield} from './level.ts';
 import {announce,burst,flash,game,p,rand,tuning,type Enemy} from './state.ts';
@@ -273,7 +273,7 @@ function updateGunner(e:Enemy,dt:number){
 type Aimed={x:number;y:number;aimX:number;aimY:number;d:number;angle:number;guns:number;slot:number};
 function shoot(e:Enemy,{x,y,aimX,aimY,d,angle,guns,slot}:Aimed){
  e.attackTime=.24;e.attackSlot=slot;e.attackCount++;
- const z=physicalSight()?e.z:p.z;
+ const z=tuning.fezDepth?p.z:e.z;
  flash(x,y,e.kind==='boss'?1.1:.55);
  if(e.kind==='lobber'||(e.kind==='boss'&&slot===1)){
   const time=Math.max(.75,Math.min(1.5,Math.abs(aimX)/8));

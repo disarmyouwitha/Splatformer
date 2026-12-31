@@ -272,6 +272,7 @@ export class Room extends RoomShape{
   player.ground=this.surfaces[ground]?.block??null;
   player.dropFrom=undefined;
   player.frontDrop=false;
+  player.turned=true;
   player.wall=null;
   player.emergeForeground=false;
   player.coatWall=undefined;

@@ -73,12 +73,21 @@ test('station 5: a ledge nearer the camera stops her either way',()=>both(()=>{
  go(120,{move:1,fluid:true});assert.ok(x()>29.5);
 }));
 
-test('station 6: after a turn right, the tower hides her only without FEZ depth',()=>both(fez=>{
+test('station 6: after a turn right, the tower hides her, and she can walk out',()=>both(fez=>{
  at(33.5,0,0);
  turnRoom(1);go(10);
- assert.equal(room.hiddenAt(p.x,p.y+.5,p.z),!fez);
+ const hidden=()=>room.hiddenAt(p.x,p.y+.5,p.z);
+ assert.ok(hidden());
  assert.equal(p.y,0);
- // Turning back leaves her past the tower with FEZ depth. Without it, she walks around the front.
- turnRoom(-1);go(200,{move:1});
- assert.ok(x()>38,`she is at ${x()}`);
+ go(60,{move:1});
+ assert.ok(!hidden(),`she is at ${p.x}, ${p.z}`);
+ // Turned back without moving, she is where she was. The tower is behind her, so it only stops her with FEZ depth.
+ turnRoom(-1);at(33.5,0,0);turnRoom(1);go(10);turnRoom(-1);assert.ok(Math.abs(x()-33.5)<.01);go(300,{move:1});
+ if(!fez){assert.ok(x()>38,`she is at ${x()}`);return;}
+ assert.ok(Math.abs(x()-34.61)<.02,`she is at ${x()}`);
+ // Ink on its side leads her over.
+ const wall=room.surfaces.find(s=>s.block.y+s.block.h===3&&s.block.w===2&&Math.abs(s.block.x+middle-35)<.01)!;
+ room.splat(wall.block,'left',1.5,p.z,2,2,1);
+ go(300,{move:1,fluid:true,up:true,climbUp:true});go(60,{move:1});
+ assert.ok(x()>37.4,`she is at ${x()}, ${p.y}`);
 }));

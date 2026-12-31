@@ -384,6 +384,9 @@ The comparisons with older code were scripts for each step, and are not kept in 
 2. **Should the camera cut long rooms open?** Seen from the end, anything more than 34 m nearer the camera than she is isn't drawn. In the campaign levels that hides the end wall, and also the floor. It has always been this way. Drawing everything is a one-word change, but then she is often only a silhouette behind that wall.
 3. **Should starting ink look the same from every side?** The enemy floor in level 3 is purple from the front and back, and plain and harmless from the sides, because starting ink is still worked out for each view.
 4. ~~**Do we merge `depth-refactor` into `main`, and then this branch?**~~ Done on 2026-12-31, after disarmyouwitha played it.
+5. **When she walks around a block, how far forward should she go?** FEZ puts Gomez "right in front of the geometry", so just far enough to clear it. Ours goes to the lane nearest the camera, with FEZ depth on or off (`walkAroundWall` in `src/runner-depth.ts`). In one test she only had to clear a wall 3 m in front of the middle of the floor, but she went about 9.6 m, to the floor's front edge. Decide after playing the front-most block rule: both modes, FEZ depth only, or neither.
+   - **For moving less:** she stays closer to where the player left her, so it is easier to keep track of her after a turn.
+   - **Against:** with several walls in a row, she steps forward more often. It also changes where her ink lands in levels that already play well with FEZ depth off.
 
 ## Decisions
 
@@ -411,6 +414,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | With FEZ depth on, every full block stops her, towers that reach her floor included. Levels use top-only or background blocks instead. | disarmyouwitha |
 | 2026-12-30 | Background blocks, which nothing touches. The editor has one block with a type, and no small pictures of the four sides. | disarmyouwitha |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
+| 2026-12-31 | FEZ depth follows FEZ's three depth rules. A turn can leave her hidden, and a nearer floor alone does not move her. Any other difference from FEZ needs agreement. | disarmyouwitha |
+| 2026-12-31 | With FEZ depth on, only the front-most solid block counts where several line up. | disarmyouwitha |
 
 ## Review log
 

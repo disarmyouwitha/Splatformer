@@ -2,8 +2,8 @@
 import {step,type Block,type Input,type State} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
-import {comeForward} from './fez-depth.ts';
-import {besideBody,bodyHeight,canGrip,canLand,emergeDepth,followSupport,hasLowCeiling,inStandingLane,jumpCeilings,landingRoofs,
+import {stayVisible} from './fez-depth.ts';
+import {besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,hasLowCeiling,inStandingLane,jumpCeilings,landingRoofs,
  passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
@@ -73,8 +73,8 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
    (entry,lane)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane),tried));
  }
  step(p,input,contacts,dt,tuning,climb?[]:landingRoofs(room,p,contacts),wall=>!climb&&passInFront(room,p,wall,fez));
- search('floor',p,explain,tried=>followSupport(room,p,tried));
- if(fez&&search('FEZ depth',p,explain,tried=>comeForward(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
+ search('floor',p,explain,tried=>staySupported(room,p,tried));
+ if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
  if(p.emergeForeground&&emergeDepth(room,p)===undefined)p.emergeForeground=false;
  return moves;
 }

@@ -8,7 +8,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Walls, landings and climbs | Mostly the view, with the limits below. |
 | Shots and blasts | The view. If it looks like a hit, it is one. |
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
-| Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. With free turns off, their shots go by the view. With free turns on, see the sight rule below. |
+| Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. Walls between them and her stop them. See [Monsters and walls](#monsters-and-walls). |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
 
@@ -28,7 +28,7 @@ Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from
 | --- | --- | --- |
 | Walking up to a wall | `walkAroundWall` | Steps around the camera side |
 | Down + jump | `tryDrop` | Picks a floor below |
-| Landing or stepping onto a floor | `followSupport` | Moves her onto that floor, if it misses her lane |
+| Landing or stepping onto a floor | `staySupported` | Moves her onto that floor, if it misses her lane |
 | Turning the room | `turnLanding` | Keeps her spot if it fits, else finds a clear one on the same floor |
 
 Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
@@ -82,9 +82,16 @@ When you build a bridge between towers, test the drop from both roofs in the sam
   - Each level can keep its own pivot and zoom. See [the level editor guide](level-editor.md#camera).
   - Compare them in **PIVOT TOWER**, which is compact, and **FEZ LAB**, which is long.
 
-### Free turns around monsters
+### Monsters and walls
 
-**Turn freely around monsters** defaults to off. With it on and **FEZ depth** off, an opaque block, crate or closed door between the monster and the Inkling interrupts sight. Monsters lose their target behind cover. Their shots start at the monster's depth, and a wall can stop a shot or shield the far side from splash. A wall that only overlaps the line on screen leaves the path open. Background blocks and glass do not hide the Inkling.
+A monster cannot see, hit or shoot her through a wall, crate or closed door, and those shield her from its blasts. **FEZ depth** decides what counts as in between (`clearSight` in `src/sim/contacts.ts`):
+
+- **Off:** what really stands between them in the world. A wall that only crosses the line on screen does not count. Shots fly at the monster's own depth.
+- **On:** what the view shows. A monster hidden on screen cannot reach her, and neither can one with a wall across the screen between them. FEZ has no enemies, so this rule is our own.
+
+Glass and background blocks do not hide her.
+
+**Turn freely around monsters** is separate. It only decides whether the room can turn while a monster is alive.
 
 ## FEZ depth (experiment)
 
@@ -93,7 +100,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 The **FEZ LAB** level has a station for each difference, with what to expect on screen.
 
 - **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
-- **On:** the view is flat, as in FEZ. She comes to the front, and whatever lines up with her blocks her, at any depth.
+- **On:** the view is flat, as in FEZ. She stays in front of whatever would hide her, and whatever lines up with her blocks her, at any depth.
 
 Every rule asks the same question, `goesInFront` in `src/runner-depth.ts`: does she go by in front of this block? With it on, the answer is always no:
 
@@ -102,17 +109,27 @@ Every rule asks the same question, `goesInFront` in `src/runner-depth.ts`: does 
 - The same goes for her bombs. Monsters can hit her from any lane, as long as she is on their floor.
 - A turn, or coming to the front, can still leave her standing in front of a wall or ledge. She can walk back out.
 
-So a tower stops her wherever it stands. Make it **top-only** in the editor if she should walk past it and land on it, or **background** if it is only scenery. This is our reading of FEZ, where the front-most block in the flat view wins. Its developer does not describe every case.
+So a tower stops her wherever it stands. Make it **top-only** in the editor if she should walk past it and land on it, or **background** if it is only scenery.
+
+**Only the front-most solid block counts** (`covered` in `src/runner-depth.ts`). FEZ looks from the front and stops at the first block that collides:
+
+- A top-only block in front of a full wall lets her through both. The same goes for ledges over her head, climbs, drops and bombs.
+- It has to cover the whole part her body would meet. If any of it shows, the wall counts.
+- Background blocks and glass do not collide, so they cover nothing.
+- A wall that is really in her own lane always stops her. This is ours, so that she never ends up inside a solid block.
 
 Crates and doors block her and her bombs from any lane where they show. She can also open the door and pick up the key from any of those lanes. With it off, all of that needs her own lane, whichever side the room is seen from.
 
-She also always comes to the front (`comeForward` in `src/fez-depth.ts`):
+Her own lane follows FEZ's three rules, and each has a function named after it:
 
-- On the ground, she moves to the floor nearest the camera at her height, if she would show there and has room.
-- If a block hides her, she moves in front of it. That includes a top-only block she is standing inside. On the ground it needs floor there. On a wall, she must still be able to hold it.
-- She jumps to the new lane, even through something solid. Only the place she arrives has to be clear.
-- Down + jump can bring her out from behind a wall.
-- Checkpoints and launch pads count from any floor at their height, as long as they show.
+1. **She stays visible** (`stayVisible` in `src/fez-depth.ts`). If a block hides her, she moves in front of it. That includes a top-only block she is standing inside.
+   - A turn is the exception, as in FEZ. If one hides her, she stays there as a silhouette until she walks out.
+   - On the ground it needs floor in front. On a wall, she must still be able to hold it.
+   - She jumps to the new lane, even through something solid. Only the place she arrives has to be clear.
+2. **She stays supported** (`staySupported` in `src/runner-depth.ts`). This one is the same with it off.
+3. **Otherwise her lane stays.** A nearer floor alone does not move her.
+
+Down + jump can bring her out from behind a wall. Checkpoints and launch pads count from any floor at their height, as long as they show.
 
 Everything else in this guide still applies.
 
@@ -171,5 +188,5 @@ Where our game differs:
 
 - **Depth matters more here.** FEZ can move the player in depth freely, because the flat view hides it. Here her lane decides where her ink goes, so moving her has a cost.
 - **Ink has its own rule.** Shots and blasts paint any edge that shows, even on a wall she walks in front of. That is how she reaches walls in other lanes.
-- **She can end up hidden, and so can Gomez.** The first post says he always stays visible, but the talk adds an exception: a turn can leave him behind things. FEZ then shows a silhouette, limits what he can do, and lets the player walk back out. Our usual rules do much the same. The FEZ depth experiment goes further than FEZ here, and moves her in front as soon as the turn ends.
+- **She can end up hidden, and so can Gomez.** The first post says he always stays visible, but the talk adds an exception: a turn can leave him behind things. FEZ then shows a silhouette, limits what he can do, and lets the player walk back out. Our usual rules do much the same. FEZ depth does the same.
 - **Most of our blocks are solid from every side.** In FEZ most platforms are top-only, and blocks solid from every side are rare. It also has background blocks that nothing collides with, and small things like grass that can pass in front of the player. Our **background** blocks can do both.

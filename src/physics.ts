@@ -74,7 +74,8 @@ export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:rea
  return changed;
 }
 export function sample(b:Block,face:Face,at:number){const a=b.ink[face];return a[Math.max(0,Math.min(a.length-1,Math.floor(at/CELL)))]||0;}
-export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;
+export type State={/** A turn may have left her behind something, and she has not shown since. */turned?:boolean;
+ dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;
  /** How deep in the room she is, as this view shows it, and the height of the ground she was last on. */
  z:number;supportTop?:number;
  x:number,y:number,vx:number,vy:number,fluid:boolean,ground:Block|null,wall:WallContact|null,

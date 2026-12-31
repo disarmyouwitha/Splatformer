@@ -10,7 +10,7 @@ import {roomPlatform} from '../src/room-shape.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {quarterTurn} from '../src/quarter-turn.ts';
 import {validCourse,courseProblem,cloneCourse} from '../src/level-data.ts';
-import {canGrip,canLand,drawnDepth,emergeDepth,followSupport,nearbyProjectedLedge,passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts} from '../src/runner-depth.ts';
+import {canGrip,canLand,drawnDepth,emergeDepth,staySupported,nearbyProjectedLedge,passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts} from '../src/runner-depth.ts';
 
 const course=testRoom;
 // An open-floor room with only its spawn ledge, for tests to build on.
@@ -291,7 +291,7 @@ test('grounded turns keep the exact spot and keep the player outside a central t
  const p=player(3,0);
  p.ground=room.surfaces[2].block;
  p.z=2;
- followSupport(room,p);
+ staySupported(room,p);
  assert.equal(p.z,2);
  assert.equal(p.x,3);
  room.rotate(p,1);
@@ -526,7 +526,7 @@ test('turns keep the same spot in all four views',()=>{
  p.ground=room.surfaces[0].block;
  for(let i=0;i<4;i++){
   room.rotate(p,1);
-  followSupport(room,p);
+  staySupported(room,p);
   assert.deepEqual(quarterTurn(p.x,p.z,-room.view),{x:2.7,z:3.1});
   assert.equal(p.ground,room.surfaces[0].block);
  }
@@ -589,7 +589,7 @@ test('down can reach a lower roof in another lane or the floor beneath a ledge',
   const p=player(0,tower?3:1);
   p.ground=room.surfaces[tower?4:3].block;
   p.z=tower?-4:4;
-  followSupport(room,p);
+  staySupported(room,p);
   if(!tower)assert.equal(tryDrop(room,p,false),false,'standing form cannot fit below the ledge');
   assert.equal(tryDrop(room,p,!tower),true);
   for(let i=0;i<120&&!p.ground;i++){
@@ -763,7 +763,7 @@ test('a hidden runner drops behind the wall even with a higher foreground ledge'
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
   p.z=0;
-  followSupport(room,p);
+  staySupported(room,p);
   assert.ok(tryDrop(room,p,false));
   assert.equal(p.z,0);
   for(let i=0;i<120&&!p.ground;i++){
@@ -858,7 +858,7 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,3,4,3,null,null,0,2,{topOnly:true}]]});
   const p=player(0,3);
   p.ground=room.surfaces[1].block;
-  followSupport(room,p);
+  staySupported(room,p);
   assert.equal(tryDrop(room,p,false),depth===8);
   if(depth===8){
    assert.ok(p.z>1);
@@ -1016,7 +1016,7 @@ test('a Down drop reaches the highest open ledge first and then the ground',()=>
    platforms:[[-5,0,10,1,null,null,0,6],[-2,5,4,1,null,null,0,2],[-2,3,4,1,null,null,2,2],[-2,0,4,1,null,null,4,2]]});
  const p=player(0,5);
  p.ground=room.surfaces[1].block;
- followSupport(room,p);
+ staySupported(room,p);
  assert.ok(tryDrop(room,p,false));
  assert.ok(p.z>1);
  for(let n=0;n<120&&!p.ground;n++){
@@ -1087,7 +1087,7 @@ test('an overlapping foreground wall hides a projected climb and a background ju
  assert.equal(canGrip(room,hidden,'left',p,.62),false);
  assert.equal(canLand(room,hidden,p),false);
  p.x=0;p.ground=floor;
- followSupport(room,p);
+ staySupported(room,p);
  for(let n=0;n<120;n++){
   advanceRunner(room,p,{move:0,up:false,down:false,fluid:false,jump:n===0,jumpPressed:n===0,jumpReleased:n===1});
  }

@@ -1,13 +1,14 @@
-/** The FEZ depth experiment: she always comes to the front. The view is flat, so a jump between lanes does not show.
-    Only the place she arrives has to be clear. She may pass through something solid on the way. */
+/** FEZ's first depth rule, for when FEZ depth is on: she stays visible, unless a turn of the room hid her. The view is
+    flat, so a jump between lanes does not show. Only the place she arrives has to be clear. She may pass through something
+    solid on the way. The second rule, a floor under her, is `staySupported`. The third is to leave her lane alone otherwise. */
 import {HALF,type Block,type State} from './physics.ts';
 import type {RoomShape} from './room-shape.ts';
 import {acrossBody,besideBody,blockName,bodyHeight,canGrip,clearTrack,floorSpans,foregroundClearance,laneOn,moveToLane,standOn,
  type Tried} from './runner-depth.ts';
 
-/** Moves her to the nearest floor at her height, or in front of whatever hides her. Returns whether she moved.
+/** Moves her in front of whatever hides her. Returns whether she moved. After a turn she walks out by herself.
     `props` lists the crates and doors that meet her at a depth. */
-export function comeForward(room:RoomShape,p:State,props:(depth:number)=>Block[],tried?:Tried){
+export function stayVisible(room:RoomShape,p:State,props:(depth:number)=>Block[],tried?:Tried){
  // A drop has already picked its lane, and keeps it until she lands.
  if(p.dropFrom||p.frontDrop)return false;
  const height=bodyHeight(p),middle=p.y+height/2;
@@ -17,8 +18,10 @@ export function comeForward(room:RoomShape,p:State,props:(depth:number)=>Block[]
  const fits=(z:number)=>clearTrack(room,p,undefined,p.x,z,room.surfaces,.001)&&
   !props(z).some(b=>b!==p.ground&&acrossBody(b,p.x)&&besideBody(b,p.y,height));
 
+ if(!hider(p.z)){p.turned=false;return false;}
+ if(p.turned)return false;
+
  if(!p.ground){
-  if(!hider(p.z))return false;
   const z=foregroundClearance(room,p.x-HALF+.015,p.x+HALF-.015,p.y,p.y+height);
   if(!fits(z)){tried?.(z,'no room for her');return false;}
   if(p.wall&&!canGrip(room,p.wall.b,p.wall.face,{...p,z},height)){tried?.(z,'she would lose her wall');return false;}
@@ -33,7 +36,6 @@ export function comeForward(room:RoomShape,p:State,props:(depth:number)=>Block[]
   Math.abs(s.block.y+s.block.h-top)<.01&&p.x>=s.block.x&&p.x<=s.block.x+s.block.w);
  for(const span of floorSpans(floors).sort((a,b)=>b.hi-a.hi)){
   const here=p.z>=span.lo-.001&&p.z<=span.hi+.001;
-  if(here&&!hider(p.z))return false;
   const lane=laneOn(room,floors,span,here?p.z:standOn(span),z=>{
    const hiding=hider(z);
    return hiding?'hidden behind '+blockName(room,hiding):!fits(z)&&'no room for her';

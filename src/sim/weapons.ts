@@ -13,7 +13,7 @@ import {quarterTurn} from '../quarter-turn.ts';
 import {facePoint,faceVisibleFrom,hitBlock} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {aim,playerMuzzle,playerShotDirection} from './aim.ts';
-import {bs,blastTargets,bombSolids,clearSight,inkRayTargets,physicalSight} from './contacts.ts';
+import {bs,blastTargets,bombSolids,clearSight,inkRayTargets} from './contacts.ts';
 import {exitGoal,exitReady,goals,props,protectedBySpawn,room,shield,unlockBombMarker} from './level.ts';
 import {announce,burst,flash,game,p,toast,tuning,type Enemy,type Shot} from './state.ts';
 
@@ -24,7 +24,7 @@ const shownAt=(view:number,x:number,z:number)=>quarterTurn(x,z,room.view-view);
 export const shownSpeed=({vx,view}:{vx:number;view:number})=>[1,0,-1,0][(room.view-view+4)%4]*vx;
 /** Ink from a blast, on every face it can see. */
 export function inkBlast(x:number,y:number,radius:number,owner:number,z:number){
- const physical=owner!==1&&physicalSight();
+ const physical=owner!==1&&!tuning.fezDepth;
  const solids=physical?[...room.solidsAt(z),...props.inLane(z)]:blastTargets(x,y,z);
  for(const block of solids)for(const face of ['top','bottom','left','right'] as const){
   const horizontal=face==='top'||face==='bottom';
@@ -188,7 +188,7 @@ export function updateShots(dt:number){
  // view that shows.
  const {next,z,hit}=room.asSeenFrom(s.view,()=>{
   const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet),{z}=s;
-  const hit=s.enemy&&physicalSight()
+  const hit=s.enemy&&!tuning.fezDepth
    ?hitBlock([...room.solidsAt(z),...props.inLane(z)],s.x,s.y,next.x,next.y)
    :room.inkHit(inkRayTargets(z),s.x,s.y,next.x,next.y,z,s.stayInLane);
   return {next,z,hit};
