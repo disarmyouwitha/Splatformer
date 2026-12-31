@@ -125,17 +125,18 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 ## Where these rules come from
 
-Many of them come from the developer blog of FEZ, by Renaud Bédard. The rest are layered on top, or are experiments to get the same feel. Read the first post before changing a depth rule, and note here when we part from it on purpose.
+Many of them come from the developer blog of FEZ and a talk about it, by Renaud Bédard. The rest are layered on top, or are experiments to get the same feel. Read the first post before changing a depth rule, and note here when we part from it on purpose.
 
 | Post | Useful for |
 | --- | --- |
 | [Collision and Physics](https://theinstructionlimit.com/behind-fez-collision-and-physics) | The three main rules, and which block counts as a hit |
 | [Trixels](https://theinstructionlimit.com/behind-fez-trixels-and-why-we-dont-just-say-voxels) | How a 3D world is drawn as flat pixel art |
 | [Trixels, part two](https://theinstructionlimit.com/behind-fez-trixels-part-two) | Building block meshes, and drawing only what shows |
+| [Cubes All the Way Down](https://gdcvault.com/play/1015865/Cubes-All-the-Way-Down), a talk (GDC 2012, first given at MIGS 2011) | Depth after a turn, kinds of collision, the level editor, and drawing. See slides 12 to 25. |
 
 Where our game differs:
 
 - **Depth matters more here.** FEZ can move the player in depth freely, because the flat view hides it. Here her lane decides where her ink goes, so moving her has a cost.
 - **Ink has its own rule.** Shots and blasts paint any edge that shows, even on a wall she walks in front of. That is how she reaches walls in other lanes.
-- **She can end up hidden.** FEZ always moves the player in front. Here she goes around the front only if there is floor to get there. If not, a turn can leave her as a silhouette.
-- **No see-through decoration yet.** FEZ has blocks that nothing collides with, such as grass that can pass in front of the player.
+- **She can end up hidden, and so can Gomez.** The first post says he always stays visible, but the talk adds an exception: a turn can leave him behind things. FEZ then shows a silhouette, limits what he can do, and lets the player walk back out. Our usual rules do much the same. The FEZ depth experiment goes further than FEZ here, and moves her in front as soon as the turn ends.
+- **Most of our blocks are solid from every side.** In FEZ most platforms are top-only, and blocks solid from every side are rare. It also has background blocks that nothing collides with, and small things like grass that can pass in front of the player. We have neither of those yet.

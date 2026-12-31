@@ -324,6 +324,22 @@ This works the same with either set of depth rules.
 - Reused shot meshes, if a profile shows pauses from memory clean-up.
 - A spatial index, if a real level is slow. Test with a made-up 100–200-block level first.
 
+## Ideas from the FEZ talk
+
+From [Cubes All the Way Down](https://gdcvault.com/play/1015865/Cubes-All-the-Way-Down). Nothing here is planned until disarmyouwitha picks it.
+
+| Idea | For us | Worth it? |
+| --- | --- | --- |
+| After a turn, leave the player hidden as a silhouette and let them walk out | FEZ depth could do this, and only move her forward once she moves. It would be closer to FEZ, and she would drift around the world less. | Yes, small |
+| Blocks that nothing collides with, and mostly top-only platforms | A **no-collide** block in the editor. With it, a level could be built where only the front-most thing blocks her, as in FEZ. | Yes, and the second half of FEZ depth needs it |
+| Build with plain blocks first, then paint the look on | Shape a level first and choose its artwork after, with a brush | Yes, for the editor |
+| Pick up a group of blocks, move it, rotate it | The editor moves one thing at a time today | Yes, for the editor |
+| Draw only the front layer, and draw copies of a block together | That is for scenes of about 50,000 polygons. Our largest level has 20 blocks. | Not now |
+| Look up collisions in a grid | A step takes a few microseconds here | Not now |
+| Events and actions set up in the editor, without code | Doors, drains and checkpoints could use it one day. The talk warns that its editor grew hard to use. | Later |
+
+We already do some of what it describes: one world that never turns, play that waits during a turn, blocks drawn as a few large faces, and collision that follows what the view shows.
+
 ## Tests
 
 Keep them quick. The full set should stay near a minute, with no long automatic play sessions. disarmyouwitha tests the feel.
