@@ -151,6 +151,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - The game merges adjacent patches of the same ink and removes fully buried stroke shapes. Repainting an identical footprint keeps only its newest impression. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
 - At the exit, **Projected** combines the visible paintable area from above and the four side views, weighted by area. **Top view** shows the percentage of visible paintable roofs covered by player ink. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Starting ink only counts where the player paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
 - What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
+- The side view draws ink the way it plays: newer ink of another color hides whatever it lines up with, at any depth. The top, three-quarter and over-the-shoulder views draw what is really painted, with the newest stroke on top.
 - Monsters that leave a trail look at the ink in their own lane.
 - A shot travels at the depth it was fired from.
 - Ink fired in front can hit the visible edges of blocks at other depths, and paint on several lanes can show at once. Edges that line up can share paint.

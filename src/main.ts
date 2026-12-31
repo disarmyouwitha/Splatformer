@@ -62,7 +62,8 @@ function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){
  const muzzle=launch&&direction&&!launch.hit?{...launch.origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
  updateLaneTint();
  roomInk.rims.visible=cameraView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
- roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible);
+ roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible,
+  cameraView!=='side'||fromShoulder);
  drawInkStreams(game.shots,roomSide?roomFraming.x:display.cameraX,
   roomSide?roomFraming.y:display.cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,
   roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle,p.z);

@@ -15,7 +15,9 @@ type Stroke={mark:InkStamp;name:string;shape:Float64Array;low:number[];high:numb
  axis:number;way:number;surface:number;
  points:Float64Array;at:number;shown:boolean;cut:string;
  /** The cut each side last needed, and the newest stroke of anybody else it was worked out from. */
- cuts:{cut:string;points:Float64Array;newest:number}[]};
+ cuts:{cut:string;points:Float64Array;newest:number}[];
+ /** How many times ink changed hands under it, and its shape as painted. Only views that show depth ask. */
+ level:number;real?:Float64Array};
 /** The strokes on one side of one block, by where their middles are along each axis, so that new ink only looks at what is
     near it. `reach` is how far the longest goes from its middle. */
 type Coated={solid:number;side:Side;reach:number;near:Map<string,Set<Stroke>>};
@@ -25,6 +27,9 @@ const place=(axis:number,at:number)=>axis+':'+Math.floor(at/STRETCH);
 const rimFaces=['top','left','right'] as const;
 /** How far a stroke stands off its surface at the rim and in the middle, and in the middle on the edge nearest the camera. */
 const rim=.008,middleUp=.025,raisedUp=.12;
+/** Views that show depth stack the strokes in thin layers, up to this many. The ink stays this flat within its layer. */
+const layerUp=.0005,mostLayers=240,flatter=.02;
+const nothing=new Float64Array(0);
 /** A stroke with its middle raised, so it stands out from what is behind it. */
 function raised({shape,axis,way,surface}:Stroke){
  const points=shape.slice(),steeper=(raisedUp-rim)/(middleUp-rim);
@@ -61,9 +66,10 @@ class InkLayer{
   for(const attribute of [this.positions,this.normals]){attribute.addUpdateRange(start,count);attribute.needsUpdate=true;}
  }
  private write(stroke:Stroke){
-  const p=stroke.points,normals=this.normals.array;
+  // Pressed flat, it is still lit as the shape it was.
+  const p=stroke.points.length&&stroke.points===stroke.real?stroke.shape:stroke.points,normals=this.normals.array;
   stroke.at=this.used;
-  this.positions.array.set(p,this.used);
+  this.positions.array.set(stroke.points,this.used);
   for(let i=0;i<p.length;i+=9){
    const ux=p[i+6]-p[i+3],uy=p[i+7]-p[i+4],uz=p[i+8]-p[i+5],vx=p[i]-p[i+3],vy=p[i+1]-p[i+4],vz=p[i+2]-p[i+5];
    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,size=Math.hypot(x,y,z)||1;
@@ -116,6 +122,11 @@ export class RoomInkRender{
  private newest=-1;
  private dropped=0;
  private shownFacing:boolean|undefined;
+ /** Whether the strokes are shown as they were painted, and whether they were the last time. */
+ private real=false;
+ private wasReal=false;
+ /** Sides where the strokes are stacked too deep. */
+ private readonly deep=new Set<Coated>();
 
  /** All of a stroke's triangles, in the world. */
  private stamp(arena:Room,mark:InkStamp):Stroke{
@@ -152,7 +163,7 @@ export class RoomInkRender{
   const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<shape.length;i++){low[i%3]=Math.min(low[i%3],shape[i]);high[i%3]=Math.max(high[i%3],shape[i]);}
   return {mark,name:mark.owner+mark.side,shape,low,high,axis:facing,way:lift[facing],surface:middle[facing],
-   points:shape,at:0,shown:false,cut:'',cuts:[]};
+   points:shape,at:0,shown:false,cut:'',cuts:[],level:-1};
  }
 
  /** The axes of the world a side runs along on screen: the two level ones for a floor, and up for a wall. */
@@ -202,6 +213,52 @@ export class RoomInkRender{
   }
   return [...found].sort((a,b)=>a.mark.id-b.mark.id);
  }
+ /** A stroke as it was painted, over whatever other ink was there already. That never changes, whichever way the room is
+     turned. Older strokes have to be asked first. */
+ private asPainted(stroke:Stroke){
+  if(stroke.real)return stroke.real;
+  const {mark,low,high,axis,way,surface,shape}=stroke,{near,reach}=this.coated.get(mark.solid+mark.side)!;
+  const along=isFlat(mark.side)?0:1,across=3-along-axis;
+  let level=0;
+  for(let i=Math.floor((low[along]-reach)/STRETCH);i<=Math.floor((high[along]+reach)/STRETCH);i++)for(const old of near.get(along+':'+i)??[])
+   if(old.level>=level&&old.mark.id<mark.id&&old.mark.owner!==mark.owner&&old.low[along]<high[along]&&old.high[along]>low[along]&&
+    old.low[across]<high[across]&&old.high[across]>low[across])level=old.level+1;
+  if(level>mostLayers)this.deep.add(this.coated.get(mark.solid+mark.side)!);
+  stroke.level=Math.min(level,mostLayers);
+  const points=shape.slice(),base=rim+stroke.level*layerUp;
+  for(let i=axis;i<points.length;i+=3)points[i]=surface+way*(base+((points[i]-surface)*way-rim)*flatter);
+  return stroke.real=points;
+ }
+ /** A long fight over one spot stacks up. Leaves out the strokes that newer ones cover, and stacks the rest again. */
+ private restack(arena:Room){
+  for(const {side,near} of this.deep){
+   const strokes=[...new Set([...near.values()].flatMap(there=>[...there]))].sort((a,b)=>b.mark.id-a.mark.id);
+   const flat=isFlat(side),showing:Stroke[]=[];
+   for(const stroke of strokes){
+    const {axis,shape,low,high}=stroke,along=flat?0:1,across=3-along-axis;
+    if(stroke.shown)this.layers.get(stroke.name)!.remove(stroke);
+    stroke.level=-1;stroke.real=undefined;
+    const over=showing.filter(s=>s.low[along]<high[along]&&s.high[along]>low[along]&&s.low[across]<high[across]&&s.high[across]>low[across])
+     .map(({mark})=>{
+      const {ru,rv}=mark,{x,y,z}=stampPoint(mark,arena.solids[mark.solid]),at=[x,y,z],turned=flat&&mark.turn%2;
+      return {a:at[along],b:at[across],ra:turned?rv:ru,rb:turned?ru:rv};
+     });
+    // The solid middle of a stroke hides whatever it covers. Its ragged edge may not.
+    const hidden=(a:number,b:number)=>over.some(s=>((a-s.a)/s.ra)**2+((b-s.b)/s.rb)**2<.34);
+    let shows=!over.length;
+    for(let k=0;k<shape.length&&!shows;k+=9){
+     const a=shape[k+along],b=shape[k+across],c=shape[k+3+along],d=shape[k+3+across];
+     shows=!hidden(a,b)||!hidden((a+c)/2,(b+d)/2)||!hidden(a+(c-a)*.92,b+(d-b)*.92);
+    }
+    if(shows)showing.push(stroke);else stroke.real=nothing;
+   }
+   for(const stroke of strokes.reverse()){
+    stroke.points=this.asPainted(stroke);stroke.cut='real';stroke.shown=true;
+    this.layers.get(stroke.name)!.add(stroke);
+   }
+  }
+  this.deep.clear();
+ }
  private letGo(arena:Room){
   for(;this.dropped<arena.dropped.length;this.dropped++){
    const id=arena.dropped[this.dropped],stroke=this.strokes.get(id);
@@ -213,21 +270,29 @@ export class RoomInkRender{
  }
 
  private drawStrokes(arena:Room,material:Paint){
-  const ink=arena.rimInk(),facing=arena.facingInk(),{view}=arena;
+  const {real}=this,ink=real?[]:arena.rimInk(),facing=real?undefined:arena.facingInk(),{view}=arena;
   // Across the screen is one of the two directions of the world, one way or the other.
   const across=view%2?2:0,back=view===1||view===2;
-  const fresh=this.takeIn(arena),sameView=this.view===view&&this.shownFacing===this.hideFacing;
-  this.shownFacing=this.hideFacing;
-  for(const stroke of !sameView?this.strokes.values():fresh.length?this.around(arena,fresh):[]){
+  const fresh=this.takeIn(arena),sameView=real?this.wasReal:!this.wasReal&&this.view===view&&this.shownFacing===this.hideFacing;
+  this.shownFacing=this.hideFacing;this.wasReal=real;
+  for(const stroke of !sameView?this.strokes.values():real||!fresh.length?fresh:this.around(arena,fresh)){
    const {mark,name}=stroke;
    if(this.dropped<arena.dropped.length&&this.gone(arena,mark.id))continue;
    const face=faceOf(mark.side,view);
-   if(!face&&this.hideFacing)continue;
+   if(!face&&this.hideFacing&&!real)continue;
    let layer=this.layers.get(name);
    if(!layer){this.layers.set(name,layer=new InkLayer(mark.owner,mark.side,material(mark.owner)));this.group.add(layer.mesh);}
+   if(real){
+    const points=this.asPainted(stroke);
+    if(stroke.shown&&stroke.points===points)continue;
+    if(stroke.shown)layer.remove(stroke);
+    stroke.cut='real';stroke.shown=true;stroke.points=points;
+    layer.add(stroke);
+    continue;
+   }
    // Leave out what somebody else has painted over since, as far as this view can tell them apart.
    const {block:b}=arena.surfaces[mark.solid],flat=isFlat(mark.side),axis=flat?across:1;
-   const newest=face?ink[mark.solid].newest[face]:facing.get(arena.facingWall(mark)!)?.newest;
+   const newest=face?ink[mark.solid].newest[face]:facing?.get(arena.facingWall(mark)!)?.newest;
    const [low,high]=flat&&back?[-stroke.high[axis],-stroke.low[axis]]:[stroke.low[axis],stroke.high[axis]];
    const other=newest?newestOther(newest,INK_OWNERS,CELL,flat?b.x:b.y,mark.owner,low,high):-1;
    let known=stroke.cuts[view];
@@ -239,7 +304,8 @@ export class RoomInkRender{
    layer.add(stroke);
   }
   this.letGo(arena);
-  for(const layer of this.layers.values())layer.show(!this.hideFacing||!!faceOf(layer.side,view));
+  if(this.deep.size)this.restack(arena);
+  for(const layer of this.layers.values())layer.show(real||!this.hideFacing||!!faceOf(layer.side,view));
  }
  /** Whether the room has covered a stroke that is still shown here. */
  private gone(arena:Room,id:number){return arena.dropped.includes(id,this.dropped);}
@@ -330,18 +396,21 @@ export class RoomInkRender{
  private clear(){
   for(const {mesh} of this.layers.values())mesh.geometry.dispose();
   for(const side of this.sides)for(const edge of side?.edges??[])for(const mesh of edge?.meshes??[])mesh.geometry.dispose();
-  this.layers.clear();this.strokes.clear();this.coated.clear();this.sides=[];
-  this.newest=-1;this.dropped=0;this.shownFacing=undefined;
+  this.layers.clear();this.strokes.clear();this.coated.clear();this.deep.clear();this.sides=[];
+  this.newest=-1;this.dropped=0;this.shownFacing=undefined;this.wasReal=false;
   this.group.clear();this.rims.clear();
  }
 
- update(arena:Room|undefined,material:Paint,hideFacing=false){
+ /** `real` shows the ink as it was painted, for views that show depth. Otherwise it is the ink as the side view reads it. */
+ update(arena:Room|undefined,material:Paint,hideFacing=false,real=false){
   const revision=arena?.inkRevision??-1,view=arena?.view??-1;
   if(this.course!==arena)this.clear();
-  if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision||this.hideFacing!==hideFacing)){
-   this.hideFacing=hideFacing;
+  if(arena&&(this.course!==arena||this.view!==view||this.revision!==revision||this.hideFacing!==hideFacing||
+   this.real!==real)){
+   this.hideFacing=hideFacing;this.real=real;
    this.drawStrokes(arena,material);
-   this.drawRims(arena,material);
+   // The raised edges belong to the side view.
+   if(!real)this.drawRims(arena,material);
   }
   this.course=arena;this.view=view;this.revision=revision;
   for(const {mesh,owner} of this.layers.values())mesh.material=material(owner);
