@@ -115,7 +115,6 @@
       {
         "baked": true,
         "building": 8,
-        "topOnly": true,
         "uninkableFaces": [
           "west"
         ]
