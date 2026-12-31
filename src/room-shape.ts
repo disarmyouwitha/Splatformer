@@ -1,7 +1,7 @@
 /** The solid shape of a room in each of its four views: where every block is and how deep it goes. */
 import {courseBlocks,type Course,type Platform} from './maps.ts';
 import type {Solid} from './ink-stamp.ts';
-import {CELL_WIDE,quarterTurn} from './quarter-turn.ts';
+import {quarterTurn} from './quarter-turn.ts';
 import {faceCellCenter,faceExposed,type Block} from './physics.ts';
 
 const cornerWidth=4.8;
@@ -89,16 +89,11 @@ function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coa
 
 export class RoomShape{
  protected index=0;
- readonly turnCellWidth:number;
- readonly gridOrigin:{x:number;z:number};
  /** The blocks as they really are, which no turn changes. The four views are worked out from the level, and only read. */
  readonly solids:readonly Solid[];
  readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  constructor(course:Course){
   const deck=roomPlatform(course,0);
-  this.turnCellWidth=course.blockSize??CELL_WIDE;
-  const center=course.blockSize===1?.5:0;
-  this.gridOrigin={x:center-deck.x,z:center-deck.z};
   const solids=course.platforms.map((_,index)=>roomPlatform(course,index));
   const spawn=resolveSpawn(course);
   this.views=Array.from({length:4},(_,turn)=>{

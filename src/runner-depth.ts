@@ -401,34 +401,15 @@ export function followSupport(room:RoomShape,player:State,tried?:Tried){
 export const clearTrack=(room:RoomShape,player:State,track:Surface|undefined,x:number,z:number,surfaces=room.surfaces,slack=0)=>
  !blockers(room,player,track,z,surfaces,slack).some(({block})=>acrossBody(block,x,0));
 
-export function turnLanding(room:RoomShape,player:State,dir:-1|1,ground:number,center:boolean){
- // Keep the exact world position when the same floor still supports it.
+/** Where a turn puts her: exactly where she was, or the nearest spot on the same floor that has room for her. */
+export function turnLanding(room:RoomShape,player:State,dir:-1|1,ground:number){
  const point=quarterTurn(player.x,player.z,dir);
  const surfaces=room.views[(room.view+dir+4)%4].surfaces;
  const track=surfaces[ground];
  if(!track)return point;
  const {block:b,z,depth}=track;
  const clear=(x:number,z:number)=>clearTrack(room,player,track,x,z,surfaces);
- const onTrack=(x:number,lane:number)=>x>=b.x&&x<=b.x+b.w&&Math.abs(lane-z)<=depth/2;
- if(center&&onTrack(point.x,point.z)&&clear(point.x,point.z))return point;
- if(center){
-  // The room origin is the first deck's center, which can be between grid cells.
-  const origin=quarterTurn(room.gridOrigin.x,room.gridOrigin.z,room.view+dir);
-  const snap=(n:number,offset:number)=>offset+Math.round((n-offset)/room.turnCellWidth)*room.turnCellWidth;
-  const x=snap(point.x,origin.x),lane=snap(point.z,origin.z);
-  if(x>b.x&&x<b.x+b.w&&Math.abs(lane-z)<depth/2&&clear(x,lane))
-   return {x,z:lane,centered:true};
- }
- // A clear lane behind a wall can still hide the runner. Prefer the front
- // of the same deck if it reaches past the wall at this exact screen x.
- if(!center){
-  const height=bodyHeight(player);
-  const front=surfaces.reduce((nearest,s)=>s===track||!s.opaque||s.block.topOnly||!acrossBody(s.block,point.x,0)||
-   !besideBody(s.block,player.y,height)?nearest:Math.max(nearest,s.front+HALF),point.z);
-  if(front>point.z&&front<=z+depth/2-HALF&&clear(point.x,front))
-   return {x:point.x,z:front};
- }
- if(clear(point.x,point.z)&&(!center||onTrack(point.x,point.z)))return point;
+ if(point.x>=b.x&&point.x<=b.x+b.w&&Math.abs(point.z-z)<=depth/2&&clear(point.x,point.z))return point;
  // A 2D landing can leave the runner overhanging the support. Keep the
  // turned position on that same surface when a clear spot exists.
  const near=(value:number,lo:number,hi:number,edges:number[])=>[value,...edges,lo,hi].map(n=>clamp(n,lo,hi));

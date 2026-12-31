@@ -8,8 +8,8 @@ import {backdropShift} from './maps';
 import {bombMarkers,propsView,shieldView} from './game/arena';
 import {placeReticle,readPointer} from './game/aim';
 import {scenic} from './game/campaign';
-import {camera,cameraForward,cameraOrbit,cameraView,centerEnd,centerFrom,centerStart,glideDepth,placeCamera,resize,roomFraming,
- shareSight,updateLaneTint,viewH,viewW} from './game/camera';
+import {camera,cameraForward,cameraOrbit,cameraView,glideDepth,placeCamera,resize,roomFraming,shareSight,updateLaneTint,viewH,
+ viewW,slideSeconds,turnedFrom,turnSeconds} from './game/camera';
 import {pollController} from './game/controls';
 import {updateDepthDebug} from './game/depth-debug';
 import {display} from './game/display';
@@ -83,9 +83,9 @@ function frame(now:number){
  propsView.draw(room.view,game.elapsed);
  shieldView.update(dt,game.active&&protectedBySpawn());
  const inFlight=!!game.launch&&game.launch.time<launchLegTime;
- const centering=centerFrom?T.MathUtils.smoothstep(game.viewTurn,centerStart,centerEnd):0;
- const at={x:T.MathUtils.lerp(p.x,centerFrom?.x??p.x,centering),
-  z:T.MathUtils.lerp(glideDepth(dt),centerFrom?.z??p.z,centering)};
+ const sliding=turnedFrom?T.MathUtils.smoothstep(game.viewTurn,turnSeconds,turnSeconds+slideSeconds):0;
+ const at={x:T.MathUtils.lerp(p.x,turnedFrom?.x??p.x,sliding),
+  z:T.MathUtils.lerp(glideDepth(dt),turnedFrom?.z??p.z,sliding)};
  updateCharacter();
  const {fromShoulder,roomSide}=placeCamera(dt,at.x,at.z,inFlight);
  showTurnLock();

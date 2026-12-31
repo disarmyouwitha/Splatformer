@@ -42,8 +42,8 @@ export function turnView(dir:-1|1){
   return;
  }
  const before={x:p.x,z:p.z};
- const centered=turnRoom(dir);
- startTurn(before,dir,centered);
+ turnRoom(dir);
+ startTurn(before,dir);
  clearEffects();propsView.sweep();showView();
  display.cameraX=p.x;
 }

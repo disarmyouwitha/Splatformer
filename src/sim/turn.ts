@@ -22,10 +22,9 @@ export function stepTurnLock(dt:number){
  // Falling away from monsters does not count as beating them.
  else if((p.ground||p.wall)&&!p.dead&&(game.lockLinger-=dt)<=0)game.viewLock=undefined;
 }
-/** Shows the room from its next side. Nothing in it moves, unless she no longer fits where she stands.
-    Returns whether she was centred on a block. */
+/** Shows the room from its next side. Nothing in it moves, unless she no longer fits where she stands. */
 export function turnRoom(dir:-1|1){
- const centered=room.rotate(p,dir,true);
+ room.rotate(p,dir);
  // A monster loses its swing, and its aim.
  for(const e of game.enemies){e.attackTime=0;e.warning=undefined;}
  // Ink and bombs in the air keep going the way they were thrown. See `room.asSeenFrom`.
@@ -33,5 +32,4 @@ export function turnRoom(dir:-1|1){
  game.turnedDrains=true;
  game.centerAimDirection=p.facing;
  updateContacts();
- return centered;
 }

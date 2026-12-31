@@ -276,9 +276,9 @@ export class Room extends RoomShape{
   }
  }
 
- rotate(player:State,dir:-1|1,center=false){
+ rotate(player:State,dir:-1|1){
   const ground=this.surfaces.findIndex(({block})=>block===player.ground);
-  const point=turnLanding(this,player,dir,ground,center);
+  const point=turnLanding(this,player,dir,ground);
   this.index=(this.index+dir+4)%4;
   moveToLane(player,point.z);
   player.x=point.x;
@@ -292,6 +292,5 @@ export class Room extends RoomShape{
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;
   this.sampleInk();
-  return 'centered' in point;
  }
 }

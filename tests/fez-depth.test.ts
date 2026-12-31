@@ -67,7 +67,7 @@ test('a turn that hides her ends with her in front',()=>{
  run(room,p,30);
  assert.equal(p.z,2);
  for(const dir of [1,1,1] as const){
-  room.rotate(p,dir,true);run(room,p,10);
+  room.rotate(p,dir);run(room,p,10);
   assert.equal(room.hiddenAt(p.x,p.y+.5,p.z),false,`hidden in view ${room.view}`);
  }
 });

@@ -74,7 +74,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 ### Turning the room
 
 - She keeps her place in the world when it still fits, even if a wall now hides her. Then the view shows her silhouette.
-- If she would be inside a block or lose her floor, she moves to a clear block center, or the closest clear spot on that floor.
+- If she would be inside a block or lose her floor, she moves to the closest clear spot on that floor.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
   - **Runner** keeps her in the middle. The room swings around her.
   - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200% she is always in the middle.

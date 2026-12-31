@@ -116,24 +116,22 @@ export function sideSight(){
  return {here:{x:p.x,y:p.y+2.25,width,height},width,height};
 }
 
-export let centerStart=0,centerEnd=0;
+/** How long the camera takes to slide to her if a turn had to move her, before the spin starts. */
+export const slideSeconds=.14;
 /** How long the turn in progress takes. */
 export let turnSeconds=.24;
 const refusedTurnSeconds=.45;
 let refusedTurnDir=0,turnDir=0;
-/** Where the runner was, seen from the new side. The camera blends from there to the landing spot. */
-export let centerFrom:{x:number;z:number}|undefined;
+/** Where she was, seen from the new side. The camera slides from there to where she landed. */
+export let turnedFrom:{x:number;z:number}|undefined;
 /** Swings round to a room that has just turned. `before` is where the runner stood until then. */
-export function startTurn(before:{x:number;z:number},dir:-1|1,centered:boolean){
- centerFrom=quarterTurn(before.x,before.z,dir);
- const center=Math.hypot(centerFrom.x-p.x,centerFrom.z-p.z)>.01;
+export function startTurn(before:{x:number;z:number},dir:-1|1){
+ turnedFrom=quarterTurn(before.x,before.z,dir);
+ const moved=Math.hypot(turnedFrom.x-p.x,turnedFrom.z-p.z)>.01;
  // Over the shoulder, the camera eases round by itself.
  turnSeconds=overShoulder()?.24:physicsConsole.settings.turnTime;
- // Blend a grid correction into the spin. Collision escapes keep their short lead-in.
- centerStart=centered?0:turnSeconds;
- centerEnd=centered?turnSeconds:turnSeconds+.14;
- turnDir=dir;game.viewTurn=center?centerEnd:turnSeconds;
- if(overShoulder())shoulderCamera.turned(before,centerFrom,dir);
+ turnDir=dir;game.viewTurn=turnSeconds+(moved?slideSeconds:0);
+ if(overShoulder())shoulderCamera.turned(before,turnedFrom,dir);
 }
 /** Starts to turn, then rattles back. */
 export function refuseTurn(dir:-1|1){

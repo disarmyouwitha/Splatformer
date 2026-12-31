@@ -519,7 +519,7 @@ test('a projected ledge accepts shots and holds a squid surge charge',()=>{
  assert.equal(p.surgeCrest,ledge.y+ledge.h);
 });
 
-test('turns without centering keep the same spot in all four views',()=>{
+test('turns keep the same spot in all four views',()=>{
  const room=new Room(course);
  const p=player(2.7,0);
  p.z=3.1;
@@ -608,22 +608,22 @@ test('grounded turns preserve a supported position even between grid centers',()
  const p=player(-2.2,0);
  p.ground=room.surfaces[0].block;
  p.z=-.25;
- room.rotate(p,1,true);
+ room.rotate(p,1);
  assert.deepEqual(quarterTurn(p.x,p.z,-room.view),{x:-2.2,z:-.25});
- room.rotate(p,-1,true);
+ room.rotate(p,-1);
  assert.deepEqual({x:p.x,z:p.z},{x:-2.2,z:-.25});
  p.ground=null;
  p.x=-2.3;
- room.rotate(p,1,true);
+ room.rotate(p,1);
  assert.deepEqual({x:p.x,z:p.z},quarterTurn(-2.3,-.25,1));
 });
-test('turn centering skips a blocked center and preserves a clear position',()=>{
+test('a turn beside a wall keeps a clear position',()=>{
  const room=new Room({name:'Grid',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
   platforms:[[-5,0,10,1,null,null,0,10],[1.6,3,1.2,3,null,null,0,2]]});
  const p=player(1.1,0);
  p.ground=room.surfaces[0].block;
  p.z=.1;
- room.rotate(p,1,true);
+ room.rotate(p,1);
  assert.deepEqual({x:p.x,z:p.z},quarterTurn(1.1,.1,1));
 });
 
@@ -634,7 +634,7 @@ test('a grounded turn keeps an overhanging runner on the same narrow support',()
   const p=player(.5,3);
   p.ground=room.surfaces[1].block;
   p.z=1.21;
-  room.rotate(p,dir,true);
+  room.rotate(p,dir);
   const track=room.surfaces[1];
   assert.ok(p.x>=track.block.x&&p.x<=track.block.x+track.block.w);
   assert.ok(Math.abs(p.z-track.z)<=track.depth/2);
@@ -718,20 +718,6 @@ test('bombs and shots meet what the view shows, and monsters only the walls in t
  assert.equal(hitBlock(room.inkRayTargets(0),0,1,3,1)?.b,wall);
  assert.equal(hitBlock(room.inkRayTargets(6),0,1,3,1)?.b,glass);
  assert.deepEqual(room.solidsAt(0),[floor]);
-});
-
-test('turning without centering favors a clear spot in front of a wall on the same deck',()=>{
- for(const width of [4,12]){
-  const room=new Room({name:'Track',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
-   platforms:[[-width/2,0,width,1,null,null,0,8],[.5,4,1.5,4,null,null,0,2]]});
-  const p=player(-1.6,0);
-  p.ground=room.surfaces[0].block;
-  p.z=.1;
-  room.rotate(p,1);
-  assert.equal(p.x,-.1);
-  if(width===12)assert.ok(p.z>=2+.39);
-  else assert.equal(p.z,-1.6);
- }
 });
 
 test('projected paint cannot coat an internal seam but can hit an exposed strip',()=>{
@@ -1228,7 +1214,7 @@ test('cube turns keep a clear supported position beside a projected wall',()=>{
   const p=player(-.3,0);
   p.ground=room.surfaces[0].block;
   p.z=.24;
-  assert.equal(room.rotate(p,1,true),false);
+  room.rotate(p,1);
   assert.deepEqual({x:p.x+0,z:p.z+0},quarterTurn(-.3,.24,1));
   assert.equal(p.ground,room.surfaces[0].block);
  }
