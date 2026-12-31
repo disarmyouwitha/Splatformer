@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {type Course} from '../src/maps.ts';
 import {player} from '../src/physics.ts';
+import type {InkStamp} from '../src/ink-stamp.ts';
 import {Room} from '../src/room.ts';
+import {rand} from '../src/sim/state.ts';
 
 const floor:Course={name:'Floor',square:true,ghostFloor:true,start:{x:0,y:0,z:0},
  platforms:[[-20,0,40,1.4],[-20,0,40,2,null,null,0,6],[4,5,2,5,null,null,0,6]],puzzles:[],enemies:[]};
@@ -73,4 +75,31 @@ test('repainting one footprint keeps only the current stroke through every view'
    made.rotate(player(0,0),1);
   }
  }
+});
+
+/** Paints two far corners of a big plain floor at random. A corner left out is painted on another floor instead, as a
+    stroke's shape depends on how many came before it. */
+function paintCorners(corners:readonly number[]){
+ const room=new Room({name:'Big floor',square:true,start:{x:0,y:0},platforms:[[-60,0,120,2,null,null,0,120],[-60,0,120,2,null,null,-200,120]],puzzles:[],enemies:[]});
+ const marks:InkStamp[]=[],draws=[0,0];
+ const rnd=(k:number)=>rand(k*5000+draws[k]++);
+ for(let i=0;i<900;i++)for(const k of [0,1]){
+  const x=k*100+4+rnd(k)*12,z=k*100-56+rnd(k)*12,ru=.3+rnd(k)*1.5,rv=.3+rnd(k)*1.5,owner=1+Math.floor(rnd(k)*3);
+  const away=corners.includes(k)?0:1,mark=room.splat(room.surfaces[away].block,'top',x,z-away*200,ru,rv,owner)!;
+  if(!away)marks.push(mark);
+ }
+ return {marks,room,kept:room.stamps.filter(m=>m.solid===0)};
+}
+test('the newest stroke over a spot owns it, tile edges included',()=>{
+ const {room,marks}=paintCorners([0,1]);
+ for(let u=-58;u<60;u+=.37)for(const v of [-54.1,-52,-48.3,46.2,48,52.9]){
+  const newest=marks.findLast(m=>Math.abs(u-m.u)<m.ru&&Math.abs(v-m.v)<m.rv);
+  assert.equal(room.surfaceInk.at(0,'top',u,v),newest?.owner??0,`${u}, ${v}`);
+ }
+});
+test('ink in one corner of a big floor makes no difference to the strokes kept in another',()=>{
+ const shape=({u,v,ru,rv,owner}:InkStamp)=>[u,v,ru,rv,owner].join();
+ const both=paintCorners([0,1]).kept,alone=[0,1].map(k=>paintCorners([k]).kept.map(shape));
+ assert.ok(both.length<1800,'some were covered');
+ assert.deepEqual([both.filter(m=>m.u<0).map(shape),both.filter(m=>m.u>0).map(shape)],alone);
 });

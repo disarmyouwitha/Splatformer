@@ -65,28 +65,52 @@ function startingInk(side:Side,coat:Course['platforms'][number][4],solid:Solid,o
  return result;
 }
 
+/** How wide a tile is, in meters. Strokes are up to a few meters across, so one touches a handful of tiles. */
+const TILE=4;
+type Tile={open:Rect[];patches:Patch[]};
+/** The ink on one side of one block. Each tile keeps its own, so painting costs the same however big the side is. A tile
+ * is only made once something is painted on it. */
 class SurfaceInk{
  readonly initial:Patch[];
- private patches:Patch[];
  readonly open:Rect[];
- constructor(open:Rect[],initial:Patch[]){
+ private readonly tiles=new Map<string,Tile>();
+ private readonly left:number;
+ private readonly bottom:number;
+ constructor(open:Rect[],initial:Patch[],left:number,bottom:number){
   this.open=open;
   this.initial=initial;
-  this.patches=initial.slice();
+  this.left=left;this.bottom=bottom;
+ }
+ private place(u:number,v:number){return [Math.floor((u-this.left)/TILE),Math.floor((v-this.bottom)/TILE)];}
+ private tile(i:number,j:number){
+  const key=i+','+j,made=this.tiles.get(key);
+  if(made)return made;
+  const left=this.left+i*TILE,bottom=this.bottom+j*TILE,frame={left,right:left+TILE,bottom,top:bottom+TILE};
+  const cut=<T extends Rect>(list:T[])=>list.flatMap(part=>{
+   const hit=intersect(part,frame);
+   return hit?[{...part,...hit}]:[];
+  });
+  const tile:Tile={open:cut(this.open),patches:cut(this.initial)};
+  this.tiles.set(key,tile);
+  return tile;
  }
  paint(mark:InkStamp){
   const turned=isFlat(mark.side)&&mark.turn%2;
   const a=turned?mark.rv:mark.ru,b=turned?mark.ru:mark.rv;
   const brush={left:mark.u-a,right:mark.u+a,bottom:mark.v-b,top:mark.v+b};
+  const [i0,j0]=this.place(brush.left,brush.bottom),[i1,j1]=this.place(brush.right,brush.top);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)this.cover(this.tile(i,j),brush,mark.owner);
+ }
+ private cover(tile:Tile,brush:Rect,owner:number){
   const next:Patch[]=[];
-  for(const old of this.patches)subtract(old,brush,next);
-  for(const part of this.open){
+  for(const old of tile.patches)subtract(old,brush,next);
+  for(const part of tile.open){
    const hit=intersect(part,brush);
    if(!hit)continue;
    // Coalesce adjacent strips when doing so adds no area.
    for(let i=next.length-1;i>=0;i--){
     const old=next[i];
-    if(!old.painted||old.owner!==mark.owner)continue;
+    if(!old.painted||old.owner!==owner)continue;
     if(old.left===hit.left&&old.right===hit.right&&(old.top===hit.bottom||old.bottom===hit.top)){
      hit.bottom=Math.min(hit.bottom,old.bottom);
      hit.top=Math.max(hit.top,old.top);
@@ -96,13 +120,14 @@ class SurfaceInk{
     }else continue;
     next.splice(i,1);
    }
-   next.push({...hit,owner:mark.owner,painted:true});
+   next.push({...hit,owner,painted:true});
   }
-  this.patches=next;
+  tile.patches=next;
  }
  at(u:number,v:number){
-  for(let i=this.patches.length-1;i>=0;i--){
-   const p=this.patches[i];
+  const patches=this.tiles.get(this.place(u,v).join())?.patches??this.initial;
+  for(let i=patches.length-1;i>=0;i--){
+   const p=patches[i];
    if(u>=p.left&&u<=p.right&&v>=p.bottom&&v<=p.top)return p.owner;
   }
   return 0;
@@ -116,8 +141,9 @@ class SurfaceInk{
     return sum+(hit?area(hit):0);
    },0);
   };
-  return {total:(mask??this.open).reduce((sum,p)=>sum+area(p),0),
-   player:this.patches.reduce((sum,p)=>sum+painted(p),0)};
+  let player=0;
+  for(const {patches} of this.tiles.values())for(const patch of patches)player+=painted(patch);
+  return {total:(mask??this.open).reduce((sum,p)=>sum+area(p),0),player};
  }
 }
 
@@ -136,7 +162,8 @@ export class LevelInk{
     const view=viewOf(side);
     if(!takesInk(views[view].surfaces[id].block,face))continue;
     const open=exposed(solid,side,solids,views[0].surfaces);
-    faces[side]=new SurfaceInk(open,startingInk(side,course.platforms[id][4],solid,open));
+    const [u,v]=axes(side);
+    faces[side]=new SurfaceInk(open,startingInk(side,course.platforms[id][4],solid,open),-solid.size[u]/2,-solid.size[v]/2);
    }
    return faces;
   });

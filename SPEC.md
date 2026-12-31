@@ -7,10 +7,10 @@
 > **Claude:** disarmyouwitha asked for you to deploy `main`. The build has three new levels (13 to 15), and the order matters. If the server can't return every numbered level, the game ignores the server's copies and uses the ones in the build.
 
 1. **Back up the server's levels**, `/var/lib/splatformer/world`. They can be newer than the ones in this repository, so don't copy `levels/` over them.
-2. **Update the Nginx route** from `server/world-route.conf`. It now allows `/world/0.json` to `/world/15.json`. Test the config, then reload.
+2. **Update the Nginx route** from `server/world-route.conf`. It now allows `/world/0.json` to `/world/16.json`. Test the config, then reload.
 3. **Add the missing levels:** `node --experimental-strip-types scripts/seed-world.mjs /var/lib/splatformer/world`. It only writes files that don't exist yet. Check that the web server can read and write the new ones.
 4. **Build and deploy** `dist/` as usual: `npm ci`, `npm test`, `npm run build`.
-5. **Check the site:** `/world/13.json`, `14` and `15` return JSON. FEZ LAB, PIVOT TOWER and MONSTER WALLS are in the level menu and open.
+5. **Check the site:** `/world/13.json`, `14`, `15` and `16` return JSON. FEZ LAB, PIVOT TOWER, MONSTER WALLS and PAINT YARD are in the level menu and open.
 
 Existing levels need no conversion. Every block is 1 m now, and an old `blockSize` setting is ignored.
 

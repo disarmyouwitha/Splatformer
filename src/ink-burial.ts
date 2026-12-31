@@ -50,8 +50,15 @@ function claims({turn,ru,rv}:InkStamp,at:Point,flat:boolean):[Range,Range]|[Rang
  return [[at.x-across,at.x+across],[at.z-deep,at.z+deep]];
 }
 
+/** How wide a cell is, in meters. */
+const CELL=4;
+/** The strokes of one owner on one side of one block, by the cell their middle is in. A new stroke only looks in the cells
+    near it. `reach` is the longest reach of any stroke there. */
+type Coat={reach:number;cells:Map<string,Stroke[]>};
+const cell=(n:number)=>Math.floor(n/CELL);
+
 export class InkBurial{
- private readonly faces=new Map<string,Stroke[]>();
+ private readonly faces=new Map<string,Coat>();
 
  private side({solid,side,owner}:InkStamp){return `${solid}:${side}:${owner}`;}
  /** Repeated impressions of the same brush share one footprint. The newest
@@ -118,21 +125,21 @@ export class InkBurial{
  /** Adds a stroke, and names the older ones it finishes covering. */
  add(mark:InkStamp,solid:Solid):number[]{
   const key=this.side(mark),stroke=this.outline(mark,solid),buried:number[]=[];
+  const home=cell(mark.u)+','+cell(mark.v);
   for(const owner of [1,2,3]){
-
-   const other=this.side({...mark,owner});
-   const prior=this.faces.get(other);
+   const cells=this.faces.get(this.side({...mark,owner}))?.cells,prior=cells?.get(home);
    if(!prior)continue;
-   this.faces.set(other,prior.filter(({mark:old})=>{
+   cells!.set(home,prior.filter(({mark:old})=>{
     if(!this.overwritten(old,mark))return true;
     buried.push(old.id);
     return false;
    }));
   }
-  const list=this.faces.get(key)??[];
+  let coat=this.faces.get(key);
+  if(!coat)this.faces.set(key,coat={reach:0,cells:new Map()});
   const {flat,at,seen}=stroke,claimed=claims(mark,at,flat),size=Math.max(mark.ru,mark.rv),least=Math.min(mark.ru,mark.rv);
   const cos=[1,0,-1,0][mark.turn],sin=[0,1,0,-1][mark.turn];
-  const kept=list.filter(old=>{
+  const uncovered=(old:Stroke)=>{
    const near=1.5*Math.max(old.mark.ru,old.mark.rv)+1.3*size;
    if(Math.abs(old.at.x-at.x)>near||Math.abs(old.at.z-at.z)>near||Math.abs(old.at.y-at.y)>near)return true;
    old.ranges=[without(old.ranges[0],claimed[0]),claimed[1]?without(old.ranges[1],claimed[1]):old.ranges[1]];
@@ -147,9 +154,15 @@ export class InkBurial{
    if(left||old.ranges[0].length||old.ranges[1].length)return true;
    buried.push(old.mark.id);
    return false;
-  });
-  kept.push(stroke);
-  this.faces.set(key,kept);
+  };
+  const far=1.5*coat.reach+1.3*size;
+  for(let i=cell(mark.u-far);i<=cell(mark.u+far);i++)for(let j=cell(mark.v-far);j<=cell(mark.v+far);j++){
+   const list=coat.cells.get(i+','+j);
+   if(list)coat.cells.set(i+','+j,list.filter(uncovered));
+  }
+  const here=coat.cells.get(home);
+  if(here)here.push(stroke);else coat.cells.set(home,[stroke]);
+  coat.reach=Math.max(coat.reach,size);
   return buried;
  }
 }

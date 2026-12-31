@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {coatShape,type CoatShape} from './ink-coating';
 import {CELL,facePoint,faceCellCenter} from './physics';
-import {clipTriangles,heldStretches,type Stretch} from './ink-clip';
+import {clipTriangles,heldStretches,newestOther,type Stretch} from './ink-clip';
 import {fanReach,strokeFans} from './ink-stroke';
 import {faceOf,isFlat,stampPoint,viewOf,type InkStamp,type Side} from './ink-stamp';
 import {INK_OWNERS,type Room} from './room';
@@ -9,14 +9,19 @@ import {quarterTurn} from './quarter-turn';
 
 type Paint=(owner:number)=>T.Material;
 /** One stroke: all its triangles in the world, how far they reach, and what is left after newer ink is cut out of them.
-    `at` is where that sits in its layer. The rest says when it was last looked at, so it is only cut again if something changed. */
-type Stroke={name:string;shape:Float64Array;low:number[];high:number[];
+    `at` is where that sits in its layer. */
+type Stroke={mark:InkStamp;name:string;shape:Float64Array;low:number[];high:number[];
  /** Which way its surface looks: along the first, second or third axis, forwards or back, from this far out. */
  axis:number;way:number;surface:number;
  points:Float64Array;at:number;shown:boolean;cut:string;
- /** The cut each side last needed, so turning back to it is free. */
- cuts:{cut:string;points:Float64Array}[];
- view:number;touched:number;pass:number};
+ /** The cut each side last needed, and the newest stroke of anybody else it was worked out from. */
+ cuts:{cut:string;points:Float64Array;newest:number}[]};
+/** The strokes on one side of one block, by where their middles are along each axis, so that new ink only looks at what is
+    near it. `reach` is how far the longest goes from its middle. */
+type Coated={solid:number;side:Side;reach:number;near:Map<string,Set<Stroke>>};
+/** How wide a stretch of the index is, in meters. */
+const STRETCH=4;
+const place=(axis:number,at:number)=>axis+':'+Math.floor(at/STRETCH);
 const rimFaces=['top','left','right'] as const;
 /** How far a stroke stands off its surface at the rim and in the middle, and in the middle on the edge nearest the camera. */
 const rim=.008,middleUp=.025,raisedUp=.12;
@@ -106,7 +111,11 @@ export class RoomInkRender{
  private sides:{group:T.Group;edges:Edge[]}[]=[];
  private readonly layers=new Map<string,InkLayer>();
  private readonly strokes=new Map<number,Stroke>();
- private pass=0;
+ private readonly coated=new Map<string,Coated>();
+ /** The newest stroke taken in, and how many of the room's covered ones have been let go. */
+ private newest=-1;
+ private dropped=0;
+ private shownFacing:boolean|undefined;
 
  /** All of a stroke's triangles, in the world. */
  private stamp(arena:Room,mark:InkStamp):Stroke{
@@ -142,59 +151,118 @@ export class RoomInkRender{
   })):raw;
   const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<shape.length;i++){low[i%3]=Math.min(low[i%3],shape[i]);high[i%3]=Math.max(high[i%3],shape[i]);}
-  return {name:mark.owner+mark.side,shape,low,high,axis:facing,way:lift[facing],surface:middle[facing],
-   points:shape,at:0,shown:false,cut:'',cuts:[],view:-1,touched:-1,pass:0};
+  return {mark,name:mark.owner+mark.side,shape,low,high,axis:facing,way:lift[facing],surface:middle[facing],
+   points:shape,at:0,shown:false,cut:'',cuts:[]};
+ }
+
+ /** The axes of the world a side runs along on screen: the two level ones for a floor, and up for a wall. */
+ private index(stroke:Stroke,change:(near:Map<string,Set<Stroke>>,key:string)=>void){
+  const {mark:{solid,side},low,high}=stroke,name=solid+side;
+  let coated=this.coated.get(name);
+  if(!coated)this.coated.set(name,coated={solid,side,reach:0,near:new Map()});
+  for(const axis of isFlat(side)?[0,2]:[1]){
+   coated.reach=Math.max(coated.reach,(high[axis]-low[axis])/2);
+   change(coated.near,place(axis,(low[axis]+high[axis])/2));
+  }
+ }
+ /** Takes in the strokes painted since the last time. */
+ private takeIn(arena:Room){
+  const {stamps}=arena,fresh:Stroke[]=[];
+  // What was covered before the first look was never shown.
+  if(this.newest<0)this.dropped=arena.dropped.length;
+  let from=stamps.length;
+  while(from>0&&stamps[from-1].id>this.newest)from--;
+  for(const mark of stamps.slice(from)){
+   const stroke=this.stamp(arena,mark);
+   this.strokes.set(mark.id,stroke);fresh.push(stroke);
+   this.index(stroke,(near,key)=>{const there=near.get(key);if(there)there.add(stroke);else near.set(key,new Set([stroke]));});
+   this.newest=mark.id;
+  }
+  return fresh;
+ }
+ /** Every stroke that fresh ink may have changed in this view, oldest first. */
+ private around(arena:Room,fresh:readonly Stroke[]){
+  const {view}=arena,ink=arena.rimInk(),facing=arena.facingInk(),oldest=fresh[0].mark.id,found=new Set(fresh);
+  const across=view%2?2:0,ranges=fresh.map(({mark})=>{
+   const flat=isFlat(mark.side),{across:wide}=arena.inView(mark),at=stampPoint(mark,arena.solids[mark.solid]);
+   const middle=flat?across?at.z:at.x:at.y,reach=flat?wide:mark.ru;
+   return {flat,low:middle-reach,high:middle+reach};
+  });
+  for(const {solid,side,reach,near} of this.coated.values()){
+   const face=faceOf(side,view),flat=isFlat(side),axis=flat?across:1;
+   if(!face&&this.hideFacing)continue;
+   // Faces that line up share their ink, so a stroke on one block can change what shows on another.
+   if(((face?ink[solid].touched[face]:facing.get(solid+':'+side)?.touched)??-1)<oldest)continue;
+   for(const range of ranges){
+    if(range.flat!==flat)continue;
+    const slack=reach+2*CELL,last=Math.floor((range.high+slack)/STRETCH);
+    for(let i=Math.floor((range.low-slack)/STRETCH);i<=last;i++)
+     for(const stroke of near.get(axis+':'+i)??[])found.add(stroke);
+   }
+  }
+  return [...found].sort((a,b)=>a.mark.id-b.mark.id);
+ }
+ private letGo(arena:Room){
+  for(;this.dropped<arena.dropped.length;this.dropped++){
+   const id=arena.dropped[this.dropped],stroke=this.strokes.get(id);
+   if(!stroke)continue;
+   if(stroke.shown)this.layers.get(stroke.name)!.remove(stroke);
+   this.index(stroke,(near,key)=>near.get(key)?.delete(stroke));
+   this.strokes.delete(id);
+  }
  }
 
  private drawStrokes(arena:Room,material:Paint){
   const ink=arena.rimInk(),facing=arena.facingInk(),{view}=arena;
   // Across the screen is one of the two directions of the world, one way or the other.
   const across=view%2?2:0,back=view===1||view===2;
-  this.pass++;
-  for(const mark of arena.stamps){
-   let stroke=this.strokes.get(mark.id);
-   if(!stroke)this.strokes.set(mark.id,stroke=this.stamp(arena,mark));
-   stroke.pass=this.pass;
-   const face=faceOf(mark.side,view),wall=face?undefined:facing.get(arena.facingWall(mark)!);
+  const fresh=this.takeIn(arena),sameView=this.view===view&&this.shownFacing===this.hideFacing;
+  this.shownFacing=this.hideFacing;
+  for(const stroke of !sameView?this.strokes.values():fresh.length?this.around(arena,fresh):[]){
+   const {mark,name}=stroke;
+   if(this.dropped<arena.dropped.length&&this.gone(arena,mark.id))continue;
+   const face=faceOf(mark.side,view);
    if(!face&&this.hideFacing)continue;
-   const {name}=stroke;
    let layer=this.layers.get(name);
    if(!layer){this.layers.set(name,layer=new InkLayer(mark.owner,mark.side,material(mark.owner)));this.group.add(layer.mesh);}
-   const touched=(face?ink[mark.solid].touched[face]:wall?.touched)??-1;
-   if(stroke.shown&&stroke.view===view&&stroke.touched===touched)continue;
-   stroke.view=view;stroke.touched=touched;
    // Leave out what somebody else has painted over since, as far as this view can tell them apart.
    const {block:b}=arena.surfaces[mark.solid],flat=isFlat(mark.side),axis=flat?across:1;
-   const newest=face?ink[mark.solid].newest[face]:wall?.newest;
+   const newest=face?ink[mark.solid].newest[face]:facing.get(arena.facingWall(mark)!)?.newest;
    const [low,high]=flat&&back?[-stroke.high[axis],-stroke.low[axis]]:[stroke.low[axis],stroke.high[axis]];
-   const start=flat?b.x:b.y,length=flat?b.w:b.h;
-   // The end of a block is worked out differently for each view, so leave room for rounding there.
-   const held=newest?heldStretches(newest,INK_OWNERS,CELL,start,length,mark.id,mark.owner,low,high):undefined;
-   const stretches=held?.map(([from,to]:Stretch):Stretch=>{
-    if(from<=start)from-=1e-6;
-    if(to>=start+length-1e-9)to+=1e-6;
-    return flat&&back?[-to,-from]:[from,to];
-   });
-   // The edge nearest the camera is raised.
-   const at=arena.inView(mark),out=face==='left'?-1:face==='right'?1:0;
-   const nearest=!!face&&arena.visibleRim(b,at.x-out*.035,at.y-(flat?stroke.way:0)*.035)!==undefined;
-   const cut=(nearest?'+':'')+(stretches?axis+JSON.stringify(stretches):'');
-   if(stroke.shown&&cut===stroke.cut)continue;
+   const other=newest?newestOther(newest,INK_OWNERS,CELL,flat?b.x:b.y,mark.owner,low,high):-1;
+   let known=stroke.cuts[view];
+   if(known?.newest!==other)known=stroke.cuts[view]=this.cutOut(arena,mark,stroke,known,other,newest,low,high);
+   if(stroke.shown&&known.cut===stroke.cut)continue;
    if(stroke.shown)layer.remove(stroke);
-   stroke.cut=cut;stroke.shown=true;
-   if(cut&&stroke.cuts[view]?.cut!==cut){
-    const points=nearest?raised(stroke):stroke.shape;
-    stroke.cuts[view]={cut,points:stretches?Float64Array.from(clipTriangles(points,axis as 0|1|2,stretches)):points};
-   }
-   stroke.points=cut?stroke.cuts[view].points:stroke.shape;
+   stroke.cut=known.cut;stroke.shown=true;
+   stroke.points=known.points;
    layer.add(stroke);
   }
-  if(this.strokes.size>arena.stamps.length)for(const [id,stroke] of this.strokes){
-   if(stroke.pass===this.pass)continue;
-   if(stroke.shown)this.layers.get(stroke.name)!.remove(stroke);
-   this.strokes.delete(id);
-  }
+  this.letGo(arena);
   for(const layer of this.layers.values())layer.show(!this.hideFacing||!!faceOf(layer.side,view));
+ }
+ /** Whether the room has covered a stroke that is still shown here. */
+ private gone(arena:Room,id:number){return arena.dropped.includes(id,this.dropped);}
+
+ /** What is left of a stroke in this view, once the ink others have painted over it since is taken out. */
+ private cutOut(arena:Room,mark:InkStamp,stroke:Stroke,known:Stroke['cuts'][number]|undefined,newest:number,
+  later:readonly number[]|undefined,low:number,high:number):Stroke['cuts'][number]{
+  const {view}=arena,{block:b}=arena.surfaces[mark.solid],face=faceOf(mark.side,view),flat=isFlat(mark.side);
+  const back=view===1||view===2,axis=flat?view%2?2:0:1,start=flat?b.x:b.y,length=flat?b.w:b.h;
+  // The end of a block is worked out differently for each view, so leave room for rounding there.
+  const held=later?heldStretches(later,INK_OWNERS,CELL,start,length,mark.id,mark.owner,low,high):undefined;
+  const stretches=held?.map(([from,to]:Stretch):Stretch=>{
+   if(from<=start)from-=1e-6;
+   if(to>=start+length-1e-9)to+=1e-6;
+   return flat&&back?[-to,-from]:[from,to];
+  });
+  // The edge nearest the camera is raised.
+  const at=arena.inView(mark),out=face==='left'?-1:face==='right'?1:0;
+  const nearest=!!face&&arena.visibleRim(b,at.x-out*.035,at.y-(flat?stroke.way:0)*.035)!==undefined;
+  const cut=(nearest?'+':'')+(stretches?axis+JSON.stringify(stretches):'');
+  if(known?.cut===cut)return {...known,newest};
+  const points=nearest?raised(stroke):stroke.shape;
+  return {cut,newest,points:stretches?Float64Array.from(clipTriangles(points,axis as 0|1|2,stretches)):points};
  }
 
  private drawRims(arena:Room,material:Paint){
@@ -262,7 +330,8 @@ export class RoomInkRender{
  private clear(){
   for(const {mesh} of this.layers.values())mesh.geometry.dispose();
   for(const side of this.sides)for(const edge of side?.edges??[])for(const mesh of edge?.meshes??[])mesh.geometry.dispose();
-  this.layers.clear();this.strokes.clear();this.sides=[];
+  this.layers.clear();this.strokes.clear();this.coated.clear();this.sides=[];
+  this.newest=-1;this.dropped=0;this.shownFacing=undefined;
   this.group.clear();this.rims.clear();
  }
 

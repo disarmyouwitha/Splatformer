@@ -21,6 +21,8 @@ export class Room extends RoomShape{
  private nextStamp=0;
  /** Stroke shapes retained for drawing and projected contact. Physical ownership lives on each surface. */
  readonly stamps:InkStamp[]=[];
+ /** The strokes that newer ink has covered, in the order they went. Whoever draws the ink takes these away. */
+ readonly dropped:number[]=[];
  private readonly burial=new InkBurial();
  // What each view makes of the stamps. It is only ever worked out from them, and only the new ones are added, so a turn
  // back to a side costs little. The cells on the blocks are contact ink: what she can swim in, whatever its depth.
@@ -169,7 +171,7 @@ export class Room extends RoomShape{
   return this.surfaceInk.at(index,side,spot.u,spot.v);
  }
 
- private drop(id:number){this.stamps.splice(this.stamps.findIndex(s=>s.id===id),1);}
+ private drop(id:number){this.stamps.splice(this.stamps.findIndex(s=>s.id===id),1);this.dropped.push(id);}
 
  /** Throws away all that was worked out from the stamps. Whoever needs it next works it out again. */
  forgetLooks(){this.looks=this.looks.map(()=>({contact:-1}));}

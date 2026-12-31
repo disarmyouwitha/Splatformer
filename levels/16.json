@@ -1,0 +1,461 @@
+{
+  "name": "PAINT YARD",
+  "square": true,
+  "start": {
+    "x": 5,
+    "y": 0,
+    "z": 5
+  },
+  "platforms": [
+    [
+      -60,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -45,
+      30,
+      {
+        "building": 1,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -45,
+      30,
+      {
+        "building": 2,
+        "panelIndex": 0
+      }
+    ],
+    [
+      0,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -45,
+      30,
+      {
+        "building": 3,
+        "panelIndex": 0
+      }
+    ],
+    [
+      30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -45,
+      30,
+      {
+        "building": 4,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -60,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -15,
+      30,
+      {
+        "building": 5,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -15,
+      30,
+      {
+        "building": 6,
+        "panelIndex": 0
+      }
+    ],
+    [
+      0,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -15,
+      30,
+      {
+        "building": 7,
+        "panelIndex": 0
+      }
+    ],
+    [
+      30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      -15,
+      30,
+      {
+        "building": 8,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -60,
+      0,
+      30,
+      2,
+      null,
+      null,
+      15,
+      30,
+      {
+        "building": 9,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      15,
+      30,
+      {
+        "building": 10,
+        "panelIndex": 0
+      }
+    ],
+    [
+      0,
+      0,
+      30,
+      2,
+      null,
+      null,
+      15,
+      30,
+      {
+        "building": 11,
+        "panelIndex": 0
+      }
+    ],
+    [
+      30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      15,
+      30,
+      {
+        "building": 12,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -60,
+      0,
+      30,
+      2,
+      null,
+      null,
+      45,
+      30,
+      {
+        "building": 13,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      45,
+      30,
+      {
+        "building": 14,
+        "panelIndex": 0
+      }
+    ],
+    [
+      0,
+      0,
+      30,
+      2,
+      null,
+      null,
+      45,
+      30,
+      {
+        "building": 15,
+        "panelIndex": 0
+      }
+    ],
+    [
+      30,
+      0,
+      30,
+      2,
+      null,
+      null,
+      45,
+      30,
+      {
+        "building": 16,
+        "panelIndex": 0
+      }
+    ],
+    [
+      -60,
+      20,
+      30,
+      20,
+      null,
+      null,
+      -59,
+      2,
+      {
+        "building": 17,
+        "panelIndex": 1
+      }
+    ],
+    [
+      -30,
+      20,
+      30,
+      20,
+      null,
+      null,
+      -59,
+      2,
+      {
+        "building": 18,
+        "panelIndex": 1
+      }
+    ],
+    [
+      0,
+      20,
+      30,
+      20,
+      null,
+      null,
+      -59,
+      2,
+      {
+        "building": 19,
+        "panelIndex": 1
+      }
+    ],
+    [
+      30,
+      20,
+      30,
+      20,
+      null,
+      null,
+      -59,
+      2,
+      {
+        "building": 20,
+        "panelIndex": 1
+      }
+    ],
+    [
+      -60,
+      20,
+      30,
+      20,
+      null,
+      null,
+      59,
+      2,
+      {
+        "building": 21,
+        "panelIndex": 1
+      }
+    ],
+    [
+      -30,
+      20,
+      30,
+      20,
+      null,
+      null,
+      59,
+      2,
+      {
+        "building": 22,
+        "panelIndex": 1
+      }
+    ],
+    [
+      0,
+      20,
+      30,
+      20,
+      null,
+      null,
+      59,
+      2,
+      {
+        "building": 23,
+        "panelIndex": 1
+      }
+    ],
+    [
+      30,
+      20,
+      30,
+      20,
+      null,
+      null,
+      59,
+      2,
+      {
+        "building": 24,
+        "panelIndex": 1
+      }
+    ],
+    [
+      -60,
+      20,
+      2,
+      20,
+      null,
+      null,
+      -44,
+      28,
+      {
+        "building": 25,
+        "panelIndex": 2
+      }
+    ],
+    [
+      -60,
+      20,
+      2,
+      20,
+      null,
+      null,
+      -15,
+      30,
+      {
+        "building": 26,
+        "panelIndex": 2
+      }
+    ],
+    [
+      -60,
+      20,
+      2,
+      20,
+      null,
+      null,
+      15,
+      30,
+      {
+        "building": 27,
+        "panelIndex": 2
+      }
+    ],
+    [
+      -60,
+      20,
+      2,
+      20,
+      null,
+      null,
+      44,
+      28,
+      {
+        "building": 28,
+        "panelIndex": 2
+      }
+    ],
+    [
+      58,
+      20,
+      2,
+      20,
+      null,
+      null,
+      -44,
+      28,
+      {
+        "building": 29,
+        "panelIndex": 2
+      }
+    ],
+    [
+      58,
+      20,
+      2,
+      20,
+      null,
+      null,
+      -15,
+      30,
+      {
+        "building": 30,
+        "panelIndex": 2
+      }
+    ],
+    [
+      58,
+      20,
+      2,
+      20,
+      null,
+      null,
+      15,
+      30,
+      {
+        "building": 31,
+        "panelIndex": 2
+      }
+    ],
+    [
+      58,
+      20,
+      2,
+      20,
+      null,
+      null,
+      44,
+      28,
+      {
+        "building": 32,
+        "panelIndex": 2
+      }
+    ]
+  ],
+  "puzzles": [],
+  "enemies": []
+}

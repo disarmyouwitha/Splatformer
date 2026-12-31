@@ -1,10 +1,20 @@
 // Cuts strokes away where someone else has painted since, so the ink on show is the ink that counts.
 export type Stretch=[from:number,to:number];
 
+/** The cells of an edge that a stroke reaches, with one to spare at each end. */
+const cellsIn=(count:number,cell:number,start:number,low:number,high:number)=>
+ [Math.max(0,Math.floor((low-start)/cell)-1),Math.min(count,Math.ceil((high-start)/cell)+1)];
+/** The newest stroke of anybody else along part of an edge. As long as it stays the same, so does what `heldStretches` says. */
+export function newestOther(later:readonly number[],owners:number,cell:number,start:number,owner:number,low:number,high:number){
+ const [first,count]=cellsIn(later.length/owners,cell,start,low,high);
+ let newest=-1;
+ for(let i=first*owners;i<count*owners;i++)if(later[i]>newest&&i%owners!==owner)newest=later[i];
+ return newest;
+}
 /** The stretches of an edge a stroke still holds, or nothing if it holds all of it. Only the part between `low` and `high` counts. `later[cell*owners+owner]` is the newest stroke of each owner there. */
 export function heldStretches(later:readonly number[],owners:number,cell:number,start:number,length:number,id:number,owner:number,
  low=-Infinity,high=Infinity):Stretch[]|undefined{
- const first=Math.max(0,Math.floor((low-start)/cell)-1),count=Math.min(later.length/owners,Math.ceil((high-start)/cell)+1);
+ const [first,count]=cellsIn(later.length/owners,cell,start,low,high);
  let lost=false;
  for(let i=first*owners;i<count*owners&&!lost;i++)lost=later[i]>id&&i%owners!==owner;
  if(!lost)return undefined;
