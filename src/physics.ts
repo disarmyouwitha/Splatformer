@@ -206,17 +206,16 @@ function catchPaintedWall(p:State,input:Input,blocks:Block[]){
 
 // At the edge of friendly ink, an upward squid can splash one exposed dry cell.
 // Recoil separates the squid briefly so the player has to catch the wall again.
-export function advanceWallCoat(p:State,blocks:Block[]){
+// `paint` puts the ink on the wall. If the wall refuses it, she spends nothing and keeps her grip.
+export function advanceWallCoat(p:State,blocks:Block[],paint:(b:Block,face:'left'|'right',at:number)=>boolean){
  if(!p.fluid||p.ground||!p.wall||p.rollTime>0||p.charge>0||p.surgeFlight>0||p.surgeCrest!==null
   ||p.wallCoatDelay>.12||p.ink<4||p.vy<=0||!friendlyWallContact(p))return null;
  const {b,face}=p.wall;
  const contact=p.y+SWIM_HEIGHT*.5-b.y;
  const index=Math.floor((contact+.16)/CELL);
  if(!takesInk(b,face)||index<1||b.ink[face][index]!==0||b.ink[face][index-1]!==1
-  ||!faceExposed(b,face,faceCellCenter(b,face,index),blocks))return null;
+  ||!faceExposed(b,face,faceCellCenter(b,face,index),blocks)||!paint(b,face,index*CELL+CELL/2))return null;
  const away=face==='left'?-1:1;
- b.ink[face][index]=1;
- ((b.trail??={})[face]??=new Set()).add(index);
  p.coatWall=p.wall;
  p.ink-=4;
  p.wallCoatDelay=.24;

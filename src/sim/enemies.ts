@@ -11,7 +11,7 @@ import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
 import {bs,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
 import {course,props,protectedBySpawn,room,shield} from './level.ts';
-import {announce,burst,flash,game,p,rand,type Enemy} from './state.ts';
+import {announce,burst,flash,game,p,rand,tuning,type Enemy} from './state.ts';
 import {sideSight} from './turn.ts';
 import {damage,fire,inkBlast,spawnShot} from './weapons.ts';
 
@@ -65,7 +65,11 @@ function enemyDeck(e:Enemy):Block|undefined{
 /** Salmonids leave a strip of ink behind them. */
 function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
- const bare=deck.ink.top.some((owner,i)=>owner!==SALMON_INK_OWNER&&Math.abs(faceCellCenter(deck,'top',i)-at)<=radius);
+ // Ink at another depth can line up with this lane and still leave it bare.
+ const bare=deck.ink.top.some((seen,i)=>{
+  const spot=faceCellCenter(deck,'top',i);
+  return Math.abs(spot-at)<=radius&&(tuning.salmonInkByLane?room.inkInLane(deck,'top',spot,e.z):seen)!==SALMON_INK_OWNER;
+ });
  if(!bare)return;
  room.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
  announce({type:'splash',block:deck,face:'top',at,owner:SALMON_INK_OWNER,z:1.69});

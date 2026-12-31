@@ -5,7 +5,7 @@ import {block,player,type Block,type State} from '../src/physics.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {Room} from '../src/room.ts';
 import {advanceRunner,type LaneSearch,type Moves,type Props} from '../src/runner-step.ts';
-import {inkInLane,replay,StepRecorder} from '../src/depth-report.ts';
+import {replay,StepRecorder} from '../src/depth-report.ts';
 
 const idle:Moves={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
 const fez={...DEFAULT_PHYSICS,fezDepth:1};
@@ -136,8 +136,8 @@ test('ink in her lane is told apart from ink the view only lines up',()=>{
  room.splat(room.surfaces[0].block,'top',10,8,1,.9,1);
  for(const _ of [0,1,2,3]){
   const deck=room.surfaces[0].block,lane=[8,0,-8,0][room.view],x=[0,-8,0,8][room.view];
-  assert.equal(inkInLane(room,deck,'top',x-deck.x,lane),1,`view ${room.view}`);
-  assert.equal(inkInLane(room,deck,'top',x-deck.x,lane-4),0);
+  assert.equal(room.inkInLane(deck,'top',x-deck.x,lane),1,`view ${room.view}`);
+  assert.equal(room.inkInLane(deck,'top',x-deck.x,lane-4),0);
   room.rotate(p,1);
  }
 });

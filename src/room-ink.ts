@@ -3,7 +3,8 @@ import {coatShape,type CoatShape} from './ink-coating';
 import {CELL,facePoint,faceCellCenter} from './physics';
 import {clipTriangles,heldStretches,type Stretch} from './ink-clip';
 import {fanReach,strokeFans} from './ink-stroke';
-import {INK_OWNERS,type Room,type Splat} from './room';
+import {faceOf,isFlat,viewOf,type InkStamp} from './ink-stamp';
+import {INK_OWNERS,type Room} from './room';
 import {quarterTurn} from './quarter-turn';
 
 type Paint=(owner:number)=>T.Material;
@@ -91,27 +92,27 @@ export class RoomInkRender{
  /** For each platform: which rim cells the camera can see, and the owners last drawn there. */
  private edges:{seen:Uint8Array[];drawn:Uint8Array;meshes:T.Mesh[]}[]=[];
 
- private stamp(arena:Room,mark:Splat){
-  const {block:b,z,depth}=arena.surfaces[mark.platform];
-  const delta=((arena.view-mark.view)%4+4)%4;
-  const horizontal=mark.face==='top'||mark.face==='bottom';
-  const normal=quarterTurn(horizontal?0:mark.face==='left'?-1:1,0,delta);
-  const ny=horizontal?(mark.face==='top'?1:-1):0;
-  const main=quarterTurn(mark.x,mark.z,delta);
+ private stamp(arena:Room,mark:InkStamp){
+  const {block:b,z,depth}=arena.surfaces[mark.solid];
+  // The brush keeps the direction it was held in when it painted, so the ragged edge stays put as the room turns.
+  const delta=((arena.view-mark.turn)%4+4)%4,horizontal=isFlat(mark.side),held=faceOf(mark.side,mark.turn);
+  const normal=quarterTurn(horizontal?0:held==='left'?-1:1,0,delta);
+  const ny=horizontal?(mark.side==='top'?1:-1):0;
+  const main=arena.inView(mark);
   // Raise the silhouette only for the solid on the camera side of the stack.
-  const screenX=main.x-normal.x*.035,screenY=mark.y-ny*.035;
+  const screenX=main.x-normal.x*.035,screenY=main.y-ny*.035;
   const edgeOn=normal.z===0;
   const nearest=edgeOn&&arena.visibleRim(b,screenX,screenY)!==undefined;
   const right=b.x+b.w,top=b.y+b.h,back=z-depth/2,front=z+depth/2;
   const put=(to:Float64Array,at:number,u:number,v:number,lift:number)=>{
-   const px=mark.x+(horizontal?u:0),pz=mark.z+v,py=mark.y+(horizontal?0:u);
-   const x=delta===0?px:delta===1?-pz:delta===2?-px:pz,deep=delta===0?pz:delta===1?px:delta===2?-pz:-px;
+   const along=horizontal?u:0,py=main.y+(horizontal?0:u);
+   const x=main.x+(delta===0?along:delta===1?-v:delta===2?-along:v),deep=main.z+(delta===0?v:delta===1?along:delta===2?-v:-along);
    to[at]=Math.max(b.x,Math.min(right,x))+normal.x*lift;
    to[at+1]=Math.max(b.y,Math.min(top,py))+ny*lift;
    to[at+2]=Math.max(back,Math.min(front,deep))+normal.z*lift;
   };
   const fans=strokeFans(mark),shape=new Float64Array(fans.reduce((sum,fan)=>sum+fan.sides*9,0));
-  const clockwise=mark.face==='top'||mark.face==='left',ring=new Float64Array(63);
+  const clockwise=held==='top'||held==='left',ring=new Float64Array(63);
   let n=0;
   for(const fan of fans){
    const reach=fanReach(fan),{sides}=fan;
@@ -129,25 +130,24 @@ export class RoomInkRender{
  }
 
  /** The parts of a stroke that nobody else has painted over since. */
- private held(arena:Room,mark:Splat,stroke:Stroke,ink:ReturnType<Room['rimInk']>,facing:ReturnType<Room['facingInk']>):Stretch[]|undefined{
-  const {block:b}=arena.surfaces[mark.platform],horizontal=mark.face==='top'||mark.face==='bottom';
-  const wall=arena.facingWall(mark),flipped=!horizontal&&Math.abs(arena.view-mark.view)===2;
-  const face=flipped?(mark.face==='left'?'right':'left'):mark.face;
-  const newest=wall?facing.get(wall):ink[mark.platform].newest[face];
+ private held(arena:Room,mark:InkStamp,stroke:Stroke,ink:ReturnType<Room['rimInk']>,facing:ReturnType<Room['facingInk']>):Stretch[]|undefined{
+  const {block:b}=arena.surfaces[mark.solid],horizontal=isFlat(mark.side);
+  const wall=arena.facingWall(mark),face=faceOf(mark.side,arena.view);
+  const newest=wall?facing.get(wall):ink[mark.solid].newest[face!];
   return newest&&heldStretches(newest,INK_OWNERS,CELL,horizontal?b.x:b.y,horizontal?b.w:b.h,mark.id,mark.owner,stroke.low,stroke.high);
  }
 
  private drawStrokes(arena:Room,material:Paint){
   const ink=arena.rimInk(),facing=arena.facingInk(),gone=new Map(this.strokes);
-  for(const mark of arena.splats){
+  for(const mark of arena.stamps){
    if(this.hideFacing&&arena.facingWall(mark))continue;
    gone.delete(mark.id);
    let stroke=this.strokes.get(mark.id);
    const fresh=!stroke;
    if(!stroke){
-    const raw=this.stamp(arena,mark),axis=mark.face==='top'||mark.face==='bottom'?0:1;
+    const raw=this.stamp(arena,mark),axis=isFlat(mark.side)?0:1;
     const bands=arena.wallBands(mark);
-    const delta=(arena.view-mark.view+4)%4;
+    const delta=(arena.view-viewOf(mark.side)+4)%4;
     const sign=delta===1||delta===2?-1:1;
     const shape=bands?Float64Array.from(bands.flatMap(({start,end,spans})=>{
      const range:Stretch=sign===1?[start,end]:[-end,-start];
@@ -164,7 +164,7 @@ export class RoomInkRender{
    if(!layer){this.layers.set(mark.owner,layer=new InkLayer(material(mark.owner)));this.group.add(layer.mesh);}
    layer.remove(stroke);
    stroke.cut=cut;
-   stroke.points=stretches?Float64Array.from(clipTriangles(Array.from(stroke.shape),mark.face==='top'||mark.face==='bottom'?0:1,stretches))
+   stroke.points=stretches?Float64Array.from(clipTriangles(Array.from(stroke.shape),isFlat(mark.side)?0:1,stretches))
     :stroke.shape;
    layer.add(stroke);
   }

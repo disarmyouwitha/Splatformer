@@ -1,6 +1,6 @@
 /** Tune's "Depth debug": the room from above, her lane, and why other lanes were turned down. It only reads the game. */
 import * as T from 'three';
-import {StepRecorder,inkInLane} from '../depth-report';
+import {StepRecorder} from '../depth-report';
 import {HALF,HEIGHT,SWIM_HEIGHT,sample,type Block,type Face} from '../physics';
 import type {LaneSearch} from '../runner-step';
 import type {Surface} from '../room-shape';
@@ -54,7 +54,7 @@ const name=(b?:Block|null)=>{
 const meters=(n:number)=>n.toFixed(2);
 const owners=['none','hers','enemy','Salmonid'];
 function inkAt(b:Block,face:Face,at:number){
- return `${name(b)} ${face}\n  through the view: ${owners[sample(b,face,at)]}\n  in her lane:      ${owners[inkInLane(room,b,face,at,p.z)]} (approximate)`;
+ return `${name(b)} ${face}\n  through the view: ${owners[sample(b,face,at)]}\n  in her lane:      ${owners[room.inkInLane(b,face,at,p.z)]}`;
 }
 function story(search:LaneSearch|undefined){
  if(!search)return ' none yet';

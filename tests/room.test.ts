@@ -202,14 +202,14 @@ test('front-plane shots stop at projected movement blockers and each side takes 
  assert.equal(backHit.face,'left');
  arena.splat(backHit.b,backHit.face,backHit.at,p.z,.65,.5,1);
  assert.equal(sample(opposite,'left',3),1);
- assert.equal(arena.splats.length,2);
+ assert.equal(arena.stamps.length,2);
 });
 
 test('front-plane coverage remains stable while physical marks stay on their own faces',()=>{
  const arena=new Room(course);
  const floor=arena.surfaces[0].block;
  arena.splat(floor,'top',12,7,.7,.45,1);
- assert.equal(arena.splats[0].z,7);
+ assert.equal(arena.inView(arena.stamps[0]).z,7);
  assert.equal(sample(floor,'top',12),1);
  const p=player(0,0,7);
  arena.rotate(p,1);
@@ -248,7 +248,7 @@ test('a ghost floor frames a free-play layout without taking shots or supporting
   assert.ok(!touchable(room,p).includes(floor));
   assert.ok(!room.solidsAt(0).includes(floor));
   room.splat(floor,'top',12,0,.7,.5,1);
-  assert.equal(room.splats.length,0);
+  assert.equal(room.stamps.length,0);
   room.rotate(p,1);
  }
 });
@@ -326,7 +326,7 @@ test('the runner keeps the purple deck underfoot across a projected white ledge'
  const hit=hitBlock(room.inkRayTargets(4),4,13,4,11)!;
  assert.equal(hit.b,deck);
  room.splat(hit.b,hit.face,hit.at,4,.23,.2,1);
- assert.equal(room.splats.at(-1)?.z,4);
+ assert.equal(room.inView(room.stamps.at(-1)!).z,4);
  assert.equal(hitBlock(room.inkRayTargets(8),4,13,4,11)?.b,ledge);
  p.z=4;
  assert.equal(hitBlock(room.solidsAt(4),4,13,4,11)?.b,deck);
@@ -578,7 +578,7 @@ test('sealed faces reject initial ink and projected splats through all four view
   }
   room.rotate(p,1);
  }
- assert.equal(room.splats.length,0);
+ assert.equal(room.stamps.length,0);
 });
 
 test('down can reach a lower roof in another lane or the floor beneath a ledge',()=>{
@@ -735,10 +735,10 @@ test('projected paint cannot coat an internal seam but can hit an exposed strip'
   platforms:[[-5,0,10,1,null,null,0,10],[-4,4,4,4,null,null,-2,2],[0,4,4,4,null,null,-2,2]]});
  const wall=room.surfaces[1].block;
  room.splat(wall,'right',2,4,1,.8,1);
- assert.equal(room.splats.length,0);
+ assert.equal(room.stamps.length,0);
  assert.equal(sample(wall,'right',2),0);
  room.splat(wall,'left',2,4,1,.8,1);
- assert.equal(room.splats.length,1);
+ assert.equal(room.stamps.length,1);
  assert.equal(sample(wall,'left',2),1);
 });
 
@@ -750,7 +750,7 @@ test('a foreground block leaves the tower paintable behind it',()=>{
  assert.equal(hit.b,tower);
  assert.equal(hit.face,'left');
  const mark=room.splat(hit.b,hit.face,hit.at,0,1,.8,1)!;
- assert.equal(mark.z,0);
+ assert.equal(room.inView(mark).z,0);
  assert.equal(room.openWallSpans(mark),undefined);
  assert.equal(sample(tower,'left',1),1);
 });

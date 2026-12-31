@@ -1,16 +1,16 @@
 // Finds strokes that newer ink of the same colour has covered completely. Taking one away changes neither what the
 // player sees nor which cells can be swum.
 import {fanReach,strokeFans,type Fan} from './ink-stroke.ts';
-import type {Splat} from './room.ts';
+import {isFlat,stampIn,stampPoint,type InkStamp,type Solid} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
 
-/** A solid in the first view. */
-export type InkBox={x:number;w:number;y:number;h:number;z:number;depth:number};
 type Range=[number,number];
 type Corner=readonly [u:number,v:number];
 /** The face, measured from the middle of a stroke. Ink that would hang over is squashed onto the edge. */
 type Limits={ulo:number;uhi:number;vlo:number;vhi:number};
-type Stroke={mark:Splat;at:{x:number;z:number};flat:boolean;reach:Float64Array;limits:Limits;
+type Point={x:number;y:number;z:number};
+/** `at` is its middle in the first view, and `seen` in the view it was painted from. */
+type Stroke={mark:InkStamp;at:Point;seen:Point;flat:boolean;reach:Float64Array;limits:Limits;
  /** The corners of a stroke that hangs over its face, as u, v pairs. */
  squashed?:Float64Array;
  /** Every spot of the stroke is this close to one of the spots kept in `open`. */
@@ -44,31 +44,26 @@ const corners=(fan:Fan,far:Float64Array)=>Array.from(far,(share,i):Corner=>{
  return [fan.u+Math.cos(angle)*fan.ru*share,fan.v+Math.sin(angle)*fan.rv*share];
 });
 /** The cells a stroke claims along each axis of its face, in the first view. */
-function claims({y,view,radius,width}:Splat,at:{x:number;z:number},flat:boolean):[Range,Range]|[Range]{
- if(!flat)return [[y-radius,y+radius]];
- const [across,deep]=view%2?[width,radius]:[radius,width];
+function claims({turn,ru,rv}:InkStamp,at:Point,flat:boolean):[Range,Range]|[Range]{
+ if(!flat)return [[at.y-ru,at.y+ru]];
+ const [across,deep]=turn%2?[rv,ru]:[ru,rv];
  return [[at.x-across,at.x+across],[at.z-deep,at.z+deep]];
 }
 
 export class InkBurial{
  private readonly faces=new Map<string,Stroke[]>();
 
- private face(mark:Splat){
-  const {platform,face,view,owner}=mark;
-  if(face==='top'||face==='bottom')return `${platform}:${face}:${owner}`;
-  const {x,z}=quarterTurn(face==='left'?-1:1,0,-view);
-  return `${platform}:${x+0}:${z+0}:${owner}`;
- }
- private outline(mark:Splat,box:InkBox):Stroke{
-  const flat=mark.face==='top'||mark.face==='bottom',at=quarterTurn(mark.x,mark.z,-mark.view);
+ private side({solid,side,owner}:InkStamp){return `${solid}:${side}:${owner}`;}
+ private outline(mark:InkStamp,solid:Solid):Stroke{
+  const {turn}=mark,flat=isFlat(mark.side),at=stampPoint(mark,solid),seen=stampIn(mark,solid,turn),{center,size}=solid;
   const [body,...drops]=strokeFans(mark),reach=fanReach(body),{ru,rv}=body,step=Math.min(ru,rv)*.12,gap=step*.71;
-  const middle=quarterTurn(box.x+box.w/2,box.z,mark.view),[wide,deep]=mark.view%2?[box.depth,box.w]:[box.w,box.depth];
-  const [ulo,uhi]=flat?[middle.x-wide/2-mark.x,middle.x+wide/2-mark.x]:[box.y-mark.y,box.y+box.h-mark.y];
-  const vlo=middle.z-deep/2-mark.z,vhi=middle.z+deep/2-mark.z,limits={ulo,uhi,vlo,vhi};
-  const open:number[]=[],cos=[1,0,-1,0][mark.view],sin=[0,1,0,-1][mark.view];
+  const middle=quarterTurn(center.x,center.z,turn),[wide,deep]=turn%2?[size.z,size.x]:[size.x,size.z];
+  const [ulo,uhi]=flat?[middle.x-wide/2-seen.x,middle.x+wide/2-seen.x]:[center.y-size.y/2-seen.y,center.y+size.y/2-seen.y];
+  const vlo=middle.z-deep/2-seen.z,vhi=middle.z+deep/2-seen.z,limits={ulo,uhi,vlo,vhi};
+  const open:number[]=[],cos=[1,0,-1,0][mark.turn],sin=[0,1,0,-1][mark.turn];
   const put=(u:number,v:number)=>{
-   const x=mark.x+(flat?clamp(u,ulo,uhi):0),z=mark.z+clamp(v,vlo,vhi);
-   open.push(cos*x+sin*z,mark.y+(flat?0:clamp(u,ulo,uhi)),cos*z-sin*x);
+   const x=seen.x+(flat?clamp(u,ulo,uhi):0),z=seen.z+clamp(v,vlo,vhi);
+   open.push(cos*x+sin*z,seen.y+(flat?0:clamp(u,ulo,uhi)),cos*z-sin*x);
   };
   const ring=corners(body,reach),over=ring.some(([u,v])=>u<ulo||u>uhi||v<vlo||v>vhi);
   const squashed=over?Float64Array.from(ring.flatMap(([u,v])=>[clamp(u,ulo,uhi),clamp(v,vlo,vhi)])):undefined;
@@ -95,12 +90,12 @@ export class InkBurial{
    for(const [u,v] of corners(drop,fanReach(drop))){put(u,v);put((u+drop.u)/2,(v+drop.v)/2);}
   }
   const [along,across]=claims(mark,at,flat);
-  return {mark,at,flat,reach,limits,squashed,gap,open:Float64Array.from(open),left:open.length,ranges:[[along],across?[across]:[]]};
+  return {mark,at,seen,flat,reach,limits,squashed,gap,open:Float64Array.from(open),left:open.length,ranges:[[along],across?[across]:[]]};
  }
 
  /** Whether a stroke covers everything within `gap` of a spot. */
  private covers({mark,reach,squashed,limits}:Stroke,u:number,v:number,gap:number,margin:number){
-  const a=u/mark.radius,b=v/mark.width,square=a*a+b*b;
+  const a=u/mark.ru,b=v/mark.rv,square=a*a+b*b;
   if(square>1.7)return false;
   const far=Math.sqrt(square)+margin;
   if(far<=(squashed?.5:.59))return true;
@@ -115,19 +110,19 @@ export class InkBurial{
  }
 
  /** Adds a stroke, and names the older ones it finishes covering. */
- add(mark:Splat,box:InkBox):number[]{
-  const key=this.face(mark),list=this.faces.get(key)??[],stroke=this.outline(mark,box),buried:number[]=[];
-  const {flat,at}=stroke,claimed=claims(mark,at,flat),size=Math.max(mark.radius,mark.width),least=Math.min(mark.radius,mark.width);
-  const cos=[1,0,-1,0][mark.view],sin=[0,1,0,-1][mark.view];
+ add(mark:InkStamp,solid:Solid):number[]{
+  const key=this.side(mark),list=this.faces.get(key)??[],stroke=this.outline(mark,solid),buried:number[]=[];
+  const {flat,at,seen}=stroke,claimed=claims(mark,at,flat),size=Math.max(mark.ru,mark.rv),least=Math.min(mark.ru,mark.rv);
+  const cos=[1,0,-1,0][mark.turn],sin=[0,1,0,-1][mark.turn];
   const kept=list.filter(old=>{
-   const near=1.5*Math.max(old.mark.radius,old.mark.width)+1.3*size;
-   if(Math.abs(old.at.x-at.x)>near||Math.abs(old.at.z-at.z)>near||Math.abs(old.mark.y-mark.y)>near)return true;
+   const near=1.5*Math.max(old.mark.ru,old.mark.rv)+1.3*size;
+   if(Math.abs(old.at.x-at.x)>near||Math.abs(old.at.z-at.z)>near||Math.abs(old.at.y-at.y)>near)return true;
    old.ranges=[without(old.ranges[0],claimed[0]),claimed[1]?without(old.ranges[1],claimed[1]):old.ranges[1]];
    const {open,gap}=old,margin=gap/least;
    let left=0;
    for(let i=0;i<old.left;i+=3){
     const x=open[i],y=open[i+1],z=open[i+2];
-    if(this.covers(stroke,flat?cos*x-sin*z-mark.x:y-mark.y,sin*x+cos*z-mark.z,gap,margin))continue;
+    if(this.covers(stroke,flat?cos*x-sin*z-seen.x:y-seen.y,sin*x+cos*z-seen.z,gap,margin))continue;
     open[left]=x;open[left+1]=y;open[left+2]=z;left+=3;
    }
    old.left=left;
@@ -148,8 +143,8 @@ export class InkBurial{
   }
   return id;
  }
- remove(mark:Splat){
-  const key=this.face(mark);
+ remove(mark:InkStamp){
+  const key=this.side(mark);
   this.faces.set(key,(this.faces.get(key)??[]).filter(old=>old.mark.id!==mark.id));
  }
 }

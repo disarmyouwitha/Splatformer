@@ -49,7 +49,7 @@ function paintImpact(hit:NonNullable<ReturnType<typeof hitBlock>>,enemy:boolean,
  const radius=droplet?INK_DRIP_RADIUS:enemy?.65:1.05;
  const mark=room.splat(hit.b,hit.face,hit.at,z,radius,radius*.86,enemy?2:1);
  if(!droplet){
-  burst(hit.x,hit.y,enemy,playerInk,mark?.z??room.faceDepth(hit.b,z));
+  burst(hit.x,hit.y,enemy,playerInk,mark?room.inView(mark).z:room.faceDepth(hit.b,z));
   const point=facePoint(hit.b,hit.face,hit.at);
   const rim=room.visibleRim(hit.b,point.x-point.nx*.035,point.y-point.ny*.035);
   if(mark&&rim!==undefined)announce({type:'splash',block:hit.b,face:hit.face,at:hit.at,owner:enemy?2:1,z:rim+.09});

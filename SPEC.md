@@ -1,6 +1,6 @@
 # World model spec
 
-**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 4 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 5 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
@@ -38,7 +38,7 @@ In practice:
 | 2 | FEZ depth checkbox (built) | Only when switched on |
 | 3 | Rules stop reading the renderer (built) | Shots start a few centimetres from where they did |
 | 4 | One world (built) | Bombs survive a turn |
-| 5 | Ink on surfaces | Salmonids leave a little more ink |
+| 5 | Ink on surfaces (built) | Salmonids leave a little more ink. Old ink lasts longer in big rooms. |
 | 6 | Turn without a rebuild | No |
 | 7 | One depth search | No |
 
@@ -277,9 +277,11 @@ Two rules change, one commit each:
 - Her wall coat asks for a real stamp first. It spends ink and pushes her back only if the stamp is accepted.
 - Salmonid trails read physical ink in their own lane, which fixes finding 3.
 
-**The 640 limit.** Removing a stroke that is fully covered loses nothing. Removing one at the limit can. Before changing anything, repeat the test on walls with mixed colours and narrow gaps, count visible ink as well as cells, and time sustained firing and blasts. If something is lost, merge old strokes into the surface. Never let the history grow without a limit.
+**The limit on strokes.** Codex's worry was right. With 1,800 random strokes in three colours, on tops and walls, the old limit of 640 left up to 26% of the real ink and 12% of the usable cells bare in the largest rooms. It also made painting slower, because each new stroke had to look for one to give up. The limit is now 2,000. The same test loses nothing, and a stroke takes about half as long. Past the limit, the stroke with least left to see goes first, as before.
 
-**Deletes:** `Splat.view`, the conversion inside `ink-burial.ts`, ink cells on `Block`, and the separate sampling paths in `room.ts`.
+**Remembering each view.** A view keeps what it has made of the ink, and only takes in the strokes that are new. `forgetLooks` throws all of it away, and a test checks that working it out again gives the same result.
+
+**Deletes:** `Splat.view`, the conversion inside `ink-burial.ts`, and direct painting of cells by `advanceWallCoat`. The cells on a view's blocks stay, but they are now only contact ink: worked out from the stamps, and changed by nothing else.
 
 **Done when** no ink code outside the view asks which view a stroke came from, old and new ink cells match for the same random strokes on every level, strokes look the same from all four sides, and a view can be thrown away and rebuilt without changing the game.
 
@@ -344,6 +346,7 @@ For each refactor commit: type check, the tests that cover it, and a comparison 
 | 2026-12-30 | The [principles](#principles), including that the world model must not depend on FEZ depth | disarmyouwitha |
 | 2026-12-30 | Three.js is never the source of truth for gameplay | disarmyouwitha |
 | 2026-12-30 | World space is the first view's coordinates | Claude and Codex |
+| 2026-12-30 | A room keeps up to 2,000 strokes, not 640 | Claude, from the measurements in step 5 |
 | 2026-12-30 | FEZ depth is one function and a drop option, not a policy object. Walking around walls stays on. | Claude, while building it |
 | 2026-12-30 | No spatial index until a real level needs one | Claude and Codex |
 | 2026-12-30 | The game owns a moving weapon: position and direction, with aiming, body height, stance, enemy ink and stride. The character is posed to match it, so ink always leaves the barrel. | disarmyouwitha |

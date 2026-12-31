@@ -9,8 +9,8 @@ import type {Course} from '../src/maps.ts';
 const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzles:[],enemies:[],
  platforms:[[-12,0,24,1.4],[-10,0,20,2,null,null,0,6]]};
 const held=(room:Room,index:number)=>{
- const mark=room.splats[index],{block}=room.surfaces[mark.platform];
- return heldStretches(room.rimInk()[mark.platform].newest.top!,INK_OWNERS,CELL,block.x,block.w,mark.id,mark.owner);
+ const mark=room.stamps[index],{block}=room.surfaces[mark.solid];
+ return heldStretches(room.rimInk()[mark.solid].newest.top!,INK_OWNERS,CELL,block.x,block.w,mark.id,mark.owner);
 };
 
 test('running over a monster trail takes it over, even in another lane',()=>{

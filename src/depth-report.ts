@@ -2,7 +2,6 @@
 import type {Course} from './maps.ts';
 import {player,type Block,type Face,type State} from './physics.ts';
 import type {PhysicsTuning} from './physics-tuning.ts';
-import {quarterTurn} from './quarter-turn.ts';
 import {Room} from './room.ts';
 import {advanceRunner,type LaneSearch,type Moves} from './runner-step.ts';
 
@@ -92,21 +91,4 @@ export function replay(report:DepthReport,watch?:(room:Room,p:State)=>void){
   states.push(packState(room,p));
  }
  return states;
-}
-
-/** Whose ink is really at this spot, whatever the view shows. Close, but it ignores the ragged edges of a stroke. */
-export function inkInLane(room:Room,block:Block,face:Face,at:number,z:number){
- const platform=room.surfaces.findIndex(s=>s.block===block);
- if(platform<0)return 0;
- const flat=face==='top'||face==='bottom',along=flat?block.x+at:block.y+at;
- for(const mark of [...room.splats].reverse()){
-  const turn=((room.view-mark.view)%4+4)%4;
-  if(mark.platform!==platform||!flat&&turn%2)continue;
-  if((!flat&&turn===2?mark.face==='left'?'right':'left':mark.face)!==face)continue;
-  const spot=quarterTurn(mark.x,mark.z,turn),sideways=flat&&turn%2;
-  const across=sideways?mark.width:mark.radius,deep=sideways?mark.radius:mark.width;
-  if(Math.abs(along-(flat?spot.x:mark.y))<=across&&Math.abs(z-spot.z)<=deep)return mark.owner;
- }
- const start=room.surfaces[platform].initial[face];
- return start[Math.max(0,Math.min(start.length-1,Math.floor(at/.4)))]??0;
 }

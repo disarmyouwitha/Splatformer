@@ -3,7 +3,7 @@ const grain=(n:number)=>.5+.5*Math.sin(n*127.1+31.7);
 export type Fan={u:number;v:number;ru:number;rv:number;sides:number;seed:number};
 
 /** The body first, then its drops. `u` runs along the face and `v` across it, from the middle of the stroke. */
-export function strokeFans({id,radius,width,trail}:{id:number;radius:number;width:number;trail:boolean}):Fan[]{
+export function strokeFans({id,ru:radius,rv:width,trail}:{id:number;ru:number;rv:number;trail:boolean}):Fan[]{
  const seed=id*4.7,fans:Fan[]=[{u:0,v:0,ru:radius,rv:width,sides:21,seed}];
  if(trail||radius<.25)return fans;
  for(let i=0;i<4;i++){

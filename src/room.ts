@@ -1,27 +1,31 @@
 /** A room as it is played: its shape, and all the ink on it. */
 import {InkBurial} from './ink-burial.ts';
+import {faceOf,isFlat,onSide,sideOf,stampCovers,stampIn,viewOf,type InkStamp} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
-import {takesInk,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
+import {CELL,takesInk,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
 import {joinSpans,RoomShape,type Surface} from './room-shape.ts';
 import {turnLanding} from './runner-depth.ts';
 
-export type Splat={id:number;view:number;platform:number;face:Face;x:number;y:number;z:number;
- radius:number;width:number;owner:number;trail:boolean};
 /** Room for every ink owner, counting from bare. */
 export const INK_OWNERS=4;
-/** The most strokes a room keeps. Buried ones are dropped long before this. */
-export const MOST_SPLATS=640;
+/** The most strokes a room keeps. Buried ones are dropped long before this. A big room painted all over in three colours
+    needs most of them, and looking for one to give up costs more than keeping it. */
+export const MOST_STAMPS=2000;
+const blockFaces=['top','bottom','left','right'] as const;
 type Newest=Partial<Record<Face,number[]>>;
 type RimBlock=Block&{newest:Newest};
+/** What one view has made of the ink so far, and the newest stroke each part has taken in. */
+type Look={contact:number;rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,number[]>;upTo:number}};
 
 export class Room extends RoomShape{
- private nextSplat=0;
- readonly splats:Splat[]=[];
+ private nextStamp=0;
+ /** The ink that is really there, oldest first. Everything else about ink is worked out from this and from the ink
+     the level starts with. */
+ readonly stamps:InkStamp[]=[];
  private readonly burial=new InkBurial();
- // Kept up to date stroke by stroke, and only sampled afresh when the view changes.
- private rims:RimBlock[]|undefined;
- private facing:Map<string,number[]>|undefined;
- private stale=false;
+ // What each view makes of the stamps. It is only ever worked out from them, and only the new ones are added, so a turn
+ // back to a side costs little. The cells on the blocks are contact ink: what she can swim in, whatever its depth.
+ private looks:Look[]=[0,1,2,3].map(()=>({contact:-1}));
  inkRevision=0;
 
  /** Trace from the runner before accepting the model's muzzle as the origin. */
@@ -77,19 +81,20 @@ export class Room extends RoomShape{
  }
 
  /** A neighboring block can cover only part of the height and depth of a face. */
- private wallCover(mark:Splat){
-  if(mark.face==='top'||mark.face==='bottom')return [];
-  const surfaces=this.views[mark.view].surfaces;
-  const {block,z,depth}=surfaces[mark.platform];
-  const edge=facePoint(block,mark.face,0);
+ private wallCover(mark:InkStamp){
+  if(isFlat(mark.side))return [];
+  // Every view that sees the wall edge on would say the same.
+  const {surfaces}=this.views[viewOf(mark.side)];
+  const {block,z,depth}=surfaces[mark.solid];
+  const edge=facePoint(block,'right',0);
   const x=edge.x+edge.nx*.001;
   return surfaces.filter(s=>!s.ghost&&!s.glass&&s.block!==block&&Math.abs(s.z-z)<(s.depth+depth)/2-.0001&&
    x>s.block.x&&x<s.block.x+s.block.w&&s.block.y<block.y+block.h&&s.block.y+s.block.h>block.y);
  }
 
  /** Open heights at the impact point, or at another depth across the same stroke. */
- openWallSpans(mark:Splat,depth=mark.z):[number,number][]|undefined{
-  const {block}=this.views[mark.view].surfaces[mark.platform];
+ openWallSpans(mark:InkStamp,depth=stampIn(mark,this.solids[mark.solid],viewOf(mark.side)).z):[number,number][]|undefined{
+  const {block}=this.views[viewOf(mark.side)].surfaces[mark.solid];
   const covered=joinSpans(this.wallCover(mark).filter(s=>Math.abs(s.z-depth)<=s.depth/2+.0001)
    .map(({block:b})=>({lo:b.y,hi:b.y+b.h})));
   if(!covered.length)return;
@@ -104,10 +109,10 @@ export class Room extends RoomShape{
  }
 
  /** Split a wall stroke where the covering geometry changes across its width. */
- wallBands(mark:Splat){
+ wallBands(mark:InkStamp){
   const cover=this.wallCover(mark);
   if(!cover.length)return;
-  const {z,depth}=this.views[mark.view].surfaces[mark.platform];
+  const {z,depth}=this.views[viewOf(mark.side)].surfaces[mark.solid];
   const back=z-depth/2,front=z+depth/2;
   const cuts=new Set([back,front]);
   for(const s of cover){
@@ -118,102 +123,119 @@ export class Room extends RoomShape{
   return edges.slice(1).map((end,i)=>({start:edges[i],end,spans:this.openWallSpans(mark,(edges[i]+end)/2)}));
  }
 
- splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false){
-  const platform=this.surfaces.findIndex(s=>s.block===block);
-  if(platform<0||!takesInk(block,face)||this.surfaces[platform].ghost||this.surfaces[platform].glass)return;
-  const {x,y}=facePoint(block,face,at);
-  const surface=this.surfaces[platform];
+ /** Paints one stroke. It is the only way ink gets onto a block, and nothing comes back if the block refuses it. */
+ splat(block:Block,face:Face,at:number,z:number,radius:number,width:number,owner:number,trail=false):InkStamp|undefined{
+  const index=this.surfaces.findIndex(s=>s.block===block);
+  if(index<0||!takesInk(block,face)||this.surfaces[index].ghost||this.surfaces[index].glass)return;
+  const surface=this.surfaces[index],solid=this.solids[index],{x,y}=facePoint(block,face,at);
   // Use the actual impact lane when it reaches this surface. A projected
   // hit across a depth gap lands on the camera-facing edge of that solid.
   const impact=this.impactDepth(surface,z,face,width);
   if((face==='left'||face==='right')&&
    !faceExposed(block,face,at,this.wallNeighbors(block,impact)))return;
-  const mark={id:this.nextSplat++,view:this.view,platform,face,x,y,z:impact,radius,width,owner,trail};
-  this.splats.push(mark);
-  const {block:box,z:middle,depth:deep}=this.views[0].surfaces[platform];
-  for(const id of this.burial.add(mark,{x:box.x,w:box.w,y:box.y,h:box.h,z:middle,depth:deep}))this.drop(id);
-  if(this.splats.length>MOST_SPLATS){
-   const faintest=this.burial.faintest(),gone=this.splats.find(s=>s.id===faintest)??this.splats[0];
+  const side=sideOf(face,this.view);
+  const mark:InkStamp={id:this.nextStamp++,solid:index,side,...onSide(side,{...quarterTurn(x,impact,-this.view),y},solid),
+   ru:radius,rv:width,turn:this.view,owner,trail};
+  this.stamps.push(mark);
+  for(const id of this.burial.add(mark,solid))this.drop(id);
+  if(this.stamps.length>MOST_STAMPS){
+   const faintest=this.burial.faintest(),gone=this.stamps.find(s=>s.id===faintest)??this.stamps[0];
    this.burial.remove(gone);this.drop(gone.id);
    // Its cells were not all claimed by newer ink, so the room has to be sampled without it.
-   if(gone.id!==faintest)this.forgetInk();
+   if(gone.id!==faintest)this.forgetLooks();
   }
-  if(this.rims)this.sampleSplat(mark,this.rims);
-  if(this.facing)this.addFacing(this.facing,mark);
-  if(this.stale)this.sampleInk();
-  else{this.sampleSplat(mark);this.inkRevision++;}
+  this.sampleInk();
   return mark;
  }
 
- private drop(id:number){this.splats.splice(this.splats.findIndex(s=>s.id===id),1);}
+ /** Where a stroke is in this view, and how far it reaches. */
+ inView(mark:InkStamp){return stampIn(mark,this.solids[mark.solid],this.view);}
 
- private forgetInk(){this.stale=true;this.rims=this.facing=undefined;}
+ /** Whose ink is really at a spot on a block, in one lane. Nothing at another depth counts. It ignores the ragged edges of
+     the strokes. */
+ inkInLane(block:Block,face:Face,at:number,z:number){
+  const index=this.surfaces.findIndex(s=>s.block===block);
+  if(index<0)return 0;
+  const side=sideOf(face,this.view),{x,y}=facePoint(block,face,at);
+  const spot=onSide(side,{...quarterTurn(x,z,-this.view),y},this.solids[index]);
+  for(let i=this.stamps.length-1;i>=0;i--){
+   const mark=this.stamps[i];
+   if(mark.solid===index&&mark.side===side&&stampCovers(mark,spot))return mark.owner;
+  }
+  const start=this.surfaces[index].initial[face];
+  return start[Math.max(0,Math.min(start.length-1,Math.floor(at/CELL)))]??0;
+ }
 
- /** Reads every stroke afresh onto the blocks of this view. */
+ private drop(id:number){this.stamps.splice(this.stamps.findIndex(s=>s.id===id),1);}
+
+ /** Throws away all that was worked out from the stamps. Whoever needs it next works it out again. */
+ forgetLooks(){this.looks=this.looks.map(()=>({contact:-1}));}
+
+ /** Takes in the strokes newer than `upTo`, oldest first, and returns the newest. */
+ private catchUp(upTo:number,take:(mark:InkStamp)=>void){
+  let from=this.stamps.length;
+  while(from>0&&this.stamps[from-1].id>upTo)from--;
+  for(let i=from;i<this.stamps.length;i++)take(this.stamps[i]);
+  return this.nextStamp-1;
+ }
+ /** Brings the contact ink of this view up to date. */
  private sampleInk(){
-  this.stale=false;
+  const look=this.looks[this.view];
   this.inkRevision++;
-  for(const {block,initial} of this.surfaces){
-   for(const face of ['top','bottom','left','right'] as const)block.ink[face]=initial[face].slice();
+  if(look.contact<0)for(const {block,initial} of this.surfaces){
+   for(const face of blockFaces)block.ink[face]=initial[face].slice();
    block.trail=undefined;
   }
-  for(const mark of this.splats)this.sampleSplat(mark);
+  look.contact=this.catchUp(look.contact,mark=>this.sampleStamp(mark));
  }
 
  // Side-view paint is a property of the surface, independent of the
  // depth slice used for swimming and wall contact.
  rimInk(){
-  if(!this.rims){
-   this.rims=this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{}}));
-   for(const mark of this.splats)this.sampleSplat(mark,this.rims);
-  }
-  return this.rims;
+  const look=this.looks[this.view];
+  const rims=look.rims??={upTo:-1,
+   blocks:this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{} as Newest}))};
+  rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks));
+  return rims.blocks;
  }
 
  /** The newest stroke of each owner along a wall that faces the camera, by height. */
  facingInk(){
-  if(!this.facing){
-   this.facing=new Map();
-   for(const mark of this.splats)this.addFacing(this.facing,mark);
-  }
-  return this.facing;
+  const look=this.looks[this.view],facing=look.facing??={upTo:-1,walls:new Map()};
+  facing.upTo=this.catchUp(facing.upTo,mark=>this.addFacing(facing.walls,mark));
+  return facing.walls;
  }
 
- private addFacing(walls:Map<string,number[]>,mark:Splat){
+ private addFacing(walls:Map<string,number[]>,mark:InkStamp){
   const key=this.facingWall(mark);
   if(!key)return;
-  const {block}=this.surfaces[mark.platform],count=block.ink.left.length;
+  const {block}=this.surfaces[mark.solid],count=block.ink.left.length;
   let newest=walls.get(key);
   if(!newest)walls.set(key,newest=Array(count*INK_OWNERS).fill(-1));
-  const exposed=this.openWallSpans(mark);
+  const exposed=this.openWallSpans(mark),middle=this.inView(mark).y;
   for(let i=0;i<count;i++){
    const y=block.y+faceCellCenter(block,'left',i);
-   if(Math.abs(y-mark.y)<=mark.radius&&(!exposed||exposed.some(([lo,hi])=>y>=lo&&y<=hi)))newest[i*INK_OWNERS+mark.owner]=mark.id;
+   if(Math.abs(y-middle)<=mark.ru&&(!exposed||exposed.some(([lo,hi])=>y>=lo&&y<=hi)))newest[i*INK_OWNERS+mark.owner]=mark.id;
   }
  }
 
  /** Names the wall a stroke is on, if this view sees that wall face on. */
- facingWall(mark:Splat){
-  const turn=this.view-mark.view;
-  if(mark.face==='top'||mark.face==='bottom'||turn%2===0)return undefined;
-  return mark.platform+':'+quarterTurn(mark.face==='left'?-1:1,0,turn).z;
- }
+ facingWall(mark:InkStamp){return faceOf(mark.side,this.view)?undefined:mark.solid+':'+mark.side;}
 
- private sampleSplat(mark:Splat,rims?:RimBlock[]){
-  const delta=this.view-mark.view;
-  const horizontal=mark.face==='top'||mark.face==='bottom';
-  if(!horizontal&&delta%2)return;
-  const face=!horizontal&&Math.abs(delta)===2?(mark.face==='left'?'right':'left'):mark.face;
-  const center=quarterTurn(mark.x,mark.z,delta);
-  const projectedRadius=horizontal&&delta%2?mark.width:mark.radius;
+ /** Adds a stroke to what this view can touch, or to `rims`, which is what it can see.
+     Faces that line up in the view share a stroke, whatever their depth. That is how she climbs ink in another lane. */
+ private sampleStamp(mark:InkStamp,rims?:RimBlock[]){
+  const face=faceOf(mark.side,this.view);
+  if(!face)return;
+  const horizontal=isFlat(face),{across:reach,...center}=this.inView(mark);
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=this.surfaces.flatMap((s,i)=>{
    if(s.ghost||!takesInk(s.block,face))return [];
    const edge=facePoint(s.block,face,0);
    const overlaps=horizontal
-    ?Math.abs(edge.y-mark.y)<.001&&center.x+projectedRadius>=s.block.x&&center.x-projectedRadius<=s.block.x+s.block.w
-    :Math.abs(edge.x-center.x)<.001&&mark.y+projectedRadius>=s.block.y&&mark.y-projectedRadius<=s.block.y+s.block.h;
+    ?Math.abs(edge.y-center.y)<.001&&center.x+reach>=s.block.x&&center.x-reach<=s.block.x+s.block.w
+    :Math.abs(edge.x-center.x)<.001&&center.y+reach>=s.block.y&&center.y-reach<=s.block.y+s.block.h;
    return overlaps?[{surface:s,target:rims?.[i]??s.block}]:[];
   });
   for(const {surface,target} of targets){
@@ -222,7 +244,7 @@ export class Room extends RoomShape{
    const neighbors=horizontal?[]:this.wallNeighbors(surface.block,depth);
    for(let i=0;i<cells.length;i++){
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
-    if(Math.abs(horizontal?x-center.x:y-mark.y)>projectedRadius)continue;
+    if(Math.abs(horizontal?x-center.x:y-center.y)>reach)continue;
     if(!horizontal&&!faceExposed(surface.block,face,y-target.y,neighbors))continue;
     cells[i]=mark.owner;
     if(rims){
@@ -239,7 +261,6 @@ export class Room extends RoomShape{
   const ground=this.surfaces.findIndex(({block})=>block===player.ground);
   const point=turnLanding(this,player,dir,ground,center);
   this.index=(this.index+dir+4)%4;
-  this.forgetInk();
   player.z=point.z;
   player.x=point.x;
   player.vx=0;

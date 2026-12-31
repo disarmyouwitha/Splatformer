@@ -1,7 +1,7 @@
 /** The runner's own turn in each step of the game: moving, inking walls, and what the ink underfoot does. */
 import {damageInHostileInk,healInFriendlyInk} from '../enemy.ts';
 import {HOSTILE_INK,SALMON_INK,SALMON_INK_OWNER} from '../ink-palette.ts';
-import {advanceWallCoat,CELL,hostileInkOwner,isSquidRolling} from '../physics.ts';
+import {advanceWallCoat,hostileInkOwner,isSquidRolling} from '../physics.ts';
 import {advanceRunner,type Moves,type StepOptions} from '../runner-step.ts';
 import type {Aiming} from './aim.ts';
 import {setContacts} from './contacts.ts';
@@ -14,14 +14,7 @@ function inkWallAhead(input:Moves){
  const climbUp=p.wall.b.topOnly?input.up:input.climbUp;
  if(!climbUp)return;
  const wallNeighbors=room.surfaces.filter(s=>!s.ghost&&!s.glass).map(s=>s.block);
- const newWallInk=advanceWallCoat(p,wallNeighbors);
- if(newWallInk){
-  if(p.coatWall){
-   const at=Math.floor((p.y+.47-newWallInk.y)/CELL)*CELL+CELL/2;
-   room.splat(newWallInk,p.coatWall.face,at,p.z,.24,.26,1,true);
-  }
-  burst(p.x,p.y+.32);
- }
+ if(advanceWallCoat(p,wallNeighbors,(b,face,at)=>!!room.splat(b,face,at,p.z,.24,.26,1,true)))burst(p.x,p.y+.32);
 }
 /** Hostile ink hurts, friendly ink heals, and neither counts inside the spawn shield. */
 function feelInk(dt:number){

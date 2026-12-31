@@ -515,9 +515,15 @@ test('holding up extends friendly wall ink one dry cell at a time with a recoil 
  const p=player(4-HALF,1);
  p.fluid=true;p.wall={b:wall,face:'left'};
  let coats=0;
+ const splash=(b:typeof wall,face:'left'|'right',at:number)=>{
+  const index=Math.floor(at/.4);
+  b.ink[face][index]=1;((b.trail??={})[face]??=new Set()).add(index);
+  return true;
+ };
+ assert.equal(advanceWallCoat({...p,vy:1,y:1.4},[wall],()=>false),null,'a wall that refuses the ink costs nothing');
  for(let i=0;i<150;i++){
   step(p,{...neutral,fluid:true,up:true},[wall],1/120);
-  if(advanceWallCoat(p,[wall])){
+  if(advanceWallCoat(p,[wall],splash)){
    coats++;
    assert.equal(p.wall,null);
    assert.ok(p.vx<0);

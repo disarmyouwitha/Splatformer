@@ -49,7 +49,7 @@ function playThrough(course:Course){
   if(i%310===309&&!p.dead)turnRoom(1);
   if(p.dead)respawn(true);
   if(i%30===0)story.push(JSON.stringify([packState(room,p),room.view,game.enemies.map(e=>[e.x,e.z,e.hp,e.timer]),game.shots.map(s=>[s.x,s.y]),
-   room.splats.length]));
+   room.stamps.length]));
  }
  return story;
 }
@@ -57,7 +57,7 @@ test('the whole game plays without a page, and the same moves always give the sa
  for(const course of [courses[0],courses[4],courses[9]]){
   const first=playThrough(course);
   assert.deepEqual(playThrough(course),first);
-  assert.ok(room.splats.length>10,'she painted something');
+  assert.ok(room.stamps.length>10,'she painted something');
  }
 });
 
@@ -92,11 +92,41 @@ test('a bomb in the air survives a turn and falls straight down, and ink does so
   assert.deepEqual(world,at);assert.deepEqual([bomb.y,bomb.vy,bomb.vx],[y,vy,0]);
   assert.equal(game.shots.length>0,survives===1);
   assert.ok(game.shots.every(shot=>shot.vx===0));
-  const paint=room.splats.length;
+  const paint=room.stamps.length;
   for(let i=0;i<300&&game.bombs.length;i++)simulate(still);
   assert.equal(game.bombs.length,0,'it still goes off');
-  assert.ok(room.splats.length>paint);
+  assert.ok(room.stamps.length>paint);
   assert.ok(Math.hypot(world.x-at.x,world.z-at.z)<.1,'it only settles where it lands');
  }
  tuning.shotsSurviveTurns=0;
+});
+
+const twoLanes:Course={name:'Lanes',square:true,start:{x:-9,y:0,z:8},puzzles:[],enemies:[{kind:'chum',x:0,y:0,z:-6}],
+ platforms:[[-12,0,24,1,null,null,0,24]]};
+test('a Salmonid paints its own lane, unless Tune lets ink at another depth count',()=>{
+ for(const byLane of [1,0]){
+  tuning.salmonInkByLane=byLane;
+  open(twoLanes);
+  const deck=room.surfaces[0].block;
+  // Its own ink covers the whole floor, but far in front of where it walks.
+  for(let at=0;at<24;at+=1)room.splat(deck,'top',at,6,1.05,.9,3);
+  const before=room.stamps.length;
+  for(let i=0;i<120;i++)simulate(still);
+  assert.equal(room.stamps.length>before,byLane===1);
+ }
+ tuning.salmonInkByLane=1;
+});
+
+test('a turn never changes a stroke, and every view can be worked out again from the strokes',()=>{
+ playThrough(courses[4]);
+ const stamps=structuredClone(room.stamps),cells=()=>JSON.stringify(room.surfaces.map(({block})=>[block.ink,block.trail?.left?.size]));
+ for(let i=0;i<4;i++){
+  const seen=cells(),rims=JSON.stringify(room.rimInk().map(({ink})=>ink));
+  room.forgetLooks();
+  turnRoom(1);turnRoom(-1);
+  assert.equal(cells(),seen);
+  assert.equal(JSON.stringify(room.rimInk().map(({ink})=>ink)),rims);
+  turnRoom(1);
+ }
+ assert.deepEqual(room.stamps,stamps);
 });

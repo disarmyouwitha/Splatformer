@@ -1,5 +1,6 @@
 /** The solid shape of a room in each of its four views: where every block is and how deep it goes. */
 import {courseBlocks,type Course,type Platform} from './maps.ts';
+import type {Solid} from './ink-stamp.ts';
 import {CELL_WIDE,quarterTurn} from './quarter-turn.ts';
 import {faceCellCenter,faceExposed,type Block} from './physics.ts';
 
@@ -87,6 +88,8 @@ export class RoomShape{
  protected index=0;
  readonly turnCellWidth:number;
  readonly gridOrigin:{x:number;z:number};
+ /** The blocks as they really are, which no turn changes. The four views are worked out from the level, and only read. */
+ readonly solids:readonly Solid[];
  readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  constructor(course:Course){
   const deck=roomPlatform(course,0);
@@ -133,6 +136,8 @@ export class RoomShape{
     return {...goal,...point(goal),mark:{at:spot.x-surfaces[index].block.x,z:spot.z}};
    })};
   });
+  this.solids=this.views[0].surfaces.map(({block:{x,y,w,h},z,depth},id)=>
+   ({id,center:{x:x+w/2,y:y+h/2,z},size:{x:w,y:h,z:depth}}));
  }
 
  get view(){return this.index;}
