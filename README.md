@@ -116,6 +116,7 @@ Each level is one file in `levels/`, numbered from 0:
 | 8 | Four Corners, the bonus level after the campaign |
 | 9–12 | Free play, from the level menu |
 | 13 | FEZ LAB, one station for each thing **FEZ depth** changes |
+| 14 | PIVOT TOWER, a compact level for comparing the two **Turn pivot** settings |
 
 On your own computer, **Save to World** in the editor writes straight to these files. Commit them to share the level. **Save as…** keeps a copy in that browser only.
 
