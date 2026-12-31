@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {spriteMuzzle} from '../src/friend-alias.ts';
+import {spriteMuzzle} from '../src/sprite-frames.ts';
 import {motionFrame} from '../src/inkling-motion.ts';
 
 test('the FriendAlias shooting barrel is offset from the body and mirrored with direction',()=>{

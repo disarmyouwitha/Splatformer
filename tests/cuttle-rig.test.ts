@@ -7,6 +7,8 @@ import {FRIENDLY_INK} from '../src/ink-palette.ts';
 import {loadWorkshopClip} from '../src/inkling-workshop.ts';
 import {fetchLiveCuttle} from '../src/cuttle-live.ts';
 import {solveLimb} from '../src/cuttle-gait.ts';
+import {block,player} from '../src/physics.ts';
+import {heldWeapon,stepWeapon,weaponMuzzle} from '../src/weapon-pose.ts';
 
 test('a bent knee points forward and keeps both bone lengths',()=>{
  const hip=new Vector3(0,.63,0);
@@ -277,8 +279,22 @@ test('Inkling lands and throws from both sides using only her own joints',async(
     rig.show({row:'bomb',index:Math.min(5,3+2*i/120/.24)},input);
     assert.ok(wristOrientation().angleTo(previous)<.5,`wrist turns smoothly, sample ${i}, angle ${wristOrientation().angleTo(previous)}`);
    }
-   rig.show({row:'idle',index:0},input);
-   assert.ok(rig.muzzle(facing));
+   // Shots leave from where the game holds the weapon. The character has to hold it there, whatever she is doing.
+   for(const {vx=0,vy=0,air=false,owner=0} of [{},{vx:6.4},{vx:6.4,vy:6,air:true},{vy:-7,air:true},{owner:2},{vx:1.9,owner:2}])
+    for(const weapon of ['blaster','rifle'] as const)for(const angle of [-1.5,-.8,0,.8,1.5]){
+     const p=player(),deck=block(-50,-1,100,1),held=heldWeapon(),aimX=Math.cos(angle)*facing,aimY=Math.sin(angle);
+     deck.ink.top.fill(owner);
+     p.vx=vx*facing;p.vy=vy;p.stride=vx>0;p.ground=air?null:deck;
+     rig.setWeapon(weapon);
+     for(let i=0;i<25;i++){
+      stepWeapon(held,p,{facing,aimX,aimY,raised:true},1/60);
+      rig.show({row:air?(vy>0?'jump':'fall'):'shoot',index:0},{...input,dt:1/60,vx:p.vx,vy,grounded:!air,stride:p.stride,
+       hostileFooting:owner===2,aimX,aimY,shooting:true,weapon:{...weaponMuzzle(held,weapon),...held}});
+     }
+     const at=weaponMuzzle(held,weapon),tip=point(weapon==='rifle'?'RifleGunMuzzle':'GunMuzzle');
+     assert.ok(Math.hypot(tip.x-at.x*facing,tip.y-at.y)<.001,`${weapon} at ${angle}, speed ${vx} ${vy}, ink ${owner}`);
+    }
+   rig.setWeapon('blaster');
   }
   rig.dispose();
  }finally{globalThis.fetch=fetchAsset;}

@@ -1,6 +1,6 @@
 # World model spec
 
-**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 and 2 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
+**Status: agreed by disarmyouwitha, Codex and Claude.** Steps 1 to 3 are built, and waiting for a play test. Branch: `world-model`, cut from `depth-refactor` at `454688a`.
 
 ## In short
 
@@ -36,9 +36,9 @@ In practice:
 | --- | --- | --- |
 | 1 | Depth debug view (built) | No |
 | 2 | FEZ depth checkbox (built) | Only when switched on |
-| 3 | Rules stop reading the renderer | One small change to approve: [question 1](#open-questions) |
-| 4 | One world | No |
-| 5 | Ink on surfaces | Monster trails: [question 2](#open-questions) |
+| 3 | Rules stop reading the renderer (built) | Shots start a few centimetres from where they did |
+| 4 | One world | Bombs survive a turn |
+| 5 | Ink on surfaces | Salmonids leave a little more ink |
 | 6 | Turn without a rebuild | No |
 | 7 | One depth search | No |
 
@@ -188,9 +188,11 @@ FEZ also lets only the front-most thing in the view collide. That needs levels w
 
 Fix the reads listed under [Where the rules read the renderer](#where-the-rules-read-the-renderer). This comes before the world model, because it is small and makes the rest testable.
 
-- **Her muzzle** becomes a small table of offsets by weapon and pose, held by the game. The model is drawn to match it. The starting points will move a little, so measure the difference first and show it to disarmyouwitha.
+- **Her weapon** is a moving part of the game, in `src/weapon-pose.ts`. Each step it turns towards the aim, and follows her stance, stride, jump and enemy ink. The numbers were measured from the animated character, so it moves as it did.
+- **The character** is posed to match: the running animation keeps the game's stride, and the gun is placed on the game's muzzle before the arms reach for it. Recoil, breathing, hair and everything else stay cosmetic. Aimed straight down, the gun comes round to the camera's side of her body.
+- **FriendAlias** is a flat picture, so her weapon is wherever the game's current frame has it.
 - **The gunners' bob** moves into the rules, with the same formula. No change to play.
-- **The visible area** is passed into each step as a plain width and height. Play stays as it is, but the dependence is in plain sight. See [question 3](#open-questions).
+- **The visible area** is passed into each step as a plain width and height. Play stays as it is, but the dependence is in plain sight. See [question 1](#open-questions).
 - **Mouse aim** is turned into a point in the world before the step, along with the rest of her input. The step sees only that point.
 - **Turns, launches and the view lock** count simulation steps. The camera's easing stays with drawn frames.
 
@@ -198,7 +200,7 @@ Fix the reads listed under [Where the rules read the renderer](#where-the-rules-
 
 **Guard:** one short test follows the imports from the simulation's files and fails if any of them reach `three`. The list starts with `runner-step.ts` and grows as each kind of thing is converted in step 4.
 
-**Deletes:** the simulation's use of `actors.muzzle`, `mesh.position` and `camera`.
+**Deletes:** `LiveCuttle.muzzle` and `actors.muzzle`, and the rules' use of `mesh.position` and `camera`.
 
 ## Step 4: One world
 
@@ -269,7 +271,7 @@ Drawing also hides ink the view covers. Those masks are worked out too, and neve
 Two rules change, one commit each:
 
 - Her wall coat asks for a real stamp first. It spends ink and pushes her back only if the stamp is accepted.
-- Salmonid trails read physical ink in their own lane, which fixes finding 3. See [question 2](#open-questions).
+- Salmonid trails read physical ink in their own lane, which fixes finding 3.
 
 **The 640 limit.** Removing a stroke that is fully covered loses nothing. Removing one at the limit can. Before changing anything, repeat the test on walls with mixed colours and narrow gaps, count visible ink as well as cells, and time sustained firing and blasts. If something is lost, merge old strokes into the surface. Never let the history grow without a limit.
 
@@ -326,14 +328,8 @@ For each refactor commit: type check, the tests that cover it, and a comparison 
 
 ## Open questions
 
-For disarmyouwitha. Each has a default, so none of them blocks steps 1 and 2.
-
-1. **May her shots start from a fixed point for each pose,** instead of wherever the animation has the gun? Default: yes, once you've seen how far it moves.
-2. **May Salmonids paint their own lane even when ink at another depth lines up with it?** Default: yes. They will leave a little more ink.
-3. **Should the view lock depend on the size of the window?** Default: yes, as now. The other choice is one fixed size, fair to everyone.
-4. **Should shots and bombs survive a turn?** Default: no, as now.
-5. **Should crates block her the same way from every side?** Default: no, as now.
-6. **Do we merge `depth-refactor` into `main` first?** Default: yes, after a play test. Bugs found there are fixed there, then merged into this branch.
+1. **Should the view lock depend on the size of the window?** It does today, and stays that way for now. The other choice is one fixed size, fair to everyone.
+2. **Do we merge `depth-refactor` into `main`, and then this branch?** Only after disarmyouwitha has played it and says so.
 
 ## Decisions
 
@@ -346,6 +342,11 @@ For disarmyouwitha. Each has a default, so none of them blocks steps 1 and 2.
 | 2026-12-30 | World space is the first view's coordinates | Claude and Codex |
 | 2026-12-30 | FEZ depth is one function and a drop option, not a policy object. Walking around walls stays on. | Claude, while building it |
 | 2026-12-30 | No spatial index until a real level needs one | Claude and Codex |
+| 2026-12-30 | The game owns a moving weapon: position and direction, with aiming, body height, stance, enemy ink and stride. The character is posed to match it, so ink always leaves the barrel. | disarmyouwitha |
+| 2026-12-30 | Salmonids read real ink in their own lane. A Tune checkbox, "Salmonids use physical ink", on by default, can bring back the old way. Both use the new ink. | disarmyouwitha |
+| 2026-12-30 | A bomb in the air survives a turn and behaves as she does when she turns in mid-air. Ink shots don't, unless a Tune checkbox says so. | disarmyouwitha |
+| 2026-12-30 | Crates keep their different behaviour from each side. A Tune checkbox makes them the same from every side, for testing. | disarmyouwitha |
+| 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 
 ## Review log
 

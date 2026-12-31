@@ -250,6 +250,8 @@ function updateSalmon(e:Enemy,dt:number,playerDeck:Block|null,wasAttacking:numbe
  e.moving=Math.abs(e.x-oldX)>.12*dt;
  if(e.moving&&deck)leaveTrail(e,deck,oldX,spec.trail);
 }
+/** How far a floating monster bobs above its place. Its shots leave from there too. */
+export const hover=(e:Enemy)=>e.kind==='drone'||e.kind==='lobber'?Math.sin(game.elapsed*3+e.x)*.12:0;
 /** Drones, sentries and the rest drift along their patrol. */
 function patrol(e:Enemy,dt:number){
  const oldX=e.x;
@@ -260,13 +262,13 @@ function patrol(e:Enemy,dt:number){
  }
  e.speed=dt>0?(e.x-oldX)/dt:0;
  e.moving=Math.abs(e.speed)>.12;
- e.mesh.position.y=e.y+(e.kind==='drone'||e.kind==='lobber'?Math.sin(game.elapsed*3+e.x)*.12:0);
+ e.mesh.position.y=e.y+hover(e);
 }
 function showWarning(e:Enemy,from:{x:number;y:number},target:{x:number;y:number}){
  e.warning.visible=true;
  const pos=e.warning.geometry.attributes.position;
  pos.setXYZ(0,from.x,from.y,0);
- pos.setXYZ(1,target.x-e.x,target.y-e.mesh.position.y,0);
+ pos.setXYZ(1,target.x-e.x,target.y-e.y-hover(e),0);
  pos.needsUpdate=true;
  e.warning.geometry.computeBoundingSphere();
 }
@@ -281,7 +283,7 @@ function updateGunner(e:Enemy,dt:number){
  const guns=e.kind==='boss'?bossCannons(e.hp,stats.hp):0;
  const slot=e.kind==='boss'?(guns===2?e.attackCount%2:guns===1?1:2):0;
  const origin=enemyMuzzle(e.kind,stats.width,stats.height,e.direction,slot);
- const x=e.x+origin.x,y=e.mesh.position.y+origin.y;
+ const x=e.x+origin.x,y=e.y+hover(e)+origin.y;
  const aimX=target.x-x,aimY=target.y-y,d=Math.hypot(aimX,aimY)||1,angle=Math.atan2(aimY,aimX);
  e.aimAngle=Math.atan2(aimY,Math.abs(aimX));
  if(e.kind==='sentry'&&e.timer<.65&&e.timer>0)showWarning(e,origin,target);

@@ -1,6 +1,7 @@
 import {diveDuration,emergeDuration} from './inkling-transform.ts';
 import {InklingMotion,motionFrame,type InklingFrame} from './inkling-motion';
-import {FriendAlias,spriteMuzzle,type MuzzleOffset} from './friend-alias';
+import {FriendAlias} from './friend-alias';
+import type {WeaponPlace} from './inkling-rig';
 import type {SavedLook} from './render-looks';
 import type {InkPalette} from './ink-palette';
 import type {RunnerPaint} from './runner-colors';
@@ -20,7 +21,7 @@ type CharacterInput = {
  overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;
  dt:number; vx:number; vy:number; grounded:boolean;stride?:boolean;hostileFooting?:boolean;charge?:number;
  facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number;
-  shooting:boolean; visible:boolean; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
+  shooting:boolean; visible:boolean;/** Where the game holds her weapon. */weapon?:WeaponPlace;/** The sprite the game shows. */sprite?:InklingFrame; rollProgress:number|null; rollHeading:number; bombHeld:boolean; bombThrown:boolean;
 };
 
 export function avatar(centered=false){
@@ -31,7 +32,6 @@ export function avatar(centered=false){
  const inklingMotion=new InklingMotion();
  let friendAlias:FriendAlias|undefined,showFriendAlias=false;
  const fluidBounds=new T.Box3();
- let lastFrame:InklingFrame=motionFrame('idle',0);
  let live:LiveCuttle|null=null,morphAmount=0;
  let bombAimTime=0,bombAnimTime=0;
  let baseScale=1;
@@ -99,11 +99,6 @@ export function avatar(centered=false){
     fluid.position.x+=wallX-edge+outside*.055;
    }
   },
-  muzzle(facing:number,preparing=false,moving=false):MuzzleOffset{
-   const frame=preparing&&['idle','walk','squid'].includes(lastFrame.row)?motionFrame(moving?'walkshoot':'shoot',0):lastFrame;
-   // As a squid, Inkling Girl's weapon is put away, so her shots start where the sprite's would too.
-   return (!showFriendAlias&&live?.muzzle(facing))||spriteMuzzle(frame,facing);
-  },
   animate(input:CharacterInput){
    const {vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    runner.scale.x=facing;
@@ -117,8 +112,7 @@ export function avatar(centered=false){
    const morphDelta=input.dt/(input.visible?emergeDuration:diveDuration);
    morphAmount=input.visible?Math.max(0,morphAmount-morphDelta):Math.min(1,morphAmount+morphDelta);
    if(showFriendAlias){
-    if(input.visible)lastFrame=frame;
-    friendAlias?.show(frame,input);
+    friendAlias?.show(input.sprite??frame,input);
     return;
    }
    if(!live)return;
@@ -128,7 +122,6 @@ export function avatar(centered=false){
     return;
    }
    if(!input.visible){live.showSquid(input,rollProgress,rollHeading,input.launching);return;}
-   lastFrame=frame;
    let liveFrame:CuttleFrame=frame;
    if(input.bombHeld)liveFrame={row:'bomb',index:Math.min(2,bombAimTime*13)};
    else if(bombAnimTime>0&&!shooting)liveFrame={row:'bomb',index:5-2*bombAnimTime/.24};

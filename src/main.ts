@@ -15,18 +15,18 @@ import {room,courseProps,exitGoal,exitReady,goals,goalInPlane,bombObjectives,spa
  protectedBySpawn} from './game/arena';
 import {bs} from './game/contacts';
 import {bombInput,inputMode,touchControls,firing,clearInput} from './game/input';
-import {viewH,centerFrom,centerStart,centerEnd,glideDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,
+import {viewH,centerFrom,centerStart,centerEnd,glideDepth,placeCamera,camera,cameraForward,cameraView,cameraOrbit,shareSight,
  roomFraming,drawDepth,updateLaneTint,viewW,resize} from './game/camera';
 import {runoff,shapeFacingInk,roomInk,inkMats,coatings,drawInkStreams} from './game/paint';
 import {updateParticles,updateWake,kineticFX} from './game/effects';
-import {updateAim,placeReticle,playerShotDirection,playerMuzzle} from './game/aim';
+import {holdWeapon,readPointer,updateAim,placeReticle,playerShotDirection,playerMuzzle} from './game/aim';
 import {playerInkLaunch,firePlayer,throwBomb,updateBombs,updateShots,previewBomb,shots} from './game/weapons';
 import {updateDrains,updateEnemies,animateEnemies} from './game/enemies';
-import {friendAlias,gameWeapon,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
+import {friendAlias,updateCharacter,gameLookPass,gameLook,tintPlayerInk,loadCharacter} from './game/look';
 import {moveRunner} from './game/runner';
 import {poseRunner} from './game/runner-pose';
 import {rebuild} from './game/level';
-import {updateTurnLock} from './game/turn';
+import {showTurnLock,stepTurnLock} from './game/turn';
 import {onLaunchPad,startLaunch,updateLaunch,updateJumpPadCue,updatePads} from './game/launch';
 import {respawn} from './game/session';
 import {pollController} from './game/controls';
@@ -34,7 +34,7 @@ import {hud} from './game/hud';
 import {updateDepthDebug} from './game/depth-debug';
 
 function useWeapons(bomb:{jumpReleased:boolean}){
- const weapon=cuttleWeapons[gameWeapon];
+ const weapon=cuttleWeapons[game.weapon];
  if(firing()&&!bomb.jumpReleased&&!p.fluid&&game.cooldown<=0&&p.ink>=weapon.inkCost){
   p.ink-=weapon.inkCost;game.cooldown=weapon.interval;game.muzzleFlash=.07;firePlayer(weapon);
  }
@@ -79,6 +79,7 @@ function sim(dt:number){
  game.elapsed+=dt;game.invuln=Math.max(0,game.invuln-dt);game.cooldown-=dt;game.muzzleFlash=Math.max(0,game.muzzleFlash-dt);
  const bomb=bombInput.consume(),input=moveRunner(dt,bomb);
  updateAim();
+ holdWeapon(dt);
  useWeapons(bomb);
  updateBombs(dt);
  updateDrains(dt);updateEnemies(dt);
@@ -89,14 +90,17 @@ function sim(dt:number){
  reachGoals(dt,input);
 }
 let last=performance.now(),acc=0,hudTick=0;
-/** Runs the steps that fit in this frame. The game waits while the room turns and during a super jump. */
+const STEP=1/120;
+/** Runs the steps that fit in this frame. Play waits while the room turns and during a super jump. */
 function runClock(dt:number){
- if(game.launch){acc=0;updateLaunch(dt);}
- else if(game.viewTurn>0){acc=0;game.viewTurn=Math.max(0,game.viewTurn-dt);}
- else if(game.active&&!p.dead){
-  acc+=dt;
-  while(acc>=1/120&&game.active&&!game.launch&&!p.dead){sim(1/120);acc-=1/120;}
- }else acc=0;
+ acc+=dt;
+ while(acc>=STEP){
+  acc-=STEP;
+  if(game.launch)updateLaunch(STEP);
+  else if(game.viewTurn>0)game.viewTurn=Math.max(0,game.viewTurn-STEP);
+  else if(game.active&&!p.dead)sim(STEP);
+  stepTurnLock(STEP);
+ }
 }
 function drawSurroundings(fromShoulder:boolean,roomSide:boolean){
  const backdrop=fromShoulder?Number(game.viewTurn===0):1-T.MathUtils.smoothstep(Math.abs(cameraOrbit),.15,.68);
@@ -126,6 +130,7 @@ function frame(now:number){
  last=now;
  pollController();
  if(inputMode==='touch'&&game.active)touchControls.update(now);
+ shareSight();readPointer();
  runClock(dt);
  runoff.update(game.active?dt:0);
  spawnShield.update(dt,game.active&&protectedBySpawn());
@@ -135,11 +140,12 @@ function frame(now:number){
   z:T.MathUtils.lerp(glideDepth(dt),centerFrom?.z??playDepth(),centering)};
  updateCharacter();
  const {fromShoulder,roomSide}=placeCamera(dt,at.x,at.z,inFlight);
- updateTurnLock(dt);
+ showTurnLock();
  shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
  drawSurroundings(fromShoulder,roomSide);
+ readPointer();
  updateAim();
  const {facing,clinging}=poseRunner(dt,now,at,inFlight,roomSide);
  placeReticle(facing,roomSide);

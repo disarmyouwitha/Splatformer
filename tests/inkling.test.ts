@@ -1,4 +1,4 @@
-import {rows} from '../src/friend-alias.ts';
+import {rows} from '../src/sprite-frames.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {InklingMotion,inklingLabFrame} from '../src/inkling-motion.ts';

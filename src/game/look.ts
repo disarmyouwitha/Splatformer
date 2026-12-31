@@ -11,6 +11,7 @@ import {addColorPanel,paintedParts,runnerParts,savedRunnerColors,saveRunnerColor
 import {nextRenderPreset,presetLook,readGameLook,renderLooks,saveShownLook,watchGameLook} from '../render-looks';
 import {RenderLookPass} from '../render-look-pass';
 import {el,toast,physicsConsole} from './page';
+import {game} from './state';
 import {silhouette,deathEffect,actors,modelLook} from './stage';
 import {coatings,runoff,friendlyInkMat,inkMats,inkGlow,paintGroups,drawInk} from './paint';
 import {wakeMats} from './effects';
@@ -26,7 +27,7 @@ function readyToPlay(){
  startButton.textContent='ENTER CHROMA WORKS';
  startButton.disabled=false;
 }
-export let friendAlias=false,gameWeapon:CuttleWeapon='blaster';
+export let friendAlias=false;
 export const gameLookPass=new RenderLookPass();
 let appliedGameLook=readGameLook()??presetLook();
 export let gameLook=presetLook();
@@ -134,7 +135,7 @@ function selectRenderLook(preset:number){
 }
 const weaponSelect=el('gameWeapon') as HTMLSelectElement;
 function setWeapon(weapon:CuttleWeapon){
- gameWeapon=weapon;
+ game.weapon=weapon;
  weaponSelect.value=weapon;
  actors.setWeapon(weapon);
 }
@@ -151,7 +152,7 @@ export function loadCharacter(){
   actors.setInklingScale();
   actors.setCharacterAngle(physicsConsole.settings.characterAngle,physicsConsole.settings.squidTilt);
   applyGameLook();
-  actors.setWeapon(gameWeapon);
+  actors.setWeapon(game.weapon);
   readyToPlay();
   el('lookControl').hidden=el('weaponControl').hidden=friendAlias;
   el('sprite-credit').hidden=false;

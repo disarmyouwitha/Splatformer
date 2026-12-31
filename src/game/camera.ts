@@ -103,9 +103,14 @@ export function glideDepth(dt:number){
   :depth+(shownDepth-depth)*Math.exp(-dt/.035);
  return shownDepth;
 }
+/** Tells the game how much of the room the player sees. Monsters on screen hold the view. */
+export function shareSight(){
+ const height=game.closeView?closeHeight():10.8;
+ game.sight={width:height*viewW/viewH,height};
+}
 /** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
 export function sideSight(){
- const height=game.closeView?closeHeight():10.8,width=height*viewW/viewH;
+ const {width,height}=game.sight;
  return {here:{x:p.x,y:p.y+2.25,width,height},width,height};
 }
 

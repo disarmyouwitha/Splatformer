@@ -116,7 +116,7 @@ export function damage(amount=25,palette:InkPalette=HOSTILE_INK){
 }
 function destroyBossGun(e:Enemy,slot:number){
  const stats=enemyStats.boss,offset=enemyMuzzle('boss',stats.width,stats.height,e.direction,slot);
- const x=e.x+offset.x*.82,y=e.mesh.position.y+offset.y;
+ const x=e.x+offset.x*.82,y=e.y+offset.y;
  enemyFlash(x,y,2.2);burst(x,y,true);
  for(let i=0;i<14;i++){
   const size=.12+rand(i+slot*20)*.21,material=basic(i%3===0?0x302833:i%3===1?0xffb545:0xe56b2e);

@@ -19,7 +19,7 @@ import {loadWorkshopClip} from './inkling-workshop.ts';
 import {NativeInklingMotion,loadNativePoses,poseRanges as ranges} from './inkling-native.ts';
 import {InklingRig} from './inkling-rig.ts';
 import {squidJumpPose} from './squid-jump.ts';
-import type {RigMotionInput} from './inkling-rig.ts';
+import type {RigMotionInput,WeaponPlace} from './inkling-rig.ts';
 
 type PoseRow=CuttleFrame['row'];
 const isAirbornePose=(row:PoseRow|undefined)=>row==='jump'||row==='fall'||row==='land';
@@ -424,11 +424,14 @@ export class LiveCuttle{
   this.setWeapon(this.weapon);
   return group;
  }
- muzzle(facing:number){
-  if(!this.group.visible||!this.gun.visible)return null;
-  const marker=this.weapons[this.weapon].muzzle;
-  const point=this.group.worldToLocal(marker.getWorldPosition(this.muzzlePoint));
-  return {x:point.x*facing*this.group.scale.x,y:point.y*this.group.scale.y};
+ /** Puts the muzzle where the game has it. Held beneath her, it comes round to the camera's side of her body. */
+ private placeWeapon({x,y,under}:WeaponPlace,recoil:number){
+  const tip=this.weapons[this.weapon].muzzle.getWorldPosition(this.muzzlePoint),from=this.gun.parent!.worldToLocal(tip.clone());
+  const local=this.group.worldToLocal(tip),{scale}=this.group,turn=this.gun.rotation.x;
+  // The kick after a shot runs back along the barrel, and is over by the next one.
+  local.x=x/scale.x-.03*recoil*Math.cos(turn);local.y=y/scale.y+.03*recoil*Math.sin(turn);
+  local.z+=.26*under;
+  this.gun.position.add(this.gun.parent!.worldToLocal(this.group.localToWorld(local)).sub(from));
  }
  showMorph(input:RigMotionInput,amount:number,toSquid:boolean,rollProgress:number|null=null,heading=0,withBlob=true){
   if(!this.inkling)return false;
@@ -509,11 +512,14 @@ export class LiveCuttle{
    // Local pitch projects into screen space through the character's three-quarter turn.
    // Keep the authored gun gesture when the player isn't asking for a specific angle.
    const aiming=motion.aiming||(motion.shooting??motion.aimY!==undefined);
-   const aim=aiming?T.MathUtils.clamp(target,-1.55,1.55)-this.gun.rotation.x:0;
-   this.aimPitch=motion.dt===0&&aiming?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
+   const held=motion.weapon?.raised?motion.weapon:undefined;
+   const pitch=held?-Math.atan2(Math.sin(held.pitch)*Math.sin(this.model.rotation.y),Math.max(.001,Math.cos(held.pitch))):target;
+   const aim=aiming||held?T.MathUtils.clamp(pitch,-1.55,1.55)-this.gun.rotation.x:0;
+   this.aimPitch=held||(motion.dt===0&&aiming)?aim:T.MathUtils.lerp(this.aimPitch,aim,1-Math.exp(-29*motion.dt));
    this.gun.quaternion.premultiply(this.pitchRotation.setFromAxisAngle(squidWave,this.aimPitch));
   }
-  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster');
+  this.inkling.animate(motion,this.gun.visible?this.weapons[this.weapon].grips:undefined,run,this.gun,this.weapon==='blaster',
+   motion.weapon?.raised&&!throwing?()=>this.placeWeapon(motion.weapon!,motion.recoil??0):undefined);
   // Throwing only overrides the arms. Keep sampling the same locomotion clip
   // (and phase) as she raises, releases, and lowers her throwing hand.
   this.bombWindup=throwing?Math.min(1,this.bombWindup+motion.dt/.065):0;

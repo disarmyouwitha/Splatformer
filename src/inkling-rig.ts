@@ -1,8 +1,11 @@
 import * as T from 'three';
 import {solveLimb} from './cuttle-gait.ts';
+import {MIRE_LOOP} from './weapon-pose.ts';
 export type RigMotionInput={overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;dt:number;vx:number;vy:number;
  grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;
- shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number};
+ shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number;weapon?:WeaponPlace};
+/** Where the game holds the weapon: its muzzle from her feet, how far it points up, and how far she is through her stride. */
+export type WeaponPlace={x:number;y:number;under:number;pitch:number;stride:number;raised:boolean};
 
 type Strand={bone:T.Bone;rest:T.Quaternion;depth:number;side:number;angle:number;velocity:number};
 const up=new T.Vector3(0,1,0);
@@ -119,8 +122,9 @@ export class InklingRig{
   this.workshop.setTime(T.MathUtils.euclideanModulo(time,clip.duration));
   if(clip.name==='inkling_idle')this.flow({dt,vx:0,vy:0,facing:1,grounded:true});
  }
+ /** `place` moves the weapon to where the game holds it, before the arms reach for it. */
  animate(input:RigMotionInput,grips?:ReadonlyArray<{wrist:T.Object3D;palm:T.Object3D}>,run?:T.AnimationClip,weapon?:T.Object3D,
-  blaster=false){
+  blaster=false,place?:()=>void){
   if(run){
    const planted=!!input.hostileFooting&&Math.abs(input.vx)<.08;
    const entering=this.activeClip!==run||this.planted!==planted;
@@ -133,6 +137,8 @@ export class InklingRig{
    // Fit the full damage gesture into a four-unit crossing at normal speed.
    const playback=input.hostileFooting ? (planted?1:run.duration/2) : input.vx*input.facing/3.7;
    this.runTime+=input.dt*playback;
+   // Keep in step with the game, which bobs the weapon in the same rhythm.
+   if(input.weapon)this.runTime=input.weapon.stride*(planted?MIRE_LOOP:run.duration);
    this.previewClip(run,planted?0:this.runTime);
    if(planted){
     // The mixer skips unchanged samples. Always bend from the original pose.
@@ -194,6 +200,7 @@ export class InklingRig{
     }
     if(!adjusted)break;
    }
+   place?.();
   }
   for(const [i,arm] of this.arms.entries()){
    const {upper,lower,wrist,side,fingers}=arm;

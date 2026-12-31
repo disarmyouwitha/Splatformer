@@ -2,28 +2,20 @@
 import * as T from 'three';
 import {submerged} from '../enemy';
 import {overlapsCeiling,HEIGHT,SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
-import {combatPose} from '../input';
+import {weaponMuzzle} from '../weapon-pose';
 import {physicsConsole} from './page';
 import {p,game} from './state';
 import {actors,sideCamera,silhouette} from './stage';
 import {room} from './arena';
 import {bs} from './contacts';
-import {bombInput,inputMode,pressed,pad,touchControls,directionalInput,firing} from './input';
+import {bombInput,inputMode,pressed,pad,touchControls} from './input';
 import {camera,flatSide} from './camera';
 import {distanceToLanding} from './effects';
-import {aim,playerMuzzle,playerShotDirection} from './aim';
+import {playerMuzzle,playerShotDirection,weaponUse} from './aim';
 import {friendAlias} from './look';
 import {jumpCeilings} from '../runner-depth';
 
 type Wall=State['wall'];
-/** Which way she faces, and whether she holds her weapon up. */
-function holdWeapon(){
- const aiming=!friendAlias&&(!!directionalInput()?.aiming||(inputMode==='keyboard'&&game.pointerAiming&&game.centerAimDirection===null));
- const weaponPose=firing()||game.muzzleFlash>0;
- const combat=combatPose(p.facing,aim.x,aim.y,(aiming||weaponPose||bombInput.held)&&!p.fluid);
- if(!p.ground&&p.stride&&!weaponPose&&!bombInput.held)combat.facing=p.facing;
- return {combat,aiming,weaponPose};
-}
 /** Whether the player is keeping her on the wall she touches. */
 function holdsWall(surgingWall:boolean){
  return !!p.wall&&!!(surgingWall||p.charge||p.rollWall||pressed('KeyW','KeyS','ArrowUp','ArrowDown')||pad.up||pad.down
@@ -85,7 +77,7 @@ function fitJumpPose(){
 /** `now` is in milliseconds. Returns what the rest of the frame needs to know about the pose. */
 export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:boolean,roomSide:boolean){
  const {characterAngle,squidTilt}=physicsConsole.settings;
- const {combat,aiming,weaponPose}=holdWeapon();
+ const {combat,aiming,shooting}=weaponUse();
  const surgingWall=p.fluid&&!p.ground&&p.surgeCrest!==null;
  const onWall=holdsWall(surgingWall);
  const coatContact=p.wall??(p.wallCoatDelay>0?p.coatWall:null);
@@ -104,7 +96,9 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
  actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,
   grounded:!!p.ground||onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,
   aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,
-  landingDistance:distanceToLanding(),shooting:weaponPose,bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,
+  landingDistance:distanceToLanding(),shooting,
+  weapon:{...weaponMuzzle(game.held,game.weapon),...game.held},sprite:game.active?game.sprite.frame:undefined,
+  bombHeld:bombInput.held,bombThrown:game.bombThrown,visible:!p.fluid,
   rollProgress:inFlight?.82:p.rollTime>0?1-p.rollTime/p.rollDuration:null,rollHeading:Math.atan2(p.vy,p.vx||p.facing)});
  fitJumpPose();
  game.bombThrown=false;

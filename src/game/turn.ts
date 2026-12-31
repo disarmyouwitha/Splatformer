@@ -19,7 +19,8 @@ function findTurnLock():TurnLock{
  const {here,width,height}=sideSight();
  return turnLock(living,here,{x:p.z,y:p.y+2.25,width,height});
 }
-export function updateTurnLock(dt:number){
+/** One step of the game, whether or not the room is turning. */
+export function stepTurnLock(dt:number){
  turnHome();
  game.refusedTurn=Math.max(0,game.refusedTurn-dt);
  // Hold on briefly, so a monster pacing at the edge does not flicker the lock.
@@ -32,6 +33,9 @@ export function updateTurnLock(dt:number){
  else game.unlockedFor=Math.max(0,game.unlockedFor-dt);
  lockNotice=Math.max(0,lockNotice-dt);
  if(!game.viewLock){lockNotice=0;triedTurn=false;}
+}
+/** The badge that says monsters hold the view. */
+export function showTurnLock(){
  const badge=el('turn-lock');
  badge.hidden=!game.active||!!game.launch||!(game.viewLock?lockNotice:game.unlockedFor);
  badge.dataset.state=game.viewLock??'open';

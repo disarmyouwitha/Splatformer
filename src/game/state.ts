@@ -12,6 +12,9 @@ import * as T from 'three';
 import {player,type State} from '../physics';
 import {type EnemyKind,type PatrolLimits} from '../maps';
 import {createEnemyVisual} from '../enemy-visual';
+import {heldWeapon} from '../weapon-pose';
+import {InklingMotion,motionFrame} from '../inkling-motion';
+import type {CuttleWeapon} from '../cuttle-weapons';
 
 export let p:State=player();
 /** The player is replaced, not reset, at every respawn. */
@@ -55,11 +58,18 @@ export const game={
  particles:[] as {mesh:T.Mesh,vx:number,vy:number,life:number}[],
  surgeFlash:0,
  // weapons
+ weapon:'blaster' as CuttleWeapon,
+ held:heldWeapon(),
+ /** FriendAlias is a flat picture, so her weapon is wherever her current frame has it. */
+ sprite:{motion:new InklingMotion(),frame:motionFrame('idle',0)},
  invuln:0,
  cooldown:0,
  muzzleFlash:0,
  bombThrown:false,
  // aim
+ /** Where the mouse points in the room, and how much of the room the player sees. The page fills these in. */
+ pointed:{x:0,y:0},
+ sight:{width:19.2,height:10.8},
  bombAimDirection:null as T.Vector2|null,
  centerAimDirection:null as -1|1|null,
  waitForStickNeutral:false,
