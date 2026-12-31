@@ -384,6 +384,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | A full ledge at head height nearer the camera stops her, and one behind her never does, walking or standing up. | disarmyouwitha asked for one rule, Claude picked the default |
 | 2026-12-30 | FEZ depth is the only depth switch. On, ledges block at any depth. Off, nothing behind her is in the way, jumping and climbing included. Minimize depth shifts is gone. | disarmyouwitha |
 | 2026-12-30 | Crates and doors follow FEZ depth too, which replaces their different behaviour from each side and its checkbox. On, they block wherever they show. Off, only in their own lane. | disarmyouwitha |
+| 2026-12-30 | Monsters hit her only in her lane, or from any lane with FEZ depth on. Bombs follow the same ledge rule as she does. The Salmonid ink checkbox is gone, and they always read ink in their own lane. | disarmyouwitha |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 
 ## Review log

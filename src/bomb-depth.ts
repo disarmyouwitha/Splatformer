@@ -3,7 +3,7 @@
     Its blast is ink, and follows the view instead. */
 import {advanceBomb,type Bomb} from './bomb.ts';
 import {HALF,type Block,type Face} from './physics.ts';
-import {canLand,inStandingLane} from './runner-depth.ts';
+import {canLand,inFrontOf,inStandingLane} from './runner-depth.ts';
 import type {RoomShape} from './room-shape.ts';
 
 /** The depth at which a bomb coming down here rests on this block, or undefined if it falls past. */
@@ -25,14 +25,20 @@ function blocks(room:RoomShape,b:Bomb,wall:Block,face:Face,at:number){
  const front=room.visibleRim(wall,edge,wall.y+at);
  return front!==undefined&&front>b.z;
 }
-function passes(room:RoomShape,b:Bomb,block:Block,face:Face,at:number){
+/** The same answers as for her: whatever is wholly behind it is not in its way, except that with `fez` a block hanging
+    above the floor is. */
+function passes(room:RoomShape,b:Bomb,block:Block,face:Face,at:number,fez:boolean){
  if(face==='top')return restingDepth(room,block,block.x+at,b.z)===undefined;
  // A ledge with top-only collision lets things through from the side and from below.
- return !!block.topOnly||face!=='bottom'&&!blocks(room,b,block,face,at);
+ if(block.topOnly)return true;
+ const surface=room.surfaceOf(block);
+ if(surface?.opaque&&inFrontOf(surface,b.z))return !fez||block.y<=(b.floor??-Infinity)+.015;
+ return face!=='bottom'&&!blocks(room,b,block,face,at);
 }
-/** Moves a bomb on by one step. `solids` lists what could be in its way from a depth. Returns whether it goes off. */
-export function moveBomb(room:RoomShape,b:Bomb,solids:(z:number)=>Block[],dt=1/120){
- const ends=advanceBomb(b,solids(b.z),dt,(block,face,at)=>passes(room,b,block,face,at));
- if(b.ground)b.z=restingDepth(room,b.ground,b.x,b.z)??b.z;
+/** Moves a bomb on by one step. `solids` lists what could be in its way from a depth. `fez` is whether FEZ depth is on.
+    Returns whether it goes off. */
+export function moveBomb(room:RoomShape,b:Bomb,solids:(z:number)=>Block[],fez=false,dt=1/120){
+ const ends=advanceBomb(b,solids(b.z),dt,(block,face,at)=>passes(room,b,block,face,at,fez));
+ if(b.ground){b.z=restingDepth(room,b.ground,b.x,b.z)??b.z;b.floor=b.ground.y+b.ground.h;}
  return ends;
 }

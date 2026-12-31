@@ -145,8 +145,6 @@ export class RoomShape{
 
  get surfaces(){return this.views[this.index].surfaces;}
 
- get perpendicularSurfaces(){return this.views[(this.index+1)%4].surfaces;}
-
  get start(){return this.views[this.index].start;}
 
  get puzzles(){return this.views[this.index].puzzles;}
@@ -208,11 +206,6 @@ export class RoomShape{
   return this.surfaces.some(other=>other.opaque&&other!==surface&&other.front>front+.001&&
    x>other.block.x&&x<other.block.x+other.block.w&&y>other.block.y&&y<other.block.y+other.block.h)
    ?undefined:front;
- }
-
- authoredInk(block:Block){
-  return this.surfaceOf(block)?.initial??
-   this.perpendicularSurfaces.find(s=>s.block===block)?.initial??block.ink;
  }
 
  /** The block's place in this view, if it is one of the room's own. */

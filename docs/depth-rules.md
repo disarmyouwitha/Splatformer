@@ -8,7 +8,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Walls, landings and climbs | Mostly the view, with the limits below. |
 | Shots and blasts | The view. If it looks like a hit, it is one. |
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
-| Monsters | Real depth. They only walk into walls in their own lane. |
+| Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. Their shots go by the view, as hers do. |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane.
 
@@ -97,6 +97,8 @@ With it on, full ledges above her floor work like this:
 - A turn can still leave her standing in front of one. She can walk back out.
 - Top-only ledges never do any of this.
 
+The same goes for her bombs. Monsters can hit her from any lane, as long as she is on their floor.
+
 Crates and doors block her and her bombs from any lane where they show. She can also open the door and pick up the key from any of those lanes. With it off, all of that needs her own lane, whichever side the room is seen from.
 
 Walls that reach down to her floor are the exception. She still walks in front of those, or every tower on a wide deck would stop her. This is our reading of FEZ, where the front-most block in the flat view wins. Its developer does not describe this exact case.
@@ -127,7 +129,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 - A stroke belongs to one side of one block, and stays there however the room turns.
 - What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
-- Monsters that leave a trail look at the ink in their own lane. **Tune → Ink → Salmonids use physical ink** can bring back the old way, where ink at another depth counted too.
+- Monsters that leave a trail look at the ink in their own lane.
 - A shot travels at the depth it was fired from.
 - Ink fired in front can hit the visible edges of blocks at other depths, and paint on several lanes can show at once. Edges that line up can share paint.
 - Ink fired from behind a wall stays in its lane.
@@ -141,7 +143,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - Shots and blasts reach crates, the locked door and bomb targets at any depth where the view shows them.
 - A bomb starts in her lane. It flies and rolls in front of walls that stand behind its lane. It bounces off walls in its lane, and off walls nearer the camera, where she would stop too.
 - It lands on a floor the view shows under it, and takes that floor's lane. From then on, the new lane decides which walls stop it.
-- It bounces off the underside of full ledges at any depth, as her head does. It goes through top-only blocks from the side and from below.
+- It goes up in front of ledges behind it, as she does, and bounces off the underside of the rest. With FEZ depth on, ledges above the floor it was thrown from stop it at any depth. It goes through top-only blocks from the side and from below.
 - When it goes off, the blast is ink. It can paint the edges of walls the bomb flew past.
 - Where she goes after the throw makes no difference.
 - A bomb behind a block shows as a silhouette, as she does.

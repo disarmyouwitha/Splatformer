@@ -41,9 +41,8 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
  const options=[
-  {section:'Movement',key:'fezDepth',label:'FEZ depth',tip:'On, closer to FEZ: the view is flat, so she comes to the front, and ledges above her floor, crates and doors block her at any depth. Off, depth is real: whatever is behind her is never in her way.'},
+  {section:'Movement',key:'fezDepth',label:'FEZ depth',tip:'On, closer to FEZ: the view is flat, so she comes to the front, and ledges above her floor, crates and doors block her at any depth, and monsters hit her from any lane. Off, depth is real: whatever is behind her is never in her way, and monsters only hit in her lane.'},
   {section:'Movement',key:'depthDebug',label:'Depth debug',tip:'Shows the room from above, her lane, and why other lanes were turned down.'},
-  {section:'Ink',key:'salmonInkByLane',label:'Salmonids use physical ink',tip:'They paint any bare floor in their own lane. Off, ink at another depth that lines up with it counts as painted.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
  const checks=new Map<TuningSwitch,HTMLInputElement>();

@@ -132,7 +132,7 @@ function hurtEnemy(e:Enemy,amount:number){
 /** The throw she would make now. */
 export function aimedBomb(stick:boolean){
  const direction=playerShotDirection(playerMuzzle(combatPose(p.facing,aim.x,aim.y,true).facing),stick);
- return launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,tuning,p.vx,p.z);
+ return {...launchBomb(p.x,p.y+(p.fluid?.6:1),direction.x,direction.y,tuning,p.vx,p.z),floor:p.ground?p.y:p.supportTop};
 }
 export function directBombHit(b:Bomb){
  return game.enemies.some(e=>e.hp>0&&(e.kind==='maws'?mawsCanCatchBomb(e,b.x,b.y):
@@ -171,7 +171,7 @@ function explode(x:number,y:number,hostile=false,z=p.z){
 export function updateBombs(dt:number){
  const {bombs}=game;
  for(let i=bombs.length-1;i>=0;i--){
-  const b=bombs[i],expired=room.asSeenFrom(b.view,()=>moveBomb(room,b,bombSolids,dt));
+  const b=bombs[i],expired=room.asSeenFrom(b.view,()=>moveBomb(room,b,bombSolids,!!tuning.fezDepth,dt));
   const trap=game.enemies.find(e=>e.kind==='maws'&&e.hp>0&&mawsCanCatchBomb(e,b.x,b.y));
   if(trap)hurtEnemy(trap,trap.hp);
   const direct=!!trap||directBombHit(b);

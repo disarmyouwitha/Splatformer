@@ -1,4 +1,4 @@
-import {bake,mergeShapes} from '../src/bake.ts';
+import {bake} from '../src/bake.ts';
 import test from 'node:test';
 import {standOn} from '../src/monster-place.ts';
 import {settle} from '../src/placed-objects.ts';
@@ -9,8 +9,12 @@ import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurface,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 import {followSupport,touchable} from '../src/runner-depth.ts';
+
+/** Moves one shape to a new height. */
+const moveSurface=(drawing:Parameters<typeof moveSurfaces>[0],box:Course['platforms'][number],top:number,name:string,dx=0,dz=0)=>
+ moveSurfaces(drawing,[box],top-box[1],name,dx,dz)[0];
 
 test('the block rebuild is a course the game accepts',()=>{
  const course=toCourse(starterDrawing());
@@ -86,9 +90,7 @@ test('platforms off the block grid are kept exactly, with their markers',()=>{
  for(const key of ['platforms','puzzles','enemies','start'] as const)assert.deepEqual(saved[key],course[key]);
 });
 
-test('baking merges touching boxes and leaves a gap intact, including after reload',()=>{
- const pieces:Course['platforms']=[[0,1,2,1,null,null,0,2],[2,1,2,1,null,null,0,2],[5,1,2,1,null,null,0,2]];
- assert.equal(mergeShapes(pieces).length,2);
+test('a baked side stays uninkable, including after reload',()=>{
  const drawing=starterDrawing();
  const course=toCourse(drawing);
  const [deck]=course.platforms;

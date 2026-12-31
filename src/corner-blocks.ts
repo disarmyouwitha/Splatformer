@@ -407,11 +407,7 @@ export function extrudeSurface(drawing:Drawing,box:Platform,axis:0|1|2,steps:num
  return toCourse(drawing).platforms.find(p=>p[8]?.building===building&&cellsInBox(drawing,p).includes(added[0]));
 }
 
-/** Move the whole footprint. Fractional elevations use the exact platform format. */
-export function moveSurface(drawing:Drawing,box:Platform,top:number,name:string,dx=0,dz=0){
- return moveSurfaces(drawing,[box],top-box[1],name,dx,dz)[0];
-}
-
+/** Move whole footprints. Fractional elevations use the exact platform format. */
 export function moveSurfaces(drawing:Drawing,selected:Platform[],dy:number,name:string,dx=0,dz=0){
  const course=toCourse(drawing,name);
  const moved=selected.map((box):Platform=>{

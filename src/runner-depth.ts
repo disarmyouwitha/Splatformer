@@ -20,7 +20,7 @@ export const acrossBody=(b:Block,x:number,slack=.015)=>x>b.x-HALF+slack&&x<b.x+b
 /** Whether a block's depth leaves no room for her in this lane. Just touching it is fine, give or take `slack`. */
 const fillsLane=(s:Surface,z:number,slack=.001)=>Math.abs(s.z-z)<s.depth/2+HALF-slack;
 /** Whether she is wholly on the camera side of a block, so she can pass in front of it. */
-const inFrontOf=(s:Surface,z:number)=>z>=s.front+HALF-.001;
+export const inFrontOf=(s:Surface,z:number)=>z>=s.front+HALF-.001;
 /** The stretches of depth these floors cover. */
 export const floorSpans=(floors:readonly Surface[])=>joinSpans(floors.map(({back:lo,front:hi})=>({lo,hi})));
 /** The one place that moves her to another lane. */

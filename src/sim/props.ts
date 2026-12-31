@@ -46,6 +46,8 @@ export class Props{
  bodies(z=0):Block[]{
   return this.all.filter(body=>this.reaches(body,z,this.span(body)/2+HALF-.01));
  }
+ /** What really stands in this lane, whatever shows. Monsters go by this. */
+ inLane(z:number):Block[]{return this.all.filter(body=>Math.abs(this.at(body).z-z)<this.span(body)/2+HALF-.01);}
  /** What ink and blasts can hit from this depth: whatever shows in this view, and anything in the same lane. */
  targets(z:number,hidden:(x:number,y:number,depth:number)=>boolean){
   const near=this.bodies(z);

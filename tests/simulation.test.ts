@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {courses,type Course} from '../src/maps.ts';
 import {packState} from '../src/depth-report.ts';
+import {wallsAt} from '../src/sim/contacts.ts';
 import {spawnEnemy} from '../src/sim/enemies.ts';
 import {placePlayer,props,room,setLevel} from '../src/sim/level.ts';
 import {respawn} from '../src/sim/respawn.ts';
@@ -107,18 +108,49 @@ test('bombs and ink in the air go on exactly as thrown, whichever way the room t
 
 const twoLanes:Course={name:'Lanes',square:true,start:{x:-9,y:0,z:8},puzzles:[],enemies:[{kind:'chum',x:0,y:0,z:-6}],
  platforms:[[-12,0,24,1,null,null,0,24]]};
-test('a Salmonid paints its own lane, unless Tune lets ink at another depth count',()=>{
- for(const byLane of [1,0]){
-  tuning.salmonInkByLane=byLane;
-  open(twoLanes);
-  const deck=room.surfaces[0].block;
-  // Its own ink covers the whole floor, but far in front of where it walks.
-  for(let at=0;at<24;at+=1)room.splat(deck,'top',at,6,1.05,.9,3);
-  const before=room.stamps.length;
-  for(let i=0;i<120;i++)simulate(still);
-  assert.equal(room.stamps.length>before,byLane===1);
+test('a Salmonid paints its own lane, even where ink at another depth lines up',()=>{
+ open(twoLanes);
+ const deck=room.surfaces[0].block;
+ // Its own ink covers the whole floor, but far in front of where it walks.
+ for(let at=0;at<24;at+=1)room.splat(deck,'top',at,6,1.05,.9,3);
+ const before=room.stamps.length;
+ for(let i=0;i<120;i++)simulate(still);
+ assert.ok(room.stamps.length>before);
+});
+
+test('monsters hit her only in her own lane, or from any lane with FEZ depth on',()=>{
+ for(const fezDepth of [0,1])for(const gap of [0,8])for(const kind of ['smallfry','chum','cohock','goldie','scrapper','maws'] as const){
+  tuning.fezDepth=fezDepth;
+  open({...twoLanes,start:{x:-11,y:0,z:0},enemies:[{kind,x:5,y:0,z:-6,range:0}]});
+  placePlayer(5,0,-6+gap);game.leftSpawn=true;game.invuln=0;
+  let hit=false;
+  for(let i=0;i<700&&!hit;i++){simulate(still);hit=game.invuln>.8;}
+  assert.equal(hit,!gap||!!fezDepth,`${kind}, ${gap} m away in depth, FEZ depth ${fezDepth}`);
  }
- tuning.salmonInkByLane=1;
+ tuning.fezDepth=0;
+});
+
+test('a monster walks past a crate in another lane, with FEZ depth on or off',()=>{
+ for(const fezDepth of [0,1])for(const z of [9,-9]){
+  tuning.fezDepth=fezDepth;
+  open({...yard,start:{x:-11,y:0,z:0},crates:[{x:3,y:0,z}],enemies:[{kind:'chum',x:0,y:0,z:-9}]});
+  assert.equal(wallsAt(-9).some(b=>props.isCrate(b)),z===-9);
+ }
+ tuning.fezDepth=0;
+});
+
+test('a bomb goes up in front of a ledge behind it, as she does, and hits it with FEZ depth on',()=>{
+ for(const fezDepth of [0,1])for(const [z,passes] of [[-8,!fezDepth],[8,false]] as const){
+  tuning.fezDepth=fezDepth;
+  open({...yard,crates:[],platforms:[[-12,0,24,1,null,null,0,4],[-2,4,4,1,null,null,z,2]]});
+  placePlayer(0,0,0);simulate(still);
+  simulate({...still,bombHeld:true});simulate({...still,bombReleased:true});
+  const [bomb]=game.bombs;bomb.vx=0;bomb.vy=12;
+  let peak=0;
+  for(let i=0;i<120&&game.bombs.length;i++){simulate(still);peak=Math.max(peak,bomb.y);}
+  assert.equal(peak>3.1,passes,`ledge at ${z}, FEZ depth ${fezDepth}: ${peak}`);
+ }
+ tuning.fezDepth=0;
 });
 
 test('a turn never changes a stroke, and every view can be worked out again from the strokes',()=>{

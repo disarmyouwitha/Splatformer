@@ -74,17 +74,6 @@ export function paint(b:Block,face:Face,at:number,radius=1.15,owner=1,blocks:rea
  return changed;
 }
 export function sample(b:Block,face:Face,at:number){const a=b.ink[face];return a[Math.max(0,Math.min(a.length-1,Math.floor(at/CELL)))]||0;}
-export function level(){
- const bs=[block(-4,-2,19,2),block(21,-2,10,2),block(30,-2,4,9),block(34,5,14,2),block(53,5,11,2),block(64,5,4,7),block(68,10,15,2),
-  block(88,10,17,2),block(-6,-12,2,44)];
- for(let x=0;x<bs[0].w;x+=CELL)paint(bs[0],'top',x,.5);for(let x=0;x<bs[1].w;x+=CELL)paint(bs[1],'top',x,.5);
- for(let y=0;y<2.5;y+=CELL)paint(bs[2],'left',y,.5);
- for(let x=0;x<5;x+=CELL)paint(bs[3],'top',x,.5);
- for(let x=0;x<bs[4].w;x+=CELL)paint(bs[4],'top',x,.5);
- for(let y=0;y<2.5;y+=CELL)paint(bs[5],'left',y,.5);
- for(let x=0;x<bs[6].w;x+=CELL)paint(bs[6],'top',x,.5);
- for(let y=12;y<19;y+=CELL)paint(bs[8],'right',y,.7);
- return bs;}
 export type State={dropFrom?:Block;frontDrop?:boolean;dropJumpHeld?:boolean;spawnInk?:boolean;swimHeld?:boolean;emergeForeground?:boolean;swimHeight?:number;
  /** How deep in the room she is, as this view shows it, and the height of the ground she was last on. */
  z:number;supportTop?:number;

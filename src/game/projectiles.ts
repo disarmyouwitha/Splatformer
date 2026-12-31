@@ -5,7 +5,7 @@ import {moveBomb} from '../bomb-depth';
 import {inkEffect} from '../chamber-art';
 import {bombSolids} from '../sim/contacts';
 import {room} from '../sim/level';
-import {game,p,type Shot,type Thrown} from '../sim/state';
+import {game,p,tuning,type Shot,type Thrown} from '../sim/state';
 import {directBombHit,shownSpeed} from '../sim/weapons';
 import {SplatBombModel} from '../splat-bomb-model';
 import {covered,HiddenShape} from '../support-silhouette';
@@ -41,6 +41,6 @@ export function drawProjectiles(){
  }
  bombPreview.group.position.z=drawDepth()-3.3;
  if(game.active&&!game.launch&&!p.dead&&game.bombPlan)
-  bombPreview.show(game.bombPlan,b=>moveBomb(room,b,bombSolids),p.ink>=BOMB_COST,directBombHit,friendlyPalette);
+  bombPreview.show(game.bombPlan,b=>moveBomb(room,b,bombSolids,!!tuning.fezDepth),p.ink>=BOMB_COST,directBombHit,friendlyPalette);
  else bombPreview.hide();
 }

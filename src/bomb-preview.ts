@@ -4,7 +4,6 @@ import {FRIENDLY_INK,type InkPalette} from './ink-palette.ts';
 
 export class BombPreview {
  readonly group=new T.Group();
- private displayedLaunch:Bomb|null=null;
  private pathGeometry=new T.BufferGeometry();
  private positions=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS*3),3);
  private distances=new T.BufferAttribute(new Float32Array(BOMB_PREVIEW_MAX_POINTS),1);
@@ -24,16 +23,8 @@ export class BombPreview {
   this.group.visible=false;
  }
  hide(){this.group.visible=false;}
- cancel(){this.displayedLaunch=null;this.hide();}
- /** Commit the last trajectory that was actually displayed, even if aim changes on release. */
- takeLaunch(){
-  const launch=this.displayedLaunch;
-  this.cancel();
-  return launch?{...launch}:null;
- }
  show(initial:Bomb,move:BombPath,canThrow:boolean,directHit:(bomb:Bomb)=>boolean,palette:InkPalette=FRIENDLY_INK){
-  this.displayedLaunch={...initial};
-  const {points,end}=traceBomb(this.displayedLaunch,move,directHit);
+  const {points,end}=traceBomb(initial,move,directHit);
   let distance=0;
   points.forEach((point,i)=>{
    if(i)distance+=Math.hypot(point.x-points[i-1].x,point.y-points[i-1].y);

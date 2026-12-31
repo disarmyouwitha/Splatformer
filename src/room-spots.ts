@@ -1,7 +1,6 @@
 // Where monsters stand in a Four Corners room, so they turn with their platforms.
 import type {Course,DrainSpawn,PatrolLimits} from './maps.ts';
 import {deckAt,roomPlatform} from './room-shape.ts';
-import {quarterTurn} from './quarter-turn.ts';
 
 /** A point as the current view sees it: x runs across the screen, z toward the camera. */
 export type RoomSpot={x:number;z:number};
@@ -26,8 +25,6 @@ export function drainSpot(course:Course,{x,y,z}:DrainSpawn){
  }
  return {deck,x:x-center.x,z:z-center.z,mouth:Math.max(y+1.9,mouth)};
 }
-
-export const turnSpot=(spot:RoomSpot,dir:-1|1):RoomSpot=>quarterTurn(spot.x,spot.z,dir);
 
 /** A patrol is drawn across the first view. From behind it mirrors; from the sides it runs into depth. */
 export function patrolInView(patrol:PatrolLimits,view:number):PatrolLimits{

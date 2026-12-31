@@ -5,7 +5,7 @@ import {enemyStats,isSalmon,salmonStats} from '../enemy-stats.ts';
 import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,inBiteZone} from '../enemy-tactics.ts';
 import {SALMON_INK,SALMON_INK_OWNER} from '../ink-palette.ts';
 import {patrolLimits,type EnemySpawn} from '../maps.ts';
-import {hitBlock,faceCellCenter,type Block} from '../physics.ts';
+import {HALF,hitBlock,faceCellCenter,type Block} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
 import {bs,wallsAt} from './contacts.ts';
@@ -62,13 +62,16 @@ function fallEnemy(e:Enemy,dt:number){
 function enemyDeck(e:Enemy):Block|undefined{
  return room.surfaces[e.deck]?.block;
 }
+/** Whether a monster can touch her. It has to be in her lane, give or take half of each of them. With FEZ depth on, any
+    lane will do. */
+const inHerLane=(e:Enemy)=>!!tuning.fezDepth||Math.abs(p.z-e.z)<enemyStats[e.kind].width/2+HALF;
 /** Salmonids leave a strip of ink behind them. */
 function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
  const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
  // Ink at another depth can line up with this lane and still leave it bare.
- const bare=deck.ink.top.some((seen,i)=>{
+ const bare=deck.ink.top.some((_,i)=>{
   const spot=faceCellCenter(deck,'top',i);
-  return Math.abs(spot-at)<=radius&&(tuning.salmonInkByLane?room.inkInLane(deck,'top',spot,e.z):seen)!==SALMON_INK_OWNER;
+  return Math.abs(spot-at)<=radius&&room.inkInLane(deck,'top',spot,e.z)!==SALMON_INK_OWNER;
  });
  if(!bare)return;
  room.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
@@ -118,14 +121,14 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
    if(!e.attackTime){
     e.exposed=MAWS_EXPOSED;e.rise=.01;
     e.timer=MAWS_EXPOSED+.7;
-    if(nearby&&inBiteZone(e,p.x,p.y)&&damage(MAWS_BITE_DAMAGE,SALMON_INK)){
+    if(nearby&&inHerLane(e)&&inBiteZone(e,p.x,p.y)&&damage(MAWS_BITE_DAMAGE,SALMON_INK)){
      p.ground=null;p.wall=null;
      p.vx=0;p.vy=Math.max(p.vy,MAWS_BITE_LIFT);
     }
    }
    return;
   }
-  if(nearby&&Math.abs(dx)<.45&&e.timer<=0){
+  if(nearby&&inHerLane(e)&&Math.abs(dx)<.45&&e.timer<=0){
    e.attackTime=MAWS_WINDUP;
    return;
   }
@@ -140,7 +143,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const goal=target===undefined?(e.direction>0?right:left):clamp(target,lo,hi);
  const delta=goal-e.x;
  if(Math.abs(delta)>.02)e.direction=Math.sign(delta);
- const contact=e.kind==='scrapper'&&nearby&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+enemyStats.scrapper.height*.74;
+ const contact=e.kind==='scrapper'&&nearby&&inHerLane(e)&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+enemyStats.scrapper.height*.74;
  if(contact){
   if(e.timer<=0&&salmonHit(e,25))e.timer=.9;
   return;
@@ -174,7 +177,7 @@ function leaveSpawn(e:Enemy,dt:number){
 type Reach={deck:Block|undefined;nearby:boolean;smallfry:boolean};
 /** Small ones bite on contact. Larger ones swing, and paint where the swing lands. */
 function strike(e:Enemy,spec:Spec,{nearby,smallfry}:Reach,wasAttacking:number){
- const touching=nearby&&Math.abs(p.x-e.x)<spec.reach&&p.y>=e.y-.1&&p.y<e.y+enemyStats[e.kind].height;
+ const touching=nearby&&inHerLane(e)&&Math.abs(p.x-e.x)<spec.reach&&p.y>=e.y-.1&&p.y<e.y+enemyStats[e.kind].height;
  if(smallfry&&touching&&e.timer<=0&&salmonHit(e,spec.damage)){
   e.timer=spec.recovery;
   e.attackTime=spec.windup;
@@ -183,7 +186,7 @@ function strike(e:Enemy,spec:Spec,{nearby,smallfry}:Reach,wasAttacking:number){
   const strikeX=e.x+e.direction*spec.reach*.66;
   inkBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
   burst(strikeX,e.y+.15,false,SALMON_INK);
-  if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
+  if(nearby&&inHerLane(e)&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
  }
 }
 /** Walks after the runner on its own ledge, or up and down its patrol. */
@@ -203,7 +206,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
  const goal=nearby?clamp(p.x+approach,lo,hi):e.direction===1?patrolRight:patrolLeft;
  const delta=goal-e.x;
  if(Math.abs(delta)>.015)e.direction=Math.sign(delta);
- const inReach=nearby&&!smallfry&&Math.abs(p.x-e.x)<=spec.reach&&Math.abs(p.y-e.y)<.95;
+ const inReach=nearby&&inHerLane(e)&&!smallfry&&Math.abs(p.x-e.x)<=spec.reach&&Math.abs(p.y-e.y)<.95;
  if(inReach&&e.timer<=0){
   e.attackTime=spec.windup;
   e.timer=spec.recovery;
