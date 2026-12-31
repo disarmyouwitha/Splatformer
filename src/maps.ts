@@ -41,7 +41,10 @@ export type GateSpawn={x:number;y:number;z?:number;height:number};
 export const drainKinds=['smallfry','chum','cohock','goldie','scrapper','rival'] as const satisfies readonly EnemyKind[];
 /** A sewer drain over the platform at this spot. It drops its monsters after a turn. */
 export type DrainSpawn={x:number;y:number;z:number;kind:typeof drainKinds[number];count:number};
-export type Course={square:true;blockSize?:1;ghostFloor?:true;name:string;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];
+/** How the side view opens on a level. `zoom` is a percentage: of the usual close view for `runner`, and of the whole room
+    for `level`. */
+export type LevelCamera={pivot:'runner'|'level';zoom:number};
+export type Course={square:true;blockSize?:1;ghostFloor?:true;name:string;camera?:LevelCamera;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];
  enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
 /** The campaign, bonus, and shared free-play levels, from the files in `levels`. Rooms count x from their middle, and a hidden floor comes first in their platforms.
  * Save to World on this computer writes those same files. */

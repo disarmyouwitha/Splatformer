@@ -13,7 +13,9 @@ import {pad,travelCamera} from './input';
 import {emergeDepth} from '../runner-depth';
 import {type CameraView,display} from './display';
 import {p,game} from '../sim/state';
-import {room} from '../sim/level';
+import {course,room} from '../sim/level';
+import type {LevelCamera} from '../maps';
+import {saveCamera} from '../world';
 import {bs} from '../sim/contacts';
 
 const shoulderCamera=new ShoulderCamera();
@@ -21,14 +23,11 @@ export let camera:T.OrthographicCamera|T.PerspectiveCamera=sideCamera;
 export const cameraForward=new T.Vector3(0,0,-1);
 export let viewW=28,viewH=16;
 const pivotSelect=el('view-turn-pivot') as HTMLSelectElement;
-const pivotKey='splatformer.four-corners.turn-pivot';
 const levelZoom=el('view-level-zoom') as HTMLInputElement;
-try{pivotSelect.value=localStorage.getItem(pivotKey)==='level'?'level':'runner';}catch{}
 export const levelPivot=()=>pivotSelect.value==='level';
 pivotSelect.onchange=()=>{
  syncZoom();
  fitSideCamera();
- try{localStorage.setItem(pivotKey,pivotSelect.value);}catch{}
  pivotSelect.blur();
 };
 export let cameraView:CameraView='side';
@@ -41,10 +40,9 @@ export function setCameraView(view:CameraView){
 }
 const shoulderToggle=el('view-shoulder') as HTMLInputElement;
 // Each view keeps its own scale. The slider and D-pad edit the same value.
-const zoom={side:1,level:2,above:1};
+const zoom={side:1,level:1,above:1};
 const zoomKind=()=>cameraView!=='side'?'above':levelPivot()&&!physicsConsole.settings.shoulderCamera?'level':'side';
 const levelScale=()=>zoom.level;
-const zoomKey=()=> 'splatformer.level-zoom.'+game.courseIndex+'.'+zoomKind();
 const clampZoom=(scale:number)=>T.MathUtils.clamp(scale,.2,10);
 function syncZoom(){
  const percent=Math.round(zoom[zoomKind()]*100);
@@ -56,29 +54,30 @@ function setZoom(scale:number){
  syncZoom();
  if(cameraView==='side')fitSideCamera();
 }
-export function loadLevelZoom(){
- for(const kind of ['side','level','above'] as const){
-  const fallback=kind==='level'?2:1;
-  let value=fallback;
-  try{
-   const saved=localStorage.getItem('splatformer.level-zoom.'+game.courseIndex+'.'+kind)
-    ??(kind==='level'?localStorage.getItem('splatformer.four-corners.level-zoom'):null);
-   if(saved!==null&&Number.isFinite(Number(saved)))value=Number(saved)/100;
-  }catch{}
-  zoom[kind]=clampZoom(value);
- }
+/** The camera a level opens with. Without one of its own, every level shows the same amount of the room around her. */
+export function loadLevelCamera(){
+ const {pivot,zoom:percent}:LevelCamera=course().camera??{pivot:'runner',zoom:100};
+ pivotSelect.value=pivot;
+ zoom.side=zoom.level=zoom.above=1;
+ zoom[pivot==='level'?'level':'side']=clampZoom(percent/100);
  syncZoom();
 }
 levelZoom.oninput=()=>setZoom(levelZoom.valueAsNumber/100);
-el('save-level-zoom').onclick=()=>{
+const saveButton=el('save-level-zoom') as HTMLButtonElement;
+saveButton.onclick=async()=>{
+ const level=course(),pivot=levelPivot()?'level':'runner';
+ const camera:LevelCamera={pivot,zoom:Math.round(zoom[pivot==='level'?'level':'side']*100)};
+ saveButton.disabled=true;
  try{
-  localStorage.setItem(zoomKey(),levelZoom.value);
-  toast('LEVEL ZOOM SAVED');
- }catch{toast('COULD NOT SAVE ZOOM');}
+  await saveCamera(game.courseIndex,camera);
+  level.camera=camera;
+  toast('CAMERA SAVED FOR THIS LEVEL');
+ }catch(error){toast((error as Error).message);}
+ saveButton.disabled=false;
+ saveButton.blur();
 };
-loadLevelZoom();
 export function resetCamera(){
- loadLevelZoom();
+ loadLevelCamera();
  display.closeView=false;
  if(cameraView!=='side')setCameraView('side');else resize();
 }

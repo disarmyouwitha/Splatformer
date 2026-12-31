@@ -1,5 +1,5 @@
 /** Loading, saving and copying levels. */
-import {localCourses,saveLocal,publishCourse} from '../world.ts';
+import {layoutOf,localCourses,saveLocal,publishCourse} from '../world.ts';
 import {courses as campaign,type Course} from '../maps.ts';
 import {cloneCourse,validCourse} from '../level-data.ts';
 import {cellIndex,type Spot,type Drawing,spotKey,toCourse,fromCourse,starterDrawing,restoreBlocks} from '../corner-blocks.ts';
@@ -20,13 +20,18 @@ async function fetchPublished(){
  if(!response.ok||!validCourse(course))throw new Error('Could not read the saved '+TITLE+'.');
  return cloneCourse(course);
 }
+/** The drawing as a level, with the camera of the saved one. */
+export function drawnCourse():Course{
+ const {camera}=ed.published?JSON.parse(ed.published) as Course:{};
+ return {...toCourse(ed.drawing,NAME),...(camera&&{camera})};
+}
 function createLevel(copy:boolean){
  const name=prompt('Name for the new level on this device',copy?TITLE+' copy':'')?.trim();
  if(!name)return;
  try{
   const center=cellIndex(0,1),spawn:Spot=[center,-1,center];
   const blank:Drawing={blockSize:1,cells:{[spotKey(spawn)]:'floor'},spawn,checkpoints:[]};
-  const course=copy?{...toCourse(ed.drawing,NAME),name}:toCourse(blank,name);
+  const course=copy?{...drawnCourse(),name}:toCourse(blank,name);
   if(!validCourse(course))throw new Error('Use a name of up to 140 characters.');
   const index=saveLocal(course);
   location.search='?level='+index;
@@ -54,12 +59,15 @@ discard.onclick=async()=>{
 };
 if(isLocal)$('save').textContent='Save locally';
 $('save').onclick=async()=>{
- const course=toCourse(ed.drawing,NAME),expected=ed.draftText;
+ const expected=ed.draftText;
+ let course=drawnCourse();
  try{
   if(isLocal){
-   if(JSON.stringify(localCourses()[MAP-campaign.length])!==ed.published)throw new Error('This copy changed. Reload before saving.');
+   const now=localCourses()[MAP-campaign.length];
+   if(!now||layoutOf(now)!==layoutOf(JSON.parse(ed.published)))throw new Error('This copy changed. Reload before saving.');
+   course={...course,camera:now.camera};
    saveLocal(course,MAP);
-  }else await publishCourse(MAP,course,ed.published);
+  }else course=await publishCourse(MAP,course,ed.published);
   ed.published=JSON.stringify(cloneCourse(course));
   if(expected!==ed.draftText){$('status').textContent='Saved. Newer edits are still in your draft.';return;}
   clearDraft(expected);

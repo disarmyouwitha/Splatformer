@@ -176,14 +176,14 @@
       "y": 6,
       "z": -3,
       "name": "2 / LEVEL CENTER",
-      "tip": "Set Turn pivot to Level center and Zoom to 100%, then turn right (E). The tower spins in place and you move across the screen."
+      "tip": "Set Turn pivot to Level center, then turn right (E). The tower spins in place and you move across the screen."
     },
     {
       "x": -3,
       "y": 9,
       "z": -3,
       "name": "3 / COMPARE",
-      "tip": "Turn right (E) again. Switch the pivot as you climb: which one makes it easier to see where to go?"
+      "tip": "Turn right (E) again and switch the pivot as you climb. Like one? Set the zoom and click Save camera to level."
     },
     {
       "x": 0,

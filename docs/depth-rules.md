@@ -77,7 +77,8 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 - If she would be inside a block or lose her floor, she moves to a clear block center, or the closest clear spot on that floor.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
   - **Runner** keeps her in the middle. The room swings around her.
-  - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200%, the default, she is always in the middle.
+  - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200% she is always in the middle.
+  - Each level can keep its own pivot and zoom. See [the level editor guide](level-editor.md#camera).
   - Compare them in **PIVOT TOWER**, which is compact, and **FEZ LAB**, which is long.
 
 ## FEZ depth (experiment)

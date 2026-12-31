@@ -17,7 +17,7 @@ import {game,p} from '../sim/state';
 import {clearProjectiles} from '../sim/weapons';
 import {blockPanels,bombMarkers,clearPads,roomBounds,roomCenter,setLaunchPad,setSpawnPad,showBombSecured,showProps} from './arena';
 import {courses,courseTheme,scenic} from './campaign';
-import {loadLevelZoom,resize,setCameraView} from './camera';
+import {loadLevelCamera,resize,setCameraView} from './camera';
 import {display} from './display';
 import {clearParticles} from './effects';
 import {clearMonsters} from './monsters';
@@ -156,7 +156,7 @@ export function openLevel(){
  game.enemies=(course().enemies).map(spawn=>spawnEnemy(spawn));
  clearProjectiles();
  display.refusedTurn=display.unlockedFor=0;
- loadLevelZoom();
+ loadLevelCamera();
  setCameraView('side');
  resize();
  clearMonsters();showProps();clearEffects();

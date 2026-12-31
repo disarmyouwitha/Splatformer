@@ -1,4 +1,4 @@
-import {courses,type Course} from './maps.ts';
+import {courses,type Course,type LevelCamera} from './maps.ts';
 import {cloneCourse,validCourse} from './level-data.ts';
 
 const levelUrl=(index:number)=>'/world/'+index+'.json';
@@ -15,17 +15,30 @@ export function fetchWorld(){
  return Promise.all(courses.map((_,i)=>fetchCourse(i)));
 }
 
+/** A level without its camera. The game saves that one, while the editor may have the level open. */
+export const layoutOf=(course:Course)=>JSON.stringify({...course,camera:undefined});
+/** Saves the editor's layout and keeps the camera the level has now. Returns the level as saved. */
 export async function publishCourse(index:number,course:Course,previous:string){
  const current=await fetchCourse(index);
- if(JSON.stringify(current)!==previous){
+ if(!previous||layoutOf(current)!==layoutOf(JSON.parse(previous))){
   throw new Error('This map changed on the server. Export your draft before reloading to compare.');
  }
+ const saved={...course,camera:current.camera};
+ await put(index,saved);
+ return saved;
+}
+/** Saves only how a level opens. The rest of it stays as it is in the file. */
+export async function saveCamera(index:number,camera:LevelCamera){
+ if(index<courses.length)await put(index,{...await fetchCourse(index),camera});
+ else saveLocal({...localCourses()[index-courses.length],camera},index);
+}
+async function put(index:number,course:Course){
  const response=await fetch(levelUrl(index),{
   method:'PUT',headers:{'Content-Type':'application/json'},
   body:JSON.stringify(course,null,2),signal:AbortSignal.timeout(60000)
  });
- if(response.status===401)throw new Error('Publishing needs the editor password. Click Save to World to retry.');
- if(!response.ok)throw new Error('Save failed. Your edits are still in the editor.');
+ if(response.status===401)throw new Error('Saving needs the editor password. Click Save again to retry.');
+ if(!response.ok)throw new Error('Save failed. Nothing was changed.');
 }
 
 // Drafts travel directly between two same-origin tabs, without writing level data to disk.

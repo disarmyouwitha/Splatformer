@@ -42,6 +42,8 @@ export function validCourse(value:unknown):value is Course{
  if(c.square!==true||(c.blockSize!==undefined&&c.blockSize!==1)||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass')return false;
  if(!c.platforms.every(p=>Array.isArray(p)&&(p as unknown[]).length<=9&&validPlatformDepth(p)&&p.slice(0,4).length===4
   &&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4])||p[4]==='glass')))return false;
+ if(c.camera!==undefined&&(!c.camera||typeof c.camera!=='object'||!['runner','level'].includes(c.camera.pivot)||
+  !finite(c.camera.zoom)||c.camera.zoom<20||c.camera.zoom>1000))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,
   i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;

@@ -5,7 +5,8 @@ import {objectKinds} from '../placed-objects.ts';
 import {drainKinds} from '../maps.ts';
 import {validCourse} from '../level-data.ts';
 import {previewCourse} from '../world.ts';
-import {NAME,MAP} from './level.ts';
+import {drawnCourse} from './saving.ts';
+import {MAP} from './level.ts';
 import {TOOLS,OTHER_TOOLS,ed,$,cubeBlocks,depthOf,undo,redo} from './state.ts';
 import {refresh,change,step} from './draft.ts';
 import {setFlat} from './camera.ts';
@@ -55,7 +56,7 @@ $('clear').onclick=()=>startOver('Remove every block? Undo brings them back unti
  {cells:{},spawn:[0,-1,0],checkpoints:[]});
 $('fresh').onclick=()=>startOver('Replace the drawing with the starter towers? Undo brings it back until you reload.',starterDrawing());
 $('export').onclick=()=>{
- const url=URL.createObjectURL(new Blob([JSON.stringify(toCourse(ed.drawing,NAME),null,2)],{type:'application/json'}));
+ const url=URL.createObjectURL(new Blob([JSON.stringify(drawnCourse(),null,2)],{type:'application/json'}));
  Object.assign(document.createElement('a'),{href:url,download:'four-corners.json'}).click();URL.revokeObjectURL(url);
 };
 $<HTMLInputElement>('import').onchange=async e=>{
@@ -72,7 +73,7 @@ $<HTMLInputElement>('import').onchange=async e=>{
 const stopPlaying=()=>{$('playtest').hidden=true;$<HTMLIFrameElement>('game').src='about:blank';};
 $('play').onclick=()=>{
  const game=$<HTMLIFrameElement>('game');
- $('playtest').hidden=false;game.src=previewCourse(MAP,toCourse(ed.drawing,NAME));
+ $('playtest').hidden=false;game.src=previewCourse(MAP,drawnCourse());
  game.onload=()=>game.contentWindow?.focus();
 };
 $('stop').onclick=stopPlaying;

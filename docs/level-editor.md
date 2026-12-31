@@ -39,6 +39,16 @@ New levels use 1 × 1 × 1 m cubes. **1 m cube blocks** changes the grid of an e
 - Crates, golden eggs, the locked door and bomb targets are objects. A level holds one locked door and one key, and the key sits in a crate.
 - **Sewer drain** drops one to three monsters after the player turns the room.
 
+## Camera
+
+Each level can choose how its side view opens. This is set in the game, not in the editor:
+
+1. Open the level and go to **Tune → View**.
+2. Choose the **Turn pivot** and the **Zoom**. For **Runner**, 100% shows the same amount of the room in every level. For **Level center**, 100% shows the whole room, however big it is.
+3. Click **Save camera to level**. On your own computer this writes the file in `levels/`, so commit it.
+
+A level without a saved camera opens with **Runner** at 100%. Changing the settings without saving lasts until you open a level or reset the camera. Saving a layout in the editor keeps the level's camera.
+
 ## Save
 
 | Button | What it does |
