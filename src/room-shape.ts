@@ -1,5 +1,5 @@
 /** The solid shape of a room in each of its four views: where every block is and how deep it goes. */
-import {courseBlocks,type Course,type Platform} from './maps.ts';
+import {courseBlocks,unsupporting,type Course,type Platform} from './maps.ts';
 import type {Solid} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
 import {faceCellCenter,faceExposed,type Block} from './physics.ts';
@@ -19,9 +19,9 @@ export function joinSpans(spans:Span[]){
 }
 export type Point={x:number;y:number;z:number};
 /** A block as one view sees it. `front` and `back` are how near the camera it starts and ends.
-    `opaque` blocks hide what is behind them. */
+    `opaque` blocks hide what is behind them. A `ghost` is not there for any rule. A `background` block is one that shows. */
 export type Surface={block:Block;z:number;depth:number;front:number;back:number;
- invisible:boolean;ghost?:boolean;glass:boolean;opaque:boolean;initial:Block['ink']};
+ invisible:boolean;ghost?:boolean;background?:boolean;glass:boolean;opaque:boolean;initial:Block['ink']};
 
 // Shared by the four game views and the level editor.
 export function roomPlatform(course:Course,index:number){
@@ -39,7 +39,7 @@ function spawnDepth(course:Course){
 
 export function deckAt(course:Course,x:number,y:number,z?:number){
  return course.platforms.findIndex(([left,top,width,,coat],i)=>{
-  if((i===0&&course.ghostFloor)||coat==='glass'||Math.abs(top-y)>=.001||x<left||x>left+width)return false;
+  if((i===0&&course.ghostFloor)||unsupporting(coat)||Math.abs(top-y)>=.001||x<left||x>left+width)return false;
   if(z===undefined)return true;
   const deck=roomPlatform(course,i);
   return Math.abs(deck.z-z)<=deck.depth/2;
@@ -60,7 +60,7 @@ function resolveSpawn(course:Course){
    const rise=platform[1]-y;
    if(rise<-.015||rise>spawnDeckTolerance)return false;
    const s=roomPlatform(course,i);
-   return s.coat!=='invisible'&&s.coat!=='glass'&&
+   return s.coat!=='invisible'&&!unsupporting(s.coat)&&
     Math.abs(x-s.x)<s.width/2&&Math.abs(z-s.z)<s.depth/2;
   });
  }
@@ -72,7 +72,7 @@ function resolveSpawn(course:Course){
 
 /** Friendly blocks start inked on top and on every side. Only a part covered through its whole depth stays bare. */
 function inkOpenSides(blocks:readonly Block[],course:Course,solids:readonly {coat?:Platform[4]}[],spans:readonly Span[]){
- const covers=(i:number)=>!(i===0&&course.ghostFloor)&&solids[i].coat!=='glass';
+ const covers=(i:number)=>!(i===0&&course.ghostFloor)&&!unsupporting(solids[i].coat);
  for(const [index,block] of blocks.entries()){
   if(solids[index].coat!=='friendly'||(index===0&&course.ghostFloor))continue;
   const {lo,hi}=spans[index];
@@ -118,8 +118,8 @@ export class RoomShape{
      for(const face of block.sealed)block.ink[face].fill(0);
     }
     const {x,z,width,depth:deep,coat}=solids[i],middle=project(x,z).z,depth=turn%2?width:deep;
-    const invisible=coat==='invisible',glass=coat==='glass',ghost=(i===0&&course.ghostFloor)||i===spawn.pad;
-    return {block,invisible,glass,ghost,opaque:!invisible&&!glass&&!ghost,z:middle,depth,front:middle+depth/2,back:middle-depth/2,
+    const invisible=coat==='invisible',glass=coat==='glass',background=coat==='background',ghost=(i===0&&course.ghostFloor)||i===spawn.pad||background;
+    return {block,invisible,glass,ghost,background,opaque:!invisible&&!glass&&!ghost,z:middle,depth,front:middle+depth/2,back:middle-depth/2,
      initial:structuredClone(block.ink)};
    });
    const point=({x,y,z:authoredDepth}:{x:number;y:number;z?:number}):Point=>{

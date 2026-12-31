@@ -12,7 +12,7 @@ import type {EnemyKind,PatrolLimits} from '../maps.ts';
 import {player,type Block,type Face,type State} from '../physics.ts';
 import {DEFAULT_PHYSICS} from '../physics-tuning.ts';
 import type {Placed} from '../placed.ts';
-import type {RoomSpot,TurnLock} from '../room-spots.ts';
+import type {RoomSpot} from '../room-spots.ts';
 import {heldWeapon} from '../weapon-pose.ts';
 import type {Drain} from './drain.ts';
 
@@ -36,8 +36,6 @@ export type Thrown=Bomb&{/** The view it was thrown in. */view:number};
 
 export const game={
  // view
- viewLock:undefined as TurnLock,
- lockLinger:0,
  /** Seconds until a turn has settled. Play waits. */
  viewTurn:0,
  // monsters

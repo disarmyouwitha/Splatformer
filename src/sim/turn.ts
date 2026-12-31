@@ -1,26 +1,15 @@
 /** Turning the room a quarter, and the monsters that hold the view. */
-import {enemyStats} from '../enemy-stats.ts';
-import {turnLock,type TurnLock} from '../room-spots.ts';
 import {updateContacts} from './contacts.ts';
 import {room} from './level.ts';
 import {game,p,tuning} from './state.ts';
 
 /** The part of the room around her that counts as on screen, wherever the camera looks. */
 export const sideSight=()=>({x:p.x,y:p.y+2.25,...game.sight});
-/** Whether monsters are holding this view, judged by what the side view shows. */
-export function findTurnLock():TurnLock{
- if(game.launch||tuning.turnFreely)return undefined;
- const living=game.enemies.filter(e=>e.hp>0).map(e=>({x:e.x,y:e.y,z:e.z,...enemyStats[e.kind]}));
+/** How many monsters hold the view. While any is alive, wherever it is, the room does not turn. */
+export function monstersLeft(){
+ if(game.launch||tuning.turnFreely)return 0;
  // A drain that is opening counts as the monsters it is about to drop.
- for(const d of game.drains)if(d.opening)living.push({x:d.x,y:d.spawn.y,z:d.z,...enemyStats[d.spawn.kind]});
- return turnLock(living,sideSight(),{...sideSight(),x:p.z});
-}
-/** Holds on briefly, so a monster pacing at the edge does not flicker the lock. */
-export function stepTurnLock(dt:number){
- const found=findTurnLock();
- if(found){game.viewLock=found;game.lockLinger=.35;}
- // Falling away from monsters does not count as beating them.
- else if((p.ground||p.wall)&&!p.dead&&(game.lockLinger-=dt)<=0)game.viewLock=undefined;
+ return game.enemies.filter(e=>e.hp>0).length+game.drains.filter(d=>d.opening).length;
 }
 /** Shows the room from its next side. Nothing in it moves, unless she no longer fits where she stands. */
 export function turnRoom(dir:-1|1){

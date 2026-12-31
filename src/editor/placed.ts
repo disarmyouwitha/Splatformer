@@ -5,7 +5,7 @@ import {toCourse,cubeRoofCenter} from '../corner-blocks.ts';
 import {enemyDeck} from '../level-data.ts';
 import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn} from '../monster-place.ts';
 import {patrolMargin,type MonsterHit} from '../monster-marks.ts';
-import {type EnemySpawn,type Course} from '../maps.ts';
+import {unsupporting,type EnemySpawn,type Course} from '../maps.ts';
 import {quarterTurn} from '../quarter-turn.ts';
 import {type Placed,placedObjects,objectKinds,removeObject,settle,moveObject,holdKey,doorHeight,assignTarget} from '../placed-objects.ts';
 import {roomPlatform,deckAt} from '../room-shape.ts';
@@ -93,7 +93,7 @@ function deckUnder(course:Course,from:{x:number;y:number},depth:number,now:numbe
   // Any side of a platform or tower leads to the top above the pointer.
   const inside=hit.point.clone().addScaledVector(hit.face!.normal,-.05);
   for(const [i,[left,top,width,,coat,,z,depth]] of course.platforms.entries()){
-   if((i===0&&course.ghostFloor)||coat==='glass'||top<inside.y-.1)continue;
+   if((i===0&&course.ghostFloor)||unsupporting(coat)||top<inside.y-.1)continue;
    if(inside.x<left||inside.x>left+width||Math.abs(inside.z-(z??0))>(depth??6)/2)continue;
    if(index<0||top<course.platforms[index][1])index=i;
   }

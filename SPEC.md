@@ -359,7 +359,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 
 ## Open questions
 
-1. **Should the view lock depend on the size of the window?** It does today, and stays that way for now. The other choice is one fixed size, fair to everyone.
+1. ~~**Should the view lock depend on the size of the window?**~~ Settled: the view is locked while any monster is alive, wherever it is.
 2. **Should the camera cut long rooms open?** Seen from the end, anything more than 34 m nearer the camera than she is isn't drawn. In the campaign levels that hides the end wall, and also the floor. It has always been this way. Drawing everything is a one-word change, but then she is often only a silhouette behind that wall.
 3. **Should starting ink look the same from every side?** The enemy floor in level 3 is purple from the front and back, and plain and harmless from the sides, because starting ink is still worked out for each view.
 4. **Do we merge `depth-refactor` into `main`, and then this branch?** Only after disarmyouwitha has played it and says so.
@@ -386,6 +386,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-30 | Crates and doors follow FEZ depth too, which replaces their different behaviour from each side and its checkbox. On, they block wherever they show. Off, only in their own lane. | disarmyouwitha |
 | 2026-12-30 | Monsters hit her only in her lane, or from any lane with FEZ depth on. Bombs follow the same ledge rule as she does. The Salmonid ink checkbox is gone, and they always read ink in their own lane. | disarmyouwitha |
 | 2026-12-30 | Every level uses 1 m blocks, and the 2 m size is gone. Old drafts are converted when opened. | disarmyouwitha |
+| 2026-12-30 | The room does not turn while any monster is alive, unless fighting across depths turns out to be fun. | disarmyouwitha |
+| 2026-12-30 | Background blocks, which nothing touches. The editor has one block with a type, and no small pictures of the four sides. | disarmyouwitha |
 | 2026-12-30 | Steps 3 to 7 go ahead without waiting for a choice about FEZ depth. Both sets of rules stay. Nothing goes into `main` without approval. | disarmyouwitha |
 
 ## Review log

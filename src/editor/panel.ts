@@ -1,5 +1,5 @@
 /** The buttons and lists beside the view. */
-import {BLOCKS,type Block,fromCourse,type Drawing,starterDrawing} from '../corner-blocks.ts';
+import {BLOCKS,type Block,fromCourse,retype,type Drawing,starterDrawing} from '../corner-blocks.ts';
 import {enemyStats} from '../enemy-stats.ts';
 import {objectKinds} from '../placed-objects.ts';
 import {drainKinds} from '../maps.ts';
@@ -7,25 +7,34 @@ import {validCourse} from '../level-data.ts';
 import {previewCourse} from '../world.ts';
 import {drawnCourse} from './saving.ts';
 import {MAP} from './level.ts';
-import {TOOLS,OTHER_TOOLS,ed,$,undo,redo} from './state.ts';
+import {TOOLS,TOOL_KEYS,BLOCK_KINDS,MARKERS,ed,$,undo,redo} from './state.ts';
 import {refresh,change,step} from './draft.ts';
 import {setFlat} from './camera.ts';
 
-for(const [n,t] of TOOLS.entries()){
- const {label,help='',color}=t in BLOCKS?BLOCKS[t as Block]:OTHER_TOOLS[t as keyof typeof OTHER_TOOLS];
- const button=document.createElement('button');
- button.dataset.tool=t;button.title=help;
- button.textContent=(n<9?n+1+' ':'')+label;
+for(const [n,tool] of TOOL_KEYS.entries()){
+ const {label,help,color}=TOOLS[tool],button=document.createElement('button');
+ button.dataset.tool=tool;button.title=help;
+ button.textContent=n+1+' '+label;
  if(color)button.style.setProperty('--swatch',color);
- button.onclick=()=>{ed.tool=t;refresh();};
- $('tools').append(button);
+ button.onclick=()=>{ed.tool=tool;refresh();};
+ $(MARKERS.includes(tool)?'markers':'tools').append(button);
 }
+const typePicker=$<HTMLSelectElement>('type');
+for(const type of BLOCK_KINDS)typePicker.add(new Option(BLOCKS[type].label,type));
+/** Sets what the brush paints, or changes the shapes that are selected. */
+typePicker.onchange=()=>{
+ const type=typePicker.value as Block;
+ ed.type=type;
+ if(ed.selected.length){
+  change(()=>{ed.selected=retype(ed.drawing,ed.selected,type);});
+ }else refresh();
+ typePicker.blur();
+};
 for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('monster-kind').add(new Option(name,kind,kind==='smallfry',
  kind==='smallfry'));
 for(const [kind,name] of Object.entries(objectKinds))$<HTMLSelectElement>('object-kind').add(new Option(name,kind));
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
-for(let v=0;v<4;v++)$('preview'+v).onclick=()=>setFlat(v);
-$('free').onclick=()=>{ed.flat=false;refresh();};
+$('flat').onclick=()=>{if(!ed.flat)return setFlat(ed.view);ed.flat=false;refresh();};
 $('undo').onclick=()=>step(undo,redo);
 $('redo').onclick=()=>step(redo,undo);
 $<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElement).value);ed.cut=v>=16?99:v;refresh();};

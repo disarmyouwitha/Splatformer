@@ -29,12 +29,15 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
 export type Puzzle={x:number;y:number;z?:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
 export const faces=['east','west','top','bottom','south','north'] as const;
 export type SurfaceFace=typeof faces[number];
-export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|null,
+export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|'background'|null,
  lane?:-1|1|null,z?:number|null,depth?:number|null,settings?:{baked?:true;building?:number;panelIndex?:number;topOnly?:true;uninkableFaces?:SurfaceFace[]}];
 /** A copied panel keeps its original artwork even when the platform order changes. */
 export function panelTexture(platform:Platform,index:number,scenic:boolean){
  return platform[8]?.panelIndex??(platform[4]==='sealed'?-1:Math.max(0,index-(scenic?1:0)));
 }
+/** Blocks nothing can stand on or take cover behind. Glass still stops whatever is in its lane. A background block is only
+    a picture: nothing touches it. */
+export const unsupporting=(coat:Platform[4])=>coat==='glass'||coat==='background';
 export const crateSize=1.15,gateWidth=.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};
@@ -61,15 +64,15 @@ export function nextCampaignCourse(levels:readonly Course[],index:number){
 }
 export function courseBlocks(course:Course):Block[]{
  const blocks=course.platforms.map(([x,top,width,height,coat])=>
-  block(x,top-height,width,height,coat!=='sealed'&&coat!=='glass'&&coat!=='invisible'));
- const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass');
+  block(x,top-height,width,height,coat!=='sealed'&&!unsupporting(coat)&&coat!=='invisible'));
+ const solids=blocks.filter((_,i)=>!(i===0&&course.ghostFloor)&&!unsupporting(course.platforms[i][4]));
  course.platforms.forEach((platform,index)=>{
   const coat=platform[4],b=blocks[index];
   if(platform[8]?.topOnly)b.topOnly=true;
   if(coat==='friendly'||coat==='hostile')b.ink.top.fill(coat==='friendly'?1:2);
   const lane=platform[5];
   const neighbors=lane?blocks.filter((_,
-   i)=>!(i===0&&course.ghostFloor)&&course.platforms[i][4]!=='glass'&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
+   i)=>!(i===0&&course.ghostFloor)&&!unsupporting(course.platforms[i][4])&&(!course.platforms[i][5]||course.platforms[i][5]===lane)):solids;
   if(coat==='wall'){b.ink.top.fill(1);paint(b,'left',1,2.5,1,neighbors);paint(b,'right',1,2.5,1,neighbors);}
   // Prepainted areas also respect the surrounding geometry.
   for(const face of Object.keys(b.ink) as Face[]){

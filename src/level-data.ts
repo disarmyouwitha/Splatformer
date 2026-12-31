@@ -1,7 +1,7 @@
-import {faces,drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
+import {faces,unsupporting,drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
 import {deckAt,roomPlatform} from './room-shape.ts';
 
-const coats=['friendly','hostile','wall','sealed','invisible'];
+const coats=['friendly','hostile','wall','sealed','invisible','glass','background'];
 const kinds=['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'];
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1000;
 const point=(value:unknown):value is {x:number;y:number}=>{
@@ -39,13 +39,13 @@ export function validCourse(value:unknown):value is Course{
   ||c.platforms.length>120||
     !Array.isArray(c.puzzles)||c.puzzles.length>12||!Array.isArray(c.enemies)||c.enemies.length>60)return false;
  // Levels of the old side-scrolling game have no `square`. They no longer load.
- if(c.square!==true||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||c.platforms[0]?.[4]==='glass')return false;
+ if(c.square!==true||(c.ghostFloor!==undefined&&c.ghostFloor!==true)||c.platforms[0]?.[5]!=null||unsupporting(c.platforms[0]?.[4]))return false;
  if(!c.platforms.every(p=>Array.isArray(p)&&(p as unknown[]).length<=9&&validPlatformDepth(p)&&p.slice(0,4).length===4
-  &&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4])||p[4]==='glass')))return false;
+  &&p.slice(0,4).every(finite)&&p[2]>=.8&&p[2]<=150&&p[3]>=.4&&p[3]<=100&&(p[4]==null||coats.includes(p[4]))))return false;
  if(c.camera!==undefined&&(!c.camera||typeof c.camera!=='object'||!['runner','level'].includes(c.camera.pivot)||
   !finite(c.camera.zoom)||c.camera.zoom<20||c.camera.zoom>1000))return false;
  const onDeck=(p:{x:number;y:number})=>c.platforms.some((b,
-  i)=>!(i===0&&c.ghostFloor)&&b[4]!=='glass'&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
+  i)=>!(i===0&&c.ghostFloor)&&!unsupporting(b[4])&&p.x>=b[0]&&p.x<=b[0]+b[2]&&Math.abs(p.y-b[1])<.001);
  if(!onDeck(c.start))return false;
  if(c.start.z!==undefined&&(!finite(c.start.z)||deckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&(e.z===undefined||(finite(e.z)&&enemyDeck(c,e)>=0))&&kinds.includes(e.kind)
@@ -65,7 +65,7 @@ export function validCourse(value:unknown):value is Course{
   &&(p.stealth===undefined||typeof p.stealth==='boolean')&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length
-   &&c.platforms[p.ink.block][4]!=='glass'&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
+   &&!unsupporting(c.platforms[p.ink.block][4])&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
 }
 export function courseProblem(c:Course){
  if(c.gate&&!c.crates?.some(crate=>crate.key))return 'Choose a key crate for the locked door.';
@@ -79,7 +79,7 @@ export function courseProblem(c:Course){
   const intersects=(x:number,y:number,w:number,h:number)=>
    x<r.x+r.width-.001&&x+w>r.x+.001&&y<r.y+r.height-.001&&y+h>r.y+.001;
   if(c.platforms.some(([x,top,w,h,coat],
-   i)=>!(i===0&&c.ghostFloor)&&coat!=='glass'
+   i)=>!(i===0&&c.ghostFloor)&&!unsupporting(coat)
    &&intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
   if(props.slice(i+1).some(b=>intersects(b.x,b.y,b.width,b.height)))return 'Separate overlapping crates and doors.';
   if(intersects(c.start.x-.39,c.start.y,.78,1.15))return 'Move the crate or door away from the player spawn.';
@@ -91,7 +91,7 @@ function onPlatform(point:{x:number;y:number},b:Platform){return Math.abs(point.
 /** The platform a monster stands on, or -1. */
 export function enemyDeck(course:Course,enemy:{x:number;y:number;z?:number}){
  return course.platforms.findIndex((b,i)=>{
-  if((i===0&&course.ghostFloor)||b[4]==='glass'||!onPlatform(enemy,b))return false;
+  if((i===0&&course.ghostFloor)||unsupporting(b[4])||!onPlatform(enemy,b))return false;
   if(enemy.z===undefined)return true;
   const deck=roomPlatform(course,i);
   return Math.abs(deck.z-enemy.z)<=deck.depth/2;

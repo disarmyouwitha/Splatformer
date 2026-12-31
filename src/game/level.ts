@@ -179,8 +179,8 @@ function drawLevel(){
  for(const block of world.children.filter(part=>part!==roomInk.group))world.remove(block);
  blockPanels.clear();bombMarkers.clear();
  for(const solid of room.solids){
-  const {ghost,glass,invisible}=room.surfaces[solid.id];
-  if(!ghost&&!invisible)makeBlock(solid,glass);
+  const {ghost,glass,invisible,background}=room.surfaces[solid.id];
+  if(background||!ghost&&!invisible)makeBlock(solid,glass);
  }
  const strip=cube(trim,0,0,0,1,1,1);
  trims=new T.InstancedMesh(strip.geometry,trim,blockPanels.size*2);

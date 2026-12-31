@@ -1,5 +1,5 @@
 // Crates, golden eggs, the locked door and bomb targets, as the block editor places and moves them.
-import {gateWidth,type Course} from './maps.ts';
+import {gateWidth,unsupporting,type Course} from './maps.ts';
 import type {Drawing,Kept} from './corner-blocks.ts';
 
 export const objectKinds={crate:'Crate',egg:'Golden egg',gate:'Locked door',target:'Bomb target'} as const;
@@ -31,7 +31,7 @@ export function moveObject(keep:Kept,{kind,index}:Placed,{x,y,z}:Place){
 /** How tall a door must be to close the way under whatever is above it. */
 export function doorHeight(course:Course,{x,y}:Place){
  const above=course.platforms.flatMap(([left,top,width,height,coat],i)=>
-  (i===0&&course.ghostFloor)||coat==='glass'||left+width<=x-gateWidth/2||left>=x+gateWidth/2||top-height<y+1.2?[]:[top-height-y]);
+  (i===0&&course.ghostFloor)||unsupporting(coat)||left+width<=x-gateWidth/2||left>=x+gateWidth/2||top-height<y+1.2?[]:[top-height-y]);
  const gap=Math.min(...above);
  return gap<=12?tidy(gap):3;
 }

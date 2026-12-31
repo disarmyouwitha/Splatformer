@@ -10,7 +10,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
 | Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. Their shots go by the view, as hers do. |
 
-"Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane.
+"Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
 
 The code is in `src/runner-depth.ts`, unless a section says otherwise.
 
@@ -167,4 +167,4 @@ Where our game differs:
 - **Depth matters more here.** FEZ can move the player in depth freely, because the flat view hides it. Here her lane decides where her ink goes, so moving her has a cost.
 - **Ink has its own rule.** Shots and blasts paint any edge that shows, even on a wall she walks in front of. That is how she reaches walls in other lanes.
 - **She can end up hidden, and so can Gomez.** The first post says he always stays visible, but the talk adds an exception: a turn can leave him behind things. FEZ then shows a silhouette, limits what he can do, and lets the player walk back out. Our usual rules do much the same. The FEZ depth experiment goes further than FEZ here, and moves her in front as soon as the turn ends.
-- **Most of our blocks are solid from every side.** In FEZ most platforms are top-only, and blocks solid from every side are rare. It also has background blocks that nothing collides with, and small things like grass that can pass in front of the player. We have neither of those yet.
+- **Most of our blocks are solid from every side.** In FEZ most platforms are top-only, and blocks solid from every side are rare. It also has background blocks that nothing collides with, and small things like grass that can pass in front of the player. Our **background** blocks can do both.

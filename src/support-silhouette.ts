@@ -16,7 +16,7 @@ const bombTint=hidden(shadow,.94,false);
 
 /** Whether a nearer block overlaps something of about this size, standing at a spot. */
 export function covered(room:Room,x:number,y:number,z:number,reach:number,height:number,except?:Block|null){
- return room.surfaces.some(({block:b,front,opaque})=>opaque&&b!==except&&front>z+.01&&
+ return room.surfaces.some(({block:b,front,opaque,background})=>(opaque||background)&&b!==except&&front>z+.01&&
   b.x<x+reach&&b.x+b.w>x-reach&&b.y<y+height&&b.y+b.h>y+.01);
 }
 

@@ -12,11 +12,24 @@ Click **Editor** in the game to open the level you are playing, or go to `/corne
 | Zoom | Mouse wheel | D-pad up / down |
 | Straight-on view of the spawn | | Y |
 
-The four small pictures show what the player sees from each side. Click one to edit in that flat view.
+**Flat view** (F) shows the level as the player sees it, from one side at a time. `[` and `]` change the depth you edit.
 
-## Two ways to edit
+## Blocks and their types
 
-**Surfaces** is for shapes. Select one in 3D, then:
+There is one kind of block, and its **Type** decides how it behaves:
+
+| Type | What it does |
+| --- | --- |
+| **Plain** | Solid, and takes ink |
+| **Friendly ink**, **Inked wall**, **Enemy ink** | Solid, and starts with ink on it |
+| **Steel** | Solid, and never takes ink |
+| **Glass** | See-through, and only stops what is in its own lane |
+| **Background** | Only a picture. Nothing touches it, and it looks faded, like blocks out of reach. |
+| **Ledge**, **Hidden ledge** | One thin layer. The hidden one can't be seen in the game. |
+
+Set the type in either mode. If something is selected, it changes that. Otherwise it is what the **Block** tool places next. Alt-click a block to pick up its type.
+
+**Shapes** is for whole shapes. Select one in 3D, then:
 
 - Drag its arrows to move it. **Half-block snap** moves it by half a block at a time.
 - Turn on **Resize in whole blocks** to make the arrows add or remove layers. The opposite face stays put.
@@ -27,9 +40,9 @@ The four small pictures show what the player sees from each side. Click one to e
 - **Top-only collision** lets the player land on it from above and pass through it from the side.
 - The checkbox named after the selected face sets whether that face takes ink.
 
-**Blocks** is for single grid cells. Touching blocks of the same kind join by themselves in Surfaces and when you save. Gaps are never filled.
+**Paint** is for single blocks. Drag to paint, and Shift-drag to fill a box. Touching blocks of the same type join by themselves in Shapes and when you save. Gaps are never filled.
 
-Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap others, stay as exact surfaces. **Snap to blocks** fits one to the grid so you can edit it in Blocks, which can make it wider and round its height.
+Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap others, stay as exact surfaces. **Snap to blocks** fits one to the grid so you can edit it in Paint, which can make it wider and round its height.
 
 ## Monsters and objects
 

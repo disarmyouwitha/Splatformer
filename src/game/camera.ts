@@ -105,17 +105,11 @@ export function glideDepth(dt:number){
   :depth+(shownDepth-depth)*Math.exp(-dt/.035);
  return shownDepth;
 }
-/** Tells the game how much of the room the player sees. Monsters on screen hold the view. */
+/** Tells the game how much of the room the player sees. Drains on screen open after a turn. */
 export function shareSight(){
  const height=display.closeView?closeHeight():10.8;
  game.sight={width:height*viewW/viewH,height};
 }
-/** Runner-centered gameplay area for turn locks and drains at either camera pivot. */
-export function sideSight(){
- const {width,height}=game.sight;
- return {here:{x:p.x,y:p.y+2.25,width,height},width,height};
-}
-
 /** How long the camera takes to slide to her if a turn had to move her, before the spin starts. */
 export const slideSeconds=.14;
 /** How long the turn in progress takes. */
@@ -167,10 +161,11 @@ const offLaneTint=new T.Color(0x567f9a);
 export function updateLaneTint(){
  const depthView=flatSide();
  const odd=room.view%2!==0;
- for(const [index,{block,z,depth}] of room.surfaces.entries()){
+ for(const [index,{block,z,depth,background}] of room.surfaces.entries()){
   const panel=blockPanels.get(index);
   if(!panel)continue;
-  const offLane=depthView&&!bs.includes(block)&&Math.abs(z-p.z)>depth/2+HALF;
+  // A background block always looks as far away as one she cannot reach.
+  const offLane=background||depthView&&!bs.includes(block)&&Math.abs(z-p.z)>depth/2+HALF;
   panel.front.color.copy(odd?sideTints.beside:sideTints.front);
   panel.ends.color.copy(odd?sideTints.front:sideTints.beside);
   panel.deck.color.copy(sideTints.deck);

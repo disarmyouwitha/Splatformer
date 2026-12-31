@@ -1,6 +1,6 @@
 // Block-built Four Corners: a voxel drawing that converts to and from the game's own course format.
 import {roomPlatform} from './room-shape.ts';
-import {panelTexture,type Course,type DrainSpawn,type Platform,type Puzzle} from './maps.ts';
+import {panelTexture,unsupporting,type Course,type DrainSpawn,type Platform,type Puzzle} from './maps.ts';
 
 /** Cells are 1 m cubes. A spot names its middle, so walls lie on whole meters. */
 export const cellIndex=(world:number)=>Math.floor(world)+.5;
@@ -16,15 +16,17 @@ export function cubeRoofCenter(course:Course,index:number,x:number,z:number){
  if(at!==undefined&&depth!==undefined)return {x:at,z:depth};
 }
 export const LIMIT={side:80,low:-6,high:40,platforms:120};
+/** The types a block can have. */
 export const BLOCKS={
- stone:{label:'Stone',coat:null,thin:0,color:'#8d99a8',help:'blank, takes ink'},
- floor:{label:'Friendly ink',coat:'friendly',thin:0,color:'#5f7d8c',help:'starts with your ink on top and on every open side'},
- wall:{label:'Inked wall',coat:'wall',thin:0,color:'#a9826a',help:'starts with friendly ink on top and patches on exposed sides'},
- hostile:{label:'Enemy ink',coat:'hostile',thin:0,color:'#7952bc',help:'starts with enemy ink on top'},
- steel:{label:'Steel',coat:'sealed',thin:0,color:'#4a5261',help:'never takes ink'},
- glass:{label:'Glass',coat:'glass',thin:0,color:'#65d9ee',help:'see-through and uninkable, with collision in its own lane in Runner grid'},
- ledge:{label:'Ledge',coat:null,thin:.5,color:'#c9a57a',help:'half-height, takes ink'},
- ghost:{label:'Hidden ledge',coat:'invisible',thin:.6,color:'#e59ee8',help:'invisible in game'},
+ stone:{label:'Plain',coat:null,thin:0,color:'#8d99a8',help:'Solid, and takes ink.'},
+ floor:{label:'Friendly ink',coat:'friendly',thin:0,color:'#5f7d8c',help:'Starts with your ink on top and on every open side.'},
+ wall:{label:'Inked wall',coat:'wall',thin:0,color:'#a9826a',help:'Starts with your ink on top, and patches on its open sides.'},
+ hostile:{label:'Enemy ink',coat:'hostile',thin:0,color:'#7952bc',help:'Starts with enemy ink on top.'},
+ steel:{label:'Steel',coat:'sealed',thin:0,color:'#4a5261',help:'Never takes ink.'},
+ glass:{label:'Glass',coat:'glass',thin:0,color:'#65d9ee',help:'See-through, takes no ink, and only stops what is in its own lane.'},
+ background:{label:'Background',coat:'background',thin:0,color:'#4f6f86',help:'Only a picture. Nothing touches it, from any side.'},
+ ledge:{label:'Ledge (half height)',coat:null,thin:.5,color:'#c9a57a',help:'Half as tall as a block, and takes ink.'},
+ ghost:{label:'Hidden ledge',coat:'invisible',thin:.6,color:'#e59ee8',help:'Solid, but invisible in the game.'},
 } as const;
 export type Block=keyof typeof BLOCKS;
 export type Spot=[i:number,j:number,k:number];
@@ -77,7 +79,7 @@ export function boxes(cells:Drawing['cells'],settings:Drawing['settings']={}){
   out.push({type,i,j,k,w,h,d,settings:boxAttributes(options)?options:undefined});
  }
  // The game turns the room around its first platform: the broadest of the lowest solids.
- const deck=out.filter(b=>b.type!=='glass'&&b.type!=='ghost'&&!b.settings?.topOnly).sort((a,b)=>a.j-b.j||b.w*b.d-a.w*a.d)[0];
+ const deck=out.filter(b=>!unsupporting(BLOCKS[b.type].coat)&&b.type!=='ghost'&&!b.settings?.topOnly).sort((a,b)=>a.j-b.j||b.w*b.d-a.w*a.d)[0];
  if(deck)out.unshift(...out.splice(out.indexOf(deck),1));
  return out;
 }
@@ -94,7 +96,7 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
  const platforms=[...(kept?.floor?[kept.floor]:[]),...built,...(kept?.fixed??[])];
  if(!kept?.floor&&kept?.fixed?.length){
   // Keep the room's turning origin on the broadest lowest deck after baking.
-  const deck=platforms.filter(p=>p[4]!=='glass'&&p[4]!=='invisible'&&!p[8]?.topOnly)
+  const deck=platforms.filter(p=>!unsupporting(p[4])&&p[4]!=='invisible'&&!p[8]?.topOnly)
    .sort((a,b)=>a[1]-a[3]-b[1]+b[3]||b[2]*(b[7]??6)-a[2]*(a[7]??6))[0];
   if(deck)platforms.unshift(...platforms.splice(platforms.indexOf(deck),1));
  }
@@ -103,7 +105,7 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
  const target=(n:number):Pick<Puzzle,'ink'>=>{
   const at=kept?.targets?.[n];
   if(!at)return {};
-  const block=platforms.findIndex(([left,top,width,,coat,,z,depth],i)=>!(i===0&&kept?.floor)&&coat!=='glass'&&
+  const block=platforms.findIndex(([left,top,width,,coat,,z,depth],i)=>!(i===0&&kept?.floor)&&!unsupporting(coat)&&
    (at.z===undefined||Math.abs(at.z-(z??0))<=(depth??6)/2)&&
    Math.abs(top-at.y)<1e-6&&at.x>=left&&at.x<=left+width);
   return block<0?{}:{ink:{block,at:Math.round((at.x-platforms[block][0])*1e6)/1e6}};
@@ -127,13 +129,13 @@ export const keptDrains=(drawing:Drawing)=>(drawing.drains??[]).filter(({at})=>l
 /** Whether monsters can land here: the top of an exact platform, or a block with nothing on it. */
 export function landing(drawing:Drawing,[i,j,k]:Spot){
  const type=drawing.cells[spotKey([i,j,k])];
- if(type)return type!=='glass'&&!drawing.cells[spotKey([i,j+1,k])];
+ if(type)return !unsupporting(BLOCKS[type].coat)&&!drawing.cells[spotKey([i,j+1,k])];
  if(Object.keys(drawing.cells).some(key=>{
   const [x,y,z]=spotOf(key);
   return j===y&&Math.abs(i-x)<=.5&&Math.abs(k-z)<=.5&&
-   drawing.cells[key]!=='glass'&&!drawing.cells[spotKey([x,y+1,z])];
+   !unsupporting(BLOCKS[drawing.cells[key]].coat)&&!drawing.cells[spotKey([x,y+1,z])];
  }))return true;
- return !!drawing.keep?.fixed?.some(([left,top,width,,coat,,z,depth])=>coat!=='glass'&&Math.abs(top-height(j))<1e-6&&
+ return !!drawing.keep?.fixed?.some(([left,top,width,,coat,,z,depth])=>!unsupporting(coat)&&Math.abs(top-height(j))<1e-6&&
   i>=left&&i<=left+width&&Math.abs(k-(z??0))<=(depth??6)/2);
 }
 
@@ -144,7 +146,7 @@ export function keptEnemies(drawing:Drawing){
 export const standing=(drawing:Drawing,
  {x,y,z}:{x:number;y:number;z?:number})=>pieceUnder(drawing,x,y,z)||Object.keys(drawing.cells).some(key=>{
  const [i,j,k]=spotOf(key);
- return j+1===y&&Math.abs(i-x)<=.5&&(z===undefined||Math.abs(k-z)<=.5);
+ return j+1===y&&!unsupporting(BLOCKS[drawing.cells[key]].coat)&&Math.abs(i-x)<=.5&&(z===undefined||Math.abs(k-z)<=.5);
 });
 /** The eggs, crates and locked door that still have a block. A door goes when its key does. */
 export function keptProps(drawing:Drawing):Pick<Course,'eggs'|'crates'|'gate'>{
@@ -157,10 +159,10 @@ export function keptProps(drawing:Drawing):Pick<Course,'eggs'|'crates'|'gate'>{
 
 // The top of a marker's block, without the rounding error of adding one back.
 const height=(j:number)=>Math.round((j+1)*1e6)/1e6;
-const pieceUnder=(drawing:Drawing,x:number,y:number,z?:number)=>!!drawing.keep?.fixed?.some(([left,top,width,,,,middle,depth])=>
- Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6&&(z===undefined||Math.abs(z-(middle??0))<=(depth??6)/2));
+const pieceUnder=(drawing:Drawing,x:number,y:number,z?:number)=>!!drawing.keep?.fixed?.some(([left,top,width,,coat,,middle,depth])=>
+ !unsupporting(coat)&&Math.abs(top-y)<1e-6&&x>=left-1e-6&&x<=left+width+1e-6&&(z===undefined||Math.abs(z-(middle??0))<=(depth??6)/2));
 /** Whether a spawn or checkpoint still has something to stand on. */
-export const supported=(drawing:Drawing,spot:Spot)=>!!drawing.cells[spotKey(spot)]||standing(drawing,{x:spot[0],y:height(spot[1]),z:spot[2]});
+export const supported=(drawing:Drawing,spot:Spot)=>standing(drawing,{x:spot[0],y:height(spot[1]),z:spot[2]});
 
 /** Returns nothing when a course was not built from blocks, rather than distorting it. */
 export function cellsInBox(drawing:Drawing,box:Platform){
@@ -179,6 +181,32 @@ export function removeSurface(drawing:Drawing,box:Platform){
   delete drawing.cells[key];
   if(drawing.settings)delete drawing.settings[key];
  }
+}
+
+/** Whether shapes can take a type. Thin ones only fit a single layer. */
+export const canRetype=(boxes:readonly Platform[],type:Block)=>!BLOCKS[type].thin||boxes.every(box=>box[3]<=1);
+/** The type of a shape. */
+export function typeOf([,,,height,coat]:Platform):Block{
+ const same=(Object.keys(BLOCKS) as Block[]).filter(type=>BLOCKS[type].coat===(coat??null));
+ return same.find(type=>BLOCKS[type].thin===height)??same.find(type=>!BLOCKS[type].thin)??same[0]??'stone';
+}
+/** Gives shapes another type, and returns them. Those that now match a neighbor may have joined it. */
+export function retype(drawing:Drawing,boxes:readonly Platform[],type:Block):Platform[]{
+ const {coat,thin}=BLOCKS[type],fixed=drawing.keep?.fixed;
+ const spots=boxes.map(box=>{
+  const height=thin||(box[3]<1?1:box[3]),index=fixed?.indexOf(box)??-1;
+  if(index>=0){
+   const next:Platform=[...box];
+   next[3]=height;next[4]=coat;fixed![index]=next;
+   return next;
+  }
+  for(const key of cellsInBox(drawing,box))drawing.cells[key]=type;
+  return box;
+ });
+ const shapes=toCourse(drawing).platforms;
+ const now=spots.map(([x,top,width,,,,z,depth])=>shapes.find(shape=>typeOf(shape)===type&&shape[1]===top&&
+  x>=shape[0]&&x+width<=shape[0]+shape[2]&&Math.abs((z??0)-(shape[6]??0))<=((shape[7]??6)-(depth??6))/2+1e-6));
+ return [...new Set(now)].filter(shape=>shape!==undefined);
 }
 
 function nextBuildingId(drawing:Drawing){

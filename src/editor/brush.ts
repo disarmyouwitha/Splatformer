@@ -42,8 +42,8 @@ export function apply(spot:Spot,erase:boolean){
   case 'drain':return toggleDrain(spot);
   case 'select':case 'erase':return;
  }
- if(ed.drawing.cells[key]!==ed.tool&&ed.drawing.settings)delete ed.drawing.settings[key];
- ed.drawing.cells[key]=ed.tool;
+ if(ed.drawing.cells[key]!==ed.type&&ed.drawing.settings)delete ed.drawing.settings[key];
+ ed.drawing.cells[key]=ed.type;
  // The first block placed takes the spawn, so an empty drawing is playable at once.
  if(!supported(ed.drawing,ed.drawing.spawn))ed.drawing.spawn=spot;
 }

@@ -9,7 +9,7 @@ import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft,retype,canRetype,typeOf,supported} from '../src/corner-blocks.ts';
 import {followSupport,touchable} from '../src/runner-depth.ts';
 
 /** Moves one shape to a new height. */
@@ -379,6 +379,24 @@ test('all-sides surfaces can overlap as separate pieces without erasing cells',(
  assert.ok(drawing.keep?.fixed?.includes(inset));
  assert.deepEqual(saved.platforms.find(box=>box[8]?.building===1),tower);
  assert.deepEqual(toCourse(fromCourse(cloneCourse(saved))!),saved);
+});
+
+test('a shape can be given another type, and joins a neighbor of the same type',()=>{
+ const drawing=fromCourse({name:'Types',square:true,start:{x:-.5,y:0,z:0},enemies:[],puzzles:[],
+  platforms:[[-1,0,2,1,null,null,0,2],[1,2,2,2,'sealed',null,0,2],[3,2,2,2,'friendly',null,0,2],[8.25,1,2,2,null,null,0,2]]})!;
+ const find=(x:number)=>toCourse(drawing).platforms.find(box=>x>box[0]&&x<box[0]+box[2])!;
+ assert.equal(typeOf(find(2)),'steel');
+ const [joined]=retype(drawing,[find(2)],'floor');
+ assert.deepEqual([joined[0],joined[2],joined[4]],[1,4,'friendly']);
+ assert.equal(canRetype([joined],'ledge'),false,'too tall to be half a block');
+ const [exact]=retype(drawing,[find(9)],'background');
+ assert.deepEqual([exact[0],exact[4]],[8.25,'background']);
+ assert.ok(supported(drawing,drawing.spawn));
+ const [ledge]=retype(drawing,[find(0)],'ledge');
+ assert.deepEqual([ledge[1],ledge[3]],[0,.5]);
+ const [block]=retype(drawing,[ledge],'background');
+ assert.deepEqual([block[1],block[3]],[0,1]);
+ assert.equal(supported(drawing,drawing.spawn),false,'nobody can stand on a picture');
 });
 
 test('a draft from the days of 2 m cells opens in the same place, in 1 m cells',()=>{

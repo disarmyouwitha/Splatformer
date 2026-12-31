@@ -16,13 +16,15 @@
  <div id="stage"><canvas id="screen"></canvas><output id="depth"></output><div id="mode"></div></div>
  <aside>
   <div class="row" id="edit-mode">
-   <button id="blocks" aria-pressed="false">Blocks</button>
-   <button id="surfaces" aria-pressed="true">Surfaces</button>
+   <button id="surfaces" aria-pressed="true" title="Move, resize and change whole shapes">Shapes</button>
+   <button id="blocks" aria-pressed="false" title="Paint and erase single blocks">Paint</button>
   </div>
-  <button id="add-block">Add block</button>
   <label class="row"><input type="checkbox" id="stage-center">Stage center <output id="center-coordinates"></output></label>
-  <h2>Brush</h2>
-  <div id="tools"></div>
+  <h2>Tool</h2>
+  <div class="tools" id="tools"></div>
+  <div id="type-row"><label class="row">Type <select id="type"></select></label><p id="type-help"></p></div>
+  <h2>Place</h2>
+  <div class="tools" id="markers"></div>
   <div id="selection" hidden>
    <div class="row"><b id="selected"></b><button id="delete-selection">Delete</button></div>
    <div class="row" id="grouping">
@@ -69,15 +71,8 @@
    <div class="row"><label>Drops <select id="drain-count" aria-label="How many"><option>1</option><option>2</option><option>3</option></select></label><select id="drain-kind" aria-label="Which monster"></select></div>
    <p>Click where the monsters should land; click again to remove it. When the player turns the view, up to three drains on screen open, once each.</p>
   </div>
-  <h2>What the player sees (click to edit flat)</h2>
-  <div class="previews">
-   <figure><canvas id="preview0" width="290" height="200"></canvas>South</figure>
-   <figure><canvas id="preview1" width="290" height="200"></canvas>East</figure>
-   <figure><canvas id="preview2" width="290" height="200"></canvas>North</figure>
-   <figure><canvas id="preview3" width="290" height="200"></canvas>West</figure>
-  </div>
   <p id="report"></p>
-  <div class="row"><button id="free">Free 3D</button><button id="undo">Undo</button><button id="redo">Redo</button></div>
+  <div class="row"><button id="flat" title="F">Flat view</button><button id="undo">Undo</button><button id="redo">Redo</button></div>
   <label class="row">Hide above height <input id="cut" type="range" min="-1" max="16" value="16"></label>
   <div class="row"><button id="export">Export</button><label class="file">Import<input id="import" type="file" accept=".json"></label><button id="fresh">Starter towers</button><button id="clear">Clear all</button></div>
  </aside>

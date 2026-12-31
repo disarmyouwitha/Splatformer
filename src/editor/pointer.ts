@@ -1,7 +1,7 @@
 /** The mouse and the keyboard. */
 import * as T from 'three';
-import {type Spot,spotKey,BLOCKS,type Block,separateSurfaces} from '../corner-blocks.ts';
-import {ed,deselect,pieceAt,$,MARKERS,redo,undo,TOOLS} from './state.ts';
+import {type Spot,spotKey,separateSurfaces} from '../corner-blocks.ts';
+import {ed,deselect,pieceAt,$,MARKERS,redo,undo,TOOL_KEYS} from './state.ts';
 import {canvas,cursor,aim,ray,up,cellAt,look,tiltTo,heading,target,zoomBy} from './view.ts';
 import {refresh,remember,update,change,step} from './draft.ts';
 import {MOVES,turnFlat,held,setFlat} from './camera.ts';
@@ -49,10 +49,10 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.altKey){
   const on=ed.drawing.cells[spotKey(found.spot)];
   const type=on??(ed.flat?undefined:ed.drawing.cells[spotKey(pick(e.clientX,e.clientY,true)!.spot)]);
-  if(type)ed.tool=type;
+  if(type){ed.tool='block';ed.type=type;}
   drag=undefined;refresh();return;
  }
- if(ed.surfaces&&!erase&&ed.tool in BLOCKS){
+ if(ed.surfaces&&!erase&&ed.tool==='block'){
   drag=undefined;
   const key=spotKey(found.spot);
   if(ed.drawing.cells[key]||pieceAt(found.spot)>=0){
@@ -60,10 +60,9 @@ canvas.addEventListener('pointerdown',e=>{
    return;
   }
   const before=JSON.stringify(ed.drawing);
-  const type=ed.tool as Block;
   apply(found.spot,false);
   if(!ed.drawing.cells[key])return;
-  ed.selected=separateSurfaces(ed.drawing,[cellBox(found.spot,type)]);
+  ed.selected=separateSurfaces(ed.drawing,[cellBox(found.spot,ed.type)]);
   remember(before);
   ed.tool='select';
   ed.side='top';
@@ -168,7 +167,7 @@ addEventListener('keydown',e=>{
   return;
  }
  const digit=/^Digit([1-9])$/.exec(e.code),remove=e.code==='Delete'||e.code==='Backspace';
- if(digit)ed.tool=TOOLS[Number(digit[1])-1];
+ if(digit)ed.tool=TOOL_KEYS[Number(digit[1])-1]??ed.tool;
  else if(remove&&ed.selected.length){e.preventDefault();return deleteSelected();}
  else if(remove&&ed.chosen>=0&&!hauling)return removeMonster(ed.chosen);
  else if(remove&&ed.picked&&!carrying)return dropObjectAway(ed.picked);

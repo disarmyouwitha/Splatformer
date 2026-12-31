@@ -9,7 +9,7 @@ import {placePlayer,props,room,setLevel} from '../src/sim/level.ts';
 import {respawn} from '../src/sim/respawn.ts';
 import {game,p,tuning} from '../src/sim/state.ts';
 import {simulate,type Controls} from '../src/sim/step.ts';
-import {turnRoom} from '../src/sim/turn.ts';
+import {monstersLeft,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
  const seen=new Set<string>();
@@ -137,6 +137,34 @@ test('the spawn shield pushes monsters away only in its own lane',()=>{
   for(let i=0;i<5;i++)simulate(still);
   assert.equal(Math.abs(game.enemies[0].x-.5)>.3,z===0,`monster at depth ${z}`);
  }
+});
+
+test('the room does not turn while any monster is alive, however far away it is',()=>{
+ open({...twoLanes,enemies:[{kind:'chum',x:10,y:0,z:-10},{kind:'drone',x:-10,y:0,z:10}]});
+ assert.equal(monstersLeft(),2);
+ game.enemies[0].hp=0;assert.equal(monstersLeft(),1);
+ tuning.turnFreely=1;assert.equal(monstersLeft(),0);tuning.turnFreely=0;
+ game.enemies[1].hp=0;assert.equal(monstersLeft(),0);
+});
+
+test('nothing touches a background block, with FEZ depth on or off',()=>{
+ const scene=(coat:'background'|null):Course=>({...yard,crates:[],platforms:[[-12,0,24,1,null,null,0,24],[2,3,2,3,coat,null,0,24]]});
+ for(const fezDepth of [0,1])for(const coat of ['background',null] as const){
+  tuning.fezDepth=fezDepth;
+  open(scene(coat));
+  const solid=coat===null;
+  placePlayer(0,0,0);simulate(still);
+  for(let i=0;i<90;i++)simulate({...still,moves:{...still.moves,move:1}});
+  assert.equal(p.x<2,solid,'walking');
+  placePlayer(3,5,0);
+  for(let i=0;i<120;i++)simulate(still);
+  assert.equal(p.y,solid?3:0,'landing');
+  room.splat(room.surfaces[1].block,'left',1,0,1,1,1);
+  assert.equal(room.stamps.some(s=>s.solid===1),solid,'ink');
+  assert.equal(room.hiddenAt(3,1,-12.5),solid,'cover');
+  assert.equal(!!room.surfaces[1].background,!solid,'but it still shows');
+ }
+ tuning.fezDepth=0;
 });
 
 test('a monster walks past a crate in another lane, with FEZ depth on or off',()=>{

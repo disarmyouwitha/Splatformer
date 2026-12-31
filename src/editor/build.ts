@@ -1,11 +1,11 @@
 /** Draws the drawing as blocks, flags and marks, and reports what is wrong with it. */
 import * as T from 'three';
-import {BLOCKS,type Block,type Spot,blockHeight,toCourse,spotOf,supported,spotKey,LIMIT,keptProps,keptEnemies,
+import {BLOCKS,type Block,type Spot,blockHeight,canRetype,typeOf,toCourse,spotOf,supported,spotKey,LIMIT,keptProps,keptEnemies,
  keptDrains} from '../corner-blocks.ts';
 import {FRIENDLY_INK,HOSTILE_INK} from '../ink-palette.ts';
 import {chamberPanel,areaTheme} from '../chamber-art.ts';
-import {type Platform,panelTexture,BONUS,faces,type Course} from '../maps.ts';
-import {markColors,checkpointColor,drawPreviews} from '../corner-preview.ts';
+import {type Platform,panelTexture,unsupporting,BONUS,faces,type Course} from '../maps.ts';
+import {markColors,checkpointColor} from '../marker-colors.ts';
 import {drainSpot} from '../room-spots.ts';
 import {courseProblem} from '../level-data.ts';
 import {MAP} from './level.ts';
@@ -19,7 +19,7 @@ const edgeLook=new T.LineBasicMaterial({color:'#101820',transparent:true,opacity
 const solid=(color:T.ColorRepresentation,
  opacity=1)=>new T.MeshStandardMaterial({color,roughness:.9,transparent:opacity<1,opacity,depthWrite:opacity===1});
 const looks=Object.fromEntries(BLOCK_KINDS.map(t=>[t,
- solid(BLOCKS[t].color,t==='glass'?.3:t==='ghost'?.25:1)])) as unknown as Record<Block,T.Material>;
+ solid(BLOCKS[t].color,t==='glass'?.3:t==='ghost'?.25:t==='background'?.55:1)])) as unknown as Record<Block,T.Material>;
 const friendly=solid(FRIENDLY_INK.top),hostile=solid(HOSTILE_INK.top);
 
 const centre=([i,j,k]:Spot,t:Block)=>new T.Vector3(i,j+1-blockHeight(t)/2,k);
@@ -54,7 +54,6 @@ function build(){
  updateStageCenter(course);
  $('blocks').setAttribute('aria-pressed',String(!ed.surfaces));
  $('surfaces').setAttribute('aria-pressed',String(ed.surfaces));
- $('add-block').hidden=!ed.surfaces;
  if(ed.tool!=='select')ed.selected=[];
  if(!ed.selected.length)ed.textureSource=undefined;
  if(!ed.surfaces)for(const [key,type] of Object.entries(ed.drawing.cells)){
@@ -73,11 +72,11 @@ function build(){
  const shapes=ed.surfaces?course.platforms.slice(course.ghostFloor?1:0):ed.drawing.keep?.fixed??[];
  for(const box of shapes){
   const [left,top,width,height,coat,,z,depth]=box;
-  const type=BLOCK_KINDS.find(t=>BLOCKS[t].coat===(coat??null)&&(!BLOCKS[t].thin||BLOCKS[t].thin===height))??'stone';
+  const type=typeOf(box);
   const mesh=addSolid(type,new T.Vector3(left+width/2,top-height/2,z??0),[width,height,depth??6]);
   if(!ed.surfaces||ed.drawing.keep?.fixed?.includes(box))mesh.userData.piece=ed.drawing.keep?.fixed?.indexOf(box);
   mesh.userData.box=box;
-  if(ed.surfaces&&coat!=='glass'&&coat!=='invisible'){
+  if(ed.surfaces&&!unsupporting(coat)&&coat!=='invisible'){
    mesh.material=previewTexture(panelTexture(box,course.platforms.indexOf(box),MAP<BONUS));
   }
   mesh.updateMatrixWorld();
@@ -159,11 +158,18 @@ function lostMarkers(){
  const lost=[several(drains,'drain'),several(monsters,'monster'),several(props,'prop')].filter(Boolean).join(' and ');
  return lost?` · ${lost} without a block will be removed on save`:'';
 }
+/** The type of what is selected, or of the brush. */
+function showType(){
+ const picker=$<HTMLSelectElement>('type'),types=new Set(ed.selected.map(typeOf));
+ $('type-row').hidden=!types.size&&ed.tool!=='block';
+ for(const option of Array.from(picker.options))option.disabled=!canRetype(ed.selected,option.value as Block);
+ picker.value=types.size>1?'':types.size?[...types][0]:ed.type;
+ const shown=picker.value as Block|'';
+ $('type-help').textContent=shown?BLOCKS[shown].help:'Several types. Pick one to change them all.';
+ picker.style.setProperty('--swatch',shown?BLOCKS[shown].color:'transparent');
+}
 function drawAll(){
  build();
- const pictures=[0,1,2,3].map(v=>$<HTMLCanvasElement>('preview'+v));
- drawPreviews(pictures,ed.drawing);
- pictures.forEach((picture,v)=>picture.classList.toggle('on',ed.flat&&v===ed.view));
  const course=toCourse(ed.drawing),wrong=problem(course);
  $('report').textContent=wrong
   ??`Ready · ${Object.keys(ed.drawing.cells).length} blocks make ${course.platforms.length} of ${LIMIT.platforms} platforms · ${ed.drawing.checkpoints.length} of ${MOST_CHECKPOINTS} checkpoints`+lostMarkers();
@@ -171,6 +177,8 @@ function drawAll(){
  $<HTMLButtonElement>('play').disabled=$<HTMLButtonElement>('save-as').disabled=$<HTMLButtonElement>('save').disabled=!!wrong;
  for(const kind of ['drain','monster','object'])$(kind+'-options').hidden=ed.tool!==kind;
  $('mode').textContent=ed.flat?`Flat ${SIDES[ed.view]} view · depth ${ed.slice} ([ and ] to move)`:'Free 3D view';
- for(const b of Array.from($('tools').children))b.classList.toggle('on',(b as HTMLElement).dataset.tool===ed.tool);
+ $('flat').textContent=ed.flat?'3D view':'Flat view';
+ showType();
+ for(const b of Array.from(document.querySelectorAll('[data-tool]')))b.classList.toggle('on',(b as HTMLElement).dataset.tool===ed.tool);
 }
 onRedraw(drawAll);

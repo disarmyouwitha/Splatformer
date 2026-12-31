@@ -3,7 +3,7 @@ import * as T from 'three';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {moveSurfaces,resizedSurface,resizeSurface,cloneTexture,planFusion,fuseSurfaces,separateSurfaces,removeSurface,
  snapSurfaceToBlocks} from '../corner-blocks.ts';
-import {type Platform,faces,BONUS} from '../maps.ts';
+import {type Platform,faces,BONUS,unsupporting} from '../maps.ts';
 import {bake} from '../bake.ts';
 import {NAME,MAP} from './level.ts';
 import {ed,deselect,$} from './state.ts';
@@ -20,7 +20,6 @@ function setMode(on:boolean){
 }
 $('blocks').onclick=()=>setMode(false);
 $('surfaces').onclick=()=>setMode(true);
-$('add-block').onclick=()=>{ed.tool='stone';refresh();};
 const inkable=$<HTMLInputElement>('inkable');
 const topOnly=$<HTMLInputElement>('top-only');
 const elevation=$<HTMLInputElement>('surface-y');
@@ -121,7 +120,7 @@ export function showSelection(){
  $('selection').hidden=!ed.selected.length;
  const clone=$<HTMLButtonElement>('clone-texture');
  clone.hidden=!ed.surfaces;
- clone.disabled=ed.selected.some(p=>p[4]==='glass'||p[4]==='invisible');
+ clone.disabled=ed.selected.some(p=>unsupporting(p[4])||p[4]==='invisible');
  clone.textContent=ed.textureSource?'Cancel clone':'Clone texture';
  const buildings=new Set(ed.selected.map(p=>ed.surfaces&&p[8]?.building||p));
  const mesh=ed.surfaces&&!ed.flat&&buildings.size===1?ed.picks.find(m=>m.userData.box===ed.selected[0]):undefined;
@@ -139,10 +138,10 @@ export function showSelection(){
  if(extrude.disabled)extrude.checked=false;
  snap.disabled=halfSnap.disabled=extrude.checked;
  gizmo.showY=!extrude.checked||Number.isInteger(box[3])||!!ed.drawing.keep?.fixed?.includes(box);
- topOnly.disabled=ed.selected.some(p=>p[4]==='glass');
+ topOnly.disabled=ed.selected.some(p=>unsupporting(p[4]));
  topOnly.checked=ed.selected.every(p=>p[8]?.topOnly);
  topOnly.indeterminate=!topOnly.checked&&ed.selected.some(p=>p[8]?.topOnly);
- inkable.disabled=buildings.size!==1||['glass','sealed','invisible'].includes(box[4]??'');
+ inkable.disabled=buildings.size!==1||['glass','background','sealed','invisible'].includes(box[4]??'');
  inkable.checked=!inkable.disabled&&!box[8]?.uninkableFaces?.includes(ed.side);
  $('face').textContent=ed.side[0].toUpperCase()+ed.side.slice(1)+' face inkable';
 }
@@ -152,7 +151,7 @@ export function selectFace(x:number,y:number,add:boolean){
  if(!hit){ed.textureSource=undefined;ed.selected=[];refresh();return;}
  const box=hit.object.userData.box as Platform;
  if(ed.textureSource){
-  if(box!==ed.textureSource&&box[4]!=='glass'&&box[4]!=='invisible')copyTexture(ed.textureSource,[box]);
+  if(box!==ed.textureSource&&!unsupporting(box[4])&&box[4]!=='invisible')copyTexture(ed.textureSource,[box]);
   return;
  }
  deselect();

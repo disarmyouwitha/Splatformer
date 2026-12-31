@@ -1,6 +1,6 @@
 // Moving monsters around a room and setting how far they patrol, for the block editor.
 import type {Course,EnemySpawn} from './maps.ts';
-import {patrolLimits} from './maps.ts';
+import {patrolLimits,unsupporting} from './maps.ts';
 import {enemyDeck,patrolEndpoints} from './level-data.ts';
 import {roomPlatform} from './room-shape.ts';
 import {quarterTurn} from './quarter-turn.ts';
@@ -8,7 +8,7 @@ import {quarterTurn} from './quarter-turn.ts';
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 const tidy=(n:number)=>Math.round(n*1000)/1000+0;
 export const snapHalf=(n:number)=>Math.round(n*2)/2;
-const canHold=(course:Course,index:number)=>!(index===0&&course.ghostFloor)&&course.platforms[index][4]!=='glass';
+const canHold=(course:Course,index:number)=>!(index===0&&course.ghostFloor)&&!unsupporting(course.platforms[index][4]);
 
 /** How deep in the room a monster stands. Without a depth of its own it takes the middle of its platform. */
 export function monsterDepth(course:Course,enemy:EnemySpawn){
