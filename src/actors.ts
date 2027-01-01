@@ -112,7 +112,8 @@ export function avatar(centered=false){
    const morphDelta=input.dt/(input.visible?emergeDuration:diveDuration);
    morphAmount=input.visible?Math.max(0,morphAmount-morphDelta):Math.min(1,morphAmount+morphDelta);
    if(showFriendAlias){
-    friendAlias?.show(input.sprite??frame,input);
+    // The saved frame is the last one on her feet, for her aim. As a squid she has frames of her own.
+    friendAlias?.show(input.visible?input.sprite??frame:frame,input);
     return;
    }
    if(!live)return;
