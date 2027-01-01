@@ -43,7 +43,6 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
  const options=[
   {section:'Movement',key:'fezDepth',label:'FEZ depth',tip:'On, closer to FEZ: the view is flat, so she steps in front of what hides her, unless a turn hid her, and walls, ledges, crates and doors block her at any depth, and monsters hit her from any lane. Off, depth is real: whatever is behind her is never in her way, and monsters only hit in her lane.'},
   {section:'Room turn',key:'turnFreely',label:'Turn freely around monsters',tip:'On, you can always turn. Off, the room does not turn while any monster is alive. It changes nothing else.'},
-  {section:'Room turn',key:'stepBack',label:'Monsters step back past walls',tip:'A monster steps in front of a top-only wall to get by. On, it goes back to its own lane once it is past. Off, it stays in the front lane, as she does.'},
   {section:'Movement',key:'depthDebug',label:'Depth debug',tip:'Shows the room from above, her lane, and why other lanes were turned down.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;

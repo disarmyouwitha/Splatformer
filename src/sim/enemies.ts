@@ -132,15 +132,10 @@ function takeLane(e:Enemy,z:number,y:number,lo:number,hi:number){
  return true;
 }
 /** Whether a monster can walk on to `next`. Full walls in its lane stop it. It steps in front of a top-only one, as she does, if there is
-    floor for it there, and stays in that lane unless Tune says to step back. `y` is the height it looks at. */
+    floor for it there, and stays in that lane. `y` is the height it looks at. */
 function wayOn(e:Enemy,next:number,margin:number,y:number){
  const way=Math.sign(next-e.x);
  if(!way)return true;
- if(tuning.stepBack&&e.aside&&(room.view-e.aside.view)%2===0){
-  const home=room.view===e.aside.view?e.aside.z:-e.aside.z;
-  // It gets well clear of the wall first. A monster shuffles back between its swings, and would only have to come out again.
-  if(takeLane(e,home,y,e.x-margin-1,e.x+margin+1))e.aside=undefined;
- }
  if(hitBlock(wallsAt(e.z),e.x,y,next+way*margin,y))return false;
  const {z}=e,lo=Math.min(e.x,next+way*margin),hi=Math.max(e.x,next+way*margin);
  // One it is already inside, after a turn, does not hold it.
@@ -148,9 +143,7 @@ function wayOn(e:Enemy,next:number,margin:number,y:number){
  if(!ahead.length)return true;
  let front=Math.max(...ahead.map(s=>s.front))+HALF;
  for(let s;(s=standing(y,lo,hi,front,front).find(s=>s.block.topOnly));)front=s.front+HALF;
- if(!takeLane(e,front,y,lo,hi))return false;
- e.aside??={z,view:room.view};
- return true;
+ return takeLane(e,front,y,lo,hi);
 }
 
 type Spec=typeof salmonStats[keyof typeof salmonStats];
