@@ -32,7 +32,8 @@
       1,
       {
         "baked": true,
-        "building": 2
+        "building": 2,
+        "topOnly": true
       }
     ],
     [
