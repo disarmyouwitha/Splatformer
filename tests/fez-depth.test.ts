@@ -1,3 +1,4 @@
+import {quarterTurn} from '../src/quarter-turn.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
@@ -224,4 +225,24 @@ test('walking around a block, she goes only just past it, with FEZ depth on or o
  // Another block further forward: she takes the first lane in front of both.
  const {room,p}=walk(fez,[...course.platforms,[-4,2,1,2,null,null,-.5,1,{topOnly:true}]]);
  assert.ok(p.x>-4&&Math.abs(p.z-room.surfaces[2].front-.39)<.01,`she is at ${p.x}, lane ${p.z}`);
+});
+
+test('a turn that hides her keeps her a silhouette until she walks out, whatever is next to it',()=>{
+ // A long top-only block with a second one beside it that stands further forward, and open floor in front of both.
+ const course={name:'t',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,1,null,null,0,20],[-4,2,5,2,null,null,0,2,{topOnly:true}],[1,2,3,2,null,null,1,2,{topOnly:true}]]} as Course;
+ for(const tuning of [fez,DEFAULT_PHYSICS])for(const move of [1,-1]){
+  const room=new Room(course),p=player(-5,-1);
+  // She stands so that the turn puts her behind the first block.
+  room.rotate(p,-1);
+  const spot=quarterTurn(-1,-5,-1);
+  p.x=spot.x;p.z=spot.z;p.y=0;p.ground=room.surfaces[0].block;
+  room.rotate(p,1);
+  assert.ok(Math.abs(p.x+1)<.01&&Math.abs(p.z+5)<.01,`she is at ${p.x}, ${p.z}`);
+  for(let i=0;i<200&&p.x>-4.5&&p.x<4.5;i++){
+   run(room,p,1,{move},tuning);
+   if(p.x>-4&&p.x<4)assert.ok(Math.abs(p.z+5)<.01,`FEZ ${tuning.fezDepth}, moving ${move}: lane ${p.z} at ${p.x}`);
+  }
+  assert.ok(move*p.x>=4.5,`she walked out, to ${p.x}`);
+ }
 });

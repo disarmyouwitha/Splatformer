@@ -227,7 +227,9 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
  if(!approach){tried?.(front,'her own floor does not reach her lane');return false;}
 
  const walls=cover.filter(s=>!s.block.topOnly);
- const beside=walls.filter(s=>acrossBody(s.block,fromX));
+ // A block that hides her counts as well, top-only or not. She stays a silhouette until she has walked out.
+ const hides=({opaque,block:b}:Surface)=>opaque&&fromX>b.x+.001&&fromX<b.x+b.w-.001;
+ const beside=cover.filter(s=>hides(s)||!s.block.topOnly&&acrossBody(s.block,fromX));
  const ahead=walls.filter(({block:b})=>b.x<Math.max(fromX,entry)+HALF-.015&&b.x+b.w>Math.min(fromX,entry)-HALF+.015);
  const back=(s:Surface)=>s.back-HALF;
  // Only the connected part of the approach is reachable. A wall beside

@@ -55,6 +55,7 @@ When she walks or swims along the ground toward an opaque block that would hide 
 - Check before her body reaches the corner.
 - The route needs connected floor at her height, room to move sideways in depth, and clearance past the edge.
 - If she already clears the block in front, keep her lane.
+- If something already hides her, she stays behind it, full or top-only, until she has walked out past its edge.
 - With no route in front, she can pass behind a top-only block or through its side. A full block stops her, whether it crosses her lane or stands nearer the camera.
 - The check looks ahead to the corner only. It does not plan a route across the level.
 
