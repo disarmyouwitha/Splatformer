@@ -45,8 +45,10 @@
       -0.5,
       5,
       {
+        "baked": true,
         "panelIndex": 1,
-        "building": 3
+        "building": 3,
+        "topOnly": true
       }
     ],
     [
