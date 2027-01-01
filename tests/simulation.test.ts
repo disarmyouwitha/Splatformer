@@ -122,14 +122,14 @@ test('a Salmonid paints its own lane, even where ink at another depth lines up',
  assert.ok(room.stamps.length>before);
 });
 
-test('monsters hit her only in her own lane, or from any lane with FEZ depth on',()=>{
+test('monsters hit her at any depth of their floor, with FEZ depth on or off',()=>{
  for(const fezDepth of [0,1])for(const gap of [0,8])for(const kind of ['smallfry','chum','cohock','goldie','scrapper','maws'] as const){
   tuning.fezDepth=fezDepth;
   open({...twoLanes,start:{x:-11,y:0,z:0},enemies:[{kind,x:5,y:0,z:-6,range:0}]});
   placePlayer(5,0,-6+gap);game.leftSpawn=true;game.invuln=0;
   let hit=false;
   for(let i=0;i<700&&!hit;i++){simulate(still);hit=game.invuln>.8;}
-  assert.equal(hit,!gap||!!fezDepth,`${kind}, ${gap} m away in depth, FEZ depth ${fezDepth}`);
+  assert.ok(hit,`${kind}, ${gap} m away in depth, FEZ depth ${fezDepth}`);
  }
  tuning.fezDepth=0;
 });
@@ -607,4 +607,22 @@ test('a monster waiting beside a wall does not flick between lanes',()=>{
   }
   assert.ok(changes<2,`her at ${x}: ${changes}`);
  }
+});
+
+test('a monster does not hit her through a wall, or from another platform that lines up',()=>{
+ const floor=[-15,0,30,1,null,null,0,16],apart=[[-15,0,30,1,null,null,-5,6],[-15,0,30,1,null,null,5,6]];
+ const cases=[['open floor',[floor],true],['a wall between',[floor,[-15,4,30,4,null,null,0,1]],false],
+  ['a top-only wall between',[floor,[-15,4,30,4,null,null,0,1,{topOnly:true}]],false],['another platform',apart,false]] as unknown as
+  [string,Course['platforms'],boolean][];
+ for(const fezDepth of [0,1])for(const kind of ['smallfry','chum','cohock','goldie','scrapper','maws'] as const)for(const [name,platforms,hits] of cases){
+  tuning.fezDepth=fezDepth;
+  open(level(platforms,[{kind,x:5,y:0,z:-5,range:0}]));
+  const {z}=game.enemies[0],{surfaces}=room,near=surfaces.at(-1)!;
+  const deep=name==='another platform'?near.z:z+10;
+  placePlayer(5,0,deep);p.ground=(name==='another platform'?near:surfaces[0]).block;game.leftSpawn=true;game.invuln=0;
+  let hit=false;
+  for(let i=0;i<700&&!hit;i++){simulate(still);hit=game.invuln>.8;}
+  assert.equal(hit,hits,`${kind}, ${name}, FEZ depth ${fezDepth}`);
+ }
+ tuning.fezDepth=0;
 });

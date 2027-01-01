@@ -438,6 +438,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A Scrapper's trail reaches the front of its body, and is as deep as its body is wide, 2.1 m and not 1 m. | disarmyouwitha |
 | 2027-01-01 | Monsters see her in a straight line only. Seeing round the corner of a wall was tried and dropped. | disarmyouwitha |
 | 2027-01-01 | Monsters step in front of a top-only wall where their floor reaches, and stay in that lane, as she does. Without floor there it stops them, and full walls always do. This replaces walking straight through top-only walls. Stepping back to their own lane once past was tried and dropped, as nothing else in the game works that way. | disarmyouwitha |
+| 2027-01-01 | Monsters hit her at any depth of their floor with no wall in between, with FEZ depth on or off. This replaces hitting only in her lane with it off, from 2026-12-30. | disarmyouwitha |
 
 ## Review log
 

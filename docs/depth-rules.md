@@ -8,7 +8,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Walls, landings and climbs | Mostly the view, with the limits below. |
 | Shots and blasts | The view. If it looks like a hit, it is one. |
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
-| Monsters | Real depth. Full walls in their own lane stop them, and they step in front of top-only ones, and only hit her in hers. Walls between them and her stop them. See [Monsters and walls](#monsters-and-walls). |
+| Monsters | Real depth. Full walls in their own lane stop them, and they step in front of top-only ones. They hit her at any depth of their floor. Walls between them and her stop them. See [Monsters and walls](#monsters-and-walls). |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and jumped up through from below. See [when a block is in her way](#when-a-block-is-in-her-way) for its sides. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
 
@@ -145,6 +145,8 @@ A monster cannot see, hit or shoot her through a wall, crate or closed door, and
 - **Off:** what really stands between them in the world. A wall that only crosses the line on screen does not count. Shots fly at the monster's own depth.
 - **On:** what the view shows. A monster hidden on screen cannot reach her, and neither can one with a wall across the screen between them. FEZ has no enemies, so this rule is our own.
 
+**They hit her at any depth of their floor,** with FEZ depth on or off, as long as nothing above stands in between. From the side, a long floor runs into depth, so a hit can come from far away there.
+
 Glass and background blocks do not hide her.
 
 **A monster keeps facing the same way in the world when the room turns**, every kind alike. So after a quarter turn it faces toward or away from the camera, and after a half turn it faces the other way on screen. It only turns by itself: to her once it notices her, or to the way it goes on screen once it walks. A stunned Scrapper does neither, so turning the room never bares its back. Its front and sides are armored, and from a view where it faces toward or away from the camera, shots from either side bounce off. FEZ has no enemies, so this rule is our own.
@@ -170,7 +172,7 @@ The two sides part in two questions in `src/runner-depth.ts`: what hides her (`h
 
 - Full walls and ledges stop her at their edge, walking, jumping or climbing, and she bumps her head on them.
 - Full ledges hold a squid down, and Down + jump will not leave her standing under one.
-- The same goes for her bombs. Monsters can hit her from any lane, as long as she is on their floor.
+- The same goes for her bombs.
 - A turn, or coming to the front, can still leave her standing in front of a wall or ledge. She can walk back out.
 
 So a tower stops her wherever it stands. Make it **top-only** in the editor if she should walk past in front of it and land on it, or **background** if it is only scenery.

@@ -64,9 +64,7 @@ function fallEnemy(e:Enemy,dt:number){
 function enemyDeck(e:Enemy):Block|undefined{
  return room.surfaces[e.deck]?.block;
 }
-/** Whether a monster can touch her. It has to be in her lane, give or take half of each of them. With FEZ depth on, any
-    lane will do. */
-const inHerLane=(e:Enemy)=>!!tuning.fezDepth||Math.abs(p.z-e.z)<enemyStats[e.kind].width/2+HALF;
+/** A monster that stands on her floor and sees her can hit her, however deep either is. So this is all that keeps her safe. */
 function seesRunner(e:Enemy){
  return clearSight({x:e.x,y:e.y+enemyStats[e.kind].height*.5,z:e.z},{x:p.x,y:p.y+.5,z:p.z});
 }
@@ -170,14 +168,14 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
    if(!e.attackTime){
     e.exposed=MAWS_EXPOSED;e.rise=.01;
     e.timer=MAWS_EXPOSED+.7;
-    if(nearby&&inHerLane(e)&&inBiteZone(e,p.x,p.y)&&damage(MAWS_BITE_DAMAGE,SALMON_INK)){
+    if(nearby&&inBiteZone(e,p.x,p.y)&&damage(MAWS_BITE_DAMAGE,SALMON_INK)){
      p.ground=null;p.wall=null;
      p.vx=0;p.vy=Math.max(p.vy,MAWS_BITE_LIFT);
     }
    }
    return;
   }
-  if(nearby&&inHerLane(e)&&Math.abs(dx)<.45&&e.timer<=0){
+  if(nearby&&Math.abs(dx)<.45&&e.timer<=0){
    e.attackTime=MAWS_WINDUP;
    return;
   }
@@ -196,7 +194,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  if(Math.abs(delta)>.02)e.direction=Math.sign(delta);
  // At the end of its floor it can go no closer, but it still turns to her.
  else if(nearby&&Math.abs(dx)>.02)e.direction=Math.sign(dx);
- const contact=e.kind==='scrapper'&&nearby&&inHerLane(e)&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+enemyStats.scrapper.height*.74;
+ const contact=e.kind==='scrapper'&&nearby&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+enemyStats.scrapper.height*.74;
  if(contact){
   if(e.timer<=0&&salmonHit(e,25))e.timer=.9;
   return;
@@ -231,7 +229,7 @@ function leaveSpawn(e:Enemy,dt:number){
 type Reach={deck:Block|undefined;nearby:boolean;smallfry:boolean};
 /** Small ones bite on contact. Larger ones swing, and paint where the swing lands. */
 function strike(e:Enemy,spec:Spec,{nearby,smallfry}:Reach,wasAttacking:number){
- const touching=nearby&&inHerLane(e)&&Math.abs(p.x-e.x)<spec.reach&&p.y>=e.y-.1&&p.y<e.y+enemyStats[e.kind].height;
+ const touching=nearby&&Math.abs(p.x-e.x)<spec.reach&&p.y>=e.y-.1&&p.y<e.y+enemyStats[e.kind].height;
  if(smallfry&&touching&&e.timer<=0&&salmonHit(e,spec.damage)){
   e.timer=spec.recovery;
   e.attackTime=spec.windup;
@@ -241,7 +239,7 @@ function strike(e:Enemy,spec:Spec,{nearby,smallfry}:Reach,wasAttacking:number){
   if(!clearSight({x:e.x,y:e.y+.35,z:e.z},{x:strikeX,y:e.y+.07,z:e.z}))return;
   inkBlast(strikeX,e.y+.07,spec.reach*.78,SALMON_INK_OWNER,e.z);
   burst(strikeX,e.y+.15,false,SALMON_INK);
-  if(nearby&&inHerLane(e)&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
+  if(nearby&&Math.abs(p.x-strikeX)<spec.reach*.85&&Math.abs(p.y-e.y)<.85)salmonHit(e,spec.damage);
  }
 }
 /** Walks after the runner on its own ledge, or up and down its patrol. */
@@ -262,7 +260,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
  const delta=goal-e.x;
  if(Math.abs(delta)>.015)e.direction=Math.sign(delta);
  else if(nearby&&Math.abs(p.x-e.x)>.02)e.direction=Math.sign(p.x-e.x);
- const inReach=nearby&&inHerLane(e)&&!smallfry&&Math.abs(p.x-e.x)<=spec.reach&&Math.abs(p.y-e.y)<.95;
+ const inReach=nearby&&!smallfry&&Math.abs(p.x-e.x)<=spec.reach&&Math.abs(p.y-e.y)<.95;
  if(inReach&&e.timer<=0){
   e.attackTime=spec.windup;
   e.timer=spec.recovery;
