@@ -71,7 +71,7 @@ function seesRunner(e:Enemy){
  return clearSight({x:e.x,y:e.y+enemyStats[e.kind].height*.5,z:e.z},{x:p.x,y:p.y+.5,z:p.z});
 }
 /** Salmonids leave a strip of ink behind them. */
-function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
+function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number,deep=0){
  const at=(oldX+e.x)/2-deck.x,radius=reach+Math.abs(e.x-oldX)/2;
  // Ink at another depth can line up with this lane and still leave it bare.
  const bare=deck.ink.top.some((_,i)=>{
@@ -79,7 +79,7 @@ function leaveTrail(e:Enemy,deck:Block,oldX:number,reach:number){
   return Math.abs(spot-at)<=radius&&room.inkInLane(deck,'top',spot,e.z)!==SALMON_INK_OWNER;
  });
  if(!bare)return;
- room.splat(deck,'top',at,e.z,radius,radius,SALMON_INK_OWNER);
+ room.splat(deck,'top',at,e.z,radius,deep||radius,SALMON_INK_OWNER);
  announce({type:'splash',block:deck,face:'top',at,owner:SALMON_INK_OWNER,z:1.69});
 }
 function salmonHit(enemy:Enemy,amount:number){
@@ -120,7 +120,8 @@ export function monsterAhead(fromX:number,toX:number,height:number){
 }
 
 type Spec=typeof salmonStats[keyof typeof salmonStats];
-const SCRAPPER_TRAIL=.5;
+/** It paints up to the front of its body, and as deep as it is wide. */
+const SCRAPPER_TRAIL=.65,SCRAPPER_DEEP=enemyStats.scrapper.width/2;
 function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const deck=enemyDeck(e);
  if(!deck)return;
@@ -180,7 +181,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
   e.moving=Math.abs(next-oldX)>.001;
   e.x=next;
   // A Maws swims under the surface, so only the Scrapper paints.
-  if(e.moving&&e.kind==='scrapper')leaveTrail(e,deck,oldX,SCRAPPER_TRAIL);
+  if(e.moving&&e.kind==='scrapper')leaveTrail(e,deck,oldX,SCRAPPER_TRAIL,SCRAPPER_DEEP);
  }else if(target===undefined&&patrols)e.direction*=-1;
 }
 

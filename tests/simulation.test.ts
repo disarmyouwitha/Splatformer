@@ -543,3 +543,18 @@ test('a monster at the end of its floor turns to her when she stands behind it',
  }
  tuning.fezDepth=0;
 });
+
+test('the trail of a Scrapper reaches the front of its body, and is as deep as it is wide',()=>{
+ for(const way of [-1,1]){
+  open(level([[-15,0,30,1,null,null,0,6]],[{kind:'scrapper',x:0,y:0,z:0,patrol:{left:6,right:6}}]));
+  const e=game.enemies[0];e.direction=way;placePlayer(-400,-300,0);
+  let least=9,most=0;
+  for(let i=0;i<400;i++){
+   updateEnemies(STEP);
+   const front=Math.max(...room.stamps.map(s=>{const m=room.inView(s);return (m.x-e.x)*way+m.across;}));
+   if(i>100){least=Math.min(least,front);most=Math.max(most,front);}
+  }
+  assert.ok(least>.2&&most<.7,`${least} to ${most}`);
+  assert.ok(room.stamps.every(s=>Math.abs(room.inView(s).deep-enemyStats.scrapper.width/2)<.01));
+ }
+});

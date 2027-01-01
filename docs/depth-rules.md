@@ -215,7 +215,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - What she can swim in is worked out for each view. Edges that line up share her ink, whatever its depth, and that includes ink the level starts with.
 - **Enemy ink lines up too, but only as far as it could be walked to in a straight line.** It counts at any depth of its platform. It stops at a wall, full or top-only, and does not cross a gap to another platform. Blocks that touch are one platform. Where it does not count, it is not drawn on the front edge either. It is the same with FEZ depth on or off. In `Room`, a cell with a wall across it keeps its ink for each side of the wall, and she feels the side she is on.
 - The side view draws ink the way it plays: newer ink of another color hides whatever it lines up with, at any depth. The top, three-quarter and over-the-shoulder views draw what is really painted, with the newest stroke on top.
-- Monsters that leave a trail look at the ink in their own lane.
+- Monsters that leave a trail look at the ink in their own lane. A Scrapper paints up to the front of its body, and as deep as it is wide.
 - A shot travels at the depth it was fired from.
 - Ink fired in front can hit the visible edges of blocks at other depths, and paint on several lanes can show at once. Edges that line up can share paint.
 - Ink fired from behind a wall stays in its lane.

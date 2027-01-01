@@ -435,6 +435,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | Every monster keeps facing the same way in the world when the room turns, until it notices her or walks. Once it walks, it faces the way it goes on screen. A stunned Scrapper only takes hits from its real back. This replaces facing by the view, where two turns bared its back. | disarmyouwitha |
 | 2027-01-01 | Enemy ink lines up with her at any depth of its platform, but not through a wall or over a gap to another platform, and is not drawn on the front edge there. With FEZ depth on or off. Her own ink still lines up everywhere. Making enemy ink count only at her own depth was turned down, as standing one lane over would make it harmless. | disarmyouwitha |
 | 2027-01-01 | A monster stops her walking and swimming at any depth of its platform, unless a wall is in between, with FEZ depth on or off. A jump or a squid roll gets past. | disarmyouwitha |
+| 2027-01-01 | A Scrapper's trail reaches the front of its body, and is as deep as its body is wide, 2.1 m and not 1 m. | disarmyouwitha |
+| 2027-01-01 | Monsters see her in a straight line only. Seeing round the corner of a wall was tried and dropped. | disarmyouwitha |
 
 ## Review log
 
