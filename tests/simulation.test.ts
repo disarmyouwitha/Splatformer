@@ -559,27 +559,31 @@ test('the trail of a Scrapper reaches the front of its body, and is as deep as i
  }
 });
 
-test('monsters step in front of a top-only wall and stay there, and a full wall stops them',()=>{
- const walls={'top-only':[-1,4,2,4,null,null,-.5,5,{topOnly:true}],full:[-1,4,2,4,null,null,-.5,5],
-  'top-only with no floor in front':[-1,4,2,4,null,null,0,6,{topOnly:true}]} as unknown as Record<string,Course['platforms'][number]>;
- for(const fezDepth of [0,1])for(const kind of ['chum','smallfry','cohock','goldie','scrapper','rival','drone'] as const)
-  for(const [name,wall] of Object.entries(walls)){
-   tuning.fezDepth=fezDepth;
-   open(level([[-15,0,30,1,null,null,0,6],wall],[{kind,x:4,y:0,z:0,patrol:{left:8,right:2}}]));
-   const e=game.enemies[0],{surfaces}=room;placePlayer(-400,-300,0);
-   let least=9,inside=false,frontLane=false,past=false;
-   for(let i=0;i<6000;i++){
-    game.elapsed+=STEP;updateEnemies(STEP);
-    least=Math.min(least,e.x);
-    inside||=Math.abs(e.x)<1&&e.z>surfaces[1].back&&e.z<surfaces[1].front;
-    if(Math.abs(e.x)<1)frontLane||=Math.abs(e.z-2.39)<.01;
-    if(e.x<-2.5)past||=Math.abs(e.z-2.39)<.01;
-   }
-   const label=`${kind}, ${name}, FEZ depth ${fezDepth}`;
-   assert.ok(!inside,label+' never walks through it');
-   if(name==='top-only')assert.ok(least<-3.5&&frontLane&&past,`${label}: reached ${least}, front ${frontLane}, after it ${past}`);
-   else assert.ok(least>1,`${label} stops at ${least}`);
+test('walls mean the same to a monster as to her, with FEZ depth on or off',()=>{
+ const wall=(top:number,z:number,depth:number,topOnly=false)=>[-1,top,2,top,null,null,z,depth,topOnly?{topOnly}:{}] as unknown as Course['platforms'][number];
+ const cases:Record<string,Course['platforms']>={
+  'floor in front, top-only':[wall(4,-1,4,true)],'floor in front, full':[wall(4,-1,4)],
+  'as deep as the floor, top-only':[wall(4,0,6,true)],'as deep as the floor, full':[wall(4,0,6)],
+  'low one in front':[wall(4,-1,4,true),wall(1,2.5,1,true)],'low one in front, both full':[wall(4,-1,4),wall(1,2.5,1)],
+  'tall one in front':[wall(4,-1,4,true),wall(2,2.5,1,true)],'tall one in front, both full':[wall(4,-1,4),wall(2,2.5,1)],
+  'only a low one, nearer':[wall(1,2.5,1)],'only a tall one, nearer':[wall(2,2.5,1)],'only a tall top-only one, nearer':[wall(2,2.5,1,true)],
+  'only one behind, full':[wall(4,-2.5,1)],'only one behind, top-only':[wall(4,-2.5,1,true)]};
+ for(const [name,walls] of Object.entries(cases))for(const fezDepth of [0,1])for(const way of [1,-1] as const){
+  tuning.fezDepth=fezDepth;
+  const platforms=[[-15,0,30,1,null,null,0,6],...walls] as Course['platforms'];
+  open(level(platforms));game.leftSpawn=true;placePlayer(-way*5,0,0);p.ground=room.surfaces[0].block;
+  for(let i=0;i<260;i++)simulate(walk(way));
+  const her=p.x*way>1.5,lane=p.z;
+  for(const kind of ['chum','smallfry','cohock','goldie','scrapper','rival','drone'] as const){
+   open(level(platforms,[{kind,x:-way*5,y:0,z:0,patrol:{left:way>0?1:11,right:way>0?11:1}}]));
+   const e=game.enemies[0];placePlayer(-400,-300,0);
+   let most=-9,its=0;
+   for(let i=0;i<5000;i++){game.elapsed+=STEP;updateEnemies(STEP);if(e.x*way>most){most=e.x*way;its=e.z;}}
+   const label=`${kind}, ${name}, going ${way}, FEZ depth ${fezDepth}`;
+   assert.equal(most>1.5,her,`${label}: it got to ${most}, she ${her?'passes':'stops'}`);
+   if(her)assert.ok(Math.abs(its-lane)<.01,`${label}: lane ${its}, hers ${lane}`);
   }
+ }
  tuning.fezDepth=0;
 });
 

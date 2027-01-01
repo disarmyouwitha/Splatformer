@@ -5,8 +5,9 @@ import {enemyStats,isSalmon,salmonStats} from '../enemy-stats.ts';
 import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,inBiteZone} from '../enemy-tactics.ts';
 import {SALMON_INK,SALMON_INK_OWNER} from '../ink-palette.ts';
 import {patrolLimits,type EnemySpawn} from '../maps.ts';
-import {HALF,hitBlock,faceCellCenter,type Block} from '../physics.ts';
+import {HALF,hitBlock,faceCellCenter,player,type Block} from '../physics.ts';
 import {faced,placed} from '../placed.ts';
+import {walkTo} from '../runner-step.ts';
 import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
 import {bs,clearInWorld,clearSight,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
@@ -117,31 +118,20 @@ export function monsterAhead(fromX:number,toX:number,height:number){
  return toX;
 }
 
-/** What stands on a monster's way at this height, for a body from `lo` to `hi` across, anywhere between two depths. */
-const standing=(y:number,lo:number,hi:number,back:number,front:number)=>room.surfaces.filter(s=>s.opaque&&s.block.y<y&&s.block.y+s.block.h>y&&
- s.block.x<hi-.001&&s.block.x+s.block.w>lo+.001&&s.back<front+.001&&s.front>back-.001);
-/** Moves a monster into another lane if its floor reaches there and nothing is in the way. Top-only walls are only in the way where it
-    ends up. */
-function takeLane(e:Enemy,z:number,y:number,lo:number,hi:number){
- const floor=room.surfaces[e.deck];
- if(!floor||z<floor.back+HALF-.001||z>floor.front-HALF+.001)return false;
- if(standing(y,lo,hi,z,z).length||standing(y,e.x-.1,e.x+.1,Math.min(e.z,z),Math.max(e.z,z)).some(s=>!s.block.topOnly))return false;
- e.z=z;
+/** Whether a monster can walk on to `next`. Walls stop it, or send it into another lane of its floor, just as they would her in this
+    mode. `margin` is how far its body reaches ahead. One that waits at a wall keeps the answer. */
+const waiting=new WeakMap<Enemy,string>();
+function wayOn(e:Enemy,next:number,margin:number){
+ const floor=room.surfaces[e.deck],way=Math.sign(next-e.x),ahead=way*Math.max(0,margin-HALF);
+ if(!way||!floor)return true;
+ const spot=[room.view,tuning.fezDepth,way,e.x,e.z,props.all.length].join();
+ if(waiting.get(e)===spot)return false;
+ const walker=player(e.x+ahead,e.y,e.z);
+ walker.ground=floor.block;
+ const reached=walkTo(room,walker,next+ahead,!!tuning.fezDepth,props);
+ if(Math.abs(reached-next-ahead)>1e-6||!room.containsDepth(floor,walker.z)){waiting.set(e,spot);return false;}
+ e.z=walker.z;
  return true;
-}
-/** Whether a monster can walk on to `next`. Full walls in its lane stop it. It steps in front of a top-only one, as she does, if there is
-    floor for it there, and stays in that lane. `y` is the height it looks at. */
-function wayOn(e:Enemy,next:number,margin:number,y:number){
- const way=Math.sign(next-e.x);
- if(!way)return true;
- if(hitBlock(wallsAt(e.z),e.x,y,next+way*margin,y))return false;
- const {z}=e,lo=Math.min(e.x,next+way*margin),hi=Math.max(e.x,next+way*margin);
- // One it is already inside, after a turn, does not hold it.
- const ahead=standing(y,lo,hi,z,z).filter(({block:b})=>b.topOnly&&(way>0?b.x>=e.x:b.x+b.w<=e.x));
- if(!ahead.length)return true;
- let front=Math.max(...ahead.map(s=>s.front))+HALF;
- for(let s;(s=standing(y,lo,hi,front,front).find(s=>s.block.topOnly));)front=s.front+HALF;
- return takeLane(e,front,y,lo,hi);
 }
 
 type Spec=typeof salmonStats[keyof typeof salmonStats];
@@ -201,7 +191,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  }
  const speed=target===undefined ? .85 : e.kind==='maws'?3.8:2.45;
  const next=e.x+clamp(delta,-speed*dt,speed*dt);
- if(wayOn(e,next,margin,e.y+.25)){
+ if(wayOn(e,next,margin)){
   const oldX=e.x;
   e.moving=Math.abs(next-oldX)>.001;
   e.x=next;
@@ -269,7 +259,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
   const move=inReach?(Math.abs(delta)<spec.reach*.85?-e.direction*spec.pace*dt:0)
    :Math.sign(delta)*Math.min(Math.abs(delta),(nearby?spec.speed:spec.pace)*dt);
   const next=clamp(e.x+move,lo,hi);
-  if(wayOn(e,next,margin,e.y+stats.height*.35))e.x=next;
+  if(wayOn(e,next,margin))e.x=next;
   else if(!nearby)e.direction=-e.direction;
  }
 }
@@ -288,8 +278,8 @@ function drift(e:Enemy,dt:number){
  const oldX=e.x,{from,patrol}=beat(e);
  if(patrol.left||patrol.right){
   const wave=Math.sin(game.elapsed*(e.kind==='boss'?.65:1.3)+from);
-  const next=from+wave*(wave<0?patrol.left:patrol.right),{width,height}=enemyStats[e.kind];
-  if(wayOn(e,next,width*.38,e.y+height*.35))e.x=next;
+  const next=from+wave*(wave<0?patrol.left:patrol.right);
+  if(wayOn(e,next,enemyStats[e.kind].width*.38))e.x=next;
  }
  e.speed=dt>0?(e.x-oldX)/dt:0;
  e.moving=Math.abs(e.speed)>.12;

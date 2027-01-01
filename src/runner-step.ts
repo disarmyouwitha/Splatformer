@@ -51,6 +51,34 @@ function drop(room:Room,p:State,moves:Moves,{tuning=DEFAULT_PHYSICS,props=noProp
 export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS)=>
  [...touchable(room,p,!!tuning.fezDepth),...props.bodies(p.z).filter(b=>!(p.x>b.x+.05&&p.x<b.x+b.w-.05&&besideBody(b,p.y,bodyHeight(p))))];
 
+/** Walks something on a floor from where it stands to `toX`, by her rules for walls in this mode: in front of them, or with depth
+    real behind where some of her would show, or stopped at their side. Returns how far it gets, and moves it to another lane if it
+    has to. Monsters use this, so that walls mean the same to them as to her. */
+export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noProps){
+ const height=bodyHeight(p),fromX=p.x,way=Math.sign(toX-fromX);
+ // With nothing beside it or just ahead, at any depth, there is nothing to work out.
+ const lo=Math.min(fromX,toX)-HALF-.05,hi=Math.max(fromX,toX)+HALF+.05;
+ const near=(b:Block)=>b.x<hi&&b.x+b.w>lo&&besideBody(b,p.y,height);
+ if(!way||!room.surfaces.some(s=>!s.ghost&&near(s.block))&&!props.bodies(p.z).some(near)){p.x=toX;return toX;}
+ p.turned=!!hiderOf(room,p,height,fez);
+ const background=inBackground(room,p,fez),contacts=background?[...laneContacts(room,p),...props.bodies(p.z)]:runnerContacts(room,p,props,{...DEFAULT_PHYSICS,fezDepth:Number(fez)});
+ const blocked=(entry:number,lane:number)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane);
+ if(!background&&!walkAroundWall(room,p,fromX,toX,height,blocked)&&!fez)walkBehind(room,p,fromX,toX,height,blocked);
+ const escapes=(x:number)=>fez&&!background&&comesOut(room,p,props,x);
+ for(const b of contacts){
+  if(b===p.ground||!besideBody(b,p.y,height))continue;
+  const edge=way>0?b.x-HALF:b.x+b.w+HALF;
+  // Only a side that is still ahead stops it.
+  if((edge-fromX)*way<-.02||(toX-edge)*way<0)continue;
+  const stops=b.topOnly?stopsAtSide(room,p,b,height,fromX,fez)&&!escapes(edge+way*.02):stopsAtSide(room,p,b,height,fromX,fez);
+  if(stops)toX=edge;
+ }
+ if(hidesMove(room,p,fromX,toX,height,fez)&&!escapes(toX))toX=fromX;
+ p.x=toX;
+ if(fez)stayVisible(room,p,takenBy(props,p));
+ return toX;
+}
+
 /** Moves her on by one step. Returns the moves that counted. */
 export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
  const {dt=1/120,tuning=DEFAULT_PHYSICS,props=noProps,ready,explain,monsterAhead}=options;
