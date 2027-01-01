@@ -417,6 +417,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-31 | The simulation finishes levels, opens the next one and times the respawn by itself. The page only shows it. A test plays the whole campaign without a page. | Codex's review |
 | 2026-12-31 | A level may have no exit, for free play and worlds. Later, a door or something else could be a way out too. | disarmyouwitha |
 | 2026-12-31 | A move in depth is as small as it can be. Walking around a block only just clears it, and a landing on another floor stops at its closest edge (`standOn`). Which floor she lands on has not changed. Both depth modes. | disarmyouwitha |
+| 2026-12-31 | Down + jump works only when she shows before the drop and where she lands, with FEZ depth on or off. | disarmyouwitha |
 
 ## Review log
 

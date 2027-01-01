@@ -263,9 +263,12 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
  return false;
 }
 
-/** Down + Jump picks a reachable landing on the runner’s side of the wall.
- * A solid column cannot be tunneled through to its own base. With `fez`, a hidden runner can come out in
- * front, and the landing needs headroom as the view shows it. */
+/** What hides her in this lane. A block that crosses the lane does not, as she is drawn in front of it. */
+const hiderOf=(room:RoomShape,{x,y,z}:Pick<State,'x'|'y'|'z'>,height:number)=>room.surfaces.find(({opaque,back,block:b})=>
+ opaque&&back>=z-.001&&x>b.x+.001&&x<b.x+b.w-.001&&y+height/2>b.y+.001&&y+height/2<b.y+b.h-.001);
+
+/** Down + Jump picks a landing below. She has to show before the drop and where she lands.
+ * A solid column cannot be tunneled through to its own base. With `fez`, the landing needs headroom as the view shows it. */
 export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:readonly Block[]=[],fez=false,tried?:Tried){
  const from=player.ground;
  if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
@@ -277,10 +280,8 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
  // Within each route, try the highest roof first and use depth to break ties.
  const below=room.surfaces.filter(s=>!s.ghost&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
   .sort((a,b)=>top(b.block)-top(a.block)||b.front-a.front);
- // A wall already hiding the runner prevents changing to a lane in front
- // of it. A lower surface on the same side is still reachable.
- const hiding=fez?[]:room.surfaces.filter(s=>s!==source&&s.opaque&&
-  overlaps(s.block)&&s.back>player.z+.001&&besideBody(s.block,player.y,height,.001));
+ const hider=hiderOf(room,player,bodyHeight(player));
+ if(hider){tried?.(player.z,blockName(room,hider)+' hides her');return false;}
  let landingDepth:number|undefined,backEdgeDepth:number|undefined;
  for(const target of below){
   const y=top(target.block);
@@ -293,22 +294,19 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
    refuse('no headroom under her floor');
    continue;
   }
-  const cover=hiding.find(s=>z+HALF>s.back+.001);
-  if(cover){refuse(blockName(room,cover)+' hides her and is in the way');continue;}
   let exitsBackEdge=false;
-  if(!hiding.length){
-   const clearDepth=foregroundClearance(room,player.x-HALF+.015,player.x+HALF-.015,y,player.y+height,source);
-   const near=Math.max(z,clearDepth,source.front+HALF);
-   const back=Math.min(z,source.back-HALF);
-   // The departure ledge has two edges. Either can lead to a floor on
-   // the camera side of every wall along the fall.
-   if(near<=hi+.001)z=near;
-   else if(back>=Math.max(lo,clearDepth)-.001){
-    z=back;
-    exitsBackEdge=true;
-   }
-   else{refuse('it does not reach past what she would fall behind');continue;}
+  const clearDepth=foregroundClearance(room,player.x-HALF+.015,player.x+HALF-.015,y,player.y+height,source);
+  const near=Math.max(z,clearDepth,source.front+HALF);
+  const back=Math.min(z,source.back-HALF);
+  // The departure ledge has two edges. Either can lead to a floor on the camera side of every wall along the fall.
+  // Off the far edge, the ledge itself must be high enough not to hide her.
+  if(near<=hi+.001)z=near;
+  else if(back>=Math.max(lo,clearDepth)-.001){
+   if(source.opaque&&besideBody(from,y,height)){refuse('she would land hidden behind '+blockName(room,source));continue;}
+   z=back;
+   exitsBackEdge=true;
   }
+  else{refuse('it does not reach past what she would fall behind');continue;}
   const there={x:player.x,y,z};
   const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&besideBody(b,y,height,.001);
   const wall=room.surfaces.find(s=>s!==target&&!s.ghost&&(fillsLane(s,z)||fez&&!s.glass&&s.block.y>y+.015&&!covered(room,s,there,height))&&blocked(s.block));

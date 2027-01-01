@@ -152,19 +152,29 @@ test('where two ledges line up and neither is in her lane, she lands on the fron
  }
 });
 
-test('a hidden drop comes out in front with FEZ depth, and is refused without it',()=>{
+test('a hidden runner cannot drop, and hears why, with FEZ depth on or off',()=>{
  // Her ledge is behind a tall tower. The deck below reaches out in front of it.
- for(const [tuning,falls] of [[DEFAULT_PHYSICS,false],[fez,true]] as const){
+ for(const tuning of [DEFAULT_PHYSICS,fez]){
   const room=roomOf([-10,0,20,1,0,8],[-2,4,4,1,-10,4],[-3,8,6,8,-3,2]),p=player(0,4,-10),heard:LaneSearch[]=[];
   p.ground=room.surfaces[1].block;
   run(room,p,10,{},tuning);
   advanceRunner(room,p,{...idle,down:true,drop:true,jump:true,jumpPressed:true},{tuning,explain:search=>heard.push(search)});
   const drop=heard.find(search=>search.move==='drop')!;
-  assert.equal(drop.to!==undefined,falls);
-  if(!falls){assert.ok(drop.tried.length,'a refused drop says why');continue;}
-  // Switching the rules in mid-air does not change a drop under way.
-  const lane=p.z;run(room,p,120,{},DEFAULT_PHYSICS);
-  assert.equal(p.z,lane);assert.equal(p.ground,room.surfaces[0].block);
+  assert.equal(drop.to,undefined);
+  assert.match(drop.tried[0].why,/hides her/);
+  assert.equal(p.ground,room.surfaces[1].block);
+ }
+});
+
+test('she cannot drop behind the tower she stands on, but can drop off the back of a floating ledge',()=>{
+ const press={...idle,down:true,drop:true,jump:true,jumpPressed:true};
+ for(const tuning of [DEFAULT_PHYSICS,fez])for(const topOnly of [true,false])for(const floats of [true,false]){
+  // The floor ends level with the front of what she stands on, so the only way down is behind it.
+  const room=new Room({name:'t',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+   platforms:[[-10,0,20,1,null,null,-4,12],[-2,4,4,floats?1:4,null,null,0,4,{topOnly}]]} as Course);
+  const p=player(0,4);p.z=0;p.ground=room.surfaces[1].block;
+  run(room,p,5,{},tuning);advanceRunner(room,p,press,{tuning});run(room,p,120,{},tuning);
+  assert.equal(p.ground,room.surfaces[floats?0:1].block,`FEZ ${tuning.fezDepth}, top-only ${topOnly}, floating ${floats}`);
  }
 });
 

@@ -66,9 +66,9 @@ To check it, approach the purple block in FEZ from the right with the blue floor
 The lane is chosen before the fall starts, and kept through the landing.
 
 1. **Find floors below.** Look for solid floors, not glass, that overlap her width in the view. Try the highest first. At equal heights, try the one with the nearest front edge first.
-2. **If a wall already hides her, stay behind it.** Start from her lane and move only as far as needed to fit on the floor.
-3. **Otherwise try the front edge first.** The landing must clear the platform she leaves, and be in front of every other visible full wall that overlaps the fall. Allow 0.39 m on each side of her center.
-4. **Keep the far edge as a fallback.** It must clear those same walls. A lower landing in front beats a higher one at the far edge.
+2. **She has to show.** If something hides her, she can't drop. She walks out first, or the room turns. FEZ also limits what Gomez can do while he is hidden.
+3. **Try the front edge first.** The landing must clear the platform she leaves, and be in front of every other visible full wall that overlaps the fall. Allow 0.39 m on each side of her center.
+4. **Keep the far edge as a fallback.** It must clear those same walls, and the platform she leaves must not hide her where she lands. So she can drop off the back of a floating ledge, but not behind a tower. A lower landing in front beats a higher one at the far edge.
 5. **Check the space.** Standing needs 1.15 m, and a squid fits through 0.4 m. If nothing works, she stays put and the press is used up.
 
 When you build a bridge between towers, test the drop from both roofs in the same view. From the nearer tower, the bridge can be a landing in front of the farther tower. From the farther tower, the nearer one can block the same drop.
@@ -130,7 +130,7 @@ Her own lane follows FEZ's three rules, and each has a function named after it:
 2. **She stays supported** (`staySupported` in `src/runner-depth.ts`). This one is the same with it off.
 3. **Otherwise her lane stays.** A nearer floor alone does not move her.
 
-Down + jump can bring her out from behind a wall. Checkpoints and launch pads count from any floor at their height, as long as they show.
+Checkpoints and launch pads count from any floor at their height, as long as they show.
 
 Everything else in this guide still applies.
 

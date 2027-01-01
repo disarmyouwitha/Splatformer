@@ -766,7 +766,7 @@ test('wall ink checks coverage at the impact depth',()=>{
  assert.equal(sample(wall,'right',2.2),1);
 });
 
-test('a hidden runner drops behind the wall even with a higher foreground ledge',()=>{
+test('a hidden runner cannot drop, even with a floor on her side of the wall',()=>{
  for(const depth of [2,12]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
    platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
@@ -774,14 +774,9 @@ test('a hidden runner drops behind the wall even with a higher foreground ledge'
   p.ground=room.surfaces[1].block;
   p.z=0;
   staySupported(room,p);
-  assert.ok(tryDrop(room,p,false));
+  assert.equal(tryDrop(room,p,false),false);
   assert.equal(p.z,0);
-  for(let i=0;i<120&&!p.ground;i++){
-   advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
-   assert.equal(p.z,0);
-  }
-  assert.equal(p.ground,room.surfaces[0].block);
-  assert.equal(p.frontDrop,false);
+  assert.equal(p.ground,room.surfaces[1].block);
  }
 });
 
@@ -1196,8 +1191,8 @@ test('Four Corners can drop from the outer walkway to the floor between it and t
  }
 });
 
-test('FEZ drops to the foreground box first and keeps a silhouetted drop behind the wall',()=>{
- for(const [start,landing] of [[5,3],[6,0]]){
+test('FEZ drops to the foreground box first and refuses a silhouetted drop',()=>{
+ for(const [start,landing] of [[5,3],[6,undefined]] as const){
   const room=new Room(fezLevel());
   room.rotate(player(),1);
   room.rotate(player(),1);
@@ -1205,7 +1200,8 @@ test('FEZ drops to the foreground box first and keeps a silhouetted drop behind 
   const p=player(-2,source.block.y+source.block.h);
   p.ground=source.block;
   p.z=source.z;
-  assert.ok(tryDrop(room,p,false));
+  assert.equal(tryDrop(room,p,false),landing!==undefined);
+  if(landing===undefined)continue;
   const lane=p.z;
   for(let frame=0;frame<120&&!p.ground;frame++){
    advanceRunner(room,p,{move:0,up:false,down:true,fluid:false,jump:false,jumpPressed:false,jumpReleased:false});
