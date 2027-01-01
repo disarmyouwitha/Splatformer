@@ -428,9 +428,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | She only lands where there is real floor for her to stand on, with FEZ depth on or off. If a jump misses and the floor below has no such place, she falls past it, even out of the level. | disarmyouwitha |
 | 2027-01-01 | Background mode: after a turn leaves her hidden, only blocks in her own lane stop her, and nothing changes her depth, until she shows again. This includes a full wall in her lane that something covers. With FEZ depth on or off. She can walk off an edge she cannot see, and can come out past a wall that would stop her in front. | disarmyouwitha |
 | 2027-01-01 | Her ink goes up through the underside of a top-only ledge, with FEZ depth on or off. The sides and top still take ink. | disarmyouwitha |
-| 2027-01-01 | Otherwise her depth never changes. It changes only when she walks around a block, lands or steps onto a floor, uses Down + jump, is moved to the front because something would hide her (FEZ depth on), no longer fits after a turn, or respawns. A closer floor alone is no reason. | disarmyouwitha |
-| 2027-01-01 | **Not agreed yet.** With FEZ depth off, steering in the air stops where going on would bring her down hidden. Landings cover this now, so it may not be needed. | Claude, built without asking |
-| 2027-01-01 | **Not agreed yet.** With FEZ depth on, she goes into squid form any time there is no room to stand, not only after a turn. | Claude, built without asking |
+| 2027-01-01 | Otherwise her depth never changes, as in FEZ's third rule. It changes only when she walks around a block, lands or steps onto a floor, uses Down + jump, is moved to the front because something would hide her (FEZ depth on), no longer fits after a turn, or respawns. A closer floor alone is no reason. | disarmyouwitha |
+| 2027-01-01 | With FEZ depth on, she goes into squid form any time there is no room to stand, not only after a turn. | disarmyouwitha |
 | 2027-01-01 | In the air, the side of a top-only block stops her only where she would come down behind it or inside it. | disarmyouwitha, after playing both cases |
 
 ## Review log

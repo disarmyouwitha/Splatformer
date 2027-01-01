@@ -131,7 +131,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 
 - She keeps her place in the world when it still fits, even if a wall now hides her. Then the view shows her silhouette.
 - If she would be inside a block or lose her floor, she moves to the closest clear spot on that floor.
-- With FEZ depth on, if the new view leaves her no room to stand under a ledge, the turn puts her in squid form. She stays a squid until there is room to stand up.
+- With FEZ depth on, if the new view leaves her no room to stand under a ledge, the turn puts her in squid form. She stays a squid until there is room to stand up. The same goes for any other time she has no room, such as after a landing.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
   - **Runner** keeps her in the middle. The room swings around her.
   - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200% she is always in the middle.

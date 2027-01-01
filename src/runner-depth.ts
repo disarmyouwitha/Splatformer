@@ -23,11 +23,11 @@ type Place=Pick<State,'x'|'y'|'z'>;
 /** Whether a block is wholly nearer the camera than she is. */
 const nearer=(s:Surface,z:number)=>s.back>=z+HALF-.001;
 /** With depth real, blocks nearer the camera hide her once they cover all of her, standing up. Stacked ones count together.
-    Measured standing, so that her form makes no difference to where she can go. Ones no taller than `roof` are left out. */
-function coversAll(room:RoomShape,{x,y,z}:Place,roof=-Infinity){
+    Measured standing, so that her form makes no difference to where she can go. */
+function coversAll(room:RoomShape,{x,y,z}:Place){
  const spans=joinSpans(room.surfaces.filter(s=>s.opaque&&nearer(s,z)&&x>s.block.x+.001&&x<s.block.x+s.block.w-.001)
   .map(({block:b})=>({lo:b.y,hi:b.y+b.h})));
- return spans.some(({lo,hi})=>lo<=y+.015&&hi>=y+HEIGHT-.015&&hi>roof+.015);
+ return spans.some(({lo,hi})=>lo<=y+.015&&hi>=y+HEIGHT-.015);
 }
 /** THE rule for being hidden, for every move. Returns what hides her at a place.
     - With `fez`, any block that covers any part of her, and is nearer the camera or has her inside it.
@@ -73,9 +73,8 @@ export function wouldHide(room:RoomShape,p:State,block:Block,height:number,fez:b
 export function hidesNow(room:RoomShape,p:State,fromX:number,height:number,fez:boolean){
  const hidden=(x:number,y=p.y)=>!!hiderOf(room,{x,y,z:p.z},height,fez);
  if(p.ground)return hidden(p.x)&&!hidden(fromX);
- // In the air, what hides her where she comes down counts too. An ordinary fall lands on any roof that shows below her.
- const ends=(x:number)=>p.frontDrop?hidden(x,floorBelow(room,p,x)):!fez&&coversAll(room,{x,y:floorBelow(room,p,x),z:p.z},p.y);
- return ends(p.x)&&!ends(fromX);
+ // A drop has picked its lane already, so she does not steer to where it would end hidden. Any other fall looks for a place to land.
+ return !!p.frontDrop&&hidden(p.x,floorBelow(room,p,p.x))&&!hidden(fromX,floorBelow(room,p,fromX));
 }
 /** FEZ looks from the front, and only the first block that collides counts. Whether something nearer the camera covers all
     of a block that her body could meet from here. A block in her own lane is really there, and always counts. */
