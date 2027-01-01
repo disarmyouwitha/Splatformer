@@ -36,7 +36,7 @@ export function stayVisible(room:RoomShape,p:State,props:(depth:number)=>Block[]
   Math.abs(s.block.y+s.block.h-top)<.01&&p.x>=s.block.x&&p.x<=s.block.x+s.block.w);
  for(const span of floorSpans(floors).sort((a,b)=>b.hi-a.hi)){
   const here=p.z>=span.lo-.001&&p.z<=span.hi+.001;
-  const lane=laneOn(room,floors,span,here?p.z:standOn(span),z=>{
+  const lane=laneOn(room,floors,span,standOn(span,p.z),z=>{
    const hiding=hider(z);
    return hiding?'hidden behind '+blockName(room,hiding):!fits(z)&&'no room for her';
   },tried);

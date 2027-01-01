@@ -17,6 +17,16 @@ const course=testRoom;
 const blankRoom:Course={name:'10 · Four Corners 2',square:true,ghostFloor:true,start:{x:0,y:0},
  platforms:[[-12,0,24,1.4],[-1.5,0,3,.6,'invisible',null,0,3]],puzzles:[],enemies:[]};
 
+/** The FEZ level as it was when these tests were written, so that it can be edited freely. */
+const fezLevel=():Course=>({name:'FEZ',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],platforms:[
+  [1,0,16,1,null,null,-1,4],
+  [-1,0,2,1,null,null,-2,2],
+  [-1,0,2,1,"friendly",null,0,2],
+  [9,1,4,1,null,null,-6,2,{topOnly:true}],
+  [13,9,4,9,null,null,-5,4],
+  [9,4,4,4,null,null,-4,2,{topOnly:true}],
+  [5,2,8,2,null,null,-2,2,{topOnly:true}]]});
+
 test('the square deck has four paintable towers and all views keep the same world position',()=>{
  assert.equal(validCourse(course),true);
  assert.equal(courseProblem(course),null);
@@ -82,7 +92,7 @@ test('two screen-aligned ledges at separate depths can be crossed',()=>{
    advanceRunner(arena,p,input);
   }
   assert.equal(p.ground,target.block);
-  assert.equal(p.z,target.z);
+  assert.ok(Math.abs(p.z-target.front+.39)<.001,'just onto the ledge');
  }
 });
 
@@ -159,7 +169,7 @@ test('the campaign runs through eight rooms and ends with the Four Corners bonus
  assert.equal(validCourse(sideScroller),false,'levels of the old game no longer load');
 });
 
-test('front-plane ink supports a depth-changing ledge and centers the runner on its track',()=>{
+test('front-plane ink supports a depth-changing ledge and puts the runner just onto it',()=>{
  const arena=new Room(course);
  const original=arena.surfaces[5];
  const p=player(original.block.x+original.block.w/2,original.block.y+original.block.h);
@@ -175,7 +185,7 @@ test('front-plane ink supports a depth-changing ledge and centers the runner on 
  }
  assert.equal(p.ground,target.block);
  assert.equal(p.fluid,true);
- assert.equal(p.z,target.z);
+ assert.ok(Math.abs(p.z-target.front+.39)<.001);
  assert.equal(sample(p.ground,'top',p.x-p.ground.x),1);
 });
 
@@ -337,7 +347,7 @@ test('the runner keeps the purple deck underfoot across a projected white ledge'
   advanceRunner(room,p,input);
  }
  assert.equal(p.ground,ledge);
- assert.equal(p.z,8);
+ assert.equal(p.z,6.39);
 });
 
 test('screen-aligned overlap keeps the current lane until the local floor ends',()=>{
@@ -360,7 +370,7 @@ test('screen-aligned overlap keeps the current lane until the local floor ends',
   advanceRunner(room,p,input);
  }
  assert.equal(p.ground,projected);
- assert.equal(p.z,7);
+ assert.equal(p.z,5.39);
 });
 
 test('collapsed contacts prioritize the visible wall over a nearer lane with the same edge',()=>{
@@ -935,8 +945,7 @@ test('approaching a crate from either side prefers the open camera lane over pas
 });
 
 test('FEZ takes the foreground path around the top-only purple block when walking left',()=>{
- const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
- const room=new Room(course);
+ const room=new Room(fezLevel());
  const [floor,,,,,,purple]=room.surfaces;
  assert.ok(purple.block.topOnly);
  const edge=purple.block.x+purple.block.w;
@@ -951,7 +960,7 @@ test('FEZ takes the foreground path around the top-only purple block when walkin
  assert.ok(p.x<purple.block.x&&p.ground===floor.block);
 });
 
-test('walking around a block keeps a visible lane, and otherwise takes the frontmost clear one',()=>{
+test('walking around a block keeps a visible lane, and otherwise goes only just past it',()=>{
  for(const topOnly of [true,false]){
   const room=new Room({name:'Depth',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,8],[-1,2,2,2,null,null,0,2,{topOnly}]]});
@@ -962,11 +971,11 @@ test('walking around a block keeps a visible lane, and otherwise takes the front
   assert.equal(p.z,2);
   p.z=0;
   assert.ok(walkAroundWall(room,p,1.8,1.75,1.15));
-  assert.ok(Math.abs(p.z-3.61)<.001);
+  assert.ok(Math.abs(p.z-1.39)<.001);
  }
 });
 
-test('the approach takes the camera-most lane before the corner narrows',()=>{
+test('the approach clears both blocks before the corner narrows',()=>{
  for(const dir of [-1,1]){
   const room=new Room({name:'Corner',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-5,0,10,1,null,null,0,3],[-1,2,2,2,null,null,1,1],
@@ -978,7 +987,7 @@ test('the approach takes the camera-most lane before the corner narrows',()=>{
    advanceRunner(room,p,input);
   }
   assert.ok(dir*p.x>=1.5&&p.ground);
-  assert.ok(Math.abs(p.z-4.11)<.001);
+  assert.ok(Math.abs(p.z-2.89)<.001);
  }
 });
 
@@ -1188,9 +1197,8 @@ test('Four Corners can drop from the outer walkway to the floor between it and t
 });
 
 test('FEZ drops to the foreground box first and keeps a silhouetted drop behind the wall',()=>{
- const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
  for(const [start,landing] of [[5,3],[6,0]]){
-  const room=new Room(course);
+  const room=new Room(fezLevel());
   room.rotate(player(),1);
   room.rotate(player(),1);
   const source=room.surfaces[start];
@@ -1221,9 +1229,8 @@ test('cube turns keep a clear supported position beside a projected wall',()=>{
 });
 
 test('FEZ can pass the tower from both lower lanes and hits it from the upper lane',()=>{
- const course=JSON.parse(readFileSync(new URL('../levels/9.json',import.meta.url),'utf8')) as Course;
  for(const start of [0,6,5]){
-  const room=new Room(course);
+  const room=new Room(fezLevel());
   const [floor,,,,tower]=room.surfaces;
   const source=room.surfaces[start];
   const p=player(tower.block.x-1,source.block.y+source.block.h);

@@ -203,3 +203,25 @@ test('ink in her lane is told apart from ink the view only lines up',()=>{
   room.rotate(p,1);
  }
 });
+
+test('walking around a block, she goes only just past it, with FEZ depth on or off',()=>{
+ // The block hides her from x -4. The floor runs 3 m further forward.
+ const course:Course={name:'t',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-8,0,16,1,null,null,0,5],[-4,2,8,2,null,null,-2,2,{topOnly:true}]]} as Course;
+ const walk=(tuning:typeof fez,platforms=course.platforms)=>{
+  const room=new Room({...course,platforms}),p=player(-6,0);
+  p.ground=room.surfaces[0].block;p.z=room.surfaces[0].z-1.2;
+  let moved=0;
+  for(let i=0;i<240;i++){const z=p.z;run(room,p,1,{move:1},tuning);if(p.z!==z)moved++;}
+  return {room,p,moved};
+ };
+ for(const tuning of [fez,DEFAULT_PHYSICS]){
+  const {room,p,moved}=walk(tuning);
+  assert.ok(p.x>-4&&p.ground===room.surfaces[0].block,`she is at ${p.x}`);
+  assert.ok(Math.abs(p.z-room.surfaces[1].front-.39)<.01,`FEZ ${tuning.fezDepth}: lane ${p.z}`);
+  assert.equal(moved,1);
+ }
+ // Another block further forward: she takes the first lane in front of both.
+ const {room,p}=walk(fez,[...course.platforms,[-4,2,1,2,null,null,-.5,1,{topOnly:true}]]);
+ assert.ok(p.x>-4&&Math.abs(p.z-room.surfaces[2].front-.39)<.01,`she is at ${p.x}, lane ${p.z}`);
+});

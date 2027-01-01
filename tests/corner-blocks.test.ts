@@ -49,8 +49,8 @@ test('landing back on the floor from a tower keeps a lane the floor supports',()
  const stand=(block:typeof floor,x:number)=>{runner.x=x;runner.y=block.y+block.h;runner.ground=block;staySupported(room,runner);};
  runner.z=room.start.z;  // depths are measured from the floor's centre; the spawn is 3
  stand(floor,6);assert.equal(runner.z,3);
- stand(tower,0);assert.equal(runner.z,-3,'centred on the 6 m tower');
- stand(floor,6);assert.equal(runner.z,-3,'the floor supports the tower’s lane');
+ stand(tower,0);assert.equal(runner.z,-.39,'just onto the tower, which starts at 0');
+ stand(floor,6);assert.equal(runner.z,-.39,'the floor supports the tower’s lane');
  runner.z=-4;stand(floor,6);assert.equal(runner.z,-4,'walking the same level keeps the depth');
 });
 
@@ -131,7 +131,8 @@ test('a jump transfers between overlapping starter roofs in both camera modes',(
    if(p.ground)break;
   }
   assert.equal(p.ground,high);
-  assert.equal(p.z,-12);
+  const roof=room.surfaceOf(high)!;
+  assert.ok(Math.abs(p.z-roof.front+.39)<.001,'just onto the roof');
  }
 });
 

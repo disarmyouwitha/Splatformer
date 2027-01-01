@@ -4,9 +4,6 @@ import {quarterTurn} from './quarter-turn.ts';
 import {friendlyWallContact,MIN_SWIM_CLEARANCE,HALF,HEIGHT,SWIM_HEIGHT,type Block,type Input,type State} from './physics.ts';
 import {joinSpans,type RoomShape,type Span,type Surface} from './room-shape.ts';
 
-// How far in from an edge the runner is placed when the game has to choose a
-// depth. Blocks up to twice this deep centre the runner.
-const standingInset=3;
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 
 // The questions every search for a lane asks. Each is answered here and nowhere else.
@@ -204,7 +201,7 @@ export function nearbyProjectedLedge(room:RoomShape,player:State){
   room.visibleRim(b,b.x+b.w/2,b.y+b.h/2)===undefined)?.block;
 }
 
-/** Follow a connected floor around the camera side of a wall. */
+/** Follow a connected floor around the camera side of a wall, only just far enough to clear it. */
 export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:number,height:number,
  blocked?:(entry:number,lane:number)=>boolean,tried?:Tried){
  if(!player.ground||player.dropFrom||fromX===toX)return false;
@@ -239,7 +236,6 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
  for(const s of beside){
   if(face(s)>player.z+.001)limit=Math.min(limit,back(s));
  }
- let best:number|undefined;
  const corner=spansAt(entry);
  if(!corner.length)tried?.(front,'no floor at the corner');
  for(const span of corner){
@@ -249,22 +245,20 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
    tried?.(low,limit<span.hi-HALF?'a wall beside her is in the way':'the floor ends before the wall is cleared');
    continue;
   }
-  // The frontmost reachable lane can lie on a floor seam or beside another wall.
-  const lanes=[high,low,...ahead.map(back),...floor.map(s=>s.front-HALF)];
-  for(const lane of lanes){
+  // The closest clear lane can lie on a floor seam or beside another wall.
+  const lanes=[low,high,...ahead.flatMap(s=>[face(s),back(s)]),...floor.flatMap(s=>[s.back,s.front-HALF])];
+  for(const lane of lanes.sort((a,b)=>a-b)){
    if(lane<low-.001||lane>high+.001)continue;
-   if(best!==undefined&&lane<=best)continue;
    const wall=ahead.find(s=>fillsLane(s,lane));
    if(wall||blocked?.(entry,lane)){tried?.(lane,blockName(room,wall)+' is in the way');continue;}
    const track=joinSpans(floor.filter(s=>room.containsDepth(s,lane))
     .map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
    if(!track.some(({lo,hi})=>lo<=Math.min(fromX,entry)&&hi>=Math.max(fromX,entry))){tried?.(lane,'the floor has a gap');continue;}
-   best=lane;
+   moveToLane(player,lane);
+   return true;
   }
  }
- if(best===undefined)return false;
- moveToLane(player,best);
- return true;
+ return false;
 }
 
 /** Down + Jump picks a reachable landing on the runner’s side of the wall.
@@ -379,8 +373,11 @@ function blockers(room:RoomShape,player:State,track:Surface|undefined,z:number,s
  return surfaces.filter(s=>s!==track&&!s.block.topOnly&&!s.ghost&&fillsLane(s,z,slack)&&besideBody(s.block,player.y,height));
 }
 
-/** Where she stands on a floor she has just come to: near its front, but not on the edge. */
-export const standOn=({lo,hi}:Span)=>hi-Math.min(standingInset,(hi-lo)/2);
+/** Where she stands on a floor: in her own lane if it reaches that far, or else at its closest edge, with both feet on. */
+export const standOn=({lo,hi}:Span,z:number)=>{
+ const inset=Math.min(HALF,(hi-lo)/2);
+ return z>=lo&&z<=hi?z:clamp(z,lo+inset,hi-inset);
+};
 
 /** FEZ's second depth rule, with FEZ depth on or off: she never stands on air. If the floor she is on misses her lane,
     she moves onto it. Otherwise her lane stays. */
@@ -402,15 +399,11 @@ export function staySupported(room:RoomShape,player:State,tried?:Tried){
  const under=room.surfaces.filter(s=>s===surface||!s.ghost&&canLand(room,s.block,player)&&
   Math.abs(s.block.y+s.block.h-top)<.01&&player.x>=s.block.x-HALF&&player.x<=s.block.x+s.block.w+HALF);
  const spans=floorSpans(under);
- const off=({lo,hi}:Span)=>Math.max(lo-player.z,player.z-hi,0);
  // Walking follows the ground the physics is standing on; landing may pick
  // any ground at this height, front first.
  const choices=landed?spans.sort((a,b)=>b.hi-a.hi):spans.filter(s=>surface.z>=s.lo&&surface.z<=s.hi);
  for(const span of choices){
-  const inset=Math.min(standingInset,(span.hi-span.lo)/2);
-  // Otherwise the depth only changes if the ground does not reach it.
-  const wanted=landed?standOn(span):off(span)===0?player.z:clamp(player.z,span.lo+inset,span.hi-inset);
-  const lane=laneOn(room,under,span,wanted,(z,floor)=>!clearTrack(room,player,floor,player.x,z)&&'a wall is in the way',tried);
+  const lane=laneOn(room,under,span,standOn(span,player.z),(z,floor)=>!clearTrack(room,player,floor,player.x,z)&&'a wall is in the way',tried);
   if(!lane)continue;
   moveToLane(player,lane.z,landed?lane.floor:undefined);
   return;

@@ -19,7 +19,7 @@ The code is in `src/runner-depth.ts`, unless a section says otherwise.
 Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from).
 
 1. **Stay visible.** If the next step would take her behind a block, prefer a clear route in front. Check the outline of both full and top-only blocks.
-2. **Stay supported.** A sideways detour needs connected ground and room to reach the new lane. When a landing needs a different floor, prefer the nearest usable floor to the camera.
+2. **Stay supported.** A sideways detour needs connected ground and room to reach the new lane. When a landing needs a different floor, prefer the nearest usable floor to the camera, and move onto it no further than she has to.
 3. **Otherwise keep the lane.** If she is visible and her floor holds her, leave her where she is. A closer floor alone is no reason to move her.
 
 ## What can change her lane
@@ -39,7 +39,7 @@ Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
 - A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor.
 - She does not slip behind a full wall that shows in front of her lane. She goes around its front, or stops at its edge if no floor leads there.
 - Walking off an open edge is a fall.
-- Jumps, rolls and climbs use their own contacts. After a landing on another floor, she may be placed a little inside its edge.
+- Jumps, rolls and climbs use their own contacts. After a landing on another floor, she stands at its closest edge, with both feet on.
 - A full ledge at head height follows the same rule as a wall, whether she walks up to it or stands up from squid form:
   - **Behind her:** it is not in the way. She walks past in front of it, and can stand up there.
   - **In her lane or nearer the camera:** it stops her at its edge, and she cannot stand up under it. A squid still fits if the gap is at least 0.4 m.
@@ -50,7 +50,7 @@ Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
 
 ### Walking around a wall
 
-When she walks or swims along the ground toward an opaque block, **prefer the clear, reachable lane closest to the camera**. This holds for full and top-only blocks, and from either direction.
+When she walks or swims along the ground toward an opaque block that would hide her, she steps out in front of it, **only just far enough to clear it**, as in FEZ. If something else is in the way there, she takes the next clear lane. This holds for full and top-only blocks, and from either direction.
 
 - Check before her body reaches the corner.
 - The route needs connected floor at her height, room to move sideways in depth, and clearance past the edge.
@@ -149,7 +149,7 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 
 - Starting ink and painted ink belong to physical faces. Only geometry touching a face can bury it. Turning changes the view of the ink.
 - The game merges adjacent patches of the same ink and removes fully buried stroke shapes. Repainting an identical footprint keeps only its newest impression. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
-- At the exit, **Projected** combines the visible paintable area from above and the four side views, weighted by area. **Top view** shows the percentage of visible paintable roofs covered by player ink. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Starting ink only counts where the player paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
+- At the exit, **Projected** is how much of the level's paintable ground is covered in player ink, seen from straight above. Painting the top of every platform, ledge and building gives 100%. Walls don't count, and neither does a top with something solid over it. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Ink the level starts with in her color counts too, unless something paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
 - What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
 - The side view draws ink the way it plays: newer ink of another color hides whatever it lines up with, at any depth. The top, three-quarter and over-the-shoulder views draw what is really painted, with the newest stroke on top.
 - Monsters that leave a trail look at the ink in their own lane.

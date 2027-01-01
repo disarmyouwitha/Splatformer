@@ -384,9 +384,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 2. **Should the camera cut long rooms open?** Seen from the end, anything more than 34 m nearer the camera than she is isn't drawn. In the campaign levels that hides the end wall, and also the floor. It has always been this way. Drawing everything is a one-word change, but then she is often only a silhouette behind that wall.
 3. **Should starting ink look the same from every side?** The enemy floor in level 3 is purple from the front and back, and plain and harmless from the sides, because starting ink is still worked out for each view.
 4. ~~**Do we merge `depth-refactor` into `main`, and then this branch?**~~ Done on 2026-12-31, after disarmyouwitha played it.
-5. **When she walks around a block, how far forward should she go?** FEZ puts Gomez "right in front of the geometry", so just far enough to clear it. Ours goes to the lane nearest the camera, with FEZ depth on or off (`walkAroundWall` in `src/runner-depth.ts`). In one test she only had to clear a wall 3 m in front of the middle of the floor, but she went about 9.6 m, to the floor's front edge. Decide after playing the front-most block rule: both modes, FEZ depth only, or neither.
-   - **For moving less:** she stays closer to where the player left her, so it is easier to keep track of her after a turn.
-   - **Against:** with several walls in a row, she steps forward more often. It also changes where her ink lands in levels that already play well with FEZ depth off.
+5. ~~**When she walks around a block, how far forward should she go?**~~ Settled on 2026-12-31: only just far enough to clear it, with FEZ depth on or off. Landings follow the same idea.
 
 ## Decisions
 
@@ -418,6 +416,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-31 | With FEZ depth on, only the front-most solid block counts where several line up. | disarmyouwitha |
 | 2026-12-31 | The simulation finishes levels, opens the next one and times the respawn by itself. The page only shows it. A test plays the whole campaign without a page. | Codex's review |
 | 2026-12-31 | A level may have no exit, for free play and worlds. Later, a door or something else could be a way out too. | disarmyouwitha |
+| 2026-12-31 | A move in depth is as small as it can be. Walking around a block only just clears it, and a landing on another floor stops at its closest edge (`standOn`). Which floor she lands on has not changed. Both depth modes. | disarmyouwitha |
 
 ## Review log
 
