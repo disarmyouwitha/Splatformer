@@ -90,6 +90,8 @@ export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolea
  wouldHide?:(block:Block,height:number,fromX:number)=>boolean;
  /** Whether she showed at `fromX`, and would be hidden where she is now. */
  hidesNow?:(fromX:number,height:number)=>boolean;
+ /** Whether she shows now, but would be hidden at `x`. */
+ hiddenAt?:(x:number,height:number)=>boolean;
  jumpCeilings?:()=>Block[];/** Blocks whose underside she goes up in front of. */risesPast?:(block:Block)=>boolean;climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
 export function player(x=1,y=0,z=0):State{
  return{x,y,z,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
@@ -387,6 +389,7 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input){
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
   if(bs.some(other=>!other.topOnly&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
    &&p.y+height>other.y+.015&&p.y<other.y+other.h-.015))continue;
+  if(input.hiddenAt?.(x,height))continue;
   nearest=distance;
   target={b,face};
  }

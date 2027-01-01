@@ -68,12 +68,17 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
   projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
  // The wall contacts already hold the climb's route, so only an ordinary move
  // asks where she can land and how to get around a wall.
- const climb=wallSwimContacts(room,p,input,depth=>props.bodies(depth),fez);
+ const route=wallSwimContacts(room,p,input,depth=>props.bodies(depth),fez);
+ const climb=background?route?.filter(b=>b===p.wall?.b||inStandingLane(room,b,p.z)):route;
+ const atHerDepth=(b:Block)=>{const s=room.surfaceOf(b);return !s||room.containsDepth(s,p.z);};
  // What is between her and the wall she holds still stops her.
  input.risesPast=b=>!climb?.includes(b)&&passInFront(room,p,b,fez);
  const contacts=climb??(p.dropFrom?near.filter(b=>b!==p.dropFrom):near);
+ // A floor at another depth only takes her from the air. A silhouette stays at her own.
+ input.canLand=b=>atHerDepth(b)&&(!!climb||landsOnFloor(room,p,b,fez,inAir,taken))||
+  !background&&(climb?inAir:canLand(room,b,p))&&landsOnFloor(room,p,b,fez,inAir,taken);
+ input.hiddenAt=(x,height)=>!!hiderOf(room,{...p,x},height,fez)&&!hiderOf(room,p,height,fez);
  if(!climb){
-  input.canLand=b=>canLand(room,b,p)&&landsOnFloor(room,p,b,fez,inAir,taken);
   input.walkAround=(fromX,toX,height)=>{
    if(background)return false;
    const blocked=(entry:number,lane:number)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane);
@@ -88,7 +93,7 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  input.goesBehind=b=>{const s=room.surfaceOf(b);return !!s&&goesBehind(room,s,p,fez);};
  // Background mode, after a turn, ends once she shows.
  if(p.turned&&p.ground&&!hiderOf(room,p,bodyHeight(p),fez))p.turned=false;
- step(p,input,contacts,dt,tuning,climb?[]:landingRoofs(room,p,contacts),wall=>!climb&&(passInFront(room,p,wall,fez)||input.goesBehind!(wall)));
+ step(p,input,contacts,dt,tuning,climb||background?[]:landingRoofs(room,p,contacts),wall=>!climb&&(passInFront(room,p,wall,fez)||input.goesBehind!(wall)));
  search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
  if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
  // In the flat view, a turn or a landing can leave her where only a squid fits.

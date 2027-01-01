@@ -63,7 +63,7 @@ A turn can leave her hidden, and she shows as a silhouette. FEZ calls this Backg
 
 She walks out at either end, or the room turns. Once she shows she can't walk back in. She can walk off an edge she can't see, and can come out past a wall that would stop her in front. Both were agreed.
 
-`tests/fez-depth.test.ts` plays random moves in both modes, and checks that she is never hidden without a turn and never on air.
+`tests/fez-depth.test.ts` plays random moves in both modes, and checks that she is never hidden without a turn and never on air. `tests/gauntlet.test.ts` does the same in random worlds, with climbs, rolls and turns mixed in.
 
 ## The three main rules
 
@@ -158,7 +158,7 @@ The **FEZ LAB** level has a station for each difference, with what to expect on 
 - **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. A block nearer the camera is not in her way either, as long as part of her shows. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
 - **On:** the view is flat, as in FEZ. She stays in front of whatever would hide her, and whatever lines up with her blocks her, at any depth.
 
-Every rule asks the same question, `goesInFront` in `src/runner-depth.ts`: does she go by in front of this block? With it on, the answer is always no:
+The two sides part in two questions in `src/runner-depth.ts`: what hides her (`hiderOf`), and whether she goes by in front of a block (`goesInFront`). With it on, the second answer is always no:
 
 - Full walls and ledges stop her at their edge, walking, jumping or climbing, and she bumps her head on them.
 - Full ledges hold a squid down, and Down + jump will not leave her standing under one.
@@ -198,6 +198,8 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - She needs friendly ink she can reach.
 - Holding on to a wall in another lane also needs clear space between her and the wall, for the whole climb.
 - Full ledges that cross the climb in the view stop climbs and jumps, unless they are behind her. She goes up in front of those, and can still land on them. With FEZ depth on, they stop her at any depth.
+- A climb follows the same [landing rule](#landing): she only lands where there is real floor for her. Catching a top-only edge never takes her to a side where she would be hidden.
+- As a silhouette, only what is at her own depth stops a climb.
 
 ## Ink
 
