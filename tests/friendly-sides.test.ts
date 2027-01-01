@@ -48,13 +48,13 @@ test('a projected tower cannot remove starting hostile ink from the floor when t
 test('coverage counts starting ink, counts her own ink once and follows ownership',()=>{
  const r=room([-2,0,4,1,'friendly',null,0,4]);
  const b=r.surfaces[1].block;
- assert.deepEqual(r.surfaceInk.coverage(),{total:48,player:32,top:16,paintedTop:16});
+ assert.deepEqual(r.surfaceInk.coverage(),{total:48,player:32});
  for(let i=0;i<2;i++)r.splat(b,'top',2,0,1,1,1);
  r.splat(b,'top',3,0,1,1,1);
  assert.equal(r.surfaceInk.coverage().player,32);
  r.splat(b,'top',2,0,.5,.5,3);
  r.splat(b,'right',.5,0,.5,1,1);
- const score={total:48,player:31,top:16,paintedTop:15};
+ const score={total:48,player:31};
  assert.deepEqual(r.surfaceInk.coverage(),score);
  for(let i=0;i<4;i++){
   r.rotate(player(0,0),1);
@@ -62,24 +62,42 @@ test('coverage counts starting ink, counts her own ink once and follows ownershi
  }
 });
 
-test('a higher deck hides the lower roof in the overhead score but both count as surfaces',()=>{
- const r=room([-2,0,4,1,null,null,0,4],[-1,3,2,1,null,null,0,2]);
- r.splat(r.surfaces[1].block,'top',2,0,2,2,1);
- assert.deepEqual(r.surfaceInk.coverage(),{total:64,player:16,top:16,paintedTop:12});
+/** One stripe along the middle of every floor and up every wall that shows from the side in front. */
+const stripes=(r:Room,faces:readonly ('top'|'left'|'right')[])=>{
+ for(const {block:b,z} of r.surfaces)for(const face of faces)for(let at=.3;at<(face==='top'?b.w:b.h);at+=.5)r.splat(b,face,at,z,.6,.8,1);
+};
+test('Projected counts floors and walls she can swim in, at any depth',()=>{
+ const r=room([-3,0,6,2,null,null,0,6]);
+ assert.equal(r.projectedInk(),0);
+ stripes(r,['top']);
+ // From the front and back, 6 m of floor out of 10 m of edge. From the sides, the stripe is 1.6 m wide.
+ const floor=r.projectedInk()!;
+ assert.ok(floor>.35&&floor<.42,String(floor));
+ for(let turn=0;turn<4;turn++){assert.equal(r.projectedInk(),floor);r.rotate(player(0,0),1);}
+ stripes(r,['left','right']);
+ r.rotate(player(0,0),1);
+ stripes(r,['top','left','right']);
+ assert.equal(r.projectedInk(),1);
+ // The real area keeps its own count.
+ const {total,player:hers}=r.surfaceInk.coverage();
+ assert.ok(hers/total<.5);
 });
 
-test('painting every top scores 100% in every level, and painting walls changes nothing',()=>{
+test('enemy ink over hers lowers Projected, and a stripe of hers through it brings it back',()=>{
+ const r=room([-3,0,6,1,'friendly',null,0,6]),{block:b}=r.surfaces[1];
+ assert.equal(r.projectedInk(),1);
+ r.splat(b,'top',3,0,1,3,2);
+ const less=r.projectedInk()!;
+ assert.ok(less<1);
+ r.splat(b,'top',3,0,1,3,1);
+ assert.equal(r.projectedInk(),1);
+});
+
+test('a stripe along everything from two sides scores nearly 100% in every level',()=>{
  for(const course of courses){
   const r=new Room(course);
-  const paint=(side:'top'|'south')=>{
-   for(const {id,size} of r.solids)r.surfaceInk.paint({solid:id,side,u:0,v:0,
-    ru:(side==='top'?size.x:size.y)/2,rv:(side==='top'?size.z:size.x)/2,turn:0,owner:1} as InkStamp);
-  };
-  const before=r.surfaceInk.coverage().paintedTop;
-  paint('south');
-  assert.equal(r.surfaceInk.coverage().paintedTop,before,course.name);
-  paint('top');
-  const {top,paintedTop}=r.surfaceInk.coverage();
-  assert.ok(top>0&&Math.abs(paintedTop/top-1)<1e-9,`${course.name}: ${paintedTop} of ${top}`);
+  for(let turn=0;turn<2;turn++){stripes(r,['top','left','right']);r.rotate(player(0,0),1);}
+  const score=r.projectedInk()!;
+  assert.ok(score>.9&&score<=1+1e-9,`${course.name}: ${score}`);
  }
 });

@@ -245,6 +245,29 @@ export class Room extends RoomShape{
   });
  }
 
+ /** How much of the floors and walls is hers to swim in, from 0 to 1. Each view counts the same. Ink counts at any depth, as it
+     does when she swims. */
+ projectedInk(){
+  let sum=0,views=0;
+  for(const view of [0,1,2,3]){
+   const [all,hers]=this.asSeenFrom(view,()=>{
+    this.bringContact();
+    let all=0,hers=0;
+    for(const [id,{block}] of this.surfaces.entries())for(const face of ['top','left','right'] as const)
+     for(const [i,owner] of block.ink[face].entries()){
+      if(!this.surfaceInk.isOpen(id,block,face,i,view))continue;
+      // The last cell of a face can be a short one.
+      const length=2*(faceCellCenter(block,face,i)-i*CELL);
+      all+=length;
+      if(owner===1)hers+=length;
+     }
+    return [all,hers];
+   });
+   if(all){sum+=hers/all;views++;}
+  }
+  return views?sum/views:undefined;
+ }
+
  // Side-view paint is a property of the surface, independent of the
  // depth slice used for swimming and wall contact.
  rimInk(more?:()=>boolean){

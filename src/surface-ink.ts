@@ -1,5 +1,5 @@
 import {isFlat,sideOf,viewOf,type InkStamp,type Side,type Solid} from './ink-stamp.ts';
-import {faceCellCenter,takesInk} from './physics.ts';
+import {faceCellCenter,takesInk,type Block,type Face} from './physics.ts';
 import type {Course} from './maps.ts';
 import type {Surface} from './room-shape.ts';
 
@@ -133,31 +133,31 @@ class SurfaceInk{
   return 0;
  }
  /** How much there is to paint, and how much is in her color. Ink the level starts with counts too. */
- coverage(mask?:Rect[]){
-  const size=(part:Rect)=>!mask?area(part):mask.reduce((sum,m)=>{
-   const hit=intersect(m,part);
-   return sum+(hit?area(hit):0);
-  },0);
+ coverage(){
   const hers=(list:Patch[])=>list.filter(patch=>patch.owner===1);
   const started=hers(this.initial);
-  let player=started.reduce((sum,patch)=>sum+size(patch),0);
+  let player=started.reduce((sum,patch)=>sum+area(patch),0);
   // A tile keeps its own ink, which replaces the starting ink there.
   for(const {frame,patches} of this.tiles.values()){
-   for(const patch of hers(patches))player+=size(patch);
+   for(const patch of hers(patches))player+=area(patch);
    for(const patch of started){
     const hit=intersect(patch,frame);
-    if(hit)player-=size(hit);
+    if(hit)player-=area(hit);
    }
   }
-  return {total:(mask??this.open).reduce((sum,p)=>sum+area(p),0),player};
+  return {total:this.open.reduce((sum,p)=>sum+area(p),0),player};
  }
 }
 
+/** Whether a part of a side reaches a cell of the face this view makes of it, at any depth. */
+function onCell(block:Block,face:Face,i:number,view:number){
+ const flat=isFlat(face),at=faceCellCenter(block,face,i)-(flat?block.w:block.h)/2;
+ const across=flat&&(view===1||view===2)?-at:at;
+ return (p:Rect)=>flat&&view%2?across>=p.bottom&&across<=p.top:across>=p.left&&across<=p.right;
+}
 type Faces=Partial<Record<Side,SurfaceInk>>;
 export class LevelInk{
  private readonly faces:Faces[];
- /** The parts of each block's top that can be seen from straight above. */
- private readonly seen:(Rect[]|undefined)[];
  constructor(course:Course,solids:readonly Solid[],views:{surfaces:Surface[]}[]){
   this.faces=solids.map(solid=>{
    const faces:Faces={};
@@ -174,51 +174,29 @@ export class LevelInk{
    }
    return faces;
   });
-  // Looking straight down, only the highest opaque block counts. Where two tops are level, the earlier block does.
-  this.seen=solids.map(solid=>{
-   let seen=this.faces[solid.id].top?.open;
-   if(!seen)return undefined;
-   for(const other of solids){
-    if(other===solid||!views[0].surfaces[other.id].opaque)continue;
-    const higher=other.center.y-solid.center.y+(other.size.y-solid.size.y)/2;
-    if(higher<-.0001||Math.abs(higher)<=.0001&&other.id>solid.id)continue;
-    const x=other.center.x-solid.center.x,z=other.center.z-solid.center.z;
-    const cut={left:x-other.size.x/2,right:x+other.size.x/2,bottom:z-other.size.z/2,top:z+other.size.z/2};
-    const next:Rect[]=[];
-    for(const part of seen)subtract(part,cut,next);
-    seen=next;
-   }
-   return seen;
-  });
   // Derive the starting contact cells from the same physical patches in every view.
   for(const [view,{surfaces}] of views.entries())for(const [id,surface] of surfaces.entries()){
    const {block}=surface;
    for(const face of ['top','bottom','left','right'] as const){
-    const side=sideOf(face,view),patches=this.faces[id][side]?.initial??[];
-    const flat=isFlat(side),length=flat?block.w:block.h;
-    const cells=block.ink[face];
-    for(let i=0;i<cells.length;i++){
-     const at=faceCellCenter(block,face,i)-length/2;
-     const across=flat&&(view===1||view===2)?-at:at;
-     cells[i]=patches.find(p=>flat&&view%2?across>=p.bottom&&across<=p.top:across>=p.left&&across<=p.right)?.owner??0;
-    }
+    const patches=this.faces[id][sideOf(face,view)]?.initial??[],cells=block.ink[face];
+    for(let i=0;i<cells.length;i++)cells[i]=patches.find(onCell(block,face,i,view))?.owner??0;
    }
    surface.initial=structuredClone(block.ink);
   }
  }
  paint(mark:InkStamp){this.faces[mark.solid][mark.side]?.paint(mark);}
  at(id:number,side:Side,u:number,v:number){return this.faces[id][side]?.at(u,v)??0;}
+ /** Whether a cell of a face takes ink, and is not buried all the way through. */
+ isOpen(id:number,block:Block,face:Face,i:number,view:number){
+  return !!this.faces[id][sideOf(face,view)]?.open.some(onCell(block,face,i,view));
+ }
  coverage(){
-  let total=0,player=0,top=0,paintedTop=0;
-  for(const [id,faces] of this.faces.entries()){
-   for(const face of Object.values(faces)){
-    const area=face.coverage();
-    total+=area.total;
-    player+=area.player;
-   }
-   const roof=faces.top?.coverage(this.seen[id]);
-   if(roof){top+=roof.total;paintedTop+=roof.player;}
+  let total=0,player=0;
+  for(const faces of this.faces)for(const face of Object.values(faces)){
+   const area=face.coverage();
+   total+=area.total;
+   player+=area.player;
   }
-  return {total,player,top,paintedTop};
+  return {total,player};
  }
 }

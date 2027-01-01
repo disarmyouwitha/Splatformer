@@ -431,6 +431,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | Otherwise her depth never changes, as in FEZ's third rule. It changes only when she walks around a block, lands or steps onto a floor, uses Down + jump, is moved to the front because something would hide her (FEZ depth on), no longer fits after a turn, or respawns. A closer floor alone is no reason. | disarmyouwitha |
 | 2027-01-01 | With FEZ depth on, she goes into squid form any time there is no room to stand, not only after a turn. | disarmyouwitha |
 | 2027-01-01 | In the air, the side of a top-only block stops her only where she would come down behind it or inside it. | disarmyouwitha, after playing both cases |
+| 2027-01-01 | Projected ink at the exit counts floors and walls the way she swims in them, at any depth, averaged over the four views. This replaces counting only the area of the tops, seen from straight above. | disarmyouwitha |
 
 ## Review log
 

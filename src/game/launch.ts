@@ -58,15 +58,15 @@ export function updatePads(now:number,inFlight:boolean){
  if(launchPad)launchPad.trail.position.z=0;
  if(spawnPad)spawnPad.trail.position.z=0;
 }
-/** How much of the level she painted. */
+/** How much of the level she painted: what she can swim in, then the real area. */
 export function showTurf(){
- const {total,player,top,paintedTop}=room.surfaceInk.coverage();
  const percent=(covered:number,available:number)=>available?(100*covered/available).toFixed(1)+'%':'—';
+ const {total,player}=room.surfaceInk.coverage(),projected=percent(room.projectedInk()??0,1);
  const banner=el('turf-result');
  banner.style.setProperty('--turf-color',friendlyPalette.top);
- banner.querySelector('strong')!.textContent=percent(paintedTop,top);
+ banner.querySelector('strong')!.textContent=projected;
  banner.querySelector('span')!.textContent=player.toFixed(1)+' m² · '+percent(player,total);
- banner.style.setProperty('--turf-width',percent(paintedTop,top));
+ banner.style.setProperty('--turf-width',projected);
  banner.hidden=false;
  banner.onanimationend=()=>{banner.hidden=true;};
 }
