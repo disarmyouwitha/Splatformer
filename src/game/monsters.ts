@@ -5,22 +5,23 @@ import {droneArt} from '../chamber-art';
 import {enemyMaterial} from '../combat-art';
 import {hasEnemyModel} from '../enemy-model';
 import {enemyStats,isSalmon} from '../enemy-stats';
-import {createEnemyVisual} from '../enemy-visual';
+import {createEnemyVisual,leanOf} from '../enemy-visual';
 import {HOSTILE_INK} from '../ink-palette';
 import {DrainView} from '../sewer-drain';
 import type {Drain} from '../sim/drain';
 import {hover} from '../sim/enemies';
 import {room} from '../sim/level';
 import {game,type Enemy} from '../sim/state';
-import {cameraOrbit,flatSide} from './camera';
+import {cameraOrbit,flatSide,turnAhead} from './camera';
 import {hostileInkMat,salmonInkMat} from './paint';
 import {modelLook,scene} from './stage';
 
-type Shown={root:T.Group;visual:ReturnType<typeof createEnemyVisual>;bar:T.Mesh;warning:T.Line};
+/** `yaw` is how far its model is turned in `view`, and `swing` what is left of that from before the room turned. */
+type Shown={root:T.Group;stand:T.Group;yaw:number;swing:number;view:number;visual:ReturnType<typeof createEnemyVisual>;bar:T.Mesh;warning:T.Line};
 const monsters=new Map<Enemy,Shown>(),drains=new Map<Drain,DrainView>();
 const droneMat=droneArt();
 function show({kind}:Enemy):Shown{
- const stats=enemyStats[kind],root=new T.Group();
+ const stats=enemyStats[kind],root=new T.Group(),stand=new T.Group();
  const visual=createEnemyVisual(kind,(isSalmon(kind)||hasEnemyModel(kind))?salmonInkMat:kind==='drone'?droneMat:enemyMaterial(kind),
   modelLook);
  visual.body.position.z=0;
@@ -28,15 +29,30 @@ function show({kind}:Enemy):Shown{
   stats.height+.14,0);
  const warning=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),
   new T.LineBasicMaterial({color:HOSTILE_INK.light,transparent:true,opacity:.75}));
- root.add(visual.body,bar,warning);scene.add(root);
- return {root,visual,bar,warning};
+ stand.add(visual.body);root.add(stand,bar,warning);scene.add(root);
+ return {root,stand,visual,bar,warning,yaw:0,swing:0,view:-1};
 }
 export function clearMonsters(){
  for(const {root} of monsters.values())root.removeFromParent();
  for(const view of drains.values())view.dispose();
  monsters.clear();drains.clear();
 }
-function draw(e:Enemy,{root,visual,bar,warning}:Shown){
+/** Turns the model to face the way the monster does. While the room turns, it keeps still in the room and eases into its pose. */
+function face(e:Enemy,shown:Shown){
+ const lean=leanOf(e.kind);
+ if(!lean)return;
+ const yaw=e.facing==='toward'?0:e.facing==='away'?Math.PI:e.direction*lean;
+ if(shown.view!==room.view){
+  const turned=shown.view<0?0:(room.view-shown.view+4)%4;
+  const before=shown.yaw-(turned===3?-1:turned)*Math.PI/2-yaw;
+  shown.swing=turned?Math.atan2(Math.sin(before),Math.cos(before)):0;
+  shown.view=room.view;
+ }
+ shown.yaw=yaw+shown.swing*turnAhead;
+ shown.stand.rotation.y=shown.yaw-e.direction*lean;
+}
+function draw(e:Enemy,shown:Shown){
+ const {root,stand,visual,bar,warning}=shown;
  root.position.set(e.x,e.y+hover(e),e.z);
  const alive=e.hp>0;
  root.visible=alive||e.deathTime>0;
@@ -51,7 +67,8 @@ function draw(e:Enemy,{root,visual,bar,warning}:Shown){
   warning.geometry.computeBoundingSphere();
  }
  if(!root.visible)return;
- visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit,rise:e.rise,stunned:e.stun>0,
+ face(e,shown);
+ visual.update({speed:e.moving&&e.speed!==undefined?e.speed*e.direction:undefined,cameraYaw:cameraOrbit-stand.rotation.y,rise:e.rise,stunned:e.stun>0,
   time:game.elapsed+e.home.x*.13,moving:e.moving,aim:e.aimAngle,direction:e.direction,attackTime:e.attackTime,attackSlot:e.attackSlot,
   hitTime:e.hitTime,hp:e.hp,deathTime:e.deathTime});
 }

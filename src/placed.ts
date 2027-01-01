@@ -16,3 +16,20 @@ export function placed<Thing extends {x:number;z:number}>(room:{readonly view:nu
    set(n:number){switch(room.view){case 0:world.z=n;break;case 1:world.x=n;break;case 2:world.z=-n;break;default:world.x=-n;}}}
  }) as Placed<Thing>;
 }
+
+/** Which way something faces, as the view being shown sees it. */
+export type Facing='right'|'away'|'left'|'toward';
+const facings:readonly Facing[]=['right','away','left','toward'];
+/** Something that keeps facing the same way in the world when the room turns. `direction` is 1 for right and -1 for left. Setting
+    it turns the thing that way. A thing that faces toward or away from the camera reads as 1. */
+export type Faced<Thing>=Thing&{direction:number;readonly facing:Facing};
+export function faced<Thing extends object>(room:{readonly view:number},thing:Thing,direction:number):Faced<Thing>{
+ // The view whose right it faces.
+ let heading=0;
+ const faced=Object.defineProperties(thing,{
+  facing:{enumerable:true,get:()=>facings[(heading-room.view+4)%4]},
+  direction:{enumerable:true,get:()=>faced.facing==='left'?-1:1,set(n:number){heading=(room.view+(n<0?2:0))%4;}}
+ }) as Faced<Thing>;
+ faced.direction=direction;
+ return faced;
+}

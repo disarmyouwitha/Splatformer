@@ -9,6 +9,8 @@ export type ModelEnemy='rival'|'sentry'|'maws'|'scrapper';
 export function hasEnemyModel(kind:string):kind is ModelEnemy{
  return kind==='rival'||kind==='sentry'||kind==='maws'||kind==='scrapper';
 }
+/** How far each turns from the camera to face right or left. A Maws looks the same from every side. */
+export const modelLean:Record<ModelEnemy,number>={rival:1.1,sentry:1.1,maws:0,scrapper:1.28};
 function fit(model:T.Object3D,height:number){
  model.updateMatrixWorld(true);
  const bounds=new T.Box3().setFromObject(model,true);
@@ -82,7 +84,7 @@ export function enemyModel(kind:ModelEnemy,height:number,look?:ModelLook){
   const {direction,time,aim,attackTime,moving,hitTime,hp,deathTime}=state;
   const gait=moving?Math.sin(time*11):0;
   const kick=Math.min(1,attackTime*5);
-  pivot.rotation.y=direction*(kind==='scrapper'?1.28:1.1);
+  pivot.rotation.y=direction*modelLean[kind];
   pivot.rotation.z=direction*(hitTime*.5+(hp<=0?.55-deathTime:0));
   pivot.position.y=Math.abs(gait)*.04;
   if(kind==='rival'){

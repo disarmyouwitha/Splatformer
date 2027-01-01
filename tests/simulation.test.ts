@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {courses,type Course} from '../src/maps.ts';
+import {courses,type Course,type EnemyKind} from '../src/maps.ts';
 import {packState} from '../src/depth-report.ts';
 import {clearSight,wallsAt} from '../src/sim/contacts.ts';
 import {spawnEnemy,updateEnemies} from '../src/sim/enemies.ts';
 import {startLevel} from '../src/sim/campaign.ts';
 import {bombObjectives,course,exitGoal,exitReady,placePlayer,props,room,setLevel} from '../src/sim/level.ts';
 import {respawn,respawnTime} from '../src/sim/respawn.ts';
-import {game,onNews,p,tuning,type News} from '../src/sim/state.ts';
+import {game,onNews,p,tuning,type Enemy,type News} from '../src/sim/state.ts';
 import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
 import {monstersLeft,turnRoom} from '../src/sim/turn.ts';
@@ -349,4 +349,64 @@ test('play waits while the room turns',()=>{
  assert.equal(game.elapsed,elapsed);assert.ok(game.viewTurn<1e-9);
  game.viewTurn=0;simulate(still);
  assert.ok(game.elapsed>elapsed);
+});
+
+const openYard=(kind:EnemyKind,range=0,x=-4):Enemy=>{
+ open({...twoLanes,platforms:[[-15,0,30,1,null,null,0,30]],start:{x:-12,y:0,z:0},enemies:[{kind,x:0,y:0,z:0,range}]});
+ placePlayer(x,0,0);game.leftSpawn=true;game.invuln=99;
+ return game.enemies[0];
+};
+test('turning the room never bares the back of a stunned Scrapper',()=>{
+ for(const fezDepth of [0,1])for(const turns of [0,1,2,3,4]){
+  tuning.fezDepth=fezDepth;
+  const e=openYard('scrapper');
+  for(let i=0;i<5;i++)simulate(still);
+  assert.equal(e.facing,'left','it faces her');
+  e.stun=4.5;
+  for(let i=0;i<turns;i++){turnRoom(1);simulate(still);}
+  assert.equal(e.facing,['left','away','right','toward','left'][turns]);
+  // From her side, and from the far one.
+  for(const far of [false,true]){
+   const hp=e.hp,side=(turns===2?1:-1)*(far?-1:1);
+   spawnShot(e.x+side*1.5,.8,-side*18,0,false,false,0,false,1,e.z);
+   for(let i=0;i<20;i++)simulate(still);
+   assert.equal(e.hp<hp,far&&turns%2===0,`FEZ depth ${fezDepth}, ${turns} turns, ${far?'far':'her'} side`);
+  }
+ }
+ tuning.fezDepth=0;
+});
+
+test('a monster keeps facing the same way in the world until it moves or notices her',()=>{
+ for(const kind of ['drone','rival','sentry','lobber','boss','chum','smallfry','cohock','goldie','maws','scrapper'] as const){
+  const e=openYard(kind);
+  // She is on another floor, out of reach and out of sight.
+  game.enemies[0].attention.lastSeen=null;placePlayer(-400,-300,0);
+  const first=e.facing;
+  for(let turn=1;turn<=4;turn++){
+   room.rotate(p,1);
+   updateEnemies(STEP);updateEnemies(STEP);
+   const order=['right','toward','left','away'],at=(order.indexOf(first)+turn)%4;
+   assert.equal(e.facing,order[at],`${kind} after ${turn} turns`);
+  }
+ }
+});
+
+test('once it walks, a monster faces the way it goes on screen, whatever turns came before',()=>{
+ for(const kind of ['chum','smallfry','cohock','goldie','scrapper','rival'] as const)for(const turns of [0,1,2,3,4,5,6]){
+  const e=openYard(kind,4);
+  placePlayer(-400,-300,0);
+  for(let i=0;i<90;i++){game.elapsed+=STEP;updateEnemies(STEP);}
+  for(let i=0;i<turns;i++){room.rotate(p,1);updateEnemies(STEP);}
+  let steps=0;const ways=new Set<number>();
+  for(let i=0;i<1500;i++){
+   const {x}=e;
+   game.elapsed+=STEP;updateEnemies(STEP);
+   if(!e.moving||Math.abs(e.x-x)<1e-6)continue;
+   steps++;ways.add(e.direction);
+   assert.equal(e.facing,e.x>x?'right':'left',`${kind} after ${turns} turns`);
+  }
+  // From the side, its patrol runs into depth, so it waits there.
+  if(turns%2)continue;
+  assert.ok(steps>200&&ways.size===2,`${kind} after ${turns} turns patrols both ways: ${steps}`);
+ }
 });

@@ -155,6 +155,8 @@ export function setShoulderView(on:boolean){
 shoulderToggle.onchange=()=>{setShoulderView(shoulderToggle.checked);shoulderToggle.blur();};
 for(const view of ['side','top','angle'] as const)el('view-'+view).onclick=()=>setCameraView(view);
 export let cameraOrbit=0;
+/** How much of a turn is still to come, from 1 to 0, as the camera eases through it. */
+export let turnAhead=0;
 const roomSize=new T.Vector3();
 export const roomFraming=new T.Vector2();
 const offLaneTint=new T.Color(0x567f9a);
@@ -209,6 +211,7 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
  if(inFlight){display.cameraX=cx;display.cameraY=cy;}
  else display.cameraX=p.x;
  const fromShoulder=overShoulder();
+ turnAhead=0;
  if(shoulderToggle.checked!==!!physicsConsole.settings.shoulderCamera)shoulderToggle.checked=!shoulderToggle.checked;
  const roomSide=cameraView==='side'&&levelPivot()&&!game.launch&&!fromShoulder;
  if(fromShoulder){
@@ -225,6 +228,7 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
   camera=sideCamera;
   const {turnSoftness,turnZoomOut,turnLift}=physicsConsole.settings;
   const turn=easeTurn(game.viewTurn/turnSeconds,turnSoftness),swing=turnSwing(turn);
+  turnAhead=turn;
   // A refused turn starts the right way, then rattles back into place.
   const strain=display.refusedTurn/refusedTurnSeconds;
   const spin=-turn*turnDir*Math.PI/2+refusedTurnDir*.075*strain*Math.sin((1-strain)*Math.PI*5);

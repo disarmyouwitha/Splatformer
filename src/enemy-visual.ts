@@ -6,12 +6,15 @@ import {salmonModel} from './salmon-enemy';
 import type {ModelLook} from './model-look';
 import type {EnemyKind} from './maps';
 
-import {enemyModel,hasEnemyModel} from './enemy-model';
+import {enemyModel,hasEnemyModel,modelLean} from './enemy-model';
 export type AnimationState={
  speed?:number;rise?:number;stunned?:boolean;
  time:number;cameraYaw?:number;moving:boolean;aim:number;direction:number;attackTime:number;attackSlot:number;hitTime:number;hp:number;
   deathTime:number;
 };
+const salmonLean=.95;
+/** How far a model turns from the camera to face right or left. Flat pictures do not turn. */
+export const leanOf=(kind:EnemyKind)=>hasEnemyModel(kind)?modelLean[kind]:isSalmon(kind)?salmonLean:0;
 const loader=new T.TextureLoader();
 const frameMaterials=new Map<string,T.MeshBasicMaterial>();
 function loadFrame(name:string){
@@ -51,7 +54,7 @@ export function createEnemyVisual(kind:EnemyKind,fallback:T.Material,look?:Model
    const death=state.hp<=0?1-state.deathTime/.55:0;
    const gait=state.moving?Math.sin(stride):Math.sin(state.time*5)*.12;
    const strideSwing=gait*.11;
-   root.rotation.y=state.direction*.95+strideSwing;
+   root.rotation.y=state.direction*salmonLean+strideSwing;
    const cameraSide=Math.sin((state.cameraYaw??0)-root.rotation.y);
    if(Math.abs(cameraSide)>.04)hand=cameraSide<0?'right':'left';
    // Load the pan behind the fin, drive it forward at the hit frame, then settle.

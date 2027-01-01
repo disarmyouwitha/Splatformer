@@ -11,7 +11,7 @@ import {InklingMotion,motionFrame} from '../inkling-motion.ts';
 import type {EnemyKind,PatrolLimits} from '../maps.ts';
 import {player,type Block,type Face,type State} from '../physics.ts';
 import {DEFAULT_PHYSICS} from '../physics-tuning.ts';
-import type {Placed} from '../placed.ts';
+import type {Faced,Placed} from '../placed.ts';
 import type {RoomSpot} from '../room-spots.ts';
 import {heldWeapon} from '../weapon-pose.ts';
 import type {Drain} from './drain.ts';
@@ -23,11 +23,11 @@ export let p:State=player();
 /** The player is replaced, not reset, at every respawn. */
 export function setPlayer(next:State){p=next;}
 
-export type Enemy=Placed<{x:number;z:number}>&{y:number;kind:EnemyKind;
+export type Enemy=Faced<Placed<{x:number;z:number}>>&{y:number;kind:EnemyKind;
  /** The block it stands on, where its patrol starts, and how far that goes in the first view. */
  deck:number;home:Placed<RoomSpot>;range:PatrolLimits;
  hp:number;timer:number;attention:EnemyAttention;/** A sniper's sight line, from the monster. */warning?:{fromX:number;fromY:number;x:number;y:number};
- direction:number;aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;
+ aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;
  speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
 export type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;
  deflected?:boolean;stayInLane?:boolean;distance:number;nextDrip:number;

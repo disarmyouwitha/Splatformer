@@ -6,7 +6,7 @@ import {MAWS_WINDUP,MAWS_EXPOSED,MAWS_BITE_DAMAGE,MAWS_BITE_LIFT,inBiteZone} fro
 import {SALMON_INK,SALMON_INK_OWNER} from '../ink-palette.ts';
 import {patrolLimits,type EnemySpawn} from '../maps.ts';
 import {HALF,hitBlock,faceCellCenter,type Block} from '../physics.ts';
-import {placed} from '../placed.ts';
+import {faced,placed} from '../placed.ts';
 import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
 import {bs,clearSight,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
@@ -19,9 +19,11 @@ const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 /** A new monster, at a place in the view being shown. */
 export function spawnEnemy(spawn:EnemySpawn,{deck,x,z}=roomSpot(course(),spawn)):Enemy{
  const {kind,y}=spawn;
- return placed(room,{x,y,z,deck,kind,home:placed(room,{x,z}),range:patrolLimits(spawn),hp:enemyStats[kind].hp,
-  timer:1+rand(roomSpot(course(),spawn).x),attention:enemyAttention(),direction:-1,aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,
-  hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0});
+ // A small monster with no patrol starts out facing right, and all others left.
+ const range=patrolLimits(spawn),direction=isSalmon(kind)&&!range.left&&!range.right?1:-1;
+ return faced(room,placed(room,{x,y,z,deck,kind,home:placed(room,{x,z}),range,hp:enemyStats[kind].hp,
+  timer:1+rand(roomSpot(course(),spawn).x),attention:enemyAttention(),aimAngle:0,attackTime:0,attackSlot:0,attackCount:0,
+  hitTime:0,deathTime:0,moving:false,rise:0,exposed:0,stun:0,shieldHits:0}),direction);
 }
 /** Where a monster's patrol starts, and how far it goes each way in this view. */
 const beat=(e:Enemy)=>({from:e.home.x,patrol:patrolInView(e.range,room.view)});
@@ -142,7 +144,9 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const target=nearby?p.x:undefined;
  const lo=deck.x+margin,hi=deck.x+deck.w-margin;
  if(lo>=hi)return;
- if(target===undefined&&((e.direction>0&&e.x>=right-.02)||(e.direction<0&&e.x<=left+.02)))e.direction*=-1;
+ // With nowhere to go, it stays facing the way it does.
+ const patrols=right-left>.04;
+ if(target===undefined&&patrols&&((e.direction>0&&e.x>=right-.02)||(e.direction<0&&e.x<=left+.02)))e.direction*=-1;
  const goal=target===undefined?(e.direction>0?right:left):clamp(target,lo,hi);
  const delta=goal-e.x;
  if(Math.abs(delta)>.02)e.direction=Math.sign(delta);
@@ -159,7 +163,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
   e.x=next;
   // A Maws swims under the surface, so only the Scrapper paints.
   if(e.moving&&e.kind==='scrapper')leaveTrail(e,deck,oldX,SCRAPPER_TRAIL);
- }else if(target===undefined)e.direction*=-1;
+ }else if(target===undefined&&patrols)e.direction*=-1;
 }
 
 /** Slides a monster out of the spawn shield. True while it is on its way out. */
@@ -203,7 +207,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
  const patrolLeft=Math.min(from,Math.max(lo,from-patrol.left));
  const patrolRight=Math.max(from,Math.min(hi,from+patrol.right));
  if(lo>=hi)return;
- if(!nearby){
+ if(!nearby&&patrolRight-patrolLeft>.04){
   if(e.x<=patrolLeft+.02)e.direction=1;
   else if(e.x>=patrolRight-.02)e.direction=-1;
  }

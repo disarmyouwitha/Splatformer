@@ -147,6 +147,8 @@ A monster cannot see, hit or shoot her through a wall, crate or closed door, and
 
 Glass and background blocks do not hide her.
 
+**A monster keeps facing the same way in the world when the room turns**, every kind alike. So after a quarter turn it faces toward or away from the camera, and after a half turn it faces the other way on screen. It only turns by itself: to her once it notices her, or to the way it goes on screen once it walks. A stunned Scrapper does neither, so turning the room never bares its back. Its front and sides are armored, and from a view where it faces toward or away from the camera, shots from either side bounce off. FEZ has no enemies, so this rule is our own.
+
 **Turn freely around monsters** is separate. It only decides whether the room can turn while a monster is alive.
 
 ## FEZ depth (experiment)

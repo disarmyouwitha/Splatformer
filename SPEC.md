@@ -248,7 +248,7 @@ Blocks still carry ink cells until step 5, so views can only be thrown away free
 
 **The rules** are in `src/sim`: plain data, and what happens to it. They run in Node with no page and no Three.js. When something should be seen or heard, they announce it, and nothing in them depends on whether anyone listens. The files in `src/game` read the state each frame and draw it.
 
-Facing, aim and input stay relative to the view. Speed, home and patrol belong to the world.
+Her facing, aim and input stay relative to the view. Speed, home, patrol and the way a monster faces belong to the world.
 
 **A turn** changes the view, then runs one named event with the effects in finding 2. No effect is lost, and no effect is hidden inside a coordinate change.
 
@@ -432,6 +432,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | With FEZ depth on, she goes into squid form any time there is no room to stand, not only after a turn. | disarmyouwitha |
 | 2027-01-01 | In the air, the side of a top-only block stops her only where she would come down behind it or inside it. | disarmyouwitha, after playing both cases |
 | 2027-01-01 | Projected ink at the exit counts floors and walls the way she swims in them, at any depth, averaged over the four views. This replaces counting only the area of the tops, seen from straight above. | disarmyouwitha |
+| 2027-01-01 | Every monster keeps facing the same way in the world when the room turns, until it notices her or walks. Once it walks, it faces the way it goes on screen. A stunned Scrapper only takes hits from its real back. This replaces facing by the view, where two turns bared its back. | disarmyouwitha |
 
 ## Review log
 
