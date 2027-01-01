@@ -5,6 +5,7 @@ import {Compass} from './compass';
 import {activeInkMaterial} from './ink-coating';
 import {inkUniforms} from './ink-finish';
 import {launchLegTime} from './launch-timing';
+import {freshPanels} from './chamber-art';
 import {backdropShift} from './maps';
 import {bombMarkers,propsView,shieldView} from './game/arena';
 import {placeReticle,readPointer} from './game/aim';
@@ -65,8 +66,10 @@ function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){
  const muzzle=launch&&direction&&!launch.hit?{...launch.origin,dx:direction.x,dy:direction.y,amount:game.muzzleFlash/.07}:null;
  updateLaneTint();
  roomInk.rims.visible=cameraView==='side'&&!fromShoulder&&Math.abs(cameraOrbit)<.45;
- roomInk.update(room,owner=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!),roomInk.rims.visible,
-  cameraView!=='side'||fromShoulder);
+ const material=(owner:number)=>inkUniforms.inkFinish.value<0?inkMats[owner]!:activeInkMaterial(coatings[owner]!);
+ roomInk.update(room,material,roomInk.rims.visible,cameraView!=='side'||fromShoulder);
+ // A little of each frame goes to the other sides, so that turning to one does not freeze the game.
+ if(!game.viewTurn)roomInk.prepare(room,material,2);
  drawInkStreams(game.shots,roomSide?roomFraming.x:display.cameraX,
   roomSide?roomFraming.y:display.cameraY,roomSide?overviewCamera.right-overviewCamera.left:viewW,
   roomSide?overviewCamera.top-overviewCamera.bottom:viewH,muzzle,p.z);
@@ -75,6 +78,8 @@ function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){
 function frame(now:number){
  const dt=Math.min(.15,(now-last)/1000);
  last=now;
+ // Walls that do not show yet would otherwise wait for a turn, and freeze it.
+ for(const panel of freshPanels())renderer.initTexture(panel);
  pollController();
  if(inputMode==='touch'&&game.active)touchControls.update(now);
  shareSight();readPointer();

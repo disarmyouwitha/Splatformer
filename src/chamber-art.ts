@@ -106,10 +106,26 @@ function themedPanel(g:CanvasRenderingContext2D,W:number,H:number,sx:number,sy:n
  }
 }
 
+/** Panels that look the same share one texture, as most walls in a level do. */
+const panels=new Map<string,T.Texture>();
+/** Panels drawn since the last time anybody asked. The game sends them to the graphics card while the level loads. */
+const fresh=new Set<T.Texture>();
+export function freshPanels(){const list=[...fresh];fresh.clear();return list;}
 export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:AreaTheme='warehouse'){
+ const key=[index,w,h,sealed,theme].join();
+ let shared=panels.get(key);
+ if(!shared){
+  panels.set(key,shared=panelArt(index,w,h,sealed,theme));
+  shared.addEventListener('dispose',()=>{panels.delete(key);fresh.delete(shared!);});
+ }
+ return mat(shared);
+}
+function panelArt(index:number,w:number,h:number,sealed:boolean,theme:AreaTheme){
  const W=Math.max(64,Math.min(2048,Math.round(w*100))),H=Math.max(64,Math.min(2048,Math.round(h*100)));
  const [c,g]=canv(W,H),t=texture(c);t.anisotropy=4;
  const draw=()=>{
+  // Without its tiles yet, it is drawn again once they load.
+  if(tiles||sealed||theme!=='warehouse')fresh.add(t);
   const sx=W/w,sy=H/h;
   const style=theme==='warehouse'?null:areaStyles[theme];
   if(sealed){
@@ -164,7 +180,8 @@ export function chamberPanel(index:number,w:number,h:number,sealed=false,theme:A
   t.needsUpdate=true;
  };
  draw();if(!tiles&&!sealed&&theme==='warehouse')pending.add(draw);
- return mat(t);
+ t.addEventListener('dispose',()=>pending.delete(draw));
+ return t;
 }
 
 export function terrainMaterials(index:number,w:number,h:number,depth:number,sealed:boolean,theme:AreaTheme){

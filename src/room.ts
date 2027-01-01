@@ -184,11 +184,14 @@ export class Room extends RoomShape{
  /** Throws away all that was worked out from the stamps. Whoever needs it next works it out again. */
  forgetLooks(){this.looks=this.looks.map(()=>({contact:-1}));}
 
- /** Takes in the strokes newer than `upTo`, oldest first, and returns the newest. */
- private catchUp(upTo:number,take:(mark:InkStamp)=>void){
+ /** Takes in the strokes newer than `upTo`, oldest first, and returns the newest. It stops early once `more` says so. */
+ private catchUp(upTo:number,take:(mark:InkStamp)=>void,more?:()=>boolean){
   let from=this.stamps.length;
   while(from>0&&this.stamps[from-1].id>upTo)from--;
-  for(let i=from;i<this.stamps.length;i++)take(this.stamps[i]);
+  for(let i=from;i<this.stamps.length;i++){
+   take(this.stamps[i]);
+   if(more&&!more())return this.stamps[i].id;
+  }
   return this.nextStamp-1;
  }
  /** The ink this view starts with. As with strokes, edges that line up share it, whatever their depth. */
@@ -219,29 +222,43 @@ export class Room extends RoomShape{
  }
  /** Brings the contact ink of this view up to date. */
  private sampleInk(){
-  const look=this.looks[this.view];
   this.inkRevision++;
+  this.bringContact();
+ }
+ private bringContact(more?:()=>boolean){
+  const look=this.looks[this.view];
   if(look.contact<0)for(const [i,{block}] of this.surfaces.entries()){
    for(const face of blockFaces)block.ink[face]=this.startInk()[i][face].slice();
    block.trail=undefined;
   }
-  look.contact=this.catchUp(look.contact,mark=>this.sampleStamp(mark));
+  look.contact=this.catchUp(look.contact,mark=>this.sampleStamp(mark),more);
+ }
+ /** Works out the ink of a side that does not show yet, for as long as `more` says there is time. A turn to it then has little
+     left to do. Returns whether it is up to date. */
+ prepare(view:number,more:()=>boolean){
+  return this.asSeenFrom(view,()=>{
+   this.bringContact(more);
+   if(more())this.rimInk(more);
+   if(more())this.facingInk(more);
+   const {contact,rims,facing}=this.looks[view],newest=this.nextStamp-1;
+   return contact===newest&&rims?.upTo===newest&&facing?.upTo===newest;
+  });
  }
 
  // Side-view paint is a property of the surface, independent of the
  // depth slice used for swimming and wall contact.
- rimInk(){
+ rimInk(more?:()=>boolean){
   const look=this.looks[this.view];
   const rims=look.rims??={upTo:-1,
    blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk()[i]),trail:undefined,newest:{},touched:{}} as RimBlock))};
-  rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks));
+  rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks),more);
   return rims.blocks;
  }
 
  /** The newest stroke of each owner along a wall that faces the camera, by height. */
- facingInk(){
+ facingInk(more?:()=>boolean){
   const look=this.looks[this.view],facing=look.facing??={upTo:-1,walls:new Map()};
-  facing.upTo=this.catchUp(facing.upTo,mark=>this.addFacing(facing.walls,mark));
+  facing.upTo=this.catchUp(facing.upTo,mark=>this.addFacing(facing.walls,mark),more);
   return facing.walls;
  }
 

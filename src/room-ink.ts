@@ -92,6 +92,15 @@ class InkLayer{
   if(this.used>65536&&this.used>2*this.live)this.pack();
   this.trim();
  }
+ get size(){return this.strokes.size;}
+ /** Changes many strokes at once, and writes the buffer again in one go. */
+ swap(changes:readonly (readonly [Stroke,Float64Array])[]){
+  for(const [stroke,points] of changes){
+   if(this.strokes.has(stroke))this.live-=stroke.points.length;
+   stroke.points=points;this.strokes.add(stroke);this.live+=points.length;
+  }
+  this.pack();this.trim();
+ }
  /** Close the gaps removed strokes left, with room to grow. */
  private pack(){
   if(this.live*1.5>this.positions.array.length)this.make(Math.ceil(this.live*2/9)*9);
@@ -125,6 +134,8 @@ export class RoomInkRender{
  /** Whether the strokes are shown as they were painted, and whether they were the last time. */
  private real=false;
  private wasReal=false;
+ /** For each view, the newest stroke that is cut to fit it, and the ink it was last made ready for. */
+ private ready:{upTo:number;revision:number}[]=[];
  /** Sides where the strokes are stacked too deep. */
  private readonly deep=new Set<Coated>();
 
@@ -270,11 +281,10 @@ export class RoomInkRender{
  }
 
  private drawStrokes(arena:Room,material:Paint){
-  const {real}=this,ink=real?[]:arena.rimInk(),facing=real?undefined:arena.facingInk(),{view}=arena;
-  // Across the screen is one of the two directions of the world, one way or the other.
-  const across=view%2?2:0,back=view===1||view===2;
+  const {real}=this,{view}=arena;
   const fresh=this.takeIn(arena),sameView=real?this.wasReal:!this.wasReal&&this.view===view&&this.shownFacing===this.hideFacing;
   this.shownFacing=this.hideFacing;this.wasReal=real;
+  const changes=new Map<InkLayer,[Stroke,Float64Array][]>();
   for(const stroke of !sameView?this.strokes.values():real||!fresh.length?fresh:this.around(arena,fresh)){
    const {mark,name}=stroke;
    if(this.dropped<arena.dropped.length&&this.gone(arena,mark.id))continue;
@@ -290,18 +300,20 @@ export class RoomInkRender{
     layer.add(stroke);
     continue;
    }
-   // Leave out what somebody else has painted over since, as far as this view can tell them apart.
-   const {block:b}=arena.surfaces[mark.solid],flat=isFlat(mark.side),axis=flat?across:1;
-   const newest=face?ink[mark.solid].newest[face]:facing?.get(arena.facingWall(mark)!)?.newest;
-   const [low,high]=flat&&back?[-stroke.high[axis],-stroke.low[axis]]:[stroke.low[axis],stroke.high[axis]];
-   const other=newest?newestOther(newest,INK_OWNERS,CELL,flat?b.x:b.y,mark.owner,low,high):-1;
-   let known=stroke.cuts[view];
-   if(known?.newest!==other)known=stroke.cuts[view]=this.cutOut(arena,mark,stroke,known,other,newest,low,high);
+   const known=this.cutFor(arena,stroke);
    if(stroke.shown&&known.cut===stroke.cut)continue;
-   if(stroke.shown)layer.remove(stroke);
-   stroke.cut=known.cut;stroke.shown=true;
-   stroke.points=known.points;
-   layer.add(stroke);
+   const list=changes.get(layer);
+   if(list)list.push([stroke,known.points]);else changes.set(layer,[[stroke,known.points]]);
+   stroke.cut=known.cut;
+  }
+  for(const [layer,list] of changes){
+   // A turn changes most strokes. Writing them all at once is much quicker than one at a time.
+   if(list.length>32&&list.length>layer.size/8)layer.swap(list);
+   else for(const [stroke,points] of list){
+    if(stroke.shown)layer.remove(stroke);
+    stroke.points=points;layer.add(stroke);
+   }
+   for(const [stroke] of list)stroke.shown=true;
   }
   this.letGo(arena);
   if(this.deep.size)this.restack(arena);
@@ -309,6 +321,42 @@ export class RoomInkRender{
  }
  /** Whether the room has covered a stroke that is still shown here. */
  private gone(arena:Room,id:number){return arena.dropped.includes(id,this.dropped);}
+
+ /** A stroke as this view shows it. Leaves out what somebody else has painted over since, as far as the view can tell them apart. */
+ private cutFor(arena:Room,stroke:Stroke){
+  const {view}=arena,{mark}=stroke,{block:b}=arena.surfaces[mark.solid],face=faceOf(mark.side,view),flat=isFlat(mark.side);
+  // Across the screen is one of the two directions of the world, one way or the other.
+  const axis=flat?view%2?2:0:1,back=view===1||view===2;
+  const newest=face?arena.rimInk()[mark.solid].newest[face]:arena.facingInk().get(arena.facingWall(mark)!)?.newest;
+  const [low,high]=flat&&back?[-stroke.high[axis],-stroke.low[axis]]:[stroke.low[axis],stroke.high[axis]];
+  const other=newest?newestOther(newest,INK_OWNERS,CELL,flat?b.x:b.y,mark.owner,low,high):-1;
+  const known=stroke.cuts[view];
+  return known?.newest===other?known:stroke.cuts[view]=this.cutOut(arena,mark,stroke,known,other,newest,low,high);
+ }
+ /** Gets the other sides ready for a turn, for up to `ms` of a frame. It changes nothing that shows. */
+ prepare(arena:Room,material:Paint,ms:number){
+  if(this.course!==arena||this.real||this.revision!==arena.inkRevision)return;
+  const end=performance.now()+ms,more=()=>performance.now()<end;
+  for(const turn of [1,3,2]){
+   const view=(arena.view+turn)%4,ready=this.ready[view]??={upTo:-1,revision:-1};
+   if(ready.revision===arena.inkRevision)continue;
+   if(!arena.prepare(view,more)||!more())return;
+   const done=arena.asSeenFrom(view,()=>{
+    const {stamps}=arena;
+    let from=stamps.length;
+    while(from>0&&stamps[from-1].id>ready.upTo)from--;
+    for(;from<stamps.length;from++){
+     const stroke=this.strokes.get(stamps[from].id);
+     if(stroke)this.cutFor(arena,stroke);
+     ready.upTo=stamps[from].id;
+     if(!more())return false;
+    }
+    return this.drawRims(arena,material,more);
+   });
+   if(!done)return;
+   ready.revision=arena.inkRevision;
+  }
+ }
 
  /** What is left of a stroke in this view, once the ink others have painted over it since is taken out. */
  private cutOut(arena:Room,mark:InkStamp,stroke:Stroke,known:Stroke['cuts'][number]|undefined,newest:number,
@@ -331,10 +379,10 @@ export class RoomInkRender{
   return {cut,newest,points:stretches?Float64Array.from(clipTriangles(points,axis as 0|1|2,stretches)):points};
  }
 
- private drawRims(arena:Room,material:Paint){
+ /** Draws the edges for a view, and returns whether it got through them all before `more` ran out. */
+ private drawRims(arena:Room,material:Paint,more?:()=>boolean){
   const ink=arena.rimInk(),side=this.sides[arena.view]??={group:new T.Group(),edges:[]};
-  if(!side.group.parent)this.rims.add(side.group);
-  for(const [view,shown] of this.sides.entries())if(shown)shown.group.visible=view===arena.view;
+  if(!side.group.parent){side.group.visible=false;this.rims.add(side.group);}
   for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
    if(glass||ghost)continue;
    const edge=side.edges[index]??={drawn:new Uint8Array(0),meshes:[],touched:-2,seen:rimFaces.map(face=>
@@ -390,13 +438,15 @@ export class RoomInkRender{
     mesh.userData.owner=owner;
     edge.meshes.push(mesh);side.group.add(mesh);
    }
+   if(more&&!more())return false;
   }
+  return true;
  }
 
  private clear(){
   for(const {mesh} of this.layers.values())mesh.geometry.dispose();
   for(const side of this.sides)for(const edge of side?.edges??[])for(const mesh of edge?.meshes??[])mesh.geometry.dispose();
-  this.layers.clear();this.strokes.clear();this.coated.clear();this.deep.clear();this.sides=[];
+  this.layers.clear();this.strokes.clear();this.coated.clear();this.deep.clear();this.sides=[];this.ready=[];
   this.newest=-1;this.dropped=0;this.shownFacing=undefined;this.wasReal=false;
   this.group.clear();this.rims.clear();
  }
@@ -410,7 +460,10 @@ export class RoomInkRender{
    this.hideFacing=hideFacing;this.real=real;
    this.drawStrokes(arena,material);
    // The raised edges belong to the side view.
-   if(!real)this.drawRims(arena,material);
+   if(!real){
+    this.drawRims(arena,material);
+    for(const [side,shown] of this.sides.entries())if(shown)shown.group.visible=side===view;
+   }
   }
   this.course=arena;this.view=view;this.revision=revision;
   for(const {mesh,owner} of this.layers.values())mesh.material=material(owner);
