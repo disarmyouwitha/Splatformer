@@ -109,7 +109,7 @@ When she walks or swims along the ground toward an opaque block that would hide 
 - The route needs connected floor at her height, room to move sideways in depth, and clearance past the edge.
 - If she already clears the block in front, keep her lane.
 - If something already hides her, she stays at her depth until she has walked out. See [after a turn](#after-a-turn).
-- With no route in front, see [when a block is in her way](#when-a-block-is-in-her-way). Passing behind needs the same connected floor and clear path, and goes back only just far enough. She then stays in that lane.
+- With no route in front, see [when a block is in her way](#when-a-block-is-in-her-way). Passing behind needs the same connected floor and clear path. She steps back only just far enough, or forward into a gap between the wall in her lane and one nearer the camera, whichever is closer. She then stays in that lane.
 - With FEZ depth on, she can also hop to a floor in front that does not join hers.
 - The check looks ahead to the corner only. It does not plan a route across the level.
 

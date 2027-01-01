@@ -362,8 +362,9 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
  return false;
 }
 
-/** With depth real, and no way around the front: step back just far enough to pass behind a block in her lane, as long as some of
-    her still shows there. It needs the same connected floor and clear path as a step forward. */
+/** With depth real, and no way around the front of everything: step back just far enough to pass behind a block in her lane, or
+    forward into a gap between it and one nearer the camera, whichever is closer. Some of her still has to show there. It needs the
+    same connected floor and clear path as a step to the front. */
 export function walkBehind(room:RoomShape,player:State,fromX:number,toX:number,height:number,
  blocked?:(entry:number,lane:number)=>boolean,tried?:Tried){
  if(!player.ground||player.dropFrom||fromX===toX)return false;
@@ -374,10 +375,13 @@ export function walkBehind(room:RoomShape,player:State,fromX:number,toX:number,h
  const entry=past(wall),spanAt=(x:number)=>spansAt(x).find(({lo,hi})=>player.z>=lo-.001&&player.z<=hi+.001);
  const spans=[spanAt(fromX),spanAt(entry)];
  const lo=Math.min(fromX,entry)-HALF+.015,hi=Math.max(fromX,entry)+HALF-.015;
- for(const lane of walls.map(s=>s.back-HALF).filter(z=>z<player.z-.001).sort((a,b)=>b-a)){
-  const beside=walls.find(s=>acrossBody(s.block,fromX)&&s.front>lane-HALF+.001&&s.back<player.z+HALF-.001)??
+ const away=(z:number)=>Math.abs(z-player.z),lanes=[...walls.map(s=>s.back-HALF).filter(z=>z<player.z-.001),
+  ...walls.map(s=>s.front+HALF).filter(z=>z>player.z+.001)];
+ for(const lane of lanes.sort((a,b)=>away(a)-away(b)||a-b)){
+  const back=Math.min(lane,player.z)-HALF+.001,front=Math.max(lane,player.z)+HALF-.001;
+  const beside=walls.find(s=>acrossBody(s.block,fromX)&&s.front>back&&s.back<front)??
    walls.find(s=>fillsLane(s,lane)&&s.block.x<hi&&s.block.x+s.block.w>lo);
-  const why=spans.some(s=>!s||lane<s.lo+HALF-.001)?'no floor behind it':beside?blockName(room,beside)+' is in the way':
+  const why=spans.some(s=>!s||lane<s.lo+HALF-.001||lane>s.hi-HALF+.001)?'no floor there':beside?blockName(room,beside)+' is in the way':
    coversAll(room,{x:entry,y,z:lane})?'she would be hidden completely':blocked?.(entry,lane)&&'something is in the way';
   if(why){tried?.(lane,why);continue;}
   moveToLane(player,lane);

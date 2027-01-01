@@ -1274,3 +1274,17 @@ test('at the very edge of a floor, a top-only block with no floor in front stops
   assert.ok(Math.abs(p.x+way*1.39)<.03,`${topOnly?'top-only':'full'}, FEZ depth ${fezDepth}, lane ${lane}: ${p.x} @ ${p.z}`);
  }
 });
+
+test('with FEZ depth off she walks between two walls, in front of one and partly hidden by the other, from any lane',()=>{
+ // MONSTER WALLS: a tall wall at the back, a low one at the front edge, and 1 m of floor between them.
+ const course=(low:number,gap=1)=>({name:'Between',square:true as const,start:{x:-12,y:0,z:0},puzzles:[],enemies:[],platforms:[[-15,0,30,2,null,null,0,6],
+  [-1,4,2,4,null,null,-1,4,{topOnly:true}],[-1,low,2,low,null,null,3-(2-gap)/2,2-gap,{topOnly:true}]] as unknown as Course['platforms']});
+ for(const [low,gap,passes] of [[1,1,true],[4,1,false],[1,.5,false]] as const)for(const way of [1,-1])for(const lane of [-2,0,1.5,2.5])for(const fezDepth of [0,1]){
+  const room=new Room(course(low,gap)),p=player(-way*4,0,lane);p.ground=room.surfaces[0].block;
+  for(let i=0;i<300;i++)advanceRunner(room,p,{move:way,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+   {tuning:{...DEFAULT_PHYSICS,fezDepth}});
+  const name=`front wall ${low} m high, gap ${gap} m, lane ${lane}, FEZ depth ${fezDepth}: ${p.x} @ ${p.z}`;
+  assert.equal(p.x*way>2,passes&&!fezDepth,name);
+  if(passes&&!fezDepth)assert.ok(p.z>1.38&&p.z<1.62,name);
+ }
+});
