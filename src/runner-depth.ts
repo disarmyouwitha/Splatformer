@@ -282,34 +282,43 @@ export function nearbyProjectedLedge(room:RoomShape,player:State){
   room.visibleRim(b,b.x+b.w/2,b.y+b.h/2)===undefined)?.block;
 }
 
+/** What a walk needs to know to get past a corner, in front or behind: which edges she is about to meet, and the floor there. */
+function cornerAhead(room:RoomShape,{y}:State,fromX:number,toX:number,height:number){
+ const dir=toX>fromX?1:-1;
+ const edge=({block:b}:Surface)=>dir===1?b.x:b.x+b.w;
+ const floor=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-y)<.025);
+ return {dir,floor,
+  /** Check while there is still room to step sideways. At body contact the approach can already be too narrow. */
+  meets:(s:Surface)=>dir*(edge(s)-fromX)>=HALF-.015&&dir*(edge(s)-toX)<=HALF+.5,
+  /** Just past the edge. */
+  entry:(s:Surface)=>edge(s)+dir*.025,
+  spansAt:(x:number)=>floorSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)),
+  /** Full blocks, and top-only ones that reach below her head. */
+  isWall:({block:b}:Surface)=>!b.topOnly||b.y<y+height/2-.001};
+}
+
 /** Follow a connected floor around the camera side of a wall, only just far enough to clear it. */
 export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:number,height:number,
  blocked?:(entry:number,lane:number)=>boolean,tried?:Tried){
  if(!player.ground||player.dropFrom||fromX===toX)return false;
- const dir=toX>fromX?1:-1;
+ const {dir,floor,meets,entry:past,spansAt,isWall}=cornerAhead(room,player,fromX,toX,height);
  // Top-only sides can hide the runner, so they also suggest a foreground
  // route. Only solid sides can obstruct a change of depth.
  const cover=room.surfaces.filter(s=>!s.ghost&&besideBody(s.block,player.y,height));
- // Check the corner while there is still room to step sideways. At body
- // contact the approach can already be narrower than the camera-side lane.
  const face=(s:Surface)=>s.front+HALF;
  let front=player.z,entry=fromX;
  for(const s of cover){
-  if(s.glass||s.invisible||face(s)<=front+.001)continue;
-  const edge=dir===1?s.block.x:s.block.x+s.block.w;
-  if(dir*(edge-fromX)<HALF-.015||dir*(edge-toX)>HALF+.5)continue;
+  if(s.glass||s.invisible||face(s)<=front+.001||!meets(s))continue;
   front=face(s);
-  entry=edge+dir*.025;
+  entry=past(s);
  }
  if(front===player.z)return false;
- const floor=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-player.y)<.025);
- const spansAt=(x:number)=>floorSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001));
  // Any floor under her feet holds her, so one that only starts at the corner counts as soon as they reach it.
  const reach=(s:Surface)=>Math.max(0,dir===1?s.block.x-fromX:fromX-s.block.x-s.block.w);
  const approach=floorSpans(floor.filter(s=>acrossBody(s.block,fromX,-.03))).find(({lo,hi})=>player.z>=lo&&player.z<=hi);
  if(!approach){tried?.(front,'her own floor does not reach her lane');return false;}
 
- const walls=cover.filter(({block:b})=>!b.topOnly||b.y<player.y+height/2-.001);
+ const walls=cover.filter(isWall);
  // A block that hides her counts as well, top-only or not. She stays a silhouette until she has walked out.
  const over=({opaque,block:b}:Surface)=>opaque&&fromX>b.x+.001&&fromX<b.x+b.w-.001;
  const beside=cover.filter(s=>over(s)||!s.block.topOnly&&acrossBody(s.block,fromX));
@@ -357,14 +366,11 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
 export function walkBehind(room:RoomShape,player:State,fromX:number,toX:number,height:number,
  blocked?:(entry:number,lane:number)=>boolean,tried?:Tried){
  if(!player.ground||player.dropFrom||fromX===toX)return false;
- const dir=toX>fromX?1:-1,{y}=player;
- const walls=room.surfaces.filter(({block:b,...s})=>!s.ghost&&!s.glass&&!s.invisible&&besideBody(b,y,height)&&
-  (!b.topOnly||b.y<y+height/2-.001));
- const edge=({block:b}:Surface)=>dir===1?b.x:b.x+b.w;
- const wall=walls.find(s=>fillsLane(s,player.z)&&dir*(edge(s)-fromX)>=HALF-.015&&dir*(edge(s)-toX)<=HALF+.5);
+ const {y}=player,{meets,entry:past,spansAt,isWall}=cornerAhead(room,player,fromX,toX,height);
+ const walls=room.surfaces.filter(s=>!s.ghost&&!s.glass&&!s.invisible&&besideBody(s.block,y,height)&&isWall(s));
+ const wall=walls.find(s=>fillsLane(s,player.z)&&meets(s));
  if(!wall)return false;
- const entry=edge(wall)+dir*.025,floor=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-y)<.025);
- const spanAt=(x:number)=>floorSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)).find(({lo,hi})=>player.z>=lo-.001&&player.z<=hi+.001);
+ const entry=past(wall),spanAt=(x:number)=>spansAt(x).find(({lo,hi})=>player.z>=lo-.001&&player.z<=hi+.001);
  const spans=[spanAt(fromX),spanAt(entry)];
  const lo=Math.min(fromX,entry)-HALF+.015,hi=Math.max(fromX,entry)+HALF-.015;
  for(const lane of walls.map(s=>s.back-HALF).filter(z=>z<player.z-.001).sort((a,b)=>b-a)){
