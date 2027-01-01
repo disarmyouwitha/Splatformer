@@ -12,6 +12,8 @@ Click **Editor** in the game to open the level you are playing, or go to `/corne
 | Zoom | Mouse wheel | D-pad up / down |
 | Straight-on view of the spawn | | Y |
 
+The **compass** in the corner turns with the view. The top of the dial is the way you are looking, and the label names the side you see. The game has the same one.
+
 **Flat view** (F) shows the level as the player sees it, from one side at a time. `[` and `]` change the depth you edit.
 
 ## Blocks and their types

@@ -1,0 +1,16 @@
+.compass{position:absolute;display:flex;align-items:center;gap:9px;padding:6px 13px 9px 7px;background:#14313dda;color:#fff0d4;border-radius:40px;pointer-events:none;font:700 12px system-ui,sans-serif}
+.compass-face{position:relative;width:58px;height:58px;flex:none;border:2px solid #65e8cd;border-radius:50%;background:#0c202aee}
+/* The camera stands at the bottom and looks up the dial. */
+.compass-face::after{content:'';position:absolute;left:50%;bottom:-8px;translate:-50% 0;border:6px solid transparent;border-top-width:0;border-bottom:8px solid #65e8cd}
+.compass-dial{position:absolute;inset:0;rotate:var(--turn,0rad)}
+.compass-dial span{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;line-height:16px;text-align:center;rotate:calc(-1*var(--turn,0rad));font-size:12px;opacity:.85}
+.compass-dial [data-side=N]{translate:0 -19px;color:#ff8f78;font-size:15px;font-weight:900;opacity:1}
+.compass-dial [data-side=E]{translate:19px 0}
+.compass-dial [data-side=S]{translate:0 19px}
+.compass-dial [data-side=W]{translate:-19px 0}
+.compass b{font-size:13px;white-space:nowrap}
+#game>.compass{z-index:1;top:96px;right:24px}
+#stage>.compass{top:12px;right:12px}
+@media(max-width:900px){#game>.compass{top:118px;right:12px}}
+#game[data-input=touch]>.compass{top:60px;right:10px;padding:3px}
+#game[data-input=touch]>.compass b{display:none}

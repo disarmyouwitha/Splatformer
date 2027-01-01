@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import './style.css';
 import * as T from 'three';
+import {Compass} from './compass';
 import {activeInkMaterial} from './ink-coating';
 import {inkUniforms} from './ink-finish';
 import {launchLegTime} from './launch-timing';
@@ -21,6 +22,7 @@ import {friendAlias,gameLook,gameLookPass,loadCharacter,tintPlayerInk,updateChar
 import {drawMonsters} from './game/monsters';
 import './game/news';
 import {coatings,drawInkStreams,inkMats,roomInk,runoff,shapeFacingInk} from './game/paint';
+import {el} from './game/page';
 import {drawProjectiles} from './game/projectiles';
 import {play} from './game/runner';
 import {poseRunner} from './game/runner-pose';
@@ -35,6 +37,7 @@ import {game,p} from './sim/state';
 import {STEP} from './sim/step';
 import {playerInkLaunch} from './sim/weapons';
 
+const compass=new Compass(el('game'));
 let last=performance.now(),acc=0,hudTick=0;
 /** Runs the steps that fit in this frame. A pause lets a turn finish. */
 function runClock(dt:number){
@@ -87,6 +90,7 @@ function frame(now:number){
  updateCharacter();
  const {fromShoulder,roomSide}=placeCamera(dt,at.x,at.z,inFlight);
  showTurnLock();
+ compass.point(room.view*Math.PI/2+cameraOrbit);
  shapeFacingInk();
  inkUniforms.inkTime.value=now/1000;
  camera.getWorldDirection(cameraForward);
