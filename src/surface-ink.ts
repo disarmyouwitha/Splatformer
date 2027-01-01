@@ -67,7 +67,7 @@ function startingInk(side:Side,coat:Course['platforms'][number][4],solid:Solid,o
 
 /** How wide a tile is, in meters. Strokes are up to a few meters across, so one touches a handful of tiles. */
 const TILE=4;
-type Tile={open:Rect[];patches:Patch[]};
+type Tile={frame:Rect;open:Rect[];patches:Patch[]};
 /** The ink on one side of one block. Each tile keeps its own, so painting costs the same however big the side is. A tile
  * is only made once something is painted on it. */
 class SurfaceInk{
@@ -90,7 +90,7 @@ class SurfaceInk{
    const hit=intersect(part,frame);
    return hit?[{...part,...hit}]:[];
   });
-  const tile:Tile={open:cut(this.open),patches:cut(this.initial)};
+  const tile:Tile={frame,open:cut(this.open),patches:cut(this.initial)};
   this.tiles.set(key,tile);
   return tile;
  }
@@ -132,17 +132,23 @@ class SurfaceInk{
   }
   return 0;
  }
+ /** How much there is to paint, and how much is in her color. Ink the level starts with counts too. */
  coverage(mask?:Rect[]){
-  const painted=(patch:Patch)=>{
-   if(!patch.painted||patch.owner!==1)return 0;
-   if(!mask)return area(patch);
-   return mask.reduce((sum,part)=>{
-    const hit=intersect(part,patch);
-    return sum+(hit?area(hit):0);
-   },0);
-  };
-  let player=0;
-  for(const {patches} of this.tiles.values())for(const patch of patches)player+=painted(patch);
+  const size=(part:Rect)=>!mask?area(part):mask.reduce((sum,m)=>{
+   const hit=intersect(m,part);
+   return sum+(hit?area(hit):0);
+  },0);
+  const hers=(list:Patch[])=>list.filter(patch=>patch.owner===1);
+  const started=hers(this.initial);
+  let player=started.reduce((sum,patch)=>sum+size(patch),0);
+  // A tile keeps its own ink, which replaces the starting ink there.
+  for(const {frame,patches} of this.tiles.values()){
+   for(const patch of hers(patches))player+=size(patch);
+   for(const patch of started){
+    const hit=intersect(patch,frame);
+    if(hit)player-=size(hit);
+   }
+  }
   return {total:(mask??this.open).reduce((sum,p)=>sum+area(p),0),player};
  }
 }
@@ -150,7 +156,8 @@ class SurfaceInk{
 type Faces=Partial<Record<Side,SurfaceInk>>;
 export class LevelInk{
  private readonly faces:Faces[];
- private readonly visible:Partial<Record<Side,Rect[]>>[];
+ /** The parts of each block's top that can be seen from straight above. */
+ private readonly seen:(Rect[]|undefined)[];
  constructor(course:Course,solids:readonly Solid[],views:{surfaces:Surface[]}[]){
   this.faces=solids.map(solid=>{
    const faces:Faces={};
@@ -167,29 +174,21 @@ export class LevelInk{
    }
    return faces;
   });
-  // Orthographic projections count the first opaque face along each ray.
-  // Each visible piece is measured in the same coordinates as its ink.
-  this.visible=solids.map(solid=>{
-   const projections:Partial<Record<Side,Rect[]>>={};
-   for(const side of ['top','east','west','north','south'] as const){
-    const face=this.faces[solid.id][side];
-    if(!face)continue;
-    const [u,v,n,sign]=axes(side);
-    let visible=face.open;
-    for(const other of solids){
-     if(other===solid||!views[0].surfaces[other.id].opaque)continue;
-     const distance=sign*(other.center[n]-solid.center[n])+(other.size[n]-solid.size[n])/2;
-     if(distance<-.0001||Math.abs(distance)<=.0001&&other.id>solid.id)continue;
-     const x=other.center[u]-solid.center[u],y=other.center[v]-solid.center[v];
-     const cut={left:x-other.size[u]/2,right:x+other.size[u]/2,
-      bottom:y-other.size[v]/2,top:y+other.size[v]/2};
-     const next:Rect[]=[];
-     for(const part of visible)subtract(part,cut,next);
-     visible=next;
-    }
-    projections[side]=visible;
+  // Looking straight down, only the highest opaque block counts. Where two tops are level, the earlier block does.
+  this.seen=solids.map(solid=>{
+   let seen=this.faces[solid.id].top?.open;
+   if(!seen)return undefined;
+   for(const other of solids){
+    if(other===solid||!views[0].surfaces[other.id].opaque)continue;
+    const higher=other.center.y-solid.center.y+(other.size.y-solid.size.y)/2;
+    if(higher<-.0001||Math.abs(higher)<=.0001&&other.id>solid.id)continue;
+    const x=other.center.x-solid.center.x,z=other.center.z-solid.center.z;
+    const cut={left:x-other.size.x/2,right:x+other.size.x/2,bottom:z-other.size.z/2,top:z+other.size.z/2};
+    const next:Rect[]=[];
+    for(const part of seen)subtract(part,cut,next);
+    seen=next;
    }
-   return projections;
+   return seen;
   });
   // Derive the starting contact cells from the same physical patches in every view.
   for(const [view,{surfaces}] of views.entries())for(const [id,surface] of surfaces.entries()){
@@ -210,18 +209,16 @@ export class LevelInk{
  paint(mark:InkStamp){this.faces[mark.solid][mark.side]?.paint(mark);}
  at(id:number,side:Side,u:number,v:number){return this.faces[id][side]?.at(u,v)??0;}
  coverage(){
-  let total=0,player=0,top=0,paintedTop=0,projected=0,paintedProjected=0;
-  for(const [id,faces] of this.faces.entries())for(const [side,face] of Object.entries(faces)){
-   const area=face.coverage();
-   total+=area.total;
-   player+=area.player;
-   const mask=this.visible[id][side as Side];
-   if(!mask)continue;
-   const visible=face.coverage(mask);
-   projected+=visible.total;
-   paintedProjected+=visible.player;
-   if(side==='top'){top+=visible.total;paintedTop+=visible.player;}
+  let total=0,player=0,top=0,paintedTop=0;
+  for(const [id,faces] of this.faces.entries()){
+   for(const face of Object.values(faces)){
+    const area=face.coverage();
+    total+=area.total;
+    player+=area.player;
+   }
+   const roof=faces.top?.coverage(this.seen[id]);
+   if(roof){top+=roof.total;paintedTop+=roof.player;}
   }
-  return {total,player,top,paintedTop,projected,paintedProjected};
+  return {total,player,top,paintedTop};
  }
 }
