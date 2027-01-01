@@ -166,6 +166,8 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  const goal=target===undefined?(e.direction>0?right:left):clamp(target,lo,hi);
  const delta=goal-e.x;
  if(Math.abs(delta)>.02)e.direction=Math.sign(delta);
+ // At the end of its floor it can go no closer, but it still turns to her.
+ else if(nearby&&Math.abs(dx)>.02)e.direction=Math.sign(dx);
  const contact=e.kind==='scrapper'&&nearby&&inHerLane(e)&&Math.abs(dx)<1.17&&dx*e.direction>=0&&p.y<e.y+enemyStats.scrapper.height*.74;
  if(contact){
   if(e.timer<=0&&salmonHit(e,25))e.timer=.9;
@@ -231,6 +233,7 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
  const goal=nearby?clamp(p.x+approach,lo,hi):e.direction===1?patrolRight:patrolLeft;
  const delta=goal-e.x;
  if(Math.abs(delta)>.015)e.direction=Math.sign(delta);
+ else if(nearby&&Math.abs(p.x-e.x)>.02)e.direction=Math.sign(p.x-e.x);
  const inReach=nearby&&inHerLane(e)&&!smallfry&&Math.abs(p.x-e.x)<=spec.reach&&Math.abs(p.y-e.y)<.95;
  if(inReach&&e.timer<=0){
   e.attackTime=spec.windup;

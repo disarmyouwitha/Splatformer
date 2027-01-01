@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {courses,type Course,type EnemyKind} from '../src/maps.ts';
+import {enemyStats} from '../src/enemy-stats.ts';
 import {packState} from '../src/depth-report.ts';
 import {clearSight,wallsAt} from '../src/sim/contacts.ts';
 import {spawnEnemy,updateEnemies} from '../src/sim/enemies.ts';
@@ -523,6 +524,22 @@ test('a squid roll carries her past a monster',()=>{
   assert.ok(rolled,'she rolls');
   for(let i=0;i<60;i++){hold();simulate(walk(1,true));}
   assert.ok(p.x>1.3,`lane ${lane}, FEZ depth ${fezDepth}: ${p.x}`);
+ }
+ tuning.fezDepth=0;
+});
+
+test('a monster at the end of its floor turns to her when she stands behind it',()=>{
+ for(const fezDepth of [0,1])for(const kind of ['scrapper','chum','cohock'] as const)for(const way of [-1,1]){
+  tuning.fezDepth=fezDepth;
+  // The spawn shield is at the other end.
+  open({...level([[-15,0,30,1,'friendly',null,0,6]],[{kind,x:0,y:0,z:0,range:0}]),start:{x:way*-10,y:0,z:0}});
+  const e=game.enemies[0],{block}=room.surfaces[0],edge=way<0?block.x:block.x+block.w;
+  // As close to the edge as it can get, with its back to her.
+  e.x=edge-way*(kind==='scrapper'?.82:enemyStats[kind].width*.38);e.direction=-way;e.timer=0;
+  placePlayer(edge-way*.05,0,0);p.ground=block;game.leftSpawn=true;game.invuln=0;
+  let hit=false;
+  for(let i=0;i<240&&!hit;i++){simulate(still);hit=game.invuln>.8;}
+  assert.ok(hit,`${kind}, ${way<0?'left':'right'} edge, FEZ depth ${fezDepth}`);
  }
  tuning.fezDepth=0;
 });
