@@ -16,7 +16,7 @@ Existing levels need no conversion. Every block is 1 m now, and an old `blockSiz
 
 What players will notice:
 
-- The room does not turn while any monster is alive.
+- The room can turn at any time, unless it is locked.
 - Bombs and ink in the air survive a turn.
 - Every level opens with the Runner camera at 100%, unless it has a camera of its own. Zooms saved in a browser before this are no longer used.
 - **FEZ depth** is off by default, in Tune → Movement. With it on, full blocks stop her at any depth, so some free-play levels need top-only or background blocks before they play well that way.
@@ -441,6 +441,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | Monsters hit her at any depth of their floor with no wall in between, with FEZ depth on or off. This replaces hitting only in her lane with it off, from 2026-12-30. | disarmyouwitha |
 | 2027-01-01 | Monsters follow her rules for walls, in whichever mode is on. This replaces full walls always stopping them: with FEZ depth off they go round one that leaves floor in front, as she does. | disarmyouwitha |
 | 2027-01-01 | Respawning turns the room back to South, after dying and when reloading a checkpoint. From another side a wall could hide the spot, and she was then moved past it. | disarmyouwitha |
+| 2027-01-01 | The room can turn while monsters are alive, unless it is locked. A locked room never turns, with or without monsters. For now that is a Tune checkbox for the whole level. This replaces living monsters holding the view, from 2026-12-30. | disarmyouwitha |
 
 ## Review log
 

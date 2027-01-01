@@ -1,16 +1,12 @@
-/** Turning the room a quarter, and the monsters that hold the view. */
+/** Turning the room a quarter. */
 import {updateContacts} from './contacts.ts';
 import {room} from './level.ts';
 import {game,p,tuning} from './state.ts';
 
 /** The part of the room around her that counts as on screen, wherever the camera looks. */
 export const sideSight=()=>({x:p.x,y:p.y+2.25,...game.sight});
-/** How many monsters hold the view. While any is alive, wherever it is, the room does not turn. */
-export function monstersLeft(){
- if(game.launch||tuning.turnFreely)return 0;
- // A drain that is opening counts as the monsters it is about to drop.
- return game.enemies.filter(e=>e.hp>0).length+game.drains.filter(d=>d.opening).length;
-}
+/** A locked room never turns, with or without monsters in it. Any other can turn at any time. */
+export const roomLocked=()=>!!tuning.lockRoom;
 /** Shows the room from its next side. Nothing in it moves, unless she no longer fits where she stands. */
 export function turnRoom(dir:-1|1){
  room.rotate(p,dir);

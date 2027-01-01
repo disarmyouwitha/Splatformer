@@ -25,7 +25,7 @@ npm run build   # type-check, then build into dist/
 - **Ink.** Shots fly straight, then slow and fall, and paint what they hit. Friendly ink is for swimming, healing and hiding. Hostile ink slows the runner and wears her down to 70 HP. Standing in it never takes her lower.
 - **Walls.** In squid form she climbs friendly ink. Holding jump on a wall charges a surge, which gives brief armor.
 - **Squid roll.** Reverse and jump while swimming, or flick away from an inked wall and jump.
-- **Turning.** The room turns in quarters. The room does not turn while any monster is alive.
+- **Turning.** The room turns in quarters. It turns at any time, unless it is locked in Tune.
 - **Hits.** If a shot or a blast looks like a hit in the current view, it is one, whatever the depth. A bomb in flight moves like the runner: it passes in front of walls, not behind them.
 - **Exit.** The launch pad opens when its guard is beaten, its bomb target hit or its door unlocked. An exit with none of those needs every checkpoint.
 

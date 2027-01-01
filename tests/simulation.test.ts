@@ -13,7 +13,7 @@ import {game,onNews,p,tuning,type Enemy,type News} from '../src/sim/state.ts';
 import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
 import {groundInkOwner,hostileInkOwner} from '../src/physics.ts';
-import {monstersLeft,turnRoom} from '../src/sim/turn.ts';
+import {roomLocked,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
  const seen=new Set<string>();
@@ -143,12 +143,12 @@ test('the spawn shield pushes monsters away only in its own lane',()=>{
  }
 });
 
-test('the room does not turn while any monster is alive, however far away it is',()=>{
- open({...twoLanes,enemies:[{kind:'chum',x:10,y:0,z:-10},{kind:'drone',x:-10,y:0,z:10}]});
- assert.equal(monstersLeft(),2);
- game.enemies[0].hp=0;assert.equal(monstersLeft(),1);
- tuning.turnFreely=1;assert.equal(monstersLeft(),0);tuning.turnFreely=0;
- game.enemies[1].hp=0;assert.equal(monstersLeft(),0);
+test('the room can turn with monsters alive, and a locked one never turns',()=>{
+ for(const enemies of [[],[{kind:'chum',x:10,y:0,z:-10}]] as Course['enemies'][]){
+  open({...twoLanes,enemies});
+  assert.equal(roomLocked(),false);
+  tuning.lockRoom=1;assert.equal(roomLocked(),true);tuning.lockRoom=0;
+ }
 });
 
 test('nothing touches a background block, with FEZ depth on or off',()=>{
@@ -223,8 +223,8 @@ test('ink, broken crates and beaten monsters last through a respawn and a turn',
 });
 
 test('a wall between them keeps her safe from monsters, whatever the turn lock and FEZ depth say',()=>{
- for(const turnFreely of [0,1])for(const fezDepth of [0,1])for(const covered of [false,true]){
-  tuning.turnFreely=turnFreely;tuning.fezDepth=fezDepth;
+ for(const lockRoom of [0,1])for(const fezDepth of [0,1])for(const covered of [false,true]){
+  tuning.lockRoom=lockRoom;tuning.fezDepth=fezDepth;
   open({...yard,crates:[],start:{x:-11,y:0,z:0},enemies:[{kind:'sentry',x:-3,y:0,z:-3,range:0}],
    platforms:[...yard.platforms,[-1,4,5,4,covered?null:'background',null,0,1]]});
   placePlayer(3,0,3);game.invuln=0;
@@ -239,20 +239,20 @@ test('a wall between them keeps her safe from monsters, whatever the turn lock a
   updateShots(1/120);
   assert.equal(p.health===100,covered);
  }
- tuning.fezDepth=tuning.turnFreely=0;
+ tuning.fezDepth=tuning.lockRoom=0;
 });
 
 test('a wall shields her from a monster blast, with FEZ depth on or off',()=>{
- for(const turnFreely of [0,1])for(const fezDepth of [0,1])for(const covered of [false,true]){
-  tuning.turnFreely=turnFreely;tuning.fezDepth=fezDepth;
+ for(const lockRoom of [0,1])for(const fezDepth of [0,1])for(const covered of [false,true]){
+  tuning.lockRoom=lockRoom;tuning.fezDepth=fezDepth;
   open({...yard,crates:[],start:{x:-11,y:0,z:0},platforms:[...yard.platforms,[-.1,4,.2,4,covered?null:'background',null,0,24]]});
   placePlayer(.8,0,0);game.invuln=0;
   spawnShot(-.6,.3,0,-60,true,false,0,true,1,0);
   updateShots(1/60);
   assert.equal(game.shots.length,0,'it went off');
-  assert.equal(p.health===100,covered,`lock ${turnFreely}, FEZ ${fezDepth}, wall ${covered}`);
+  assert.equal(p.health===100,covered,`lock ${lockRoom}, FEZ ${fezDepth}, wall ${covered}`);
  }
- tuning.fezDepth=tuning.turnFreely=0;
+ tuning.fezDepth=tuning.lockRoom=0;
 });
 
 test('with FEZ depth on, a monster the view hides cannot see her, and one that shows can',()=>{
