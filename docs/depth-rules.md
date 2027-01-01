@@ -82,7 +82,7 @@ Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from
 | Landing or stepping onto a floor | `staySupported` | Moves her onto that floor, if it misses her lane or a block hides her there |
 | Turning the room | `turnLanding` | Keeps her spot if it fits, else finds a clear one on the same floor |
 
-Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
+Respawning puts her at the spawn or checkpoint, and turns the room back to South, even with monsters alive. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
 
 ## Walls and floors
 

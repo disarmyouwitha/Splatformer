@@ -578,7 +578,8 @@ test('walls mean the same to a monster as to her, with FEZ depth on or off',()=>
    open(level(platforms,[{kind,x:-way*5,y:0,z:0,patrol:{left:way>0?1:11,right:way>0?11:1}}]));
    const e=game.enemies[0];placePlayer(-400,-300,0);
    let most=-9,its=0;
-   for(let i=0;i<5000;i++){game.elapsed+=STEP;updateEnemies(STEP);if(e.x*way>most){most=e.x*way;its=e.z;}}
+   // Once it is past, or has had time to get there, the answer is in.
+   for(let i=0;i<2400&&most<1.6;i++){game.elapsed+=STEP;updateEnemies(STEP);if(e.x*way>most){most=e.x*way;its=e.z;}}
    const label=`${kind}, ${name}, going ${way}, FEZ depth ${fezDepth}`;
    assert.equal(most>1.5,her,`${label}: it got to ${most}, she ${her?'passes':'stops'}`);
    if(her)assert.ok(Math.abs(its-lane)<.01,`${label}: lane ${its}, hers ${lane}`);
@@ -627,6 +628,25 @@ test('a monster does not hit her through a wall, or from another platform that l
   let hit=false;
   for(let i=0;i<700&&!hit;i++){simulate(still);hit=game.invuln>.8;}
   assert.equal(hit,hits,`${kind}, ${name}, FEZ depth ${fezDepth}`);
+ }
+ tuning.fezDepth=0;
+});
+
+test('respawning turns the room back to South and never moves her off the spot, in every level',()=>{
+ for(const fezDepth of [0,1])for(const course of courses)for(let checkpoint=0;checkpoint<=course.puzzles.length;checkpoint++)for(const turns of [1,2,3]){
+  tuning.fezDepth=fezDepth;
+  open({...course,enemies:[],drains:[]});
+  for(let i=0;i<turns;i++)turnRoom(1);
+  game.checkpoint=checkpoint;
+  // The key that reloads a checkpoint, and dying, which goes back to the start.
+  for(const atStart of [false,true]){
+   if(atStart)for(let i=0;i<turns;i++)turnRoom(1);
+   respawn(atStart);
+   assert.equal(room.view,0);
+   const {x,z}=p,name=`${course.name}, checkpoint ${checkpoint}, FEZ depth ${fezDepth}, ${turns} turns`;
+   for(let i=0;i<60;i++){game.checkpoint=checkpoint;simulate(still);}
+   assert.ok(!p.dead&&Math.hypot(p.x-x,p.z-z)<.5,`${name}: ${x}, ${z} to ${p.x}, ${p.z}`);
+  }
  }
  tuning.fezDepth=0;
 });

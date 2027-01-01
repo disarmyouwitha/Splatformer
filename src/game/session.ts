@@ -3,7 +3,8 @@ import {el,toast} from './page';
 import {deathEffect,damageVeil} from './stage';
 import {clearInput} from './input';
 import {characterReady,startButton,loadCharacter} from './look';
-import {clearEffects,mapSelect} from './level';
+import {clearEffects,mapSelect,showView} from './level';
+import {propsView} from './arena';
 import {startLevel} from '../sim/campaign';
 import {viewH} from './camera';
 import {game,p} from '../sim/state';
@@ -14,7 +15,7 @@ import {display} from './display';
 export function showRespawn(){
  deathEffect.stop();
  damageVeil.reset();
- clearEffects();clearInput();
+ clearEffects();propsView.sweep();showView();clearInput();
  display.cameraX=p.x+6;display.cameraY=p.y+3.48;
 }
 export function showDeath(){
