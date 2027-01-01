@@ -190,7 +190,7 @@ export function updateShots(dt:number){
   const next=s.enemy?{x:s.x+s.vx*dt,y:s.y+s.vy*dt}:advanceInk(s,dt,s.droplet),{z}=s;
   const hit=s.enemy&&!tuning.fezDepth
    ?hitBlock([...room.solidsAt(z),...props.inLane(z)],s.x,s.y,next.x,next.y)
-   :room.inkHit(inkRayTargets(z),s.x,s.y,next.x,next.y,z,s.stayInLane);
+   :room.inkHit(inkRayTargets(z),s.x,s.y,next.x,next.y,z,s.stayInLane,!s.enemy);
   return {next,z,hit};
  });
  const nx=shownAt(s.view,next.x,z).x,ny=next.y;

@@ -1,10 +1,10 @@
 /** One step of the runner in a room. The game and the tests both move her with this, so they follow the same depth rules. */
-import {step,type Block,type Input,type State} from './physics.ts';
+import {HALF,step,type Block,type Input,type State} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
 import {stayVisible} from './fez-depth.ts';
-import {besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,hasLowCeiling,inStandingLane,jumpCeilings,landingRoofs,
- passInFront,touchable,tryDrop,walkAroundWall,wallSwimContacts,type Tried} from './runner-depth.ts';
+import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,hasLowCeiling,goesBehind,hiderOf,hidesNow,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
+ passInFront,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,wouldHide,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
 export type Moves=Pick<Input,'move'|'up'|'down'|'fluid'|'jump'|'jumpPressed'|'jumpReleased'|'climbUp'|'surgeHeld'|'surgeReleased'>&
@@ -12,6 +12,9 @@ export type Moves=Pick<Input,'move'|'up'|'down'|'fluid'|'jump'|'jumpPressed'|'ju
 /** Crates and doors. */
 export type Props={bodies(depth:number):Block[];
  blocksSideStep(fromX:number,toX:number,y:number,height:number,fromZ:number,toZ:number):boolean};
+/** With FEZ depth on, whether she could come out in front of what would cover her at `x`, standing up or as she is. */
+const comesOut=(room:Room,p:State,props:Props,x=p.x,fluid=p.fluid)=>
+ stayVisible(room,{...p,x,fluid,turned:false},depth=>props.bodies(depth));
 const noProps:Props={bodies:()=>[],blocksSideStep:()=>false};
 export type StepOptions={dt?:number;tuning?:Readonly<PhysicsTuning>;props?:Props;
  /** Called once a drop is settled, with what she can touch, just before she moves. With FEZ depth on, it is called
@@ -47,18 +50,20 @@ export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readon
 /** Moves her on by one step. Returns the moves that counted. */
 export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
  const {dt=1/120,tuning=DEFAULT_PHYSICS,props=noProps,ready,explain}=options;
- const moves=drop(room,p,asked,options);
+ const moves=drop(room,p,asked,options),fez=!!tuning.fezDepth;
  if(moves.fluid)p.emergeForeground=false;
- else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p)!==undefined;
+ else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p,fez)!==undefined;
  p.swimHeld=moves.fluid;
- const fez=!!tuning.fezDepth;
- const near=runnerContacts(room,p,props,tuning);
+ const background=inBackground(room,p,fez),inAir=!p.ground;
+ const near=background?[...laneContacts(room,p),...props.bodies(p.z)]:runnerContacts(room,p,props,tuning);
+ const taken=(z:number)=>props.bodies(z).some(b=>b!==p.ground&&acrossBody(b,p.x)&&besideBody(b,p.y,bodyHeight(p)));
  ready?.(near);
  const input:Input={...moves,
   offDepth:b=>room.offDepth(b,p.z),
   inStandingLane:b=>inStandingLane(room,b,p.z),
-  hasLowCeiling:()=>hasLowCeiling(room,p,fez),
-  jumpCeilings:()=>jumpCeilings(room,p),
+  // The solver checks for blocks in her own lane by itself.
+  hasLowCeiling:()=>!background&&hasLowCeiling(room,p,fez,()=>comesOut(room,p,props,p.x,false)),
+  jumpCeilings:()=>background?[]:jumpCeilings(room,p),
   canGrip:(b,face,height)=>canGrip(room,b,face,p,height),
   projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
  // The wall contacts already hold the climb's route, so only an ordinary move
@@ -68,13 +73,26 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  input.risesPast=b=>!climb?.includes(b)&&passInFront(room,p,b,fez);
  const contacts=climb??(p.dropFrom?near.filter(b=>b!==p.dropFrom):near);
  if(!climb){
-  input.canLand=b=>canLand(room,b,p);
-  input.walkAround=(fromX,toX,height)=>!!search('walk around',p,explain,tried=>walkAroundWall(room,p,fromX,toX,height,
-   (entry,lane)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane),tried));
+  input.canLand=b=>canLand(room,b,p)&&landsOnFloor(room,p,b,fez,inAir,taken);
+  input.walkAround=(fromX,toX,height)=>{
+   if(background)return false;
+   const blocked=(entry:number,lane:number)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane);
+   return !!search('walk around',p,explain,tried=>walkAroundWall(room,p,fromX,toX,height,blocked,tried)||
+    !fez&&walkBehind(room,p,fromX,toX,height,blocked,tried));
+  };
  }
- step(p,input,contacts,dt,tuning,climb?[]:landingRoofs(room,p,contacts),wall=>!climb&&passInFront(room,p,wall,fez));
- search('floor',p,explain,tried=>staySupported(room,p,tried));
+ // With FEZ depth on, she may come out in front instead, on a floor the walk around could not reach.
+ input.wouldHide=(b,height,fromX)=>wouldHide(room,p,b,height,fez,fromX)&&
+  !(fez&&!background&&comesOut(room,p,props,Math.max(b.x-HALF+.02,Math.min(b.x+b.w+HALF-.02,p.x))));
+ if(!climb)input.hidesNow=(fromX,height)=>hidesNow(room,p,fromX,height,fez)&&!(fez&&!background&&comesOut(room,p,props));
+ input.goesBehind=b=>{const s=room.surfaceOf(b);return !!s&&goesBehind(room,s,p,fez);};
+ // Background mode, after a turn, ends once she shows.
+ if(p.turned&&p.ground&&!hiderOf(room,p,bodyHeight(p),fez))p.turned=false;
+ step(p,input,contacts,dt,tuning,climb?[]:landingRoofs(room,p,contacts),wall=>!climb&&(passInFront(room,p,wall,fez)||input.goesBehind!(wall)));
+ search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
  if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
- if(p.emergeForeground&&emergeDepth(room,p)===undefined)p.emergeForeground=false;
+ // In the flat view, a turn or a landing can leave her where only a squid fits.
+ if(fez&&!background&&p.ground&&!p.fluid&&hasLowCeiling(room,p,true,()=>comesOut(room,p,props)))p.fluid=true;
+ if(p.emergeForeground&&emergeDepth(room,p,fez)===undefined)p.emergeForeground=false;
  return moves;
 }

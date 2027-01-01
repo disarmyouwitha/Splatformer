@@ -384,7 +384,7 @@ test('collapsed contacts prioritize the visible wall over a nearer lane with the
  assert.equal(p.z,0);
 });
 
-test('surfacing in a collapsed gap keeps the floor and stands her up in front of a ledge behind her or a top-only one',()=>{
+test('surfacing in a collapsed gap keeps the floor and stands her up by any ledge that is not in her lane, or is top-only',()=>{
  for(const depth of [-2,0,2])for(const topOnly of [false,true]){
   const room=new Room({name:'Headroom',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
    platforms:[[-3,0,6,1,'friendly',null,0,1],[-1,1.8,2,1,null,null,depth,1,{topOnly}]]});
@@ -394,11 +394,11 @@ test('surfacing in a collapsed gap keeps the floor and stands her up in front of
   p.fluid=true;
   const input:Moves={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
   const drawnDepth=emergeDepth(room,p);
-  if(depth>=0&&!topOnly)assert.ok(drawnDepth!==undefined&&drawnDepth>depth+.5);
+  if(depth===0&&!topOnly)assert.ok(drawnDepth!==undefined&&drawnDepth>depth+.5);
   else assert.equal(drawnDepth,undefined);
   for(let frame=0;frame<8;frame++){
    advanceRunner(room,p,input);
-   assert.equal(p.fluid,!topOnly&&depth>=0);
+   assert.equal(p.fluid,!topOnly&&depth===0);
    assert.equal(p.ground,floor);
    assert.equal(p.y,0);
    assert.equal(p.z,0);
@@ -435,7 +435,7 @@ test('jumping under an off-depth ceiling stops at the underside unless it is top
  }
 });
 
-test('an overhead ledge stops a runner following the floor only when it is nearer the camera',()=>{
+test('an overhead ledge that only covers her head lets a runner follow the floor, behind her or nearer the camera',()=>{
  const draft=cloneCourse(blankRoom);
  draft.start.y=12;
  draft.platforms.push([-6,12,12,16,null,null,0,12],[6,14.1,4,1,null,null,0,4]);
@@ -450,9 +450,9 @@ test('an overhead ledge stops a runner following the floor only when it is neare
   for(let i=0;i<150;i++){
    advanceRunner(room,p,input);
   }
-  const ledge=room.surfaces[3].block,nearer=room.surfaces[3].front>p.z;
-  assert.equal(nearer,dir===1);
-  if(nearer)assert.ok(Math.abs(p.x+.39-ledge.x)<.02);else assert.ok(p.x>2);
+  const ledge=room.surfaces[3].block;
+  assert.equal(room.surfaces[3].front>p.z,dir===1);
+  assert.ok(p.x>2);
   assert.equal(p.z,4);
   p.ground=null;
   p.x=0;p.y=ledge.y+ledge.h+.01;p.vy=-3;
@@ -766,10 +766,10 @@ test('wall ink checks coverage at the impact depth',()=>{
  assert.equal(sample(wall,'right',2.2),1);
 });
 
-test('a hidden runner cannot drop, even with a floor on her side of the wall',()=>{
- for(const depth of [2,12]){
+test('a runner behind a wall cannot drop through it, hidden or with her head showing',()=>{
+ for(const depth of [2,12])for(const top of [6,8]){
   const room=new Room({name:'Drop',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],
-   platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,6,4,6,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
+   platforms:[[-5,0,10,1,null,null,0,depth],[-2,5,4,1,null,null,0,2],[-2,top,4,top,null,null,3,2],[-2,3,4,1,null,null,6,2]]});
   const p=player(0,5);
   p.ground=room.surfaces[1].block;
   p.z=0;
@@ -877,7 +877,7 @@ test('a Down drop clears the departing tower before falling or refuses a hidden 
  }
 });
 
-test('solid sides require clearance while top-only sides allow passage',()=>{
+test('the side of a block in her lane stops her, full or top-only',()=>{
  for(const topOnly of [false,true])for(const fluid of [false,true]){
   for(const depth of [0,2]){
    const room=new Room({name:'Side',square:true,start:{x:0,y:0,z:0},enemies:[],puzzles:[],
@@ -888,7 +888,7 @@ test('solid sides require clearance while top-only sides allow passage',()=>{
    for(let n=0;n<120;n++){
     advanceRunner(room,p,{move:1,up:false,down:false,fluid,jump:false,jumpPressed:false,jumpReleased:false});
    }
-   assert.equal(p.x>0,topOnly||depth===2);
+   assert.equal(p.x>0,depth===2);
    assert.equal(p.z,depth);
   }
  }
@@ -1090,7 +1090,7 @@ test('an overlapping foreground wall hides a projected climb and a background ju
  const p=player(-.89,0);
  assert.equal(canGrip(room,hidden,'left',p,.62),false);
  assert.equal(canLand(room,hidden,p),false);
- p.x=0;p.ground=floor;
+ p.x=0;p.ground=floor;p.turned=true;
  staySupported(room,p);
  for(let n=0;n<120;n++){
   advanceRunner(room,p,{move:0,up:false,down:false,fluid:false,jump:n===0,jumpPressed:n===0,jumpReleased:n===1});

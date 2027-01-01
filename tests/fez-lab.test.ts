@@ -67,10 +67,20 @@ test('station 4: the crate at the back blocks her only with FEZ depth, and she c
  hop({move:1});go(60,{move:1});assert.ok(x()>19,`she is at ${x()}, ${p.y}`);
 }));
 
-test('station 5: a ledge nearer the camera stops her either way',()=>both(()=>{
+test('station 5: a ledge nearer the camera that only covers her head stops her only with FEZ depth',()=>both(fez=>{
  at(25,0,0);go(120,{move:1});
+ if(!fez){assert.ok(x()>29.5&&!p.fluid,`she is at ${x()}`);return;}
  assert.ok(Math.abs(x()-26.61)<.02,`she is at ${x()}`);
  go(120,{move:1,fluid:true});assert.ok(x()>29.5);
+}));
+
+test('with FEZ depth, a turn that leaves no room to stand under a ledge makes her a squid until she is out',()=>both(fez=>{
+ // A floor with a ledge 1 m up. From the side, the ledge ends before her.
+ setLevel({name:'t',square:true,start:{x:0,y:0,z:0},puzzles:[],enemies:[],platforms:[[-8,0,16,1,null,null,0,16],[-4,2,8,1,null,null,-4,2]]});
+ game.enemies=[];placePlayer(0,.02,0);go(20);assert.equal(p.fluid,fez,'she is put there, and only a squid fits');
+ turnRoom(1);go(10);assert.equal(p.fluid,false,'room to stand from the side');
+ turnRoom(-1);go(20);assert.equal(p.fluid,fez);assert.equal(p.y,0);
+ go(300,{move:1});assert.equal(p.fluid,false);assert.ok(p.x>4,`she is at ${p.x}`);
 }));
 
 test('station 6: after a turn right, the tower hides her, and she can walk out',()=>both(fez=>{

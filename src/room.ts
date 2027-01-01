@@ -2,7 +2,8 @@
 import {InkBurial} from './ink-burial.ts';
 import {faceOf,isFlat,onSide,sideOf,stampIn,viewOf,type InkStamp} from './ink-stamp.ts';
 import {quarterTurn} from './quarter-turn.ts';
-import {CELL,takesInk,faceCellCenter,faceExposed,facePoint,hitBlock,type Block,type Face,type State} from './physics.ts';
+import {CELL,takesInk,faceCellCenter,faceExposed,facePoint,hitBlock,sample,type Block,type Face,type State} from './physics.ts';
+import type {Course} from './maps.ts';
 import {joinSpans,RoomShape,type Surface} from './room-shape.ts';
 import {moveToLane,turnLanding} from './runner-depth.ts';
 
@@ -13,7 +14,7 @@ type Newest=Partial<Record<Face,number[]>>;
 /** `touched` is the last stroke that reached each face, so whoever draws it knows when to look again. */
 type RimBlock=Block&{newest:Newest;touched:Partial<Record<Face,number>>};
 /** What one view has made of the ink so far, and the newest stroke each part has taken in. */
-type Look={contact:number;rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,Wall>;upTo:number}};
+type Look={contact:number;rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,Wall>;upTo:number};start?:Block['ink'][]};
 /** The newest stroke of each owner at each height of a wall that faces the camera. */
 export type Wall={newest:number[];touched:number};
 
@@ -29,18 +30,25 @@ export class Room extends RoomShape{
  private looks:Look[]=[0,1,2,3].map(()=>({contact:-1}));
  inkRevision=0;
 
+ constructor(course:Course){
+  super(course);
+  this.sampleInk();
+ }
+
  /** Trace from the runner before accepting the model's muzzle as the origin. */
  inkLaunch(blocks:Block[],body:{x:number;y:number},muzzle:{x:number;y:number},z:number){
   const stayInLane=this.hiddenAt(body.x,body.y,z);
-  const hit=this.inkHit(blocks,body.x,body.y,muzzle.x,muzzle.y,z,stayInLane);
+  const hit=this.inkHit(blocks,body.x,body.y,muzzle.x,muzzle.y,z,stayInLane,true);
   const origin=hit||(!stayInLane&&this.hiddenAt(muzzle.x,muzzle.y,z)?body:muzzle);
   return {origin,hit,stayInLane};
  }
 
  /** If it looks like a hit, it is one, whatever the depth. Ink only passes a face that is covered in this view,
-     and ink that starts out of sight behind something stays in its lane. */
- inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,stayInLane=this.hiddenAt(x,y,z)){
+     and ink that starts out of sight behind something stays in its lane. Her own ink (`hers`) goes up through the underside
+     of a top-only ledge, as she does. */
+ inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,stayInLane=this.hiddenAt(x,y,z),hers=false){
   return hitBlock(blocks,x,y,nx,ny,(b,face,at)=>{
+   if(hers&&b.topOnly&&face==='bottom')return true;
    const surface=this.surfaceOf(b);
    if(!surface)return false;
    const projected=!this.containsDepth(surface,z);
@@ -183,12 +191,38 @@ export class Room extends RoomShape{
   for(let i=from;i<this.stamps.length;i++)take(this.stamps[i]);
   return this.nextStamp-1;
  }
+ /** The ink this view starts with. As with strokes, edges that line up share it, whatever their depth. */
+ private startInk(){
+  const look=this.looks[this.view];
+  return look.start??=this.surfaces.map(({block,initial},i)=>{
+   const ink=structuredClone(initial);
+   for(const face of ['top','left','right'] as const){
+    if(this.surfaces[i].ghost||!takesInk(block,face))continue;
+    const line=face==='top'?'y':'x',edge=facePoint(block,face,0)[line];
+    const sources=this.surfaces.filter((s,j)=>j!==i&&!s.ghost&&s.initial[face].some(Boolean)&&Math.abs(facePoint(s.block,face,0)[line]-edge)<.001)
+     .sort((a,b)=>b.front-a.front);
+    if(!sources.length)continue;
+    const neighbors=face==='top'?[]:this.wallNeighbors(block,this.surfaces[i].front);
+    ink[face].forEach((owner,k)=>{
+     const at=faceCellCenter(block,face,k),{x,y}=facePoint(block,face,at);
+     if(owner||face!=='top'&&!faceExposed(block,face,at,neighbors))return;
+     for(const {block:b,initial:from} of sources){
+      const along=face==='top'?x-b.x:y-b.y;
+      if(along<0||along>(face==='top'?b.w:b.h))continue;
+      const shared=sample({...b,ink:from},face,along);
+      if(shared){ink[face][k]=shared;return;}
+     }
+    });
+   }
+   return ink;
+  });
+ }
  /** Brings the contact ink of this view up to date. */
  private sampleInk(){
   const look=this.looks[this.view];
   this.inkRevision++;
-  if(look.contact<0)for(const {block,initial} of this.surfaces){
-   for(const face of blockFaces)block.ink[face]=initial[face].slice();
+  if(look.contact<0)for(const [i,{block}] of this.surfaces.entries()){
+   for(const face of blockFaces)block.ink[face]=this.startInk()[i][face].slice();
    block.trail=undefined;
   }
   look.contact=this.catchUp(look.contact,mark=>this.sampleStamp(mark));
@@ -199,7 +233,7 @@ export class Room extends RoomShape{
  rimInk(){
   const look=this.looks[this.view];
   const rims=look.rims??={upTo:-1,
-   blocks:this.surfaces.map(({block,initial})=>({...block,ink:structuredClone(initial),trail:undefined,newest:{},touched:{}} as RimBlock))};
+   blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk()[i]),trail:undefined,newest:{},touched:{}} as RimBlock))};
   rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks));
   return rims.blocks;
  }

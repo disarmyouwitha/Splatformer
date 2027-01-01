@@ -7,9 +7,9 @@ import {Room} from '../src/room.ts';
 import {advanceRunner,type Moves} from '../src/runner-step.ts';
 
 const idle:Moves={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
-/** A floor, and a ledge with a gap a squid fits through but she does not. Its underside is 0.8 m up. */
-const under=(z:number,topOnly=false)=>new Room({name:'Ledge',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
- platforms:[[-10,0,20,1,'friendly',null,0,2],[0,1.8,4,1,null,null,z,2,{topOnly}]] as Course['platforms']});
+/** A floor, and a ledge with a gap a squid fits through but she does not. Its underside is 0.8 m up, 1 m below its top. */
+const under=(z:number,topOnly=false,top=1.8)=>new Room({name:'Ledge',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+ platforms:[[-10,0,20,1,'friendly',null,0,2],[0,top,4,1,null,null,z,2,{topOnly}]] as Course['platforms']});
 const start=(room:Room,x=-3)=>{const p=player(x,0,0);p.ground=room.surfaces[0].block;return p;};
 const run=(room:Room,p:State,steps:number,moves:Partial<Moves>={},tuning=DEFAULT_PHYSICS)=>{
  for(let i=0;i<steps;i++)advanceRunner(room,p,{...idle,...moves},{tuning});
@@ -25,8 +25,8 @@ test('a ledge behind her is never in the way: she walks past, swims, and stands 
  assert.equal(p.fluid,false);assert.equal(p.z,0);
 });
 
-test('a ledge nearer the camera stops her at its edge, and a squid still fits under it',()=>{
- const room=under(infront),p=start(room);
+test('a ledge in her lane stops her at its edge, and a squid still fits under it',()=>{
+ const room=under(0,false,1.5),p=start(room);
  run(room,p,120,{move:1});
  assert.ok(Math.abs(p.x+.39)<.02,`she is at ${p.x}`);
  run(room,p,40,{move:1,fluid:true});
@@ -34,6 +34,17 @@ test('a ledge nearer the camera stops her at its edge, and a squid still fits un
  run(room,p,10);assert.equal(p.fluid,true,'there is no room to stand');
  run(room,p,120,{move:1});
  assert.ok(p.x>4);assert.equal(p.fluid,false);
+});
+
+test('she walks in behind a ledge that only covers her head, stands there, and cannot jump up behind it',()=>{
+ const room=under(infront),p=start(room);
+ run(room,p,85,{move:1});
+ assert.ok(p.x>.5&&p.x<3.5,`she is at ${p.x}`);assert.equal(p.z,0);
+ run(room,p,20,{fluid:true});run(room,p,5);
+ assert.equal(p.fluid,false);assert.equal(p.emergeForeground,false,'she is drawn behind it');
+ run(room,p,1,{jump:true,jumpPressed:true});
+ for(let i=0;i<40;i++){run(room,p,1,{jump:true});assert.ok(p.y<.05);}
+ run(room,p,200,{move:1});assert.ok(p.x>4);
 });
 
 const fez={...DEFAULT_PHYSICS,fezDepth:1};

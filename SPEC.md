@@ -418,6 +418,20 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2026-12-31 | A level may have no exit, for free play and worlds. Later, a door or something else could be a way out too. | disarmyouwitha |
 | 2026-12-31 | A move in depth is as small as it can be. Walking around a block only just clears it, and a landing on another floor stops at its closest edge (`standOn`). Which floor she lands on has not changed. Both depth modes. | disarmyouwitha |
 | 2026-12-31 | Down + jump works only when she shows before the drop and where she lands, with FEZ depth on or off. | disarmyouwitha |
+| 2026-12-31 | Partly covered counts as showing. With FEZ depth off, she can walk, stand and drop behind a ledge that only covers her head, which replaces the 2026-12-30 rule for ledges nearer the camera. With it on, only a squid fits there, and she can't drop past a floor that would crush her. | disarmyouwitha |
+| 2026-12-31 | With FEZ depth on, a turn that leaves no room to stand puts her in squid form. | disarmyouwitha |
+| 2026-12-31 | She does not walk in behind a top-only block. With no floor in front, it stops her at its edge like a full one, with FEZ depth on or off. | disarmyouwitha |
+| 2026-12-31 | Only a turn can leave her behind or inside a block. Partly covered counts as showing only with FEZ depth off. | disarmyouwitha |
+| 2027-01-01 | With FEZ depth on, she is never behind or inside a block, except after a turn, and never stands on air. So a block with no real floor in front stops her at its side, top-only or not. Letting the floor she can see hold her was tried and rejected, as it put her out on air. | disarmyouwitha |
+| 2027-01-01 | With FEZ depth off, she passes behind a block, nearer the camera or in her own lane, full or top-only, as long as part of her would still show, measured standing up. Going in front comes first. If neither works, its side stops her. This replaces walking through top-only sides, and only ever stepping forward. | disarmyouwitha |
+| 2027-01-01 | A spot behind or inside a block is not a place to land. She moves to the closest place in front on that floor, or, with FEZ depth off, behind where part of her shows. Only landing uses this (`standingSpot`). Walking and Down + jump keep their own rules. | disarmyouwitha |
+| 2027-01-01 | She only lands where there is real floor for her to stand on, with FEZ depth on or off. If a jump misses and the floor below has no such place, she falls past it, even out of the level. | disarmyouwitha |
+| 2027-01-01 | Background mode: after a turn leaves her hidden, only blocks in her own lane stop her, and nothing changes her depth, until she shows again. This includes a full wall in her lane that something covers. With FEZ depth on or off. She can walk off an edge she cannot see, and can come out past a wall that would stop her in front. | disarmyouwitha |
+| 2027-01-01 | Her ink goes up through the underside of a top-only ledge, with FEZ depth on or off. The sides and top still take ink. | disarmyouwitha |
+| 2027-01-01 | Otherwise her depth never changes. It changes only when she walks around a block, lands or steps onto a floor, uses Down + jump, is moved to the front because something would hide her (FEZ depth on), no longer fits after a turn, or respawns. A closer floor alone is no reason. | disarmyouwitha |
+| 2027-01-01 | **Not agreed yet.** With FEZ depth off, steering in the air stops where going on would bring her down hidden. Landings cover this now, so it may not be needed. | Claude, built without asking |
+| 2027-01-01 | **Not agreed yet.** With FEZ depth on, she goes into squid form any time there is no room to stand, not only after a turn. | Claude, built without asking |
+| 2027-01-01 | In the air, the side of a top-only block stops her only where she would come down behind it or inside it. | disarmyouwitha, after playing both cases |
 
 ## Review log
 

@@ -196,7 +196,7 @@
       "y": 0,
       "z": 0,
       "name": "5 / SAME IN BOTH",
-      "tip": "This ledge is nearer the camera, so it stops you either way. Swim under it."
+      "tip": "This ledge is nearer the camera, but it only covers your head. Off: walk in behind it. On: it stops you, so swim under it."
     },
     {
       "x": 39,

@@ -19,6 +19,64 @@ const fillsLane=(s:Surface,z:number,slack=.001)=>Math.abs(s.z-z)<s.depth/2+HALF-
 /** Whether something in this lane goes by in front of a block, so that the block is not in its way. This is where the two
     sets of rules part. With depth real, it does if the block is wholly behind it. With `fez` the view is flat, and nothing is. */
 export const goesInFront=(s:Surface,z:number,fez:boolean)=>!fez&&z>=s.front+HALF-.001;
+type Place=Pick<State,'x'|'y'|'z'>;
+/** Whether a block is wholly nearer the camera than she is. */
+const nearer=(s:Surface,z:number)=>s.back>=z+HALF-.001;
+/** With depth real, blocks nearer the camera hide her once they cover all of her, standing up. Stacked ones count together.
+    Measured standing, so that her form makes no difference to where she can go. Ones no taller than `roof` are left out. */
+function coversAll(room:RoomShape,{x,y,z}:Place,roof=-Infinity){
+ const spans=joinSpans(room.surfaces.filter(s=>s.opaque&&nearer(s,z)&&x>s.block.x+.001&&x<s.block.x+s.block.w-.001)
+  .map(({block:b})=>({lo:b.y,hi:b.y+b.h})));
+ return spans.some(({lo,hi})=>lo<=y+.015&&hi>=y+HEIGHT-.015&&hi>roof+.015);
+}
+/** THE rule for being hidden, for every move. Returns what hides her at a place.
+    - With `fez`, any block that covers any part of her, and is nearer the camera or has her inside it.
+    - With depth real, nearer blocks that cover all of her, or one in her lane that has more than her head inside it.
+    In the air, `inside` is off, as she may be on her way up through a top-only block. */
+export function hiderOf(room:RoomShape,at:Place,height:number,fez:boolean,inside=true){
+ const {x,y,z}=at,all=!fez&&coversAll(room,at);
+ return room.surfaces.find(s=>{
+  const b=s.block;
+  if(!s.opaque||!(inside?s.front>z+.001:s.back>=z-.001)||!besideBody(b,y,height))return false;
+  if(fez)return acrossBody(b,x);
+  return x>b.x+.001&&x<b.x+b.w-.001&&(nearer(s,z)?all:b.y<y+height/2-.001);
+ });
+}
+/** The top of the floor under her in her own lane, which is where a fall ends. */
+const floorBelow=(room:RoomShape,p:State,x:number)=>Math.max(...room.surfaces.filter(s=>!s.ghost&&s.block!==p.dropFrom&&
+ room.containsDepth(s,p.z)&&acrossBody(s.block,x)&&s.block.y+s.block.h<=p.y+.025).map(s=>s.block.y+s.block.h));
+/** Whether she can go by behind a block. It has to be wholly nearer the camera, and some of her has to show, here and where
+    she would come down. With `fez` the view is flat, and there is no room behind it. */
+export function goesBehind(room:RoomShape,s:Surface,p:State,fez:boolean){
+ if(fez||!nearer(s,p.z))return false;
+ const x=clamp(p.x,s.block.x+.02,s.block.x+s.block.w-.02);
+ return [p.y,floorBelow(room,p,x)].every(y=>!coversAll(room,{x,y,z:p.z}));
+}
+/** Whether a top-only block stops her at its side, as a full one does: going on would put her behind it or inside it. If she
+    is hidden already, after a turn, she may go on until she is out. */
+export function wouldHide(room:RoomShape,p:State,block:Block,height:number,fez:boolean,fromX=p.x){
+ const surface=room.surfaceOf(block);
+ if(!block.topOnly||!surface?.opaque||surface.front<=p.z+.001||!besideBody(block,p.y,height))return false;
+ if(hiderOf(room,{...p,x:fromX},height,fez)){
+  // After a turn, the next block in her own lane still stops her. From inside one, she may walk out.
+  const inside=room.surfaces.some(({block:b,...s})=>s.opaque&&b!==block&&b!==p.ground&&s.back<p.z&&s.front>p.z&&
+   fromX>b.x&&fromX<b.x+b.w&&besideBody(b,p.y,height));
+  return !!p.turned&&!inside&&fillsLane(surface,p.z)&&block.y<p.y+height/2-.001;
+ }
+ if(goesBehind(room,surface,p,fez))return false;
+ if(p.ground)return fez||nearer(surface,p.z)||block.y<p.y+height/2-.001;
+ // In the air she goes past it, unless she would come down behind it or inside it.
+ const inset=Math.min(HALF,block.w/2);
+ return besideBody(block,floorBelow(room,p,clamp(p.x,block.x+inset,block.x+block.w-inset)),HEIGHT);
+}
+/** Whether she showed at `fromX`, and would be hidden where she is now. */
+export function hidesNow(room:RoomShape,p:State,fromX:number,height:number,fez:boolean){
+ const hidden=(x:number,y=p.y)=>!!hiderOf(room,{x,y,z:p.z},height,fez);
+ if(p.ground)return hidden(p.x)&&!hidden(fromX);
+ // In the air, what hides her where she comes down counts too. An ordinary fall lands on any roof that shows below her.
+ const ends=(x:number)=>p.frontDrop?hidden(x,floorBelow(room,p,x)):!fez&&coversAll(room,{x,y:floorBelow(room,p,x),z:p.z},p.y);
+ return ends(p.x)&&!ends(fromX);
+}
 /** FEZ looks from the front, and only the first block that collides counts. Whether something nearer the camera covers all
     of a block that her body could meet from here. A block in her own lane is really there, and always counts. */
 function covered(room:RoomShape,s:Surface,{x,y,z}:Pick<State,'x'|'y'|'z'>,height:number){
@@ -95,6 +153,13 @@ export function canGrip(room:RoomShape,block:Block,face:'left'|'right',player:St
  });
 }
 
+/** Background mode: a turn left her hidden, and she has not shown since. Until she does, only what is really at her own depth
+    counts, and nothing moves her to another lane. */
+export const inBackground=(room:RoomShape,p:State,fez:boolean)=>!!p.turned&&!!hiderOf(room,p,bodyHeight(p),fez);
+/** What she can touch in background mode: the blocks in her own lane. The floor she is on comes last, as in `touchable`. */
+export const laneContacts=(room:RoomShape,p:State)=>room.surfaces.filter(s=>!s.ghost&&fillsLane(s,p.z)).map(s=>s.block)
+ .sort((a,b)=>Number(a===p.ground)-Number(b===p.ground));
+
 /** Everything the runner can touch from where she is. With `fez`, a ledge at head height counts at any depth. */
 export function touchable(room:RoomShape,player:State,fez=false){
  const height=bodyHeight(player);
@@ -168,9 +233,12 @@ export function passInFront(room:RoomShape,player:State,wall:Block,fez=false){
 const overheadLedges=(room:RoomShape,player:State)=>
  room.surfaces.filter(s=>!s.ghost&&acrossBody(s.block,player.x)&&atHeadHeight(s.block,player));
 
-/** Whether a ledge keeps her from standing up. It has to agree with `touchable` on which ledges she can walk past. */
-export function hasLowCeiling(room:RoomShape,player:State,fez=false){
- return overheadLedges(room,player).some(s=>!s.block.topOnly&&!outOfWay(room,s,player,HEIGHT,fez)&&
+/** Whether a ledge keeps her from standing up. It has to agree with `touchable` and `goesBehind` on which ledges she can walk past. */
+export function hasLowCeiling(room:RoomShape,player:State,fez=false,comesOut=()=>false){
+ const ledges=overheadLedges(room,player);
+ // With `fez`, a top-only ledge over her head covers her. She stands up only if she can come out in front of it.
+ if(fez&&player.ground&&ledges.some(s=>s.block.topOnly&&s.opaque&&s.front>player.z+.001)&&!comesOut())return true;
+ return ledges.some(s=>!s.block.topOnly&&!outOfWay(room,s,player,HEIGHT,fez)&&!goesBehind(room,s,player,fez)&&
   (!s.glass||inStandingLane(room,s.block,player.z)));
 }
 
@@ -183,9 +251,10 @@ export function drawnDepth(room:RoomShape,{x,y,z}:{x:number;y:number;z:number},r
  return Math.max(z,Math.min(front,...near.filter(s=>s.back>=z).map(s=>s.back-.05)));
 }
 
-/** Presentation depth for surfacing under a ledge. The gameplay lane stays put. */
-export function emergeDepth(room:RoomShape,player:State){
- const cover=overheadLedges(room,player).filter(s=>!s.block.topOnly&&!s.glass&&!s.invisible&&s.front>player.z+.01);
+/** Presentation depth for surfacing under a ledge she cannot stand up behind. The gameplay lane stays put. */
+export function emergeDepth(room:RoomShape,player:State,fez=false){
+ const cover=overheadLedges(room,player).filter(s=>!s.block.topOnly&&!s.glass&&!s.invisible&&s.front>player.z+.01&&
+  !goesBehind(room,s,player,fez));
  if(cover.length)return Math.max(...cover.map(s=>s.front))+.26;
 }
 
@@ -223,13 +292,15 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
  if(front===player.z)return false;
  const floor=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-player.y)<.025);
  const spansAt=(x:number)=>floorSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001));
- const approach=spansAt(fromX).find(({lo,hi})=>player.z>=lo&&player.z<=hi);
+ // Any floor under her feet holds her, so one that only starts at the corner counts as soon as they reach it.
+ const reach=(s:Surface)=>Math.max(0,dir===1?s.block.x-fromX:fromX-s.block.x-s.block.w);
+ const approach=floorSpans(floor.filter(s=>acrossBody(s.block,fromX,-.03))).find(({lo,hi})=>player.z>=lo&&player.z<=hi);
  if(!approach){tried?.(front,'her own floor does not reach her lane');return false;}
 
- const walls=cover.filter(s=>!s.block.topOnly);
+ const walls=cover.filter(({block:b})=>!b.topOnly||b.y<player.y+height/2-.001);
  // A block that hides her counts as well, top-only or not. She stays a silhouette until she has walked out.
- const hides=({opaque,block:b}:Surface)=>opaque&&fromX>b.x+.001&&fromX<b.x+b.w-.001;
- const beside=cover.filter(s=>hides(s)||!s.block.topOnly&&acrossBody(s.block,fromX));
+ const over=({opaque,block:b}:Surface)=>opaque&&fromX>b.x+.001&&fromX<b.x+b.w-.001;
+ const beside=cover.filter(s=>over(s)||!s.block.topOnly&&acrossBody(s.block,fromX));
  const ahead=walls.filter(({block:b})=>b.x<Math.max(fromX,entry)+HALF-.015&&b.x+b.w>Math.min(fromX,entry)-HALF+.015);
  const back=(s:Surface)=>s.back-HALF;
  // Only the connected part of the approach is reachable. A wall beside
@@ -253,19 +324,48 @@ export function walkAroundWall(room:RoomShape,player:State,fromX:number,toX:numb
    if(lane<low-.001||lane>high+.001)continue;
    const wall=ahead.find(s=>fillsLane(s,lane));
    if(wall||blocked?.(entry,lane)){tried?.(lane,blockName(room,wall)+' is in the way');continue;}
-   const track=joinSpans(floor.filter(s=>room.containsDepth(s,lane))
-    .map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
-   if(!track.some(({lo,hi})=>lo<=Math.min(fromX,entry)&&hi>=Math.max(fromX,entry))){tried?.(lane,'the floor has a gap');continue;}
-   moveToLane(player,lane);
+   const under=floor.filter(s=>room.containsDepth(s,lane)&&acrossBody(s.block,fromX,-.03));
+   const step=Math.min(...under.map(reach)),start=fromX+dir*step;
+   const track=joinSpans(floor.filter(s=>room.containsDepth(s,lane)).map(({block:b})=>({lo:b.x,hi:b.x+b.w})));
+   if(!under.length||!track.some(({lo,hi})=>lo<=Math.min(start,entry)+.001&&hi>=Math.max(start,entry)-.001)){tried?.(lane,'the floor has a gap');continue;}
+   if(step>0){
+    // Put her toes on the new floor, so that it holds her from the first step.
+    const on=start-dir*(HALF-.03);
+    if(dir*(on-player.x)>0)player.x=on;
+    moveToLane(player,lane,under.find(s=>reach(s)===step));
+   }else moveToLane(player,lane);
    return true;
   }
  }
  return false;
 }
 
-/** What hides her in this lane. A block that crosses the lane does not, as she is drawn in front of it. */
-const hiderOf=(room:RoomShape,{x,y,z}:Pick<State,'x'|'y'|'z'>,height:number)=>room.surfaces.find(({opaque,back,block:b})=>
- opaque&&back>=z-.001&&x>b.x+.001&&x<b.x+b.w-.001&&y+height/2>b.y+.001&&y+height/2<b.y+b.h-.001);
+/** With depth real, and no way around the front: step back just far enough to pass behind a block in her lane, as long as some of
+    her still shows there. It needs the same connected floor and clear path as a step forward. */
+export function walkBehind(room:RoomShape,player:State,fromX:number,toX:number,height:number,
+ blocked?:(entry:number,lane:number)=>boolean,tried?:Tried){
+ if(!player.ground||player.dropFrom||fromX===toX)return false;
+ const dir=toX>fromX?1:-1,{y}=player;
+ const walls=room.surfaces.filter(({block:b,...s})=>!s.ghost&&!s.glass&&!s.invisible&&besideBody(b,y,height)&&
+  (!b.topOnly||b.y<y+height/2-.001));
+ const edge=({block:b}:Surface)=>dir===1?b.x:b.x+b.w;
+ const wall=walls.find(s=>fillsLane(s,player.z)&&dir*(edge(s)-fromX)>=HALF-.015&&dir*(edge(s)-toX)<=HALF+.5);
+ if(!wall)return false;
+ const entry=edge(wall)+dir*.025,floor=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-y)<.025);
+ const spanAt=(x:number)=>floorSpans(floor.filter(({block:b})=>x>=b.x-.001&&x<=b.x+b.w+.001)).find(({lo,hi})=>player.z>=lo-.001&&player.z<=hi+.001);
+ const spans=[spanAt(fromX),spanAt(entry)];
+ const lo=Math.min(fromX,entry)-HALF+.015,hi=Math.max(fromX,entry)+HALF-.015;
+ for(const lane of walls.map(s=>s.back-HALF).filter(z=>z<player.z-.001).sort((a,b)=>b-a)){
+  const beside=walls.find(s=>acrossBody(s.block,fromX)&&s.front>lane-HALF+.001&&s.back<player.z+HALF-.001)??
+   walls.find(s=>fillsLane(s,lane)&&s.block.x<hi&&s.block.x+s.block.w>lo);
+  const why=spans.some(s=>!s||lane<s.lo+HALF-.001)?'no floor behind it':beside?blockName(room,beside)+' is in the way':
+   coversAll(room,{x:entry,y,z:lane})?'she would be hidden completely':blocked?.(entry,lane)&&'something is in the way';
+  if(why){tried?.(lane,why);continue;}
+  moveToLane(player,lane);
+  return true;
+ }
+ return false;
+}
 
 /** Down + Jump picks a landing below. She has to show before the drop and where she lands.
  * A solid column cannot be tunneled through to its own base. With `fez`, the landing needs headroom as the view shows it. */
@@ -280,34 +380,48 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
  // Within each route, try the highest roof first and use depth to break ties.
  const below=room.surfaces.filter(s=>!s.ghost&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
   .sort((a,b)=>top(b.block)-top(a.block)||b.front-a.front);
- const hider=hiderOf(room,player,bodyHeight(player));
+ const hider=hiderOf(room,player,bodyHeight(player),fez);
  if(hider){tried?.(player.z,blockName(room,hider)+' hides her');return false;}
+ // Whatever is above her middle now only covers her head, and she falls away from it.
+ const middle=player.y+bodyHeight(player)/2;
  let landingDepth:number|undefined,backEdgeDepth:number|undefined;
  for(const target of below){
   const y=top(target.block);
   const half=Math.max(0,target.depth/2-HALF);
   const lo=target.z-half,hi=target.z+half;
   let z=clamp(player.z,lo,hi);
+  // In the flat view this floor would catch her, and crush her under the one she left. Only a squid fits.
+  const caught=fez&&from.y>=y+MIN_SWIM_CLEARANCE&&from.y<y+height-.001&&canLand(room,target.block,player);
   // Standing still needs headroom under a solid ledge in the current lane.
   const refuse=(why:string)=>tried?.(z,blockName(room,target)+': '+why);
   if(!from.topOnly&&from.y<y+height-.001&&(fez||room.containsDepth(source,z)&&room.containsDepth(target,player.z))){
    refuse('no headroom under her floor');
+   if(caught)break;
    continue;
   }
   let exitsBackEdge=false;
-  const clearDepth=foregroundClearance(room,player.x-HALF+.015,player.x+HALF-.015,y,player.y+height,source);
+  const clearDepth=foregroundClearance(room,player.x-HALF+.015,player.x+HALF-.015,y,middle,source);
   const near=Math.max(z,clearDepth,source.front+HALF);
   const back=Math.min(z,source.back-HALF);
   // The departure ledge has two edges. Either can lead to a floor on the camera side of every wall along the fall.
-  // Off the far edge, the ledge itself must be high enough not to hide her.
+  // Off the far edge, the ledge itself must be high enough that she still shows.
   if(near<=hi+.001)z=near;
   else if(back>=Math.max(lo,clearDepth)-.001){
-   if(source.opaque&&besideBody(from,y,height)){refuse('she would land hidden behind '+blockName(room,source));continue;}
    z=back;
    exitsBackEdge=true;
   }
   else{refuse('it does not reach past what she would fall behind');continue;}
+  // With depth real, a wall she stands behind is still in the way, even when her head shows over it.
+  const between=!fez&&z>player.z&&room.surfaces.find(s=>s!==source&&s.opaque&&nearer(s,player.z)&&s.back<z&&
+   overlaps(s.block)&&besideBody(s.block,player.y,height)&&s.block.y<middle);
+  if(between){refuse(blockName(room,between)+' is in the way');continue;}
   const there={x:player.x,y,z};
+  const hiding=hiderOf(room,there,height,fez);
+  if(hiding){
+   refuse('she would land hidden behind '+blockName(room,hiding));
+   if(caught)break;
+   continue;
+  }
   const blocked=(b:Block)=>!b.topOnly&&overlaps(b)&&besideBody(b,y,height,.001);
   const wall=room.surfaces.find(s=>s!==target&&!s.ghost&&(fillsLane(s,z)||fez&&!s.glass&&s.block.y>y+.015&&!covered(room,s,there,height))&&blocked(s.block));
   if(wall||props.some(blocked)){refuse(blockName(room,wall)+' is in the way');continue;}
@@ -379,9 +493,26 @@ export const standOn=({lo,hi}:Span,z:number)=>{
  return z>=lo&&z<=hi?z:clamp(z,lo+inset,hi-inset);
 };
 
+/** Where she can stand on a floor at her height: her own lane if she shows there, or else the closest place in front, or else, with
+    depth real, the closest place behind where some of her shows. Never inside a block, and never on air. `taken` says where a
+    crate or door stands. */
+export function standingSpot(room:RoomShape,p:State,fez:boolean,taken?:(z:number)=>boolean){
+ const height=fez?bodyHeight(p):HEIGHT,{x,y}=p;
+ const floors=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-y)<.01&&acrossBody(s.block,x));
+ const at=(z:number)=>{
+  const floor=floors.find(s=>room.containsDepth(s,z));
+  return floor&&!hiderOf(room,{x,y,z},height,fez)&&clearTrack(room,p,floor,x,z)&&!taken?.(z)?{z,floor}:undefined;
+ };
+ const inFront=(z:number)=>!room.surfaces.some(s=>s.opaque&&nearer(s,z)&&acrossBody(s.block,x)&&besideBody(s.block,y,height));
+ const lanes=room.surfaces.flatMap(s=>[s.front+HALF,s.back-HALF]).concat(floors.flatMap(s=>[s.front-HALF,s.back+HALF]))
+  .sort((a,b)=>Math.abs(a-p.z)-Math.abs(b-p.z));
+ const first=(list:number[])=>{for(const z of list){const spot=at(z);if(spot)return spot;}};
+ return at(p.z)??first(lanes.filter(inFront))??(fez?undefined:first(lanes));
+}
+
 /** FEZ's second depth rule, with FEZ depth on or off: she never stands on air. If the floor she is on misses her lane,
     she moves onto it. Otherwise her lane stays. */
-export function staySupported(room:RoomShape,player:State,tried?:Tried){
+export function staySupported(room:RoomShape,player:State,tried?:Tried,fez=false,fromAir=false,taken?:(z:number)=>boolean){
  const support=player.ground;
  const surface=room.surfaceOf(support);
  if(!surface)return;
@@ -392,8 +523,13 @@ export function staySupported(room:RoomShape,player:State,tried?:Tried){
   player.frontDrop=false;
   return;
  }
- // A real landing keeps the current lane, including when stepping down.
- if(room.containsDepth(surface,player.z))return;
+ if(room.containsDepth(surface,player.z)){
+  // A landing keeps her lane, unless that is behind or inside a block. Only a turn leaves her there.
+  if(!fromAir||player.turned||!hiderOf(room,player,bodyHeight(player),fez))return;
+  const spot=standingSpot(room,player,fez,taken);
+  if(spot)moveToLane(player,spot.z,spot.floor.block===support?undefined:spot.floor);
+  return;
+ }
  // A projected landing can still select reachable support at another depth.
  const landed=previous!==undefined&&Math.abs(previous-top)>.01;
  const under=room.surfaces.filter(s=>s===surface||!s.ghost&&canLand(room,s.block,player)&&
@@ -403,11 +539,25 @@ export function staySupported(room:RoomShape,player:State,tried?:Tried){
  // any ground at this height, front first.
  const choices=landed?spans.sort((a,b)=>b.hi-a.hi):spans.filter(s=>surface.z>=s.lo&&surface.z<=s.hi);
  for(const span of choices){
-  const lane=laneOn(room,under,span,standOn(span,player.z),(z,floor)=>!clearTrack(room,player,floor,player.x,z)&&'a wall is in the way',tried);
+  const find=(open:boolean)=>laneOn(room,under,span,standOn(span,player.z),(z,floor)=>{
+   const hiding=open&&hiderOf(room,{...player,z},bodyHeight(player),fez);
+   return hiding?'hidden behind '+blockName(room,hiding):!clearTrack(room,player,floor,player.x,z)&&'a wall is in the way';
+  },tried);
+  // Landing never hides her. With no place on it where she shows, she keeps her lane, in front. Only a turn leaves her hidden.
+  const lane=find(true)??(hiderOf(room,player,bodyHeight(player),fez)&&find(false));
   if(!lane)continue;
   moveToLane(player,lane.z,landed?lane.floor:undefined);
   return;
  }
+}
+
+/** Whether landing on this block puts her on real floor, outside every block: in her own lane, or in one it can move her to. */
+export function landsOnFloor(room:RoomShape,player:State,block:Block,fez:boolean,fromAir=false,taken?:(z:number)=>boolean){
+ const p={...player,y:block.y+block.h,ground:block};
+ staySupported(room,p,undefined,fez,fromAir,taken);
+ const surface=room.surfaceOf(p.ground);
+ if(!surface)return true;
+ return room.containsDepth(surface,p.z)&&(!fromAir||!!p.turned||!hiderOf(room,p,bodyHeight(p),fez));
 }
 
 /** Whether she fits in this lane, standing at `x`. */

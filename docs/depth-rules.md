@@ -10,25 +10,76 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
 | Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. Walls between them and her stop them. See [Monsters and walls](#monsters-and-walls). |
 
-"Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and walked through from the side. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
+"Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and jumped up through from below. See [when a block is in her way](#when-a-block-is-in-her-way) for its sides. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
 
 The code is in `src/runner-depth.ts`, unless a section says otherwise.
+
+## Where she may stand
+
+Two rules hold for every move, with FEZ depth on or off:
+
+- **Never behind or inside a block**, unless a turn of the room put her there.
+- **Never on air.** There is real floor under her feet, at her own depth.
+
+### What counts as hidden
+
+`hiderOf` in `src/runner-depth.ts` answers this for every move. It is the main difference between the two modes:
+
+| | FEZ depth off | FEZ depth on |
+| --- | --- | --- |
+| A nearer block covers part of her | She shows | Hidden |
+| Nearer blocks cover all of her, standing up | Hidden | Hidden |
+| She is inside a block | Hidden, unless it only reaches her head | Hidden |
+
+With it off, she is measured standing up, so squid form makes no difference to where she can go. Stacked blocks count together.
+
+### When a block is in her way
+
+| | FEZ depth off | FEZ depth on |
+| --- | --- | --- |
+| **1. Real floor in front** | She passes in front (`walkAroundWall`) | The same |
+| **2. Floor behind, and part of her would show** | She passes behind (`walkBehind`) | Not allowed. The view is flat, so there is no room behind. |
+| **3. Neither** | Its side stops her | The same |
+
+A block behind her never stops her with FEZ depth off. With it on, a full one does, and a top-only one does not.
+
+**A top-only block** differs from a full one in two ways: she can jump up through it from below, and it never stops her from behind, even with FEZ depth on.
+
+In FEZ, most platforms are top-only, and their sides probably do not stop Gomez. Ours do when there is no floor in front, because going on would put her inside the block or on air. Letting the floor she can see hold her was tried and rejected: it put her 4 m out on air.
+
+### Landing
+
+She only lands where she can really stand (`landsOnFloor`). If her own depth is behind or inside a block, she moves to the closest place in front on that floor, or, with FEZ depth off, behind (`standingSpot`). If the floor has no such place, she falls past it, even out of the level.
+
+In the air, the side of a top-only block stops her only where she would come down behind it or inside it.
+
+### After a turn
+
+A turn can leave her hidden, and she shows as a silhouette. FEZ calls this Background Mode (`inBackground`). Until she shows again, with FEZ depth on or off:
+
+- **Only what is at her own depth counts.** The first block in her lane stops her, full or top-only, even one the view hides. Blocks nearer the camera or behind her do not.
+- **Nothing changes her depth.** She is not moved in front or behind.
+- **She can't drop down.** FEZ limits what Gomez can do here too.
+
+She walks out at either end, or the room turns. Once she shows she can't walk back in. She can walk off an edge she can't see, and can come out past a wall that would stop her in front. Both were agreed.
+
+`tests/fez-depth.test.ts` plays random moves in both modes, and checks that she is never hidden without a turn and never on air.
 
 ## The three main rules
 
 Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from).
 
 1. **Stay visible.** If the next step would take her behind a block, prefer a clear route in front. Check the outline of both full and top-only blocks.
-2. **Stay supported.** A sideways detour needs connected ground and room to reach the new lane. When a landing needs a different floor, prefer the nearest usable floor to the camera, and move onto it no further than she has to.
+2. **Stay supported.** A sideways detour needs connected ground and room to reach the new lane. A landing needs real floor too. When it is a different floor, prefer the nearest usable one to the camera, and move onto it no further than she has to.
 3. **Otherwise keep the lane.** If she is visible and her floor holds her, leave her where she is. A closer floor alone is no reason to move her.
 
 ## What can change her lane
 
 | Move | Function | What it does |
 | --- | --- | --- |
-| Walking up to a wall | `walkAroundWall` | Steps around the camera side |
+| Walking up to a wall | `walkAroundWall`, `walkBehind` | Steps around the camera side, or behind it with FEZ depth off |
 | Down + jump | `tryDrop` | Picks a floor below |
-| Landing or stepping onto a floor | `staySupported` | Moves her onto that floor, if it misses her lane |
+| Landing or stepping onto a floor | `staySupported` | Moves her onto that floor, if it misses her lane or a block hides her there |
 | Turning the room | `turnLanding` | Keeps her spot if it fits, else finds a clear one on the same floor |
 
 Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
@@ -37,39 +88,42 @@ Respawning puts her at the spawn or checkpoint. Nothing else moves her in depth.
 
 - Walls that line up in the view count by their visible edge, not by how close they are to her lane.
 - A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor.
-- She does not slip behind a full wall that shows in front of her lane. She goes around its front, or stops at its edge if no floor leads there.
 - Walking off an open edge is a fall.
 - Jumps, rolls and climbs use their own contacts. After a landing on another floor, she stands at its closest edge, with both feet on.
 - A full ledge at head height follows the same rule as a wall, whether she walks up to it or stands up from squid form:
   - **Behind her:** it is not in the way. She walks past in front of it, and can stand up there.
-  - **In her lane or nearer the camera:** it stops her at its edge, and she cannot stand up under it. A squid still fits if the gap is at least 0.4 m.
+  - **In her lane:** it stops her at its edge, and she cannot stand up under it. A squid still fits if the gap is at least 0.4 m.
+  - **Nearer the camera:** she walks in behind it and can stand there while part of her shows (`goesBehind`). She can't jump up behind it.
+  - With FEZ depth on, all of these stop her.
   - If a turn leaves her standing behind one, she can walk back out.
-- She can walk and stand up through a top-only ledge.
-- A block that crosses her lane never hides her. If her arms reach past its edge, or she jumps through a top-only block, she is drawn in front of it. Only blocks wholly nearer the camera turn her into a silhouette.
-- Letting go of squid form under a low full ceiling draws the squid in front. Her floor and lane stay the same.
+- She can walk and stand up through a top-only ledge that covers only her head. With FEZ depth on, that works only if it is behind her.
+- A block that crosses her lane is never drawn over her. If her arms reach past its edge, or she jumps up through a top-only block, she is drawn in front of it. Only blocks wholly nearer the camera turn her into a silhouette.
+- Letting go of squid form under a low full ceiling that keeps her down draws the squid in front. Her floor and lane stay the same.
 
 ### Walking around a wall
 
 When she walks or swims along the ground toward an opaque block that would hide her, she steps out in front of it, **only just far enough to clear it**, as in FEZ. If something else is in the way there, she takes the next clear lane. This holds for full and top-only blocks, and from either direction.
 
 - Check before her body reaches the corner.
+- Any floor under her feet counts, so one that only starts at the block's corner is enough.
 - The route needs connected floor at her height, room to move sideways in depth, and clearance past the edge.
 - If she already clears the block in front, keep her lane.
-- If something already hides her, she stays behind it, full or top-only, until she has walked out past its edge.
-- With no route in front, she can pass behind a top-only block or through its side. A full block stops her, whether it crosses her lane or stands nearer the camera.
+- If something already hides her, she stays at her depth until she has walked out. See [after a turn](#after-a-turn).
+- With no route in front, see [when a block is in her way](#when-a-block-is-in-her-way). Passing behind needs the same connected floor and clear path, and goes back only just far enough. She then stays in that lane.
+- With FEZ depth on, she can also hop to a floor in front that does not join hers.
 - The check looks ahead to the corner only. It does not plan a route across the level.
 
-To check it, approach the purple block in FEZ from the right with the blue floor open in front, and walk left. She should stay visible all the way across, with the block set to full or top-only. Then block the way to the front lane and check the side.
+To check it, approach the purple block in FEZ from the right with the blue floor open in front, and walk left. She should stay visible all the way across, with the block set to full or top-only. Then block the way to the front lane. She should stop at its edge.
 
 ### Dropping (Down + jump)
 
 The lane is chosen before the fall starts, and kept through the landing.
 
 1. **Find floors below.** Look for solid floors, not glass, that overlap her width in the view. Try the highest first. At equal heights, try the one with the nearest front edge first.
-2. **She has to show.** If something hides her, she can't drop. She walks out first, or the room turns. FEZ also limits what Gomez can do while he is hidden.
+2. **She has to show.** If something hides her, she can't drop. See [what counts as hidden](#what-counts-as-hidden). She walks out first, or the room turns. FEZ also limits what Gomez can do while he is hidden.
 3. **Try the front edge first.** The landing must clear the platform she leaves, and be in front of every other visible full wall that overlaps the fall. Allow 0.39 m on each side of her center.
-4. **Keep the far edge as a fallback.** It must clear those same walls, and the platform she leaves must not hide her where she lands. So she can drop off the back of a floating ledge, but not behind a tower. A lower landing in front beats a higher one at the far edge.
-5. **Check the space.** Standing needs 1.15 m, and a squid fits through 0.4 m. If nothing works, she stays put and the press is used up.
+4. **Keep the far edge as a fallback.** It must clear those same walls, and nothing may hide her where she lands. So she can drop off the back of a floating ledge, but not behind a tower. With FEZ depth off, the ledge may still cover part of her. She never drops through a wall she stands behind, even with her head showing over it. A lower landing in front beats a higher one at the far edge.
+5. **Check the space.** Standing needs 1.15 m, and a squid fits through 0.4 m. With FEZ depth on, a floor that shows under her ledge but is too low to stand on ends the search: she stays put, unless she is a squid. If nothing works, she stays put and the press is used up.
 
 When you build a bridge between towers, test the drop from both roofs in the same view. From the nearer tower, the bridge can be a landing in front of the farther tower. From the farther tower, the nearer one can block the same drop.
 
@@ -77,6 +131,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 
 - She keeps her place in the world when it still fits, even if a wall now hides her. Then the view shows her silhouette.
 - If she would be inside a block or lose her floor, she moves to the closest clear spot on that floor.
+- With FEZ depth on, if the new view leaves her no room to stand under a ledge, the turn puts her in squid form. She stays a squid until there is room to stand up.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
   - **Runner** keeps her in the middle. The room swings around her.
   - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200% she is always in the middle.
@@ -100,7 +155,7 @@ Glass and background blocks do not hide her.
 
 The **FEZ LAB** level has a station for each difference, with what to expect on screen.
 
-- **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
+- **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. A block nearer the camera is not in her way either, as long as part of her shows. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
 - **On:** the view is flat, as in FEZ. She stays in front of whatever would hide her, and whatever lines up with her blocks her, at any depth.
 
 Every rule asks the same question, `goesInFront` in `src/runner-depth.ts`: does she go by in front of this block? With it on, the answer is always no:
@@ -110,20 +165,20 @@ Every rule asks the same question, `goesInFront` in `src/runner-depth.ts`: does 
 - The same goes for her bombs. Monsters can hit her from any lane, as long as she is on their floor.
 - A turn, or coming to the front, can still leave her standing in front of a wall or ledge. She can walk back out.
 
-So a tower stops her wherever it stands. Make it **top-only** in the editor if she should walk past it and land on it, or **background** if it is only scenery.
+So a tower stops her wherever it stands. Make it **top-only** in the editor if she should walk past in front of it and land on it, or **background** if it is only scenery.
 
 **Only the front-most solid block counts** (`covered` in `src/runner-depth.ts`). FEZ looks from the front and stops at the first block that collides:
 
 - A top-only block in front of a full wall lets her through both. The same goes for ledges over her head, climbs, drops and bombs.
 - It has to cover the whole part her body would meet. If any of it shows, the wall counts.
 - Background blocks and glass do not collide, so they cover nothing.
-- A wall that is really in her own lane always stops her. This is ours, so that she never ends up inside a solid block.
+- A wall that is really in her own lane always stops her, even when something covers it. This only comes up [after a turn](#after-a-turn), and it is ours: it keeps her out of solid blocks.
 
 Crates and doors block her and her bombs from any lane where they show. She can also open the door and pick up the key from any of those lanes. With it off, all of that needs her own lane, whichever side the room is seen from.
 
 Her own lane follows FEZ's three rules, and each has a function named after it:
 
-1. **She stays visible** (`stayVisible` in `src/fez-depth.ts`). If a block hides her, she moves in front of it. That includes a top-only block she is standing inside.
+1. **She stays visible** (`stayVisible` in `src/fez-depth.ts`). If a block hides her, she moves in front of it. That includes a block that covers only part of her, and a top-only block she is standing inside.
    - A turn is the exception, as in FEZ. If one hides her, she stays there as a silhouette until she walks out.
    - On the ground it needs floor in front. On a wall, she must still be able to hold it.
    - She jumps to the new lane, even through something solid. Only the place she arrives has to be clear.
@@ -151,13 +206,13 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - Starting ink and painted ink belong to physical faces. Only geometry touching a face can bury it. Turning changes the view of the ink.
 - The game merges adjacent patches of the same ink and removes fully buried stroke shapes. Repainting an identical footprint keeps only its newest impression. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
 - At the exit, **Projected** is how much of the level's paintable ground is covered in player ink, seen from straight above. Painting the top of every platform, ledge and building gives 100%. Walls don't count, and neither does a top with something solid over it. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Ink the level starts with in her color counts too, unless something paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
-- What she can swim in is worked out from the strokes for each view. Edges that line up share their ink, whatever their depth.
+- What she can swim in is worked out for each view. Edges that line up share their ink, whatever their depth, and that includes ink the level starts with.
 - The side view draws ink the way it plays: newer ink of another color hides whatever it lines up with, at any depth. The top, three-quarter and over-the-shoulder views draw what is really painted, with the newest stroke on top.
 - Monsters that leave a trail look at the ink in their own lane.
 - A shot travels at the depth it was fired from.
 - Ink fired in front can hit the visible edges of blocks at other depths, and paint on several lanes can show at once. Edges that line up can share paint.
 - Ink fired from behind a wall stays in its lane.
-- Falling ink can coat open roofs. Shots fired up can hit the undersides and sides of full ledges.
+- Falling ink can coat open roofs. Shots fired up can hit the undersides and sides of full ledges. Her own shots go up through the underside of a top-only ledge, as she does. Its sides and top still take ink.
 - Ink skips seams buried between touching blocks. A face that sticks out toward the camera is still open.
 
 ## Shots, bombs and blasts
