@@ -148,7 +148,7 @@ export function showSelection(){
 export function selectFace(x:number,y:number,add:boolean){
  aim(x,y);
  const hit=ray.intersectObjects(ed.picks,false)[0];
- if(!hit){ed.textureSource=undefined;ed.selected=[];refresh();return;}
+ if(!hit){ed.textureSource=undefined;ed.selected=[];deselect();refresh();return;}
  const box=hit.object.userData.box as Platform;
  if(ed.textureSource){
   if(box!==ed.textureSource&&!unsupporting(box[4])&&box[4]!=='invisible')copyTexture(ed.textureSource,[box]);

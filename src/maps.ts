@@ -40,7 +40,7 @@ export function panelTexture(platform:Platform,index:number,scenic:boolean){
 /** Blocks nothing can stand on or take cover behind. Glass still stops whatever is in its lane. A background block is only
     a picture: nothing touches it. */
 export const unsupporting=(coat:Platform[4])=>coat==='glass'||coat==='background';
-export const crateSize=1.15,gateWidth=.8;
+export const crateSize=1.15,gateWidth=.8,gateDepth=2.8;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
 export type GateSpawn={x:number;y:number;z?:number;height:number};
 /** What may come out of a sewer drain. */

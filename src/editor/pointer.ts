@@ -34,6 +34,11 @@ canvas.addEventListener('pointerdown',e=>{
  canvas.setPointerCapture(e.pointerId);
  if(ed.tool==='select'&&e.button===0){
   cursor.visible=false;
+  // Monsters and objects are picked and dragged like anything else. Shift only adds surfaces.
+  if(!e.shiftKey&&!ed.textureSource&&grabAt(e.clientX,e.clientY)){
+   if(ed.selected.length){ed.selected=[];refresh();}
+   return;
+  }
   drag={button:0,x:e.clientX,y:e.clientY,moved:false,erase:false,box:e.shiftKey,select:true,done:new Set()};
   return;
  }
@@ -92,7 +97,7 @@ function hover(x:number,y:number){
  const point=hit?.point??ray.ray.intersectPlane(new T.Plane(up,0),new T.Vector3());
  const depth=ed.flat?ed.slice:point?.z;
  $('depth').textContent=depth===undefined?'':'Depth '+depth.toFixed(2)+' m';
- if(ed.tool==='select'){canvas.style.cursor=hit?'pointer':'';return;}
+ if(ed.tool==='select'){if(!monster&&!object)canvas.style.cursor=hit?'pointer':'';return;}
  if(monster||object)return;
  const found=pick(x,y,onto(ed.tool==='erase'));
  if(found)outline(found.spot);

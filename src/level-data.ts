@@ -1,4 +1,4 @@
-import {faces,unsupporting,drainKinds,crateSize,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
+import {faces,unsupporting,drainKinds,crateSize,gateDepth,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
 import {deckAt,roomPlatform} from './room-shape.ts';
 
 const coats=['friendly','hostile','wall','sealed','invisible','glass','background'];
@@ -70,19 +70,25 @@ export function validCourse(value:unknown):value is Course{
 export function courseProblem(c:Course){
  if(c.gate&&!c.crates?.some(crate=>crate.key))return 'Choose a key crate for the locked door.';
  if(!validCourse(c))return 'Check the platform dimensions and make sure every marker and object is on a ledge.';
+ const box=(at:{x:number;y:number;z?:number},width:number,height:number,depth:number)=>
+  ({x:at.x-width/2,y:at.y,z:(at.z??roomPlatform(c,Math.max(0,deckAt(c,at.x,at.y))).z)-depth/2,width,height,depth});
+ // A crate is a little wider than its 1 m cell. It may still stand right beside a wall or another crate.
  const props=[
-  ...(c.eggs??[]).map(({x,y})=>({x:x-.36,y,width:.72,height:.72})),
-  ...(c.crates??[]).map(({x,y})=>({x:x-crateSize/2,y,width:crateSize,height:crateSize})),
-  ...(c.gate?[{x:c.gate.x-gateWidth/2,y:c.gate.y,width:gateWidth,height:c.gate.height}]:[])
- ];
+  ...(c.eggs??[]).map(at=>box(at,.72,.72,.72)),
+  ...(c.crates??[]).map(at=>box(at,1,crateSize,1)),
+  ...(c.gate?[box(c.gate,gateWidth,c.gate.height,gateDepth)]:[])
+ ],start=box(c.start,.78,1.15,c.start.z===undefined?1000:.78);
+ const solids=c.platforms.flatMap(([x,top,width,height,coat],i)=>{
+  if(i===0&&c.ghostFloor||unsupporting(coat))return [];
+  const {z,depth}=roomPlatform(c,i);
+  return [{x,y:top-height,z:z-depth/2,width,height,depth}];
+ });
  for(const [i,r] of props.entries()){
-  const intersects=(x:number,y:number,w:number,h:number)=>
-   x<r.x+r.width-.001&&x+w>r.x+.001&&y<r.y+r.height-.001&&y+h>r.y+.001;
-  if(c.platforms.some(([x,top,w,h,coat],
-   i)=>!(i===0&&c.ghostFloor)&&!unsupporting(coat)
-   &&intersects(x,top-h,w,h)))return 'Move the crate or door out of the platform, or shorten the door.';
-  if(props.slice(i+1).some(b=>intersects(b.x,b.y,b.width,b.height)))return 'Separate overlapping crates and doors.';
-  if(intersects(c.start.x-.39,c.start.y,.78,1.15))return 'Move the crate or door away from the player spawn.';
+  const intersects=(b:typeof r)=>b.x<r.x+r.width-.001&&b.x+b.width>r.x+.001&&b.y<r.y+r.height-.001&&b.y+b.height>r.y+.001&&
+   b.z<r.z+r.depth-.001&&b.z+b.depth>r.z+.001;
+  if(solids.some(intersects))return 'Move the crate or door out of the platform, or shorten the door.';
+  if(props.slice(i+1).some(intersects))return 'Separate overlapping crates and doors.';
+  if(intersects(start))return 'Move the crate or door away from the player spawn.';
  }
  return null;
 }

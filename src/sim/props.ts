@@ -1,12 +1,10 @@
 /** Crates, the key inside one of them, and the locked door. */
-import {crateSize,gateWidth,type Course} from '../maps.ts';
+import {crateSize,gateDepth,gateWidth,type Course} from '../maps.ts';
 import {HALF,block,type Block} from '../physics.ts';
 import {placed,type Placed} from '../placed.ts';
 import {roomSpot,type RoomSpot} from '../room-spots.ts';
 import {announce,tuning} from './state.ts';
 
-/** How wide the door is seen from its side. */
-const gateDepth=2.8;
 export type Crate={body:Block;hp:number;key:boolean};
 type PropsRoom={readonly view:number;hiddenAt?(x:number,y:number,depth:number):boolean};
 export class Props{

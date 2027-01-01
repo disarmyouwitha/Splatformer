@@ -458,3 +458,14 @@ test('an extruded off-grid ledge can snap to editable cubes and bake back into o
  assert.equal(Object.keys(reopened.cells).filter(key=>key.split(',')[1]==='2').length,8);
  assert.deepEqual(toCourse(reopened),saved);
 });
+
+test('a crate only has to be clear of what is at its own depth',()=>{
+ const level=(crates:Course['crates'],eggs:Course['eggs']=[]):Course=>({name:'Crates',square:true,start:{x:-4,y:0,z:0},
+  platforms:[[-5,0,10,1,null,null,0,10],[0,8,2,8,null,null,0,2]],puzzles:[],enemies:[],crates,eggs});
+ // Beside the tower, in front of it and behind it. One may touch the next.
+ assert.equal(courseProblem(level([{x:-.5,y:0,z:.5},{x:.5,y:0,z:1.5},{x:.5,y:0,z:-1.5},{x:1.5,y:0,z:1.5}])),null);
+ assert.equal(courseProblem(level([],[{x:.5,y:0,z:2.5}])),null);
+ assert.match(courseProblem(level([{x:.5,y:0,z:.5}]))!,/out of the platform/);
+ assert.match(courseProblem(level([{x:3.5,y:0,z:.5},{x:3.5,y:0,z:1}]))!,/overlapping/);
+ assert.match(courseProblem(level([{x:-4,y:0,z:.5}]))!,/spawn/);
+});
