@@ -105,34 +105,57 @@
       6
     ],
     [
-      25,
-      1.8,
+      26,
+      1.754654,
       7,
       0.45,
       "friendly",
       null,
-      0,
-      6
+      -1,
+      4,
+      {
+        "baked": true,
+        "topOnly": true,
+        "uninkableFaces": [
+          "east"
+        ]
+      }
     ]
   ],
   "puzzles": [
     {
       "x": -13.6,
       "y": 0,
+      "z": 0,
       "name": "01 / LOW CLEARANCE",
       "tip": "Hold ZL or Left Shift and swim through the low tunnel."
     },
     {
       "x": 28,
       "y": 0,
+      "z": 0,
       "name": "02 / LOCKBOX",
       "tip": "Break the gold-marked crate at the far end and pick up the key."
     },
     {
       "x": -32,
       "y": 0,
+      "z": 0,
       "name": "03 / RETURN TO THE LOCK",
       "tip": "Take the upper catwalks back to the tunnel. Bring the key to the door by spawn."
+    }
+  ],
+  "enemies": [
+    {
+      "kind": "drone",
+      "x": 1,
+      "y": 3.7
+    },
+    {
+      "kind": "rival",
+      "x": 13,
+      "y": 0,
+      "range": 2
     }
   ],
   "crates": [
@@ -158,18 +181,5 @@
     "x": -28.15,
     "y": 0,
     "height": 6.8
-  },
-  "enemies": [
-    {
-      "kind": "drone",
-      "x": 1,
-      "y": 3.7
-    },
-    {
-      "kind": "rival",
-      "x": 13,
-      "y": 0,
-      "range": 2
-    }
-  ]
+  }
 }

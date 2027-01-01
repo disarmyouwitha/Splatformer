@@ -72,7 +72,8 @@
       2,
       {
         "baked": true,
-        "building": 2
+        "building": 2,
+        "topOnly": true
       }
     ],
     [
@@ -100,8 +101,19 @@
       2,
       {
         "baked": true,
-        "building": 1
+        "building": 1,
+        "topOnly": true
       }
+    ],
+    [
+      6,
+      1,
+      3,
+      1,
+      null,
+      null,
+      0.5,
+      1
     ],
     [
       9,
@@ -115,9 +127,7 @@
       {
         "baked": true,
         "building": 8,
-        "uninkableFaces": [
-          "west"
-        ]
+        "topOnly": true
       }
     ]
   ],

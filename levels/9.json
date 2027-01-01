@@ -14,8 +14,8 @@
       1,
       null,
       null,
-      -1,
-      4,
+      0,
+      6,
       {
         "panelIndex": 0,
         "baked": true,
@@ -71,7 +71,9 @@
       -5,
       4,
       {
-        "building": 4
+        "baked": true,
+        "building": 4,
+        "topOnly": true
       }
     ],
     [
@@ -101,6 +103,36 @@
       {
         "baked": true,
         "building": 1,
+        "topOnly": true
+      }
+    ],
+    [
+      6,
+      1,
+      7,
+      1,
+      null,
+      null,
+      -0.5,
+      1,
+      {
+        "baked": true,
+        "building": 8,
+        "topOnly": true
+      }
+    ],
+    [
+      8,
+      1,
+      5,
+      1,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "baked": true,
+        "building": 9,
         "topOnly": true
       }
     ]

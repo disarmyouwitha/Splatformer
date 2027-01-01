@@ -16,16 +16,6 @@
     ],
     [
       -7,
-      0,
-      10.6,
-      2,
-      "friendly",
-      null,
-      0,
-      6
-    ],
-    [
-      -7,
       4,
       3,
       4,
@@ -33,6 +23,29 @@
       null,
       0,
       6
+    ],
+    [
+      -14,
+      12,
+      7,
+      1,
+      "friendly",
+      null,
+      0,
+      6
+    ],
+    [
+      -16,
+      0,
+      19.6,
+      2,
+      "friendly",
+      null,
+      0,
+      6,
+      {
+        "baked": true
+      }
     ],
     [
       -7,
@@ -70,16 +83,6 @@
       3,
       5.3,
       "wall",
-      null,
-      0,
-      6
-    ],
-    [
-      -14,
-      12,
-      7,
-      1,
-      "friendly",
       null,
       0,
       6
@@ -209,18 +212,21 @@
     {
       "x": -5.2,
       "y": 12,
+      "z": 0,
       "name": "01 / LOWER SERVICE ROOM",
       "tip": "Swim up the left wall. Hold squid form, press away and jump to catch the opposite wall. Repaint any purple ink in your path."
     },
     {
       "x": 1.9,
       "y": 24,
+      "z": 0,
       "name": "02 / UPPER SERVICE ROOM",
       "tip": "Save on the landing, then swim-jump across the shaft to the next wall. Keep rebounding to the roof."
     },
     {
       "x": 11.4,
       "y": 32,
+      "z": 0,
       "name": "03 / ROOFTOP BATTERY",
       "tip": "Crest the last wall, take out the rooftop sentry and super jump out.",
       "guard": 4
