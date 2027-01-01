@@ -8,7 +8,7 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 | Walls, landings and climbs | Mostly the view, with the limits below. |
 | Shots and blasts | The view. If it looks like a hit, it is one. |
 | Bombs in flight | The same as for her. They pass in front of walls, not behind them, and land on floors the view shows. |
-| Monsters | Real depth. They only walk into walls in their own lane, and only hit her in hers. Walls between them and her stop them. See [Monsters and walls](#monsters-and-walls). |
+| Monsters | Real depth. Full walls in their own lane stop them, and they step in front of top-only ones, and only hit her in hers. Walls between them and her stop them. See [Monsters and walls](#monsters-and-walls). |
 
 "Lane" means her depth: `z` on her `State`. "Front" and "near" mean closer to the camera. A **full** block is solid from every side. A **top-only** block can be landed on, and jumped up through from below. See [when a block is in her way](#when-a-block-is-in-her-way) for its sides. Both hide what is behind them. Glass counts only in her own lane. A **background** block counts for nothing, from any side.
 
@@ -148,6 +148,8 @@ A monster cannot see, hit or shoot her through a wall, crate or closed door, and
 Glass and background blocks do not hide her.
 
 **A monster keeps facing the same way in the world when the room turns**, every kind alike. So after a quarter turn it faces toward or away from the camera, and after a half turn it faces the other way on screen. It only turns by itself: to her once it notices her, or to the way it goes on screen once it walks. A stunned Scrapper does neither, so turning the room never bares its back. Its front and sides are armored, and from a view where it faces toward or away from the camera, shots from either side bounce off. FEZ has no enemies, so this rule is our own.
+
+**Monsters step in front of top-only walls** (`wayOn` in `src/sim/enemies.ts`), walking a patrol or after her, with FEZ depth on or off. It takes floor of their own in front of the wall. Without it, the wall stops them. They stay in the front lane, as she does, unless **Monsters step back past walls** is on in Tune. Then each goes back to its own lane once it is past. Full walls in their lane always stop them. So a full wall blocks both the way and the view, and a long patrol past a top-only one brings a monster into the lane in front.
 
 **A monster is in her way.** It stops her walking and swimming at any depth of its platform, with FEZ depth on or off (`monsterAhead` in `src/sim/enemies.ts`). A jump or a squid roll gets past. It does not stop her through a wall, or from another platform. If a turn or its own steps leave her inside it, she can walk out either way, but no deeper in. A Maws only counts while it is up out of the ink.
 

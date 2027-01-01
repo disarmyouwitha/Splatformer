@@ -437,6 +437,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A monster stops her walking and swimming at any depth of its platform, unless a wall is in between, with FEZ depth on or off. A jump or a squid roll gets past. | disarmyouwitha |
 | 2027-01-01 | A Scrapper's trail reaches the front of its body, and is as deep as its body is wide, 2.1 m and not 1 m. | disarmyouwitha |
 | 2027-01-01 | Monsters see her in a straight line only. Seeing round the corner of a wall was tried and dropped. | disarmyouwitha |
+| 2027-01-01 | Monsters step in front of a top-only wall where their floor reaches, and stay in that lane, as she does. Without floor there it stops them, and full walls always do. This replaces walking straight through top-only walls. A Tune checkbox, off by default, sends them back to their own lane once they are past. | disarmyouwitha |
 
 ## Review log
 

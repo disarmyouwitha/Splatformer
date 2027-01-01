@@ -558,3 +558,55 @@ test('the trail of a Scrapper reaches the front of its body, and is as deep as i
   assert.ok(room.stamps.every(s=>Math.abs(room.inView(s).deep-enemyStats.scrapper.width/2)<.01));
  }
 });
+
+test('monsters step in front of a top-only wall and stay there, or step back if Tune says so, and a full wall stops them',()=>{
+ const walls={'top-only':[-1,4,2,4,null,null,-.5,5,{topOnly:true}],full:[-1,4,2,4,null,null,-.5,5],
+  'top-only with no floor in front':[-1,4,2,4,null,null,0,6,{topOnly:true}]} as unknown as Record<string,Course['platforms'][number]>;
+ for(const stepBack of [0,1])for(const fezDepth of [0,1])for(const kind of ['chum','smallfry','cohock','goldie','scrapper','rival','drone'] as const)
+  for(const [name,wall] of Object.entries(walls)){
+   tuning.stepBack=stepBack;tuning.fezDepth=fezDepth;
+   open(level([[-15,0,30,1,null,null,0,6],wall],[{kind,x:4,y:0,z:0,patrol:{left:8,right:2}}]));
+   const e=game.enemies[0],{surfaces}=room;placePlayer(-400,-300,0);
+   let least=9,inside=false,frontLane=false,past=false;
+   for(let i=0;i<6000;i++){
+    game.elapsed+=STEP;updateEnemies(STEP);
+    least=Math.min(least,e.x);
+    inside||=Math.abs(e.x)<1&&e.z>surfaces[1].back&&e.z<surfaces[1].front;
+    if(Math.abs(e.x)<1)frontLane||=Math.abs(e.z-2.39)<.01;
+    if(e.x<-2.5)past||=Math.abs(e.z-(stepBack?0:2.39))<.01;
+   }
+   const label=`${kind}, ${name}, step back ${stepBack}, FEZ depth ${fezDepth}`;
+   assert.ok(!inside,label+' never walks through it');
+   if(name==='top-only')assert.ok(least<-3.5&&frontLane&&past,`${label}: reached ${least}, front ${frontLane}, after it ${past}`);
+   else assert.ok(least>1,`${label} stops at ${least}`);
+  }
+ tuning.stepBack=tuning.fezDepth=0;
+});
+
+test('on MONSTER WALLS a long patrol brings the Chum round the wall to her, and it hits her there',()=>{
+ const course=structuredClone(courses[15]),chum=course.enemies.find(e=>e.kind==='chum')!;
+ course.platforms[2][8]={...course.platforms[2][8],topOnly:true};
+ chum.patrol={left:9.5,right:2.5};course.enemies=[chum];
+ open(course);placePlayer(-.5,0,2.39);p.ground=room.surfaces[0].block;game.leftSpawn=true;
+ let hit=false;
+ for(let i=0;i<2400&&!hit;i++){simulate(still);hit=game.invuln>.8;}
+ assert.ok(hit);
+});
+
+test('a monster waiting beside a wall does not flick between lanes, with step back on or off',()=>{
+ for(const stepBack of [0,1])for(const x of [-.8,0,.8,-3,3]){
+  tuning.stepBack=stepBack;
+  open(level([[-15,0,30,1,null,null,0,6],[-1,4,2,4,null,null,-.5,5,{topOnly:true}] as unknown as Course['platforms'][number]],
+   [{kind:'chum',x:4,y:0,z:0,patrol:{left:8,right:2}}]));
+  const e=game.enemies[0];game.leftSpawn=true;
+  let changes=0,{z}=e;
+  for(let i=0;i<2400;i++){
+   placePlayer(x,0,2.39);p.ground=room.surfaces[0].block;game.invuln=9;
+   simulate(still);
+   if(i>1200&&e.z!==z)changes++;
+   z=e.z;
+  }
+  assert.ok(changes<12,`step back ${stepBack}, her at ${x}: ${changes}`);
+ }
+ tuning.stepBack=0;
+});

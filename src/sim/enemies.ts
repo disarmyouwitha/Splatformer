@@ -119,6 +119,40 @@ export function monsterAhead(fromX:number,toX:number,height:number){
  return toX;
 }
 
+/** What stands on a monster's way at this height, for a body from `lo` to `hi` across, anywhere between two depths. */
+const standing=(y:number,lo:number,hi:number,back:number,front:number)=>room.surfaces.filter(s=>s.opaque&&s.block.y<y&&s.block.y+s.block.h>y&&
+ s.block.x<hi-.001&&s.block.x+s.block.w>lo+.001&&s.back<front+.001&&s.front>back-.001);
+/** Moves a monster into another lane if its floor reaches there and nothing is in the way. Top-only walls are only in the way where it
+    ends up. */
+function takeLane(e:Enemy,z:number,y:number,lo:number,hi:number){
+ const floor=room.surfaces[e.deck];
+ if(!floor||z<floor.back+HALF-.001||z>floor.front-HALF+.001)return false;
+ if(standing(y,lo,hi,z,z).length||standing(y,e.x-.1,e.x+.1,Math.min(e.z,z),Math.max(e.z,z)).some(s=>!s.block.topOnly))return false;
+ e.z=z;
+ return true;
+}
+/** Whether a monster can walk on to `next`. Full walls in its lane stop it. It steps in front of a top-only one, as she does, if there is
+    floor for it there, and stays in that lane unless Tune says to step back. `y` is the height it looks at. */
+function wayOn(e:Enemy,next:number,margin:number,y:number){
+ const way=Math.sign(next-e.x);
+ if(!way)return true;
+ if(tuning.stepBack&&e.aside&&(room.view-e.aside.view)%2===0){
+  const home=room.view===e.aside.view?e.aside.z:-e.aside.z;
+  // It gets well clear of the wall first. A monster shuffles back between its swings, and would only have to come out again.
+  if(takeLane(e,home,y,e.x-margin-1,e.x+margin+1))e.aside=undefined;
+ }
+ if(hitBlock(wallsAt(e.z),e.x,y,next+way*margin,y))return false;
+ const {z}=e,lo=Math.min(e.x,next+way*margin),hi=Math.max(e.x,next+way*margin);
+ // One it is already inside, after a turn, does not hold it.
+ const ahead=standing(y,lo,hi,z,z).filter(({block:b})=>b.topOnly&&(way>0?b.x>=e.x:b.x+b.w<=e.x));
+ if(!ahead.length)return true;
+ let front=Math.max(...ahead.map(s=>s.front))+HALF;
+ for(let s;(s=standing(y,lo,hi,front,front).find(s=>s.block.topOnly));)front=s.front+HALF;
+ if(!takeLane(e,front,y,lo,hi))return false;
+ e.aside??={z,view:room.view};
+ return true;
+}
+
 type Spec=typeof salmonStats[keyof typeof salmonStats];
 /** It paints up to the front of its body, and as deep as it is wide. */
 const SCRAPPER_TRAIL=.65,SCRAPPER_DEEP=enemyStats.scrapper.width/2;
@@ -176,7 +210,7 @@ function updateAmbusher(e:Enemy,dt:number,playerDeck:Block|null){
  }
  const speed=target===undefined ? .85 : e.kind==='maws'?3.8:2.45;
  const next=e.x+clamp(delta,-speed*dt,speed*dt);
- if(!hitBlock(wallsAt(e.z),e.x,e.y+.25,next+e.direction*margin,e.y+.25)){
+ if(wayOn(e,next,margin,e.y+.25)){
   const oldX=e.x;
   e.moving=Math.abs(next-oldX)>.001;
   e.x=next;
@@ -244,12 +278,8 @@ function walk(e:Enemy,spec:Spec,{deck,nearby,smallfry}:Reach,dt:number){
   const move=inReach?(Math.abs(delta)<spec.reach*.85?-e.direction*spec.pace*dt:0)
    :Math.sign(delta)*Math.min(Math.abs(delta),(nearby?spec.speed:spec.pace)*dt);
   const next=clamp(e.x+move,lo,hi);
-  const direction=Math.sign(next-e.x);
-  const height=e.y+stats.height*.35;
-  const blocked=direction&&hitBlock(wallsAt(e.z),e.x,height,next+direction*margin,height);
-  if(blocked){
-   if(!nearby)e.direction=-e.direction;
-  }else e.x=next;
+  if(wayOn(e,next,margin,e.y+stats.height*.35))e.x=next;
+  else if(!nearby)e.direction=-e.direction;
  }
 }
 function updateSalmon(e:Enemy,dt:number,playerDeck:Block|null,wasAttacking:number){
@@ -267,7 +297,8 @@ function drift(e:Enemy,dt:number){
  const oldX=e.x,{from,patrol}=beat(e);
  if(patrol.left||patrol.right){
   const wave=Math.sin(game.elapsed*(e.kind==='boss'?.65:1.3)+from);
-  e.x=from+wave*(wave<0?patrol.left:patrol.right);
+  const next=from+wave*(wave<0?patrol.left:patrol.right),{width,height}=enemyStats[e.kind];
+  if(wayOn(e,next,width*.38,e.y+height*.35))e.x=next;
  }
  e.speed=dt>0?(e.x-oldX)/dt:0;
  e.moving=Math.abs(e.speed)>.12;
