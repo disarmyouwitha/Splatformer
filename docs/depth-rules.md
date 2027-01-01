@@ -149,6 +149,8 @@ Glass and background blocks do not hide her.
 
 **A monster keeps facing the same way in the world when the room turns**, every kind alike. So after a quarter turn it faces toward or away from the camera, and after a half turn it faces the other way on screen. It only turns by itself: to her once it notices her, or to the way it goes on screen once it walks. A stunned Scrapper does neither, so turning the room never bares its back. Its front and sides are armored, and from a view where it faces toward or away from the camera, shots from either side bounce off. FEZ has no enemies, so this rule is our own.
 
+**A monster is in her way.** It stops her walking and swimming at any depth of its platform, with FEZ depth on or off (`monsterAhead` in `src/sim/enemies.ts`). A jump or a squid roll gets past. It does not stop her through a wall, or from another platform. If a turn or its own steps leave her inside it, she can walk out either way, but no deeper in. A Maws only counts while it is up out of the ink.
+
 **Turn freely around monsters** is separate. It only decides whether the room can turn while a monster is alive.
 
 ## FEZ depth (experiment)
@@ -210,7 +212,8 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - Starting ink and painted ink belong to physical faces. Only geometry touching a face can bury it. Turning changes the view of the ink.
 - The game merges adjacent patches of the same ink and removes fully buried stroke shapes. Repainting an identical footprint keeps only its newest impression. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
 - At the exit, **Projected** is how much of the level's floors and walls is hers to swim in, averaged over the four views. Ink counts at any depth, as it does when she swims, so one stripe along a floor or up a wall covers it for that view and the one opposite. Undersides don't count, and neither does a part buried inside another block. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Ink the level starts with in her color counts too, unless something paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
-- What she can swim in is worked out for each view. Edges that line up share their ink, whatever their depth, and that includes ink the level starts with.
+- What she can swim in is worked out for each view. Edges that line up share her ink, whatever its depth, and that includes ink the level starts with.
+- **Enemy ink lines up too, but only as far as it could be walked to in a straight line.** It counts at any depth of its platform. It stops at a wall, full or top-only, and does not cross a gap to another platform. Blocks that touch are one platform. Where it does not count, it is not drawn on the front edge either. It is the same with FEZ depth on or off. In `Room`, a cell with a wall across it keeps its ink for each side of the wall, and she feels the side she is on.
 - The side view draws ink the way it plays: newer ink of another color hides whatever it lines up with, at any depth. The top, three-quarter and over-the-shoulder views draw what is really painted, with the newest stroke on top.
 - Monsters that leave a trail look at the ink in their own lane.
 - A shot travels at the depth it was fired from.

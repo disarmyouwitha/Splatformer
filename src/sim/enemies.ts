@@ -8,7 +8,7 @@ import {patrolLimits,type EnemySpawn} from '../maps.ts';
 import {HALF,hitBlock,faceCellCenter,type Block} from '../physics.ts';
 import {faced,placed} from '../placed.ts';
 import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
-import {bs,clearSight,wallsAt} from './contacts.ts';
+import {bs,clearInWorld,clearSight,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
 import {course,props,protectedBySpawn,room,shield} from './level.ts';
 import {announce,burst,flash,game,p,rand,tuning,type Enemy} from './state.ts';
@@ -101,6 +101,22 @@ function salmonPlayerDeck(){
   if(!deck||top>deck.y+deck.h)deck=b;
  }
  return deck;
+}
+
+/** A monster blocks her way on foot or swimming, at any depth of its platform, unless a wall stands in between. She can always
+    walk out of one she is already in. */
+export function monsterAhead(fromX:number,toX:number,height:number){
+ const deck=salmonPlayerDeck(),ground=room.surfaces.findIndex(s=>s.block===deck);
+ if(ground<0)return toX;
+ for(const e of game.enemies){
+  const stats=enemyStats[e.kind],way=Math.sign(toX-fromX),reach=stats.width*.45+HALF,left=(e.x-fromX)*way;
+  // A Maws under the ink is not in the way.
+  if(e.hp<=0||e.fall!==undefined||e.kind==='maws'&&e.rise<.35||left<=0||(e.x-toX)*way>=reach)continue;
+  if(e.y>=p.y+height-.015||e.y+stats.height<=p.y+.015||!room.samePlatform(ground,e.deck))continue;
+  if(!clearInWorld({x:fromX,y:p.y+height/2,z:p.z},{x:e.x,y:p.y+height/2,z:e.z}))continue;
+  toX=left>=reach?e.x-way*reach:fromX;
+ }
+ return toX;
 }
 
 type Spec=typeof salmonStats[keyof typeof salmonStats];

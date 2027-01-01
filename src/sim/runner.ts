@@ -5,6 +5,7 @@ import {advanceWallCoat,hostileInkOwner,isSquidRolling} from '../physics.ts';
 import {advanceRunner,type Moves,type StepOptions} from '../runner-step.ts';
 import type {Aiming} from './aim.ts';
 import {setContacts} from './contacts.ts';
+import {monsterAhead} from './enemies.ts';
 import {props,protectedBySpawn,room} from './level.ts';
 import {announce,burst,game,p,toast,tuning} from './state.ts';
 
@@ -54,7 +55,7 @@ export function moveRunner(dt:number,asked:Moves,aiming:Aiming,watch?:Watch){
  const {charge}=p,hadSurgeArmor=p.surgeArmor>0;
  const before:Before={rolling:isSquidRolling(p),rollDirection:p.rollDirection,facing:p.facing};
  watch?.before(asked);
- const input=advanceRunner(room,p,asked,{dt,explain:watch?.explain,tuning,props,ready:contacts=>{
+ const input=advanceRunner(room,p,asked,{dt,explain:watch?.explain,tuning,props,monsterAhead,ready:contacts=>{
   setContacts(contacts);
   p.spawnInk=protectedBySpawn();
  }});

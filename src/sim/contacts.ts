@@ -10,7 +10,7 @@ type Lists=Map<number,Block[]>[];
 /** One list for each view and depth. Something thrown before a turn still flies by the view it was thrown in. */
 const lists=():Lists=>[0,1,2,3].map(()=>new Map());
 const seen=lists(),thrown=lists(),lanes=lists();
-export function updateContacts(){setContacts(runnerContacts(room,p,props,tuning));}
+export function updateContacts(){room.feelFrom(p.z);setContacts(runnerContacts(room,p,props,tuning));}
 export function setContacts(contacts:Block[]){
  bs=contacts;
  for(const kind of [seen,thrown,lanes])for(const view of kind)view.clear();
@@ -46,8 +46,8 @@ function clearOnScreen(from:Point,to:Point){
 /** Whether a monster, its shot or its blast can reach a spot with no wall in between. FEZ depth picks what "between"
  * means: on the screen, or in the world. In the world, the segment is clipped against each occupied box. A ray grazing
  * a face or ending at the surface of a wall is clear up to that point. */
-export function clearSight(from:Point,to:Point){
- if(tuning.fezDepth)return clearOnScreen(from,to);
+export const clearSight=(from:Point,to:Point)=>tuning.fezDepth?clearOnScreen(from,to):clearInWorld(from,to);
+export function clearInWorld(from:Point,to:Point){
  function crosses(b:Block,back:number,front:number){
   let start=0,end=1;
   for(const [a,d,lo,hi] of [[from.x,to.x-from.x,b.x,b.x+b.w],

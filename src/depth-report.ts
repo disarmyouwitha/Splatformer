@@ -36,6 +36,7 @@ export function unpackState(room:Room,packed:Packed):State{
 const readInk=(room:Room):Ink=>room.surfaces.map(({block:{ink,trail}})=>({ink:structuredClone(ink),
  trail:trail&&Object.fromEntries(Object.entries(trail).map(([face,cells])=>[face,[...cells]]))}));
 function writeInk(room:Room,ink:Ink){
+ room.written=true;
  for(const [i,{ink:cells,trail}] of ink.entries()){
   const block=room.surfaces[i].block;
   Object.assign(block.ink,structuredClone(cells));

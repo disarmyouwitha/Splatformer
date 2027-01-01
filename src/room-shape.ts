@@ -71,11 +71,24 @@ function resolveSpawn(course:Course){
  return {x,y:deck<0?y:course.platforms[deck][1],z,pad:buried?index:-1};
 }
 
+/** Numbers the blocks by the platform they are part of. Whatever nobody can touch joins nothing. */
+function joinTouching(solids:readonly Solid[],surfaces:readonly Surface[]){
+ const group=solids.map(({id})=>id);
+ for(const a of solids)for(const b of solids){
+  if(b.id>=a.id||surfaces[a.id].ghost||surfaces[b.id].ghost)continue;
+  if((['x','y','z'] as const).some(axis=>Math.abs(a.center[axis]-b.center[axis])>(a.size[axis]+b.size[axis])/2+.001))continue;
+  const from=group[a.id],to=group[b.id];
+  if(from!==to)for(const [i,n] of group.entries())if(n===from)group[i]=to;
+ }
+ return group;
+}
+
 export class RoomShape{
  protected index=0;
  /** The blocks as they really are, which no turn changes. The four views are worked out from the level, and only read. */
  readonly solids:readonly Solid[];
  readonly surfaceInk:LevelInk;
+ private readonly platforms:readonly number[];
  readonly views:{surfaces:Surface[];start:Point;puzzles:(Course['puzzles'][number]&Point&{mark?:{at:number;z:number}})[]}[];
  constructor(course:Course){
   const deck=roomPlatform(course,0);
@@ -119,7 +132,10 @@ export class RoomShape{
   this.solids=this.views[0].surfaces.map(({block:{x,y,w,h},z,depth},id)=>
    ({id,center:{x:x+w/2,y:y+h/2,z},size:{x:w,y:h,z:depth}}));
   this.surfaceInk=new LevelInk(course,this.solids,this.views);
+  this.platforms=joinTouching(this.solids,this.views[0].surfaces);
  }
+ /** Whether two blocks are one platform: they touch, or others that touch join them. */
+ samePlatform(a:number,b:number){return this.platforms[a]===this.platforms[b];}
 
  get view(){return this.index;}
 

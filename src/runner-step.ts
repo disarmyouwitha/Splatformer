@@ -20,7 +20,7 @@ const comesOut=(room:Room,p:State,props:Props,x=p.x,fluid=p.fluid)=>{
  return stayVisible(room,there,takenBy(props,there));
 };
 const noProps:Props={bodies:()=>[],blocksSideStep:()=>false};
-export type StepOptions={dt?:number;tuning?:Readonly<PhysicsTuning>;props?:Props;
+export type StepOptions={dt?:number;/** How far she gets on the ground before a monster stops her. */monsterAhead?:Input['monsterAhead'];tuning?:Readonly<PhysicsTuning>;props?:Props;
  /** Called once a drop is settled, with what she can touch, just before she moves. With FEZ depth on, it is called
      again if the step ends by moving her to another lane. */
  ready?:(contacts:Block[])=>void;
@@ -53,8 +53,9 @@ export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readon
 
 /** Moves her on by one step. Returns the moves that counted. */
 export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
- const {dt=1/120,tuning=DEFAULT_PHYSICS,props=noProps,ready,explain}=options;
+ const {dt=1/120,tuning=DEFAULT_PHYSICS,props=noProps,ready,explain,monsterAhead}=options;
  const moves=drop(room,p,asked,options),fez=!!tuning.fezDepth;
+ room.feelFrom(p.z);
  if(moves.fluid)p.emergeForeground=false;
  else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p,fez)!==undefined;
  p.swimHeld=moves.fluid;
@@ -63,6 +64,7 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  const taken=takenBy(props,p);
  ready?.(near);
  const input:Input={...moves,
+  monsterAhead,
   offDepth:b=>room.offDepth(b,p.z),
   inStandingLane:b=>inStandingLane(room,b,p.z),
   // The solver checks for blocks in her own lane by itself.
@@ -104,5 +106,6 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  // In the flat view, a turn or a landing can leave her where only a squid fits.
  if(fez&&!background&&p.ground&&!p.fluid&&hasLowCeiling(room,p,true,()=>comesOut(room,p,props)))p.fluid=true;
  if(p.emergeForeground&&emergeDepth(room,p,fez)===undefined)p.emergeForeground=false;
+ room.feelFrom(p.z);
  return moves;
 }

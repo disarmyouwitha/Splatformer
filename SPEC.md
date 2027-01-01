@@ -433,6 +433,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | In the air, the side of a top-only block stops her only where she would come down behind it or inside it. | disarmyouwitha, after playing both cases |
 | 2027-01-01 | Projected ink at the exit counts floors and walls the way she swims in them, at any depth, averaged over the four views. This replaces counting only the area of the tops, seen from straight above. | disarmyouwitha |
 | 2027-01-01 | Every monster keeps facing the same way in the world when the room turns, until it notices her or walks. Once it walks, it faces the way it goes on screen. A stunned Scrapper only takes hits from its real back. This replaces facing by the view, where two turns bared its back. | disarmyouwitha |
+| 2027-01-01 | Enemy ink lines up with her at any depth of its platform, but not through a wall or over a gap to another platform, and is not drawn on the front edge there. With FEZ depth on or off. Her own ink still lines up everywhere. Making enemy ink count only at her own depth was turned down, as standing one lane over would make it harmless. | disarmyouwitha |
+| 2027-01-01 | A monster stops her walking and swimming at any depth of its platform, unless a wall is in between, with FEZ depth on or off. A jump or a squid roll gets past. | disarmyouwitha |
 
 ## Review log
 

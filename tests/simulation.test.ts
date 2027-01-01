@@ -11,6 +11,7 @@ import {respawn,respawnTime} from '../src/sim/respawn.ts';
 import {game,onNews,p,tuning,type Enemy,type News} from '../src/sim/state.ts';
 import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
+import {groundInkOwner,hostileInkOwner} from '../src/physics.ts';
 import {monstersLeft,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
@@ -409,4 +410,119 @@ test('once it walks, a monster faces the way it goes on screen, whatever turns c
   if(turns%2)continue;
   assert.ok(steps>200&&ways.size===2,`${kind} after ${turns} turns patrols both ways: ${steps}`);
  }
+});
+
+const walk=(move:number,fluid=false):Controls=>({...still,moves:{...still.moves,move,fluid}});
+const level=(platforms:Course['platforms'],enemies:Course['enemies']=[]):Course=>({...twoLanes,platforms,start:{x:-12,y:0,z:0},enemies});
+/** Rooms count from the middle of their first platform. */
+const inRoom=(platforms:Course['platforms'],x:number)=>x-platforms[0][0]-platforms[0][2]/2;
+/** The enemy ink she feels where she stands, or 0. */
+const felt=()=>hostileInkOwner(p);
+test('enemy ink lines up across an open floor, but not through a wall or over a gap between platforms',()=>{
+ const floor:Course['platforms'][number]=[-15,0,30,1,null,null,0,8],wall:Course['platforms'][number]=[-1,4,2,4,null,null,0,8];
+ const cases:[string,Course['platforms'],boolean][]=[
+  ['open floor',[floor],true],['a wall between',[floor,wall],false],
+  ['a top-only wall between',[floor,[...wall.slice(0,8),{topOnly:true}] as unknown as typeof wall],false],
+  ['a wall with a way round it',[floor,[-1,4,2,4,null,null,-2,4]],true],
+  ['two platforms that touch',[[-15,0,15,1,null,null,0,8],[0,0,15,1,null,null,0,8]],true],
+  ['a gap between platforms',[[-15,0,13,1,null,null,0,8],[2,0,13,1,null,null,0,8]],false]];
+ for(const fezDepth of [0,1])for(const owner of [1,2,3])for(const [name,platforms,reaches] of cases){
+  tuning.fezDepth=fezDepth;
+  open(level(platforms));game.leftSpawn=true;
+  const at=inRoom(platforms,5),{block}=room.surfaces.find(s=>s.block.x<=at&&s.block.x+s.block.w>=at&&Math.abs(s.block.y+s.block.h)<.01)!;
+  // Past the end of the short wall, so the way round is clear there.
+  for(let z=-3.5;z<4;z+=.5)room.splat(block,'top',at-block.x,z,.8,.8,owner);
+  placePlayer(inRoom(platforms,-5),0,name.includes('way round')?2:0);
+  for(let i=0;i<10;i++)simulate(still);
+  assert.equal(felt(),0,`${name}: nothing under her before the turn`);
+  for(const way of [1,-1] as const){
+   turnRoom(way);
+   simulate(still);
+   const ink=groundInkOwner(p);
+   if(owner===1)assert.equal(ink,1,`${name}: her own ink lines up as before`);
+   else assert.equal(felt(),reaches?owner:0,`${name}, ink ${owner}, FEZ depth ${fezDepth}, turned ${way}`);
+   turnRoom(-way as 1|-1);
+  }
+ }
+ tuning.fezDepth=0;
+});
+
+test('enemy ink on her own side of a wall counts, and only until she goes round it',()=>{
+ open(level([[-15,0,30,1,null,null,0,12],[-3,4,6,4,null,null,0,2]]));game.leftSpawn=true;
+ const {block}=room.surfaces[0];
+ for(let at=8;at<22;at+=.5)room.splat(block,'top',at,-4,.8,.8,2);
+ const feel=(x:number,z:number)=>{placePlayer(x,0,z);p.ground=block;room.feelFrom(z);return groundInkOwner(p);};
+ assert.equal(feel(0,-3),2);assert.equal(feel(0,3),0);assert.equal(feel(-5,3),2);assert.equal(feel(0,-3),2);
+ // Newer ink of hers still covers it, from either side.
+ for(let at=8;at<22;at+=.5)room.splat(block,'top',at,3,.8,.8,1);
+ assert.equal(feel(0,-3),1);assert.equal(feel(0,3),1);
+});
+
+test('a monster blocks walking and swimming at any depth of its platform, and a jump or a roll gets past',()=>{
+ const floor:Course['platforms'][number]=[-15,0,30,1,'friendly',null,0,8];
+ for(const fezDepth of [0,1])for(const kind of ['scrapper','chum','rival'] as const)for(const lane of [0,3])for(const how of ['walk','swim','jump'] as const){
+  tuning.fezDepth=fezDepth;
+  open(level([floor],[{kind,x:0,y:0,z:0,range:0}]));
+  const e=game.enemies[0];
+  placePlayer(-4,0,lane);game.leftSpawn=true;
+  // It stands still, and does nothing to her.
+  const hold=()=>{e.x=0;e.z=0;e.timer=9;e.attackTime=0;if(kind==='scrapper')e.stun=9;e.deck=0;game.invuln=9;p.health=100;};
+  for(let i=0;i<30;i++){hold();simulate(still);}
+  for(let i=0;i<240;i++){
+   hold();
+   const near=p.x>-3.2&&p.x<3,start=how==='jump'&&near&&!!p.ground;
+   simulate({...walk(1,how==='swim'),moves:{...walk(1,how==='swim').moves,jump:how==='jump'&&near,jumpPressed:start}});
+  }
+  const name=`${kind}, ${how}, ${lane} m away in depth, FEZ depth ${fezDepth}: ${p.x}`;
+  assert.equal(p.x>1.5,how==='jump',name);
+  if(how!=='jump')assert.ok(p.x<-.8&&p.x>-2,name);
+ }
+ tuning.fezDepth=0;
+});
+
+test('a monster does not block her from behind a wall, from another platform, or once she is inside it',()=>{
+ const past=(platforms:Course['platforms'],x:number,z:number,from:number,turn:boolean)=>{
+  open(level(platforms,[{kind:'scrapper',x,y:0,z,range:0}]));
+  const e=game.enemies[0];
+  placePlayer(inRoom(platforms,from),0,3.5);game.leftSpawn=true;
+  for(let i=0;i<20;i++){e.stun=9;simulate(still);}
+  if(turn){turnRoom(1);for(let i=0;i<5;i++){e.stun=9;simulate(still);}}
+  const way=turn?Math.sign(e.x-p.x)||1:1,start=p.x;
+  for(let i=0;i<200;i++){e.stun=9;game.invuln=9;if(Math.abs(p.x-start)<3)simulate(walk(way));}
+  return Math.abs(p.x-start);
+ };
+ const long=(x:number,w:number):Course['platforms'][number]=>[x,0,w,1,'friendly',null,0,12];
+ assert.ok(past([long(-15,30),[-2,4,4,4,null,null,0,5]],0,-4,-1.8,false)>2.5,'a wall between');
+ assert.ok(past([long(-15,10),long(2,13)],8,0,-8,true)>2.5,'another platform');
+ assert.ok(past([long(-15,30)],5,0,-8,true)<2.6,'the same platform');
+ // Inside it, she gets out either way.
+ for(const way of [-1,1]){
+  open(level([long(-15,30)],[{kind:'scrapper',x:0,y:0,z:0,range:0}]));
+  placePlayer(way*.2,0,0);game.leftSpawn=true;
+  for(let i=0;i<200;i++){game.enemies[0].stun=9;game.invuln=9;simulate(walk(way));}
+  assert.ok(p.x*way>2);
+ }
+});
+
+test('a squid roll carries her past a monster',()=>{
+ for(const fezDepth of [0,1])for(const lane of [0,3]){
+  tuning.fezDepth=fezDepth;
+  open(level([[-15,0,30,1,'friendly',null,0,8]],[{kind:'scrapper',x:0,y:0,z:0,range:0}]));
+  placePlayer(-2,0,lane);game.leftSpawn=true;
+  const hold=()=>{game.enemies[0].stun=9;game.invuln=9;};
+  // She swims away from it, then turns back with a jump.
+  for(let i=0;i<50;i++){hold();simulate(walk(-1,true));}
+  let rolled=false;
+  for(let i=0;i<120;i++){
+   hold();
+   const c=walk(1,true);
+   simulate({...c,moves:{...c.moves,jump:i<40,jumpPressed:i===2}});
+   rolled||=p.rollTime>0;
+   if(rolled&&p.ground&&p.rollTime<=0)break;
+  }
+  assert.ok(rolled,'she rolls');
+  for(let i=0;i<60;i++){hold();simulate(walk(1,true));}
+  assert.ok(p.x>1.3,`lane ${lane}, FEZ depth ${fezDepth}: ${p.x}`);
+ }
+ tuning.fezDepth=0;
 });

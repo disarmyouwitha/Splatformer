@@ -90,6 +90,8 @@ export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolea
  stopsHead?:(block:Block,y:number,height:number)=>boolean;
  /** Whether steering from one place to another is stopped because it would hide her. In the air it mostly is not. */
  hidesMove?:(fromX:number,toX:number,height:number)=>boolean;
+ /** How far she gets along the ground before a monster stops her. A jump or a roll gets past. */
+ monsterAhead?:(fromX:number,toX:number,height:number)=>number;
  /** Whether she shows now, but catching an edge would put her at `x`, where she is hidden. In the air as well. */
  hidesGrab?:(x:number,height:number)=>boolean;
  jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
@@ -438,6 +440,10 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
  }
  // She may overlap an edge already, after a landing. She still does not walk in behind it.
  if(p.x!==oldX&&input.hidesMove?.(oldX,p.x,height)){p.x=oldX;p.vx=0;}
+ if(p.ground&&p.x!==oldX&&p.rollTime<=0&&p.surgeFlight<=0){
+  const x=input.monsterAhead?.(oldX,p.x,height)??p.x;
+  if(x!==p.x){p.x=x;p.vx=0;}
+ }
  // Several walls can share a projected edge. Keep the original grip until
  // the squid leaves its painted face, regardless of contact iteration order.
  if(chargingWall){

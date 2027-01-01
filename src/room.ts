@@ -14,7 +14,16 @@ type Newest=Partial<Record<Face,number[]>>;
 /** `touched` is the last stroke that reached each face, so whoever draws it knows when to look again. */
 type RimBlock=Block&{newest:Newest;touched:Partial<Record<Face,number>>};
 /** What one view has made of the ink so far, and the newest stroke each part has taken in. */
-type Look={contact:number;rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,Wall>;upTo:number};start?:Block['ink'][]};
+type Look={contact:number;/** The owner of each split cell, on each side of the walls there, and the depth the blocks last showed it for. */sides?:number[][];lane?:number;
+ rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,Wall>;upTo:number};start?:{ink:Block['ink'][];sides:number[][]}};
+/** A cell with walls across it, in depth. `gaps` are the open stretches between them. */
+type Split={id:number;face:Face;i:number;gaps:Stretch[]};
+type Stretch=readonly [back:number,front:number];
+const sharedFaces=['top','left','right'] as const;
+const gapAt=(gaps:readonly Stretch[],z:number)=>{
+ const away=gaps.map(([back,front])=>Math.max(back-z,z-front,0));
+ return away.indexOf(Math.min(...away));
+};
 /** The newest stroke of each owner at each height of a wall that faces the camera. */
 export type Wall={newest:number[];touched:number};
 
@@ -29,6 +38,11 @@ export class Room extends RoomShape{
  // back to a side costs little. The cells on the blocks are contact ink: what she can swim in, whatever its depth.
  private looks:Look[]=[0,1,2,3].map(()=>({contact:-1}));
  inkRevision=0;
+ /** How deep she is. Enemy ink only counts on her side of a wall. */
+ private lane=0;
+ /** Ink from a report stays as it was written. */
+ written=false;
+ private readonly splits:{list:Split[];/** Where each cell of a face is in the list, if it is there. */at:Map<string,(number|undefined)[]>}[]=[];
 
  constructor(course:Course){
   super(course);
@@ -194,12 +208,53 @@ export class Room extends RoomShape{
   }
   return this.nextStamp-1;
  }
+ /** The cells of this view that a wall crosses somewhere in depth. */
+ private splitCells(){
+  const known=this.splits[this.view];
+  if(known)return known;
+  const list:Split[]=[],at=new Map<string,(number|undefined)[]>(),walls=this.surfaces.filter(s=>s.opaque);
+  for(const [id,{block,ghost}] of this.surfaces.entries())for(const face of sharedFaces){
+   if(ghost||!takesInk(block,face))continue;
+   for(let i=0;i<block.ink[face].length;i++){
+    const {x,y,nx,ny}=facePoint(block,face,faceCellCenter(block,face,i)),px=x+nx*.02,py=y+ny*.02;
+    const across=walls.filter(({block:b})=>b!==block&&px>b.x&&px<b.x+b.w&&py>b.y&&py<b.y+b.h);
+    if(!across.length)continue;
+    const gaps:Stretch[]=[];
+    let back=-Infinity;
+    for(const {lo,hi} of joinSpans(across.map(s=>({lo:s.back,hi:s.front})))){gaps.push([back,lo]);back=hi;}
+    gaps.push([back,Infinity]);
+    const row=at.get(id+face)??[];
+    row[i]=list.length;at.set(id+face,row);list.push({id,face,i,gaps});
+   }
+  }
+  return this.splits[this.view]={list,at};
+ }
+ /** Shows each split cell as it is at her depth. */
+ private showLane(){
+  const look=this.looks[this.view];
+  if(look.lane===this.lane||!look.sides)return;
+  look.lane=this.lane;
+  let changed=false;
+  for(const [n,{id,face,i,gaps}] of this.splitCells().list.entries()){
+   const cells=this.surfaces[id].block.ink[face],owner=look.sides[n][gapAt(gaps,this.lane)];
+   if(cells[i]!==owner){cells[i]=owner;changed=true;}
+  }
+  return changed;
+ }
+ /** Keeps the ink she feels up with how deep she is. */
+ feelFrom(z:number){
+  if(this.written||z===this.lane)return;
+  this.lane=z;
+  if(this.showLane())this.inkRevision++;
+ }
  /** The ink this view starts with. As with strokes, edges that line up share it, whatever their depth. */
  private startInk(){
   const look=this.looks[this.view];
-  return look.start??=this.surfaces.map(({block,initial},i)=>{
+  if(look.start)return look.start;
+  const {list,at:splitAt}=this.splitCells(),sides=list.map(({id,face,i,gaps})=>gaps.map(()=>this.surfaces[id].initial[face][i]));
+  const ink=this.surfaces.map(({block,initial},i)=>{
    const ink=structuredClone(initial);
-   for(const face of ['top','left','right'] as const){
+   for(const face of sharedFaces){
     if(this.surfaces[i].ghost||!takesInk(block,face))continue;
     const line=face==='top'?'y':'x',edge=facePoint(block,face,0)[line];
     const sources=this.surfaces.filter((s,j)=>j!==i&&!s.ghost&&s.initial[face].some(Boolean)&&Math.abs(facePoint(s.block,face,0)[line]-edge)<.001)
@@ -209,16 +264,26 @@ export class Room extends RoomShape{
     ink[face].forEach((owner,k)=>{
      const at=faceCellCenter(block,face,k),{x,y}=facePoint(block,face,at);
      if(owner||face!=='top'&&!faceExposed(block,face,at,neighbors))return;
-     for(const {block:b,initial:from} of sources){
-      const along=face==='top'?x-b.x:y-b.y;
-      if(along<0||along>(face==='top'?b.w:b.h))continue;
-      const shared=sample({...b,ink:from},face,along);
-      if(shared){ink[face][k]=shared;return;}
-     }
+     const share=(gap?:Stretch)=>{
+      for(const s of sources){
+       const {block:b,initial:from}=s,along=face==='top'?x-b.x:y-b.y;
+       if(along<0||along>(face==='top'?b.w:b.h))continue;
+       const shared=sample({...b,ink:from},face,along);
+       // Enemy ink stops at walls, and at the edge of its platform.
+       if(shared===1||shared&&this.samePlatform(i,this.surfaces.indexOf(s))&&(!gap||s.back<gap[1]&&s.front>gap[0]))return shared;
+      }
+      return 0;
+     };
+     const split=splitAt.get(i+face)?.[k];
+     if(split===undefined){ink[face][k]=share();return;}
+     const {gaps}=list[split];
+     sides[split]=gaps.map(share);
+     ink[face][k]=sides[split][gapAt(gaps,this.surfaces[i].front)];
     });
    }
    return ink;
   });
+  return look.start={ink,sides};
  }
  /** Brings the contact ink of this view up to date. */
  private sampleInk(){
@@ -227,11 +292,16 @@ export class Room extends RoomShape{
  }
  private bringContact(more?:()=>boolean){
   const look=this.looks[this.view];
-  if(look.contact<0)for(const [i,{block}] of this.surfaces.entries()){
-   for(const face of blockFaces)block.ink[face]=this.startInk()[i][face].slice();
-   block.trail=undefined;
+  if(look.contact<0){
+   const {ink,sides}=this.startInk();
+   for(const [i,{block}] of this.surfaces.entries()){
+    for(const face of blockFaces)block.ink[face]=ink[i][face].slice();
+    block.trail=undefined;
+   }
+   look.sides=sides.map(owners=>owners.slice());look.lane=undefined;
   }
   look.contact=this.catchUp(look.contact,mark=>this.sampleStamp(mark),more);
+  this.showLane();
  }
  /** Works out the ink of a side that does not show yet, for as long as `more` says there is time. A turn to it then has little
      left to do. Returns whether it is up to date. */
@@ -253,13 +323,17 @@ export class Room extends RoomShape{
    const [all,hers]=this.asSeenFrom(view,()=>{
     this.bringContact();
     let all=0,hers=0;
-    for(const [id,{block}] of this.surfaces.entries())for(const face of ['top','left','right'] as const)
+    const {list,at}=this.splitCells();
+    for(const [id,{block,front,back}] of this.surfaces.entries())for(const face of ['top','left','right'] as const)
      for(const [i,owner] of block.ink[face].entries()){
       if(!this.surfaceInk.isOpen(id,block,face,i,view))continue;
+      // With a wall across it, each open part of the block counts the same.
+      const split=at.get(id+face)?.[i],parts=split===undefined?[owner]:this.looks[view].sides![split]
+       .filter((_,n)=>list[split].gaps[n][0]<front-.01&&list[split].gaps[n][1]>back+.01);
       // The last cell of a face can be a short one.
       const length=2*(faceCellCenter(block,face,i)-i*CELL);
       all+=length;
-      if(owner===1)hers+=length;
+      hers+=length*parts.filter(part=>part===1).length/Math.max(1,parts.length);
      }
     return [all,hers];
    });
@@ -273,7 +347,7 @@ export class Room extends RoomShape{
  rimInk(more?:()=>boolean){
   const look=this.looks[this.view];
   const rims=look.rims??={upTo:-1,
-   blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk()[i]),trail:undefined,newest:{},touched:{}} as RimBlock))};
+   blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk().ink[i]),trail:undefined,newest:{},touched:{}} as RimBlock))};
   rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks),more);
   return rims.blocks;
  }
@@ -307,19 +381,23 @@ export class Room extends RoomShape{
  private sampleStamp(mark:InkStamp,rims?:RimBlock[]){
   const face=faceOf(mark.side,this.view);
   if(!face)return;
-  const horizontal=isFlat(face),{across:reach,...center}=this.inView(mark);
+  const horizontal=isFlat(face),{across:reach,deep,...center}=this.inView(mark),enemy=mark.owner!==1;
+  const from=this.surfaces[mark.solid],back=Math.max(from.back,center.z-deep),front=Math.min(from.front,center.z+deep);
+  // Her own ink counts at any depth. Enemy ink stops at walls, and at the edge of its platform.
+  const reaches=(gap:Stretch)=>!enemy||back<gap[1]&&front>gap[0];
+  const {list,at:splitAt}=this.splitCells(),{sides}=this.looks[this.view];
   // Coincident edges can change which block supplies the contact as the
   // player climbs. Share coverage on the projected edge, not the 3D stamp.
   const targets=this.surfaces.flatMap((s,i)=>{
-   if(s.ghost||!takesInk(s.block,face))return [];
+   if(s.ghost||!takesInk(s.block,face)||enemy&&!this.samePlatform(mark.solid,i))return [];
    const edge=facePoint(s.block,face,0);
    const overlaps=horizontal
     ?Math.abs(edge.y-center.y)<.001&&center.x+reach>=s.block.x&&center.x-reach<=s.block.x+s.block.w
     :Math.abs(edge.x-center.x)<.001&&center.y+reach>=s.block.y&&center.y-reach<=s.block.y+s.block.h;
-   return overlaps?[{surface:s,target:rims?.[i]??s.block}]:[];
+   return overlaps?[{id:i,surface:s,target:rims?.[i]??s.block}]:[];
   });
-  for(const {surface,target} of targets){
-   const cells=target.ink[face];
+  for(const {id,surface,target} of targets){
+   const cells=target.ink[face],row=splitAt.get(id+face);
    if(rims)(target as RimBlock).touched[face]=mark.id;
    const depth=rims?surface.front:this.faceDepth(surface.block,center.z);
    const neighbors=horizontal?[]:this.wallNeighbors(surface.block,depth);
@@ -327,6 +405,13 @@ export class Room extends RoomShape{
     const {x,y}=facePoint(target,face,faceCellCenter(target,face,i));
     if(Math.abs(horizontal?x-center.x:y-center.y)>reach)continue;
     if(!horizontal&&!faceExposed(surface.block,face,y-target.y,neighbors))continue;
+    const split=row?.[i];
+    if(split!==undefined){
+     const {gaps}=list[split];
+     if(!rims)for(const [n,gap] of gaps.entries())if(reaches(gap))sides![split][n]=mark.owner;
+     // What shows at the front edge is what reaches it.
+     if(!reaches(gaps[gapAt(gaps,rims?surface.front:this.lane)]))continue;
+    }
     cells[i]=mark.owner;
     if(rims){
      const newest=(target as RimBlock).newest;
@@ -354,6 +439,7 @@ export class Room extends RoomShape{
   player.coatWall=undefined;
   player.ledgeHang=player.rollWall=null;
   player.charge=player.wallCoatDelay=0;
+  this.lane=player.z;this.looks[this.index].lane=undefined;
   this.sampleInk();
  }
 }
