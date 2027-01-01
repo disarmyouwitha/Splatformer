@@ -22,6 +22,18 @@ function world({next,below}:ReturnType<typeof dice>){
   platforms:[[-6,0,12,1,null,null,0,4+below(6)],...boxes]} as unknown as Course);
 }
 
+test('catching a top-only edge with Up never takes her to its hidden side, in the air either',()=>{
+ for(const air of [false,true])for(const covered of [false,true]){
+  // A painted ledge at head height, so she shows with her head in it. A box stands right beyond it.
+  const room=new Room({name:'Edge',square:true,start:{x:0,y:0},puzzles:[],enemies:[],platforms:[[-6,0,12,1,null,null,0,12],
+   [0,2,1,1.6,null,null,0,2,{topOnly:true}],...(covered?[[1,2,2,2,null,null,0,2,{topOnly:true}]]:[])]} as unknown as Course);
+  for(const face of ['left','right'] as const)room.surfaces[1].block.ink[face].fill(1);
+  const p=player(.6,air?.05:0);p.fluid=true;p.ground=air?null:room.surfaces[0].block;
+  advanceRunner(room,p,{move:0,up:true,climbUp:true,down:false,drop:false,fluid:true,jump:false,jumpPressed:false,jumpReleased:false});
+  assert.ok(Math.abs(p.x-(covered?.6:1.39))<.01,`in the air ${air}, covered ${covered}: ${p.x}`);
+ }
+});
+
 /** Worlds that once broke a rule: a silhouette changing depth, or a climb that ended standing on air. */
 const seeds=[[100090,100099,100160,100182,100213,300013],[100001,100007,100011,100013,100025,100073]];
 for(const fezDepth of [0,1])for(const seed of seeds[fezDepth])test(`random worlds, walls, rolls and turns never break the depth rules, with FEZ depth ${fezDepth?'on':'off'}, from ${seed}`,()=>{

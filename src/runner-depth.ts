@@ -97,7 +97,7 @@ export function moveToLane(p:State,z:number,floor?:Surface){
 }
 /** The first good lane on a stretch of floor, starting from `wanted`. `refuse` says what is wrong with one. */
 export function laneOn(room:RoomShape,floors:readonly Surface[],span:Span,wanted:number,
- refuse:(z:number,floor:Surface)=>string|false,tried?:Tried){
+ refuse:(z:number,floor:Surface)=>string|false|undefined,tried?:Tried){
  // Beside every block and at both ends of the floor, the closest to `wanted` first.
  const edges=room.surfaces.flatMap(s=>[s.back-HALF,s.front+HALF]).concat(span.lo+HALF,span.hi-HALF)
   .filter(z=>z>=span.lo&&z<=span.hi).sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted));
@@ -505,15 +505,21 @@ export const standOn=({lo,hi}:Span,z:number)=>{
  return z>=lo&&z<=hi?z:clamp(z,lo+inset,hi-inset);
 };
 
+/** What is wrong with standing at a depth, or nothing. Every search for a place to stand asks this. What they prefer is their own.
+    `taken` says where a crate or door stands, and `slack` is how close to a wall still counts as just touching it. */
+export function whyNotStand(room:RoomShape,p:State,z:number,fez:boolean,height=bodyHeight(p),taken?:(z:number)=>boolean,slack=0){
+ const hiding=hiderOf(room,{...p,z},height,fez);
+ return hiding?'hidden behind '+blockName(room,hiding):!clearTrack(room,p,undefined,p.x,z,room.surfaces,slack)?'a wall is in the way':
+  taken?.(z)?'a crate or door is in the way':undefined;
+}
 /** Where she can stand on a floor at her height: her own lane if she shows there, or else the closest place in front, or else, with
-    depth real, the closest place behind where some of her shows. Never inside a block, and never on air. `taken` says where a
-    crate or door stands. */
+    depth real, the closest place behind where some of her shows. Never inside a block, and never on air. */
 export function standingSpot(room:RoomShape,p:State,fez:boolean,taken?:(z:number)=>boolean){
  const height=fez?bodyHeight(p):HEIGHT,{x,y}=p;
  const floors=room.surfaces.filter(s=>!s.ghost&&!s.glass&&Math.abs(s.block.y+s.block.h-y)<.01&&acrossBody(s.block,x));
  const at=(z:number)=>{
   const floor=floors.find(s=>room.containsDepth(s,z));
-  return floor&&!hiderOf(room,{x,y,z},height,fez)&&clearTrack(room,p,floor,x,z)&&!taken?.(z)?{z,floor}:undefined;
+  return floor&&!whyNotStand(room,p,z,fez,height,taken)?{z,floor}:undefined;
  };
  const inFront=(z:number)=>!room.surfaces.some(s=>s.opaque&&nearer(s,z)&&acrossBody(s.block,x)&&besideBody(s.block,y,height));
  const lanes=room.surfaces.flatMap(s=>[s.front+HALF,s.back-HALF]).concat(floors.flatMap(s=>[s.front-HALF,s.back+HALF]))
@@ -551,10 +557,8 @@ export function staySupported(room:RoomShape,player:State,tried?:Tried,fez=false
  // any ground at this height, front first.
  const choices=landed?spans.sort((a,b)=>b.hi-a.hi):spans.filter(s=>surface.z>=s.lo&&surface.z<=s.hi);
  for(const span of choices){
-  const find=(open:boolean)=>laneOn(room,under,span,standOn(span,player.z),(z,floor)=>{
-   const hiding=open&&hiderOf(room,{...player,z},bodyHeight(player),fez);
-   return hiding?'hidden behind '+blockName(room,hiding):!clearTrack(room,player,floor,player.x,z)&&'a wall is in the way';
-  },tried);
+  const find=(shows:boolean)=>laneOn(room,under,span,standOn(span,player.z),z=>shows
+   ?whyNotStand(room,player,z,fez,undefined,taken):!clearTrack(room,player,undefined,player.x,z)&&'a wall is in the way',tried);
   // Landing never hides her. With no place on it where she shows, she keeps her lane, in front. Only a turn leaves her hidden.
   const lane=find(true)??(hiderOf(room,player,bodyHeight(player),fez)&&find(false));
   if(!lane)continue;

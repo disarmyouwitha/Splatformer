@@ -12,9 +12,13 @@ export type Moves=Pick<Input,'move'|'up'|'down'|'fluid'|'jump'|'jumpPressed'|'ju
 /** Crates and doors. */
 export type Props={bodies(depth:number):Block[];
  blocksSideStep(fromX:number,toX:number,y:number,height:number,fromZ:number,toZ:number):boolean};
+/** Whether a crate or door stands where she would be at a depth. */
+const takenBy=(props:Props,p:State)=>(z:number)=>props.bodies(z).some(b=>b!==p.ground&&acrossBody(b,p.x)&&besideBody(b,p.y,bodyHeight(p)));
 /** With FEZ depth on, whether she could come out in front of what would cover her at `x`, standing up or as she is. */
-const comesOut=(room:Room,p:State,props:Props,x=p.x,fluid=p.fluid)=>
- stayVisible(room,{...p,x,fluid,turned:false},depth=>props.bodies(depth));
+const comesOut=(room:Room,p:State,props:Props,x=p.x,fluid=p.fluid)=>{
+ const there={...p,x,fluid,turned:false};
+ return stayVisible(room,there,takenBy(props,there));
+};
 const noProps:Props={bodies:()=>[],blocksSideStep:()=>false};
 export type StepOptions={dt?:number;tuning?:Readonly<PhysicsTuning>;props?:Props;
  /** Called once a drop is settled, with what she can touch, just before she moves. With FEZ depth on, it is called
@@ -56,7 +60,7 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  p.swimHeld=moves.fluid;
  const background=inBackground(room,p,fez),inAir=!p.ground;
  const near=background?[...laneContacts(room,p),...props.bodies(p.z)]:runnerContacts(room,p,props,tuning);
- const taken=(z:number)=>props.bodies(z).some(b=>b!==p.ground&&acrossBody(b,p.x)&&besideBody(b,p.y,bodyHeight(p)));
+ const taken=takenBy(props,p);
  ready?.(near);
  const input:Input={...moves,
   offDepth:b=>room.offDepth(b,p.z),
@@ -91,11 +95,12 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  // What is between her and the wall she holds still stops her.
  input.stopsHead=(b,y,height)=>stopsHead(room,p,b,y,height,fez,climb?.includes(b));
  if(!climb)input.hidesMove=(fromX,toX,height)=>hidesMove(room,p,fromX,toX,height,fez)&&!escapes(toX);
+ input.hidesGrab=(x,height)=>!!hiderOf(room,{...p,x},height,fez)&&!hiderOf(room,p,height,fez);
  // Background mode, after a turn, ends once she shows.
  if(p.turned&&p.ground&&!hiderOf(room,p,bodyHeight(p),fez))p.turned=false;
  step(p,input,contacts,dt,tuning,climb||background?[]:landingRoofs(room,p,contacts));
  search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
- if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
+ if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,taken,tried)))ready?.(runnerContacts(room,p,props,tuning));
  // In the flat view, a turn or a landing can leave her where only a squid fits.
  if(fez&&!background&&p.ground&&!p.fluid&&hasLowCeiling(room,p,true,()=>comesOut(room,p,props)))p.fluid=true;
  if(p.emergeForeground&&emergeDepth(room,p,fez)===undefined)p.emergeForeground=false;

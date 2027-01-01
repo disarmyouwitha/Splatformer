@@ -88,8 +88,10 @@ export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolea
  stopsAtSide?:(block:Block,height:number,fromX:number)=>boolean;
  /** Whether a block over her stops her going up, with her feet at `y`. Without an answer, any full one does. */
  stopsHead?:(block:Block,y:number,height:number)=>boolean;
- /** Whether going from one place to another would hide her, when she shows now. */
+ /** Whether steering from one place to another is stopped because it would hide her. In the air it mostly is not. */
  hidesMove?:(fromX:number,toX:number,height:number)=>boolean;
+ /** Whether she shows now, but catching an edge would put her at `x`, where she is hidden. In the air as well. */
+ hidesGrab?:(x:number,height:number)=>boolean;
  jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
 export function player(x=1,y=0,z=0):State{
  return{x,y,z,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
@@ -387,7 +389,7 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input){
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
   if(bs.some(other=>!other.topOnly&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
    &&p.y+height>other.y+.015&&p.y<other.y+other.h-.015))continue;
-  if(input.hidesMove?.(p.x,x,height))continue;
+  if(input.hidesGrab?.(x,height))continue;
   nearest=distance;
   target={b,face};
  }
