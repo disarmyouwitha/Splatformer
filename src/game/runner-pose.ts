@@ -1,7 +1,7 @@
 /** Posing the runner's character in each drawn frame. */
 import * as T from 'three';
 import {submerged} from '../enemy';
-import {overlapsCeiling,HEIGHT,SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
+import {offBalance,overlapsCeiling,HALF,HEIGHT,SWIM_HEIGHT,faceExposed,CELL,isHostileInk,groundInkOwner,sample,type State} from '../physics';
 import {weaponMuzzle} from '../weapon-pose';
 import {physicsConsole} from './page';
 import {actors,sideCamera,silhouette} from './stage';
@@ -56,11 +56,23 @@ function placeSquid(onWall:boolean,wallPose:Wall|false|undefined,clinging:boolea
   actors.alignFluidToGround(p.y,ledgeEdge,p.facing);
  }
 }
+/** How far she is into losing her balance, where the edge is from her middle, and which way the drop is. */
+const wobble={weight:0,edge:0,drop:1 as -1|1};
+/** Standing still with no floor under two of the three lines down from her, she teeters. It is only for show. */
+function teeter(dt:number,busy:boolean,now:number){
+ const drop=busy||p.dead||game.launch||Math.abs(p.vx)>.6?0:offBalance(p,bs);
+ if(drop&&p.ground){
+  const {x,w}=p.ground;
+  Object.assign(wobble,{drop,edge:T.MathUtils.clamp((drop>0?x+w:x)-p.x,-HALF,HALF)});
+ }
+ wobble.weight+=(Number(!!drop)-wobble.weight)*(1-Math.exp(-dt*12));
+ if(wobble.weight<.02||p.fluid||!p.ground)wobble.weight=drop?wobble.weight:0;
+ return wobble.weight?{...wobble,ahead:wobble.drop===p.facing,time:now/1000}:undefined;
+}
 const crownPoint=new T.Vector3();
 /** Takeoff briefly stretches the animated crown above the upright jump height. */
 function fitJumpPose(){
  const runner=actors.runner;
- runner.position.y=0;
  if(p.ground||p.fluid||friendAlias||!runner.visible||game.launch)return;
  let ceiling=Infinity;
  for(const b of [...bs,...jumpCeilings(room,p)]){
@@ -95,7 +107,7 @@ export function poseRunner(dt:number,now:number,at:{x:number;z:number},inFlight:
  actors.group.visible=!p.dead&&(!!game.launch||game.invuln<=0||Math.floor(now/80)%2===0);
  actors.runner.visible=!p.fluid;
  actors.fluid.visible=p.fluid;
- actors.animate({dt,overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,
+ actors.animate({dt,teeter:teeter(dt,aiming||shooting||bombInput.held,now),overhang,wallNormal,wallPeek:!!p.charge||surgingWall,wallStruggle:struggling,vx:p.vx,vy:p.vy,
   grounded:!!p.ground||onWall,stride:p.stride,charge:p.charge,hostileFooting:isHostileInk(groundInkOwner(p)),facing:combat.facing,
   aimX:weaponDirection.x,aimY:weaponDirection.y,aiming,ink:p.ink,recoil:game.muzzleFlash/.07,launching:inFlight,
   landingDistance:distanceToLanding(),shooting,

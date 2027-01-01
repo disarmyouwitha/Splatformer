@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BONUS,type Course,courses,nextCampaignCourse} from '../src/maps.ts';
 import {inkSides,testRoom} from './test-room.ts';
-import {player,hitBlock,sample,friendlyWallContact} from '../src/physics.ts';
+import {player,hitBlock,sample,friendlyWallContact,offBalance,type Block} from '../src/physics.ts';
 import {advanceRunner,type Moves} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {roomPlatform} from '../src/room-shape.ts';
@@ -1287,4 +1287,15 @@ test('with FEZ depth off she walks between two walls, in front of one and partly
   assert.equal(p.x*way>2,passes&&!fezDepth,name);
   if(passes&&!fezDepth)assert.ok(p.z>1.38&&p.z<1.62,name);
  }
+});
+
+test('she is off balance when two of the three lines down from her miss the floor',()=>{
+ const block=(x:number,w:number,top=0):Block=>({x,y:top-1,w,h:1,paintable:true,ink:{top:[],bottom:[],left:[],right:[]}} as unknown as Block);
+ const floor=block(-5,5),at=(x:number,ground=floor,more:Block[]=[],change={})=>offBalance({...player(x,0),ground,...change},[ground,...more]);
+ assert.equal(at(-2),0);assert.equal(at(-.1),0,'her middle still has floor');
+ assert.equal(at(.05),1,'the drop is on her right');assert.equal(at(-5.05),-1,'and here on her left');
+ assert.equal(at(.05,floor,[block(0,3)]),0,'the next floor holds her');
+ assert.equal(at(.05,floor,[block(0,3,-.5)]),1,'a lower one does not');
+ assert.equal(at(.1,block(0,.2),[],{facing:-1}),-1,'on a thin post she falls the way she faces');
+ assert.equal(at(.05,floor,[],{fluid:true}),0);assert.equal(offBalance({...player(.05,0),ground:null},[floor]),0);
 });

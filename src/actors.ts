@@ -1,7 +1,7 @@
 import {diveDuration,emergeDuration} from './inkling-transform.ts';
 import {InklingMotion,motionFrame,type InklingFrame} from './inkling-motion';
 import {FriendAlias} from './friend-alias';
-import type {WeaponPlace} from './inkling-rig';
+import type {Teeter,WeaponPlace} from './inkling-rig';
 import type {SavedLook} from './render-looks';
 import type {InkPalette} from './ink-palette';
 import type {RunnerPaint} from './runner-colors';
@@ -18,6 +18,7 @@ export function cube(m:T.Material,x:number,y:number,z:number,sx:number,sy:number
 }
 
 type CharacterInput = {
+ teeter?:Teeter&{/** Where the edge is from her middle, and which way the drop is. */edge:number;drop:-1|1};
  overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;
  dt:number; vx:number; vy:number; grounded:boolean;stride?:boolean;hostileFooting?:boolean;charge?:number;
  facing:number; aimX:number; aimY:number; aiming:boolean; ink?:number; recoil?:number; launching?:boolean; landingDistance?:number;
@@ -29,6 +30,13 @@ export function avatar(centered=false){
  group.add(runner,fluid);
  fluid.visible=false;
 
+ /** Rocks her over the edge she stands on. */
+ const rock=(teeter:CharacterInput['teeter'])=>{
+  const turn=teeter?-teeter.drop*teeter.weight*(.1+.13*Math.sin(teeter.time*9+.6)):0,edge=teeter?.edge??0;
+  runner.rotation.z=turn;
+  runner.position.x=edge*(1-Math.cos(turn));
+  runner.position.y=-edge*Math.sin(turn);
+ };
  const inklingMotion=new InklingMotion();
  let friendAlias:FriendAlias|undefined,showFriendAlias=false;
  const fluidBounds=new T.Box3();
@@ -102,6 +110,7 @@ export function avatar(centered=false){
   animate(input:CharacterInput){
    const {vx,vy,grounded,shooting,facing,rollProgress,rollHeading}=input;
    runner.scale.x=facing;
+   rock(input.teeter);
    if(input.ink!==undefined)live?.setInk(input.ink);
    if(live){live.group.visible=false;live.fluidGroup.visible=false;live.morphGroup.visible=false;}
    const frame=inklingMotion.update(input.dt,vx,vy,grounded,shooting,!input.visible,grounded&&input.stride);

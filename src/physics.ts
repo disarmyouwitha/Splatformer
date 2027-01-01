@@ -100,6 +100,16 @@ export function player(x=1,y=0,z=0):State{
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
   rollInput:rollInput(),facing:1,ink:100,health:100,checkpoint:0,dead:false};
 }
+/** Which way she is about to fall off, or 0. Three lines go down from her: one from each side and one from the middle. With no floor
+    under two of them, she is off balance. */
+export function offBalance(p:State,blocks:readonly Block[]):-1|0|1{
+ if(!p.ground||p.fluid)return 0;
+ const floors=[p.ground,...blocks].filter(b=>Math.abs(b.y+b.h-p.y)<.03);
+ const held=(x:number)=>floors.some(b=>x>=b.x-.001&&x<=b.x+b.w+.001);
+ const left=held(p.x-HALF),right=held(p.x+HALF);
+ if(Number(left)+Number(held(p.x))+Number(right)>1)return 0;
+ return left===right?p.facing:left?1:-1;
+}
 /** Facing and neutral aim are locked while the squid is visibly rolling. */
 export function isSquidRolling(p:State){return p.fluid&&p.rollTime>0;}
 const approach=(v:number,t:number,d:number)=>v<t?Math.min(t,v+d):Math.max(t,v-d);

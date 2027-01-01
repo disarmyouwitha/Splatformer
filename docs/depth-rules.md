@@ -82,7 +82,9 @@ Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from
 | Landing or stepping onto a floor | `staySupported` | Moves her onto that floor, if it misses her lane or a block hides her there |
 | Turning the room | `turnLanding` | Keeps her spot if it fits, else finds a clear one on the same floor |
 
-Respawning puts her at the spawn or checkpoint, and turns the room back to South, even with monsters alive. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
+Near an edge she can be off balance (`offBalance` in `src/physics.ts`): three lines go down from her, one from each side and one from the middle, and two of them miss the floor. For now it only makes her teeter.
+
+Respawning puts her at the spawn or checkpoint, and turns the room back to South, even if it is locked. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
 
 ## Walls and floors
 
@@ -157,7 +159,7 @@ A monster behind something shows as a dark shape in the side view, as she does.
 
 **A monster is in her way.** It stops her walking and swimming at any depth of its platform, with FEZ depth on or off (`monsterAhead` in `src/sim/enemies.ts`). A jump or a squid roll gets past. It does not stop her through a wall, or from another platform. If a turn or its own steps leave her inside it, she can walk out either way, but no deeper in. A Maws only counts while it is up out of the ink.
 
-**Turn freely around monsters** is separate. It only decides whether the room can turn while a monster is alive.
+**The room can turn at any time,** with monsters alive or not. **Lock this room** in Tune keeps the whole level as it is: it never turns, with or without monsters. Only a respawn still turns it back to South.
 
 ## FEZ depth (experiment)
 

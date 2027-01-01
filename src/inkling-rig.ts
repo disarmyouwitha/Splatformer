@@ -3,7 +3,9 @@ import {solveLimb} from './cuttle-gait.ts';
 import {MIRE_LOOP} from './weapon-pose.ts';
 export type RigMotionInput={overhang?:number;wallNormal?:-1|1;wallPeek?:boolean;wallStruggle?:boolean;dt:number;vx:number;vy:number;
  grounded:boolean;facing:number;stride?:boolean;hostileFooting?:boolean;charge?:number;aimX?:number;aimY?:number;aiming?:boolean;
- shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number;weapon?:WeaponPlace};
+ shooting?:boolean;recoil?:number;legacyFire?:boolean;landingDistance?:number;weapon?:WeaponPlace;teeter?:Teeter};
+/** Losing her balance at an edge: how far into it she is from 0 to 1, whether the drop is in front of her or behind, and the time. */
+export type Teeter={weight:number;ahead:boolean;time:number};
 /** Where the game holds the weapon: its muzzle from her feet, how far it points up, and how far she is through her stride. */
 export type WeaponPlace={x:number;y:number;under:number;pitch:number;stride:number;raised:boolean};
 
@@ -254,7 +256,33 @@ export class InklingRig{
     }else finger.bone.rotateZ(-side*[.37,.95,.8][finger.depth]);
    }
   }
+  if(input.teeter?.weight)this.flail(input.teeter);
   this.flow(input);
+ }
+ /** One arm windmills and a leg kicks out while her body folds the other way. */
+ private flail({weight,ahead,time}:Teeter){
+  const beat=time*9,way=ahead?1:-1;
+  const swing=(bone:T.Bone,angle:number)=>{
+   const local=rigRotation(bone.parent!,this.driver,this.basis).invert();
+   bone.quaternion.premultiply(rotation.setFromAxisAngle(axis.copy(right).applyQuaternion(local),angle*weight));
+  };
+  swing(this.head,-way*.18+.12*Math.sin(beat));
+  const leg=this.legs[ahead?0:1];
+  swing(leg.thigh,-way*(.55+.2*Math.sin(beat)));
+  swing(leg.knee,.5+.25*Math.cos(beat));
+  // The hand goes round in a circle beside her shoulder.
+  const {upper,lower,wrist}=this.arms[0];
+  const at=(bone:T.Object3D)=>this.driver.worldToLocal(bone.getWorldPosition(new T.Vector3()));
+  const shoulder=at(upper),elbow=at(lower),hand=at(wrist),near=shoulder.distanceTo(elbow),far=elbow.distanceTo(hand);
+  const goal=shoulder.clone().add(new T.Vector3(.35,Math.sin(beat),way*Math.cos(beat)).normalize().multiplyScalar((near+far)*.93));
+  const pose=solveLimb(shoulder,goal,near,far,new T.Vector3(1,-.2,-.3));
+  for(const [bone,child,end] of [[upper,lower,pose.knee],[lower,wrist,pose.ankle]] as const){
+   const to=bone.parent!.worldToLocal(this.driver.localToWorld(end.clone())).sub(bone.position).normalize();
+   const from=child.position.clone().applyQuaternion(bone.quaternion).normalize();
+   rotation.setFromUnitVectors(from,to);
+   bone.quaternion.slerp(rotation.clone().multiply(bone.quaternion),weight);
+   bone.updateWorldMatrix(false,true);
+  }
  }
  resetBombPose(){
   this.throwRotations=undefined;
