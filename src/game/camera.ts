@@ -197,7 +197,7 @@ function frameOverview(yaw:number,tilt:number,runner:{x:number;y:number;z:number
  overviewCamera.left=offsetX-halfHeight*aspect;overviewCamera.right=offsetX+halfHeight*aspect;
  overviewCamera.top=offsetY+halfHeight;overviewCamera.bottom=offsetY-halfHeight;
  const distance=wholeOrbit?Math.max(46,diameter/2+16):46;
- overviewCamera.far=wholeOrbit?distance+diameter:140;
+ overviewCamera.far=wholeOrbit?(distance+diameter)*1.3+10:140;
  overviewCamera.updateProjectionMatrix();
  placeOrbitCamera(overviewCamera,roomCenter.x,roomCenter.y,distance,yaw,tilt,roomCenter.z);
 }
@@ -239,7 +239,11 @@ export function placeCamera(dt:number,renderX:number,renderZ:number,inFlight:boo
    if(roomSide){
     camera=overviewCamera;
     frameOverview(cameraOrbit,lift,runner,true);
-   }else placeOrbitCamera(sideCamera,display.cameraX+renderX-p.x,display.cameraY,34,cameraOrbit,lift,renderZ);
+   }else{
+    // It sees past the deepest block, to the picture behind the level.
+    sideCamera.far=Math.max(140,(34+renderZ-roomBounds.min.z)*1.3+10);
+    placeOrbitCamera(sideCamera,display.cameraX+renderX-p.x,display.cameraY,34,cameraOrbit,lift,renderZ);
+   }
   }else{
    camera=overviewCamera;
    cameraOrbit=spin+(cameraView==='angle'?Math.PI/5:0);

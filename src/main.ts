@@ -7,7 +7,7 @@ import {inkUniforms} from './ink-finish';
 import {launchLegTime} from './launch-timing';
 import {freshPanels} from './chamber-art';
 import {backdropShift} from './maps';
-import {bombMarkers,propsView,shieldView} from './game/arena';
+import {bombMarkers,propsView,roomBounds,shieldView} from './game/arena';
 import {placeReticle,readPointer} from './game/aim';
 import {scenic} from './game/campaign';
 import {camera,cameraForward,cameraOrbit,cameraView,glideDepth,placeCamera,resize,roomFraming,shareSight,updateLaneTint,viewH,
@@ -57,7 +57,8 @@ function drawSurroundings(fromShoulder:boolean,roomSide:boolean){
  // Rooms count x from their middle, so the backdrop moves with them.
  const shift=backdropShift(game.courseIndex);
  hazard.position.x=-shift;
- chamber.update((roomSide?roomFraming.x:display.cameraX)+shift,roomSide?roomFraming.y:display.cameraY);
+ chamber.update((roomSide?roomFraming.x:display.cameraX)+shift,roomSide?roomFraming.y:display.cameraY,
+  roomBounds.min.z,fromShoulder||!chamber.root.visible?0:cameraOrbit);
  chamber.root.position.x=-shift;
 }
 function drawInk(facing:number,fromShoulder:boolean,roomSide:boolean){

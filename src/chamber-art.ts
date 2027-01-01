@@ -18,6 +18,8 @@ type AreaTheme=keyof typeof areaStyles|'warehouse';
 export function areaTheme(index:number):AreaTheme{
  return index===5?'spire':index===6?'spillway':index===7?'battery':'warehouse';
 }
+/** How deep the picture and the gantries in front of it hang, unless the level is deeper. */
+const pictureDepth=-18,gantryDepth=-8;
 /** Continuous side-view illustrated backdrop, with mirrored repeat to avoid hard artwork seams. */
 export class ChamberBackdrop{
  root=new T.Group();private far=new T.Group();private close=new T.Group();private width=40;private height=26.67;
@@ -28,7 +30,7 @@ export class ChamberBackdrop{
  private shown=1;
  constructor(){
   this.root.add(this.far,this.close);
-  for(let i=-3;i<=5;i++){const p=plane(this.width,this.height,this.background,i*this.width,2,-18);p.scale.x=i%2===0?1:-1;this.far.add(p);}
+  for(let i=-3;i<=5;i++){const p=plane(this.width,this.height,this.background,i*this.width,2,pictureDepth);p.scale.x=i%2===0?1:-1;this.far.add(p);}
   // Separate, darker foreground gantries provide a second parallax layer.
   const [c,g]=canv(512,1024);
   g.fillStyle='#162e3b';g.fillRect(32,0,60,1024);g.fillStyle='#305166';g.fillRect(42,0,12,1024);
@@ -38,7 +40,7 @@ export class ChamberBackdrop{
   for(let y=0;y<1024;y+=76){g.fillStyle='#93a5a3';g.fillRect(70,y+10,5,5);}
   g.fillStyle='#e2be6f';g.fillRect(8,102,32,9);g.fillRect(8,132,32,9);
   this.gantry=new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,opacity:.69,toneMapped:false});
-  for(let i=-3;i<14;i++)this.close.add(plane(9,19,this.gantry,i*11,5,-8));
+  for(let i=-3;i<14;i++)this.close.add(plane(9,19,this.gantry,i*11,5,gantryDepth));
  }
  setTheme(theme:AreaTheme){
   this.theme=theme;
@@ -60,9 +62,12 @@ export class ChamberBackdrop{
   this.background.transparent=shown<1;
   this.background.needsUpdate=true;
  }
- update(cx:number,cy:number){
-  this.far.position.set(cx*.56,cy*(this.theme==='spire'?.74:.81),0);
-  this.close.position.set(cx*.24,cy*.42,0);
+ /** `back` is how deep the level goes. Everything here stays behind that. It moves straight away from a camera at `orbit`, so it
+     looks the same at any depth. */
+ update(cx:number,cy:number,back=0,orbit=0){
+  const picture=Math.min(0,back-2-pictureDepth),gantry=Math.min(0,back-1-gantryDepth),slide=Math.tan(orbit);
+  this.far.position.set(cx*.56+picture*slide,cy*(this.theme==='spire'?.74:.81),picture);
+  this.close.position.set(cx*.24+gantry*slide,cy*.42,gantry);
  }
 }
 let tiles:HTMLImageElement|null=null;
