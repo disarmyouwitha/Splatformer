@@ -56,7 +56,8 @@ function goesBehind(room:RoomShape,s:Surface,p:State,fez:boolean){
     is hidden already, after a turn, she may go on until she is out. */
 function wouldHide(room:RoomShape,p:State,block:Block,height:number,fez:boolean,fromX:number){
  const surface=room.surfaceOf(block);
- if(!block.topOnly||!surface?.opaque||surface.front<=p.z+.001||!besideBody(block,p.y,height))return false;
+ // In front means all of her is, as for a full block. At the very edge of a floor, half of her can still be inside.
+ if(!block.topOnly||!surface?.opaque||p.z>=surface.front+HALF-.001||!besideBody(block,p.y,height))return false;
  if(hiderOf(room,{...p,x:fromX},height,fez)){
   // After a turn, the next block in her own lane still stops her. From inside one, she may walk out.
   const inside=room.surfaces.some(({block:b,...s})=>s.opaque&&b!==block&&b!==p.ground&&s.back<p.z&&s.front>p.z&&

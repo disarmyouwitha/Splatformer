@@ -1259,3 +1259,18 @@ test('a block in her own lane never hides her, and one wholly in front of her do
  assert.ok(drawn(4.5,0)>1&&drawn(4.5,0)<4,'in front of one, and behind the other');
  assert.equal(drawn(.5,6),6,'already in front');
 });
+
+test('at the very edge of a floor, a top-only block with no floor in front stops her as a full one does',()=>{
+ for(const topOnly of [true,false])for(const fezDepth of [0,1])for(const way of [1,-1])for(const lane of [2.61,2.99,3,3.33]){
+  const course={name:'Edge',square:true as const,start:{x:-12,y:0,z:0},puzzles:[],enemies:[],platforms:[[-15,0,30,2,null,null,0,6],
+   [-1,4,2,4,null,null,2.5,1,topOnly?{topOnly:true}:{}]] as unknown as Course['platforms']};
+  const room=new Room(course),p=player(-way*4,0,0);p.ground=room.surfaces[0].block;
+  // She walks out to the edge from the side, and turns back.
+  room.rotate(p,-1);
+  p.x=(quarterTurn(0,1,-1).x>0?1:-1)*lane;p.ground=room.surfaces[0].block;
+  room.rotate(p,1);p.ground=room.surfaces[0].block;
+  for(let i=0;i<240;i++)advanceRunner(room,p,{move:way,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false},
+   {tuning:{...DEFAULT_PHYSICS,fezDepth}});
+  assert.ok(Math.abs(p.x+way*1.39)<.03,`${topOnly?'top-only':'full'}, FEZ depth ${fezDepth}, lane ${lane}: ${p.x} @ ${p.z}`);
+ }
+});
