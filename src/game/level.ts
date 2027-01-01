@@ -179,7 +179,6 @@ function drawLevel(){
  group.add(trims);
  const spawn=new CourseLaunchPad(0,0,false,modelLook);
  setSpawnPad(spawn);scene.add(spawn.trail);
- spawn.group.scale.set(.68,1,.68);
  furnish(spawn.group,pad=>pad.position.set(room.start.x,room.start.y,goalDepth(room.start)));
  for(const [i,{name,ink}] of goals().entries()){
   const at=()=>goals()[i];

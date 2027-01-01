@@ -14,11 +14,12 @@ export class CourseLaunchPad{
  private readonly ring:T.Mesh;
  constructor(x:number,y:number,private readonly exit=false,look?:ModelLook){
   this.group.position.set(x,y,1.76);
-  const base=new T.Mesh(new T.CylinderGeometry(.65,.72,.16,8),new T.MeshBasicMaterial({color:'#332a47',toneMapped:false}));
+  // The spawn covers one block, so her feet are always on it.
+  const base=new T.Mesh(exit?new T.CylinderGeometry(.65,.72,.16,8):new T.BoxGeometry(1,.16,1),new T.MeshBasicMaterial({color:'#332a47',toneMapped:false}));
   base.position.y=.09;
   this.group.add(base);
   look?.attach(base);
-  for(const radius of [.57,.38]){
+  for(const radius of exit?[.57,.38]:[.42,.28]){
    const trim=new T.Mesh(new T.TorusGeometry(radius,.025,6,32),this.light);
    trim.rotation.x=-Math.PI/2;
    trim.position.y=.18;
@@ -26,7 +27,7 @@ export class CourseLaunchPad{
   }
   for(const side of [-1,1]){
    const fin=new T.Mesh(new T.BoxGeometry(.16,.22,.24),this.light);
-   fin.position.set(side*.55,.17,0);
+   fin.position.set(side*(exit?.55:.4),.17,0);
    fin.rotation.z=-side*.27;
    this.group.add(fin);
   }
