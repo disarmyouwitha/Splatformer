@@ -1,7 +1,7 @@
 /** The runner's depth: what she can touch from where she is, and the few moves that change it.
     Only walkAroundWall, tryDrop, staySupported and a turn of the room do, and `stayVisible` with FEZ depth on. */
 import {quarterTurn} from './quarter-turn.ts';
-import {friendlyWallContact,MIN_SWIM_CLEARANCE,HALF,HEIGHT,SWIM_HEIGHT,type Block,type Input,type State} from './physics.ts';
+import {friendlyWallContact,overlapsCeiling,MIN_SWIM_CLEARANCE,HALF,HEIGHT,SWIM_HEIGHT,type Block,type Input,type State} from './physics.ts';
 import {joinSpans,type RoomShape,type Span,type Surface} from './room-shape.ts';
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
@@ -47,14 +47,14 @@ const floorBelow=(room:RoomShape,p:State,x:number)=>Math.max(...room.surfaces.fi
  room.containsDepth(s,p.z)&&acrossBody(s.block,x)&&s.block.y+s.block.h<=p.y+.025).map(s=>s.block.y+s.block.h));
 /** Whether she can go by behind a block. It has to be wholly nearer the camera, and some of her has to show, here and where
     she would come down. With `fez` the view is flat, and there is no room behind it. */
-export function goesBehind(room:RoomShape,s:Surface,p:State,fez:boolean){
+function goesBehind(room:RoomShape,s:Surface,p:State,fez:boolean){
  if(fez||!nearer(s,p.z))return false;
  const x=clamp(p.x,s.block.x+.02,s.block.x+s.block.w-.02);
  return [p.y,floorBelow(room,p,x)].every(y=>!coversAll(room,{x,y,z:p.z}));
 }
 /** Whether a top-only block stops her at its side, as a full one does: going on would put her behind it or inside it. If she
     is hidden already, after a turn, she may go on until she is out. */
-export function wouldHide(room:RoomShape,p:State,block:Block,height:number,fez:boolean,fromX=p.x){
+function wouldHide(room:RoomShape,p:State,block:Block,height:number,fez:boolean,fromX:number){
  const surface=room.surfaceOf(block);
  if(!block.topOnly||!surface?.opaque||surface.front<=p.z+.001||!besideBody(block,p.y,height))return false;
  if(hiderOf(room,{...p,x:fromX},height,fez)){
@@ -69,12 +69,12 @@ export function wouldHide(room:RoomShape,p:State,block:Block,height:number,fez:b
  const inset=Math.min(HALF,block.w/2);
  return besideBody(block,floorBelow(room,p,clamp(p.x,block.x+inset,block.x+block.w-inset)),HEIGHT);
 }
-/** Whether she showed at `fromX`, and would be hidden where she is now. */
-export function hidesNow(room:RoomShape,p:State,fromX:number,height:number,fez:boolean){
+/** Whether a move from one place to another would hide her, when she shows now. */
+export function hidesMove(room:RoomShape,p:State,fromX:number,toX:number,height:number,fez:boolean){
  const hidden=(x:number,y=p.y)=>!!hiderOf(room,{x,y,z:p.z},height,fez);
- if(p.ground)return hidden(p.x)&&!hidden(fromX);
+ if(p.ground)return hidden(toX)&&!hidden(fromX);
  // A drop has picked its lane already, so she does not steer to where it would end hidden. Any other fall looks for a place to land.
- return !!p.frontDrop&&hidden(p.x,floorBelow(room,p,p.x))&&!hidden(fromX,floorBelow(room,p,fromX));
+ return !!p.frontDrop&&hidden(toX,floorBelow(room,p,toX))&&!hidden(fromX,floorBelow(room,p,fromX));
 }
 /** FEZ looks from the front, and only the first block that collides counts. Whether something nearer the camera covers all
     of a block that her body could meet from here. A block in her own lane is really there, and always counts. */
@@ -227,6 +227,19 @@ const atHeadHeight=(b:Block,player:State)=>b.y>player.y+.015&&b.y<player.y+HEIGH
 export function passInFront(room:RoomShape,player:State,wall:Block,fez=false){
  const surface=room.surfaceOf(wall);
  return !!surface&&!surface.glass&&!surface.invisible&&!player.dropFrom&&outOfWay(room,surface,player,bodyHeight(player),fez);
+}
+
+/** Whether a block stops her at its side. A full one does unless she goes by in front of it or behind it, and a top-only one
+    only where going on would hide her. */
+export const stopsAtSide=(room:RoomShape,p:State,b:Block,height:number,fromX:number,fez:boolean)=>{
+ const surface=room.surfaceOf(b);
+ return b.topOnly?wouldHide(room,p,b,height,fez,fromX):!passInFront(room,p,b,fez)&&!(surface&&goesBehind(room,surface,p,fez));
+};
+/** Whether a block over her stops her going up. One she can stand behind holds her down even with her head behind it already.
+    What she holds on a climb stops her, even behind her. */
+export function stopsHead(room:RoomShape,p:State,b:Block,y:number,height:number,fez:boolean,held=false){
+ const surface=room.surfaceOf(b),behind=surface&&goesBehind(room,surface,p,fez);
+ return overlapsCeiling(p.x,y+(behind?.04:height),b)&&(held||!passInFront(room,p,b,fez));
 }
 
 const overheadLedges=(room:RoomShape,player:State)=>

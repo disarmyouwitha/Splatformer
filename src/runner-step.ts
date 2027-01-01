@@ -3,8 +3,8 @@ import {HALF,step,type Block,type Input,type State} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
 import {stayVisible} from './fez-depth.ts';
-import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,hasLowCeiling,goesBehind,hiderOf,hidesNow,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
- passInFront,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,wouldHide,type Tried} from './runner-depth.ts';
+import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,hasLowCeiling,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
+ stopsAtSide,stopsHead,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
 export type Moves=Pick<Input,'move'|'up'|'down'|'fluid'|'jump'|'jumpPressed'|'jumpReleased'|'climbUp'|'surgeHeld'|'surgeReleased'>&
@@ -71,13 +71,10 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  const route=wallSwimContacts(room,p,input,depth=>props.bodies(depth),fez);
  const climb=background?route?.filter(b=>b===p.wall?.b||inStandingLane(room,b,p.z)):route;
  const atHerDepth=(b:Block)=>{const s=room.surfaceOf(b);return !s||room.containsDepth(s,p.z);};
- // What is between her and the wall she holds still stops her.
- input.risesPast=b=>!climb?.includes(b)&&passInFront(room,p,b,fez);
  const contacts=climb??(p.dropFrom?near.filter(b=>b!==p.dropFrom):near);
  // A floor at another depth only takes her from the air. A silhouette stays at her own.
  input.canLand=b=>atHerDepth(b)&&(!!climb||landsOnFloor(room,p,b,fez,inAir,taken))||
   !background&&(climb?inAir:canLand(room,b,p))&&landsOnFloor(room,p,b,fez,inAir,taken);
- input.hiddenAt=(x,height)=>!!hiderOf(room,{...p,x},height,fez)&&!hiderOf(room,p,height,fez);
  if(!climb){
   input.walkAround=(fromX,toX,height)=>{
    if(background)return false;
@@ -87,13 +84,16 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
   };
  }
  // With FEZ depth on, she may come out in front instead, on a floor the walk around could not reach.
- input.wouldHide=(b,height,fromX)=>wouldHide(room,p,b,height,fez,fromX)&&
-  !(fez&&!background&&comesOut(room,p,props,Math.max(b.x-HALF+.02,Math.min(b.x+b.w+HALF-.02,p.x))));
- if(!climb)input.hidesNow=(fromX,height)=>hidesNow(room,p,fromX,height,fez)&&!(fez&&!background&&comesOut(room,p,props));
- input.goesBehind=b=>{const s=room.surfaceOf(b);return !!s&&goesBehind(room,s,p,fez);};
+ const escapes=(x:number)=>fez&&!background&&comesOut(room,p,props,x);
+ input.stopsAtSide=(b,height,fromX)=>b.topOnly
+  ?stopsAtSide(room,p,b,height,fromX,fez)&&!escapes(Math.max(b.x-HALF+.02,Math.min(b.x+b.w+HALF-.02,p.x)))
+  :!!climb||stopsAtSide(room,p,b,height,fromX,fez);
+ // What is between her and the wall she holds still stops her.
+ input.stopsHead=(b,y,height)=>stopsHead(room,p,b,y,height,fez,climb?.includes(b));
+ if(!climb)input.hidesMove=(fromX,toX,height)=>hidesMove(room,p,fromX,toX,height,fez)&&!escapes(toX);
  // Background mode, after a turn, ends once she shows.
  if(p.turned&&p.ground&&!hiderOf(room,p,bodyHeight(p),fez))p.turned=false;
- step(p,input,contacts,dt,tuning,climb||background?[]:landingRoofs(room,p,contacts),wall=>!climb&&(passInFront(room,p,wall,fez)||input.goesBehind!(wall)));
+ step(p,input,contacts,dt,tuning,climb||background?[]:landingRoofs(room,p,contacts));
  search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
  if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,depth=>props.bodies(depth),tried)))ready?.(runnerContacts(room,p,props,tuning));
  // In the flat view, a turn or a landing can leave her where only a squid fits.

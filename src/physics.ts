@@ -84,15 +84,13 @@ export type State={/** A turn may have left her behind something, and she has no
  rollExitFacing:boolean,stride:boolean,inkJump:boolean,rollInput:RollInput,facing:-1|1,ink:number,health:number,checkpoint:number,
  dead:boolean};
 export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolean,jumpPressed:boolean,jumpReleased:boolean,
- /** She can stand with her head behind this ledge. Its underside holds her down all the same. */
- goesBehind?:(block:Block)=>boolean;
- /** Whether this top-only block stops her at its side, as a full one does, because going on would hide her. */
- wouldHide?:(block:Block,height:number,fromX:number)=>boolean;
- /** Whether she showed at `fromX`, and would be hidden where she is now. */
- hidesNow?:(fromX:number,height:number)=>boolean;
- /** Whether she shows now, but would be hidden at `x`. */
- hiddenAt?:(x:number,height:number)=>boolean;
- jumpCeilings?:()=>Block[];/** Blocks whose underside she goes up in front of. */risesPast?:(block:Block)=>boolean;climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
+ /** Whether a block stops her at its side. Without an answer, a full one does and a top-only one does not. */
+ stopsAtSide?:(block:Block,height:number,fromX:number)=>boolean;
+ /** Whether a block over her stops her going up, with her feet at `y`. Without an answer, any full one does. */
+ stopsHead?:(block:Block,y:number,height:number)=>boolean;
+ /** Whether going from one place to another would hide her, when she shows now. */
+ hidesMove?:(fromX:number,toX:number,height:number)=>boolean;
+ jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
 export function player(x=1,y=0,z=0):State{
  return{x,y,z,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -389,7 +387,7 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input){
   const x=face==='left'?b.x-HALF:b.x+b.w+HALF;
   if(bs.some(other=>!other.topOnly&&x+HALF>other.x+.015&&x-HALF<other.x+other.w-.015
    &&p.y+height>other.y+.015&&p.y<other.y+other.h-.015))continue;
-  if(input.hiddenAt?.(x,height))continue;
+  if(input.hidesMove?.(p.x,x,height))continue;
   nearest=distance;
   target={b,face};
  }
@@ -398,8 +396,7 @@ function grabTopOnly(p:State,bs:Block[],height:number,input:Input){
  p.wall=target;
  p.vx=0;
 }
-type SidePassage=(block:Block,fromX:number,height:number)=>boolean;
-function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,input:Input,pass?:SidePassage){
+function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:boolean,input:Input,canPass:boolean){
  const oldX=p.x;
  const chargingWall=p.charge>0?p.wall:null;
  p.x+=p.vx*dt;p.wall=null;
@@ -417,7 +414,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   const grabbing=!!(b.topOnly&&climbTopOnly&&face&&grip&&(!offDepth||climbUp)&&
    contactInk(p,height,{b,face})===1);
   if(b.topOnly&&!grabbing){
-   if(face&&(p.x-oldX)*toward>0&&(face==='left'?p.x+HALF>=b.x:p.x-HALF<=b.x+b.w)&&input.wouldHide?.(b,height,oldX)){
+   if(face&&(p.x-oldX)*toward>0&&(face==='left'?p.x+HALF>=b.x:p.x-HALF<=b.x+b.w)&&input.stopsAtSide?.(b,height,oldX)){
     p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
     p.vx=0;
    }
@@ -428,7 +425,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(crossing&&face){
    const rollCatch=grip&&offDepth&&climbUp&&p.rollTime>0&&p.vx*toward>0&&contactInk(p,height,{b,face})===1;
    const wantsClimb=!b.topOnly&&p.fluid&&!skip&&climbUp&&contactInk(p,height,{b,face})===1;
-   if(pass&&!grabbing&&!rollCatch&&!wantsClimb&&pass(b,oldX,height))continue;
+   if(canPass&&!grabbing&&!rollCatch&&!wantsClimb&&input.stopsAtSide?.(b,height,oldX)===false)continue;
    p.x=face==='left'?b.x-HALF:b.x+b.w+HALF;
    p.vx=0;
    if(!skip&&(!b.topOnly||grabbing))p.wall={b,face};
@@ -438,7 +435,7 @@ function moveSideways(p:State,bs:Block[],height:number,dt:number,climbTopOnly:bo
   if(Math.abs(p.x-HALF-(b.x+b.w))<=WALL_CONTACT_EPSILON&&input.canGrip?.(b,'right',height)!==false)p.wall={b,face:'right'};
  }
  // She may overlap an edge already, after a landing. She still does not walk in behind it.
- if(p.x!==oldX&&input.hidesNow?.(oldX,height)){p.x=oldX;p.vx=0;}
+ if(p.x!==oldX&&input.hidesMove?.(oldX,p.x,height)){p.x=oldX;p.vx=0;}
  // Several walls can share a projected edge. Keep the original grip until
  // the squid leaves its painted face, regardless of contact iteration order.
  if(chargingWall){
@@ -470,7 +467,7 @@ function moveVertically(p:State,bs:Block[],height:number,moveFacing:Heading,dt:n
  const headroom=p.fluid?height:UPRIGHT_JUMP_HEIGHT;
  const ceilings=p.vy>0&&input.jumpCeilings?[...bs,...input.jumpCeilings()]:bs;
  for(const b of ceilings){
-  if(p.vy>0&&p.y+headroom>=b.y&&overlapsCeiling(p.x,oldY+(input.goesBehind?.(b)?.04:height),b)&&!input.risesPast?.(b)){
+  if(p.vy>0&&p.y+headroom>=b.y&&(input.stopsHead?.(b,oldY,height)??overlapsCeiling(p.x,oldY+height,b))){
    p.y=Math.max(oldY,b.y-headroom);
    p.vy=0;
   }
@@ -522,7 +519,7 @@ function settle(p:State,input:Input,bs:Block[],height:number){
 }
 
 /** Moves the runner on by one step of the clock. */
-export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS,roofs:Block[]=[],pass?:SidePassage){
+export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFAULT_PHYSICS,roofs:Block[]=[]){
  const wasFluid=p.fluid;
  // Latch the stride through a reversal, even as horizontal speed crosses zero.
  p.stride=input.move!==0||(!p.ground&&p.stride);
@@ -552,7 +549,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  // Horizontal input into the wall means continue along its painted surface.
  const towardWall=!!wall&&(wall.face==='left'?input.move>.08:input.move<-.08);
  const climbing=!p.dropFrom&&p.fluid&&p.wallCoatDelay<=.12&&p.rollTime<=0&&painted&&p.surgeFlight<=0
-  &&(p.rollWall||towardWall&&!pass||(wall?.b.topOnly?input.up:input.climbUp??input.up)||input.down||p.charge>0||surge.held);
+  &&(p.rollWall||towardWall&&!input.stopsAtSide||(wall?.b.topOnly?input.up:input.climbUp??input.up)||input.down||p.charge>0||surge.held);
  p.ink=Math.min(100,p.ink+dt*(swim||climbing?29:1.8));
  if(roll.speed>0||roll.offWall||roll.reverseSurge)startRoll(p,input,roll,dt,tuning);
  else if(p.rollTime>0){
@@ -568,7 +565,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;
  // A roll can hit a projected solid without latching onto its ink. Keep
  // the restriction through the falling part of the roll until landing.
- moveSideways(p,bs,height,dt,climbTopOnly,input,p.charge?undefined:pass);
+ moveSideways(p,bs,height,dt,climbTopOnly,input,!p.charge);
  moveVertically(p,bs,height,moveFacing,dt,roofs,input);
  settle(p,input,bs,height);
  if(p.y < -10)p.dead=true;
