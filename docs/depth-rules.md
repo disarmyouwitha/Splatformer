@@ -149,7 +149,9 @@ Glass and background blocks do not hide her.
 
 **A monster keeps facing the same way in the world when the room turns**, every kind alike. So after a quarter turn it faces toward or away from the camera, and after a half turn it faces the other way on screen. It only turns by itself: to her once it notices her, or to the way it goes on screen once it walks. A stunned Scrapper does neither, so turning the room never bares its back. Its front and sides are armored, and from a view where it faces toward or away from the camera, shots from either side bounce off. FEZ has no enemies, so this rule is our own.
 
-**Monsters step in front of top-only walls** (`wayOn` in `src/sim/enemies.ts`), walking a patrol or after her, with FEZ depth on or off. It takes floor of their own in front of the wall. Without it, the wall stops them. They stay in the front lane, as she does, unless **Monsters step back past walls** is on in Tune. Then each goes back to its own lane once it is past. Full walls in their lane always stop them. So a full wall blocks both the way and the view, and a long patrol past a top-only one brings a monster into the lane in front.
+**Monsters step in front of top-only walls** (`wayOn` in `src/sim/enemies.ts`), walking a patrol or after her, with FEZ depth on or off. It takes floor of their own in front of the wall. Without it, the wall stops them. They stay in the front lane, as she does. Full walls in their lane always stop them. So a full wall blocks both the way and the view, and a long patrol past a top-only one brings a monster into the lane in front.
+
+A monster behind something shows as a dark shape in the side view, as she does.
 
 **A monster is in her way.** It stops her walking and swimming at any depth of its platform, with FEZ depth on or off (`monsterAhead` in `src/sim/enemies.ts`). A jump or a squid roll gets past. It does not stop her through a wall, or from another platform. If a turn or its own steps leave her inside it, she can walk out either way, but no deeper in. A Maws only counts while it is up out of the ink.
 

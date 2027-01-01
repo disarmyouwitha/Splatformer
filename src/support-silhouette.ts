@@ -14,6 +14,18 @@ const shadow=0x172537;
 /** The stencil marks what is in front of her. A bomb can be in another lane, so it goes by depth alone. */
 const bombTint=hidden(shadow,.94,false);
 
+/** Marks pixels that show her or a monster, so that the shape of a hidden one never covers them. */
+const SHOWN=2;
+export const monsterTint=Object.assign(hidden(shadow,.94),{stencilRef:SHOWN,stencilFunc:T.NotEqualStencilFunc});
+/** Marks where a model is drawn. Its look can change its materials, so this is asked again each time it matters. */
+export function markShown(model:T.Object3D){
+ model.traverseVisible(part=>{
+  if(!(part instanceof T.Mesh))return;
+  for(const material of [part.material].flat() as T.Material[])
+   Object.assign(material,{stencilWrite:true,stencilRef:SHOWN,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp});
+ });
+}
+
 /** Whether a nearer block overlaps something of about this size, standing at a spot. */
 export function covered(room:Room,x:number,y:number,z:number,reach:number,height:number,except?:Block|null){
  return room.surfaces.some(({block:b,front,opaque,background})=>(opaque||background)&&b!==except&&front>z+.01&&
@@ -25,9 +37,11 @@ export class HiddenShape{
  readonly group=new T.Group();
  private readonly copies=new WeakMap<T.Mesh,T.Mesh>();
  private readonly tint:T.Material;
+ private readonly cutouts=new Map<T.Texture,T.Material>();
  constructor(tint:T.Material=bombTint){this.tint=tint;}
- /** A skinned mesh's world transform can differ from its posed vertices, so only ask for this when a block covers it. */
- show(model:T.Group,behind:boolean){
+ /** A skinned mesh's world transform can differ from its posed vertices, so only ask for this when a block covers it.
+     `ahead` keeps the shape clear of the model's own depth. It is not needed where `markShown` has marked the model. */
+ show(model:T.Object3D,behind:boolean,ahead=1.05){
   this.group.clear();
   if(!behind)return;
   model.updateMatrixWorld(true);
@@ -47,11 +61,20 @@ export class HiddenShape{
    }
    this.group.add(copy);
    copy.geometry=source.geometry;
+   copy.material=this.tintFor(source);
    copy.matrix.copy(source.matrixWorld);
-   // Clear the model's own depth, while still testing against the next wall.
-   copy.matrix.elements[14]+=1.05;
+   // Still testing against the next wall.
+   copy.matrix.elements[14]+=ahead;
    copy.matrixWorldNeedsUpdate=true;
   });
+ }
+ /** A flat picture keeps its outline. */
+ private tintFor({material}:T.Mesh){
+  const map=!Array.isArray(material)&&material.transparent&&(material as T.MeshBasicMaterial).map;
+  if(!map)return this.tint;
+  let cutout=this.cutouts.get(map);
+  if(!cutout)this.cutouts.set(map,cutout=Object.assign(this.tint.clone(),{map,alphaTest:.3}));
+  return cutout;
  }
 }
 
