@@ -74,7 +74,7 @@
       2,
       2,
       2,
-      null,
+      "background",
       null,
       1.5,
       1,
@@ -146,8 +146,8 @@
       1,
       null,
       null,
-      -6,
-      1,
+      -7.5,
+      4,
       {
         "baked": true,
         "building": 10
@@ -160,12 +160,17 @@
       "y": 0,
       "z": -6.5,
       "name": "EXIT",
-      "tip": "Ink a wall and swim over it to meet them face to face."
+      "tip": "Ink a wall and swim over it to meet them face to face.",
+      "label": {
+        "x": -13,
+        "y": 2.5,
+        "z": -6
+      }
     },
     {
       "x": -12.5,
       "y": 0,
-      "z": -3.5,
+      "z": -4.5,
       "name": "03 / LAUNCH PAD",
       "tip": "Paint a way up, and turn the room to find it."
     }
@@ -209,7 +214,7 @@
       "x": -9.5,
       "y": 0,
       "height": 2,
-      "width": 1,
+      "width": 2,
       "depth": 1,
       "z": 2.5
     }
