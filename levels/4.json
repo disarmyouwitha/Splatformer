@@ -161,15 +161,18 @@
   "crates": [
     {
       "x": -11,
-      "y": 0
+      "y": 0,
+      "topOnly": true
     },
     {
       "x": 2,
-      "y": 0
+      "y": 0,
+      "topOnly": true
     },
     {
       "x": 15,
-      "y": 0
+      "y": 0,
+      "topOnly": true
     },
     {
       "x": 28,
