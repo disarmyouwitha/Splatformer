@@ -63,16 +63,14 @@
   <div id="marker-panel" hidden>
    <b id="marker-name"></b>
    <p id="marker-help"></p>
-   <div class="row"><button id="marker-remove">Delete</button></div>
+   <label id="marker-text-row">Label<input id="marker-text" maxlength="60"></label>
+   <label id="marker-tip-row">Tip at the top of the screen<textarea id="marker-tip" rows="3" maxlength="400"></textarea></label>
+   <div class="row"><button id="marker-home">Put back above checkpoint</button><button id="marker-remove">Delete</button></div>
   </div>
   <div id="object-panel" hidden>
    <b id="object-name"></b>
    <label id="object-key-row" class="row"><input id="object-key" type="checkbox"> Holds a key</label>
-   <div id="object-door-rows">
-    <div class="row"><label class="row">Height <input id="door-height" type="range" min="1.5" max="12" step=".5"></label><span id="door-height-value"></span><button id="object-fit">Reach ceiling</button></div>
-    <div class="row"><label class="row">Width <input id="door-width" type="range" min=".5" max="12" step=".5"></label><span id="door-width-value"></span></div>
-    <div class="row"><label class="row">Depth <input id="door-depth" type="range" min=".5" max="12" step=".5"></label><span id="door-depth-value"></span></div>
-   </div>
+   <p id="object-door-help">Drag it to move it. Drag an arrow to stretch it.</p>
    <label id="object-goal-row" class="row">Opens <select id="object-goal"></select></label>
    <div class="row"><button id="object-remove">Delete</button></div>
   </div>
@@ -83,7 +81,7 @@
   <p id="report"></p>
   <div class="row"><button id="flat" title="F">Flat view</button><button id="undo">Undo</button><button id="redo">Redo</button></div>
   <label class="row">Hide above height <input id="cut" type="range" min="-1" max="16" value="16"></label>
-  <div class="row"><button id="export">Export</button><label class="file">Import<input id="import" type="file" accept=".json"></label><button id="fresh">Starter towers</button><button id="clear">Clear all</button></div>
+  <div class="row"><button id="export">Export</button><label class="file">Import<input id="import" type="file" accept=".json"></label><button id="clear">Clear all</button></div>
  </aside>
 </main>
 <div id="playtest" hidden><button id="stop">← Back to the editor</button><iframe id="game" title="Playtest" src="about:blank"></iframe></div>

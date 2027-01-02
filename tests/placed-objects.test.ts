@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courses,gateSize,type Course,type Platform} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
-import {copySurfaces,fromCourse,keptProps,starterDrawing,toCourse,upgradeDraft} from '../src/corner-blocks.ts';
-import {addObject,assignTarget,doorHeight,holdKey,moveObject,placedObjects,removeObject,settle} from '../src/placed-objects.ts';
+import {copySurfaces,fromCourse,keptProps,toCourse,upgradeDraft} from '../src/corner-blocks.ts';
+import {starterDrawing} from './starter-drawing.ts';
+import {addObject,assignTarget,holdKey,moveObject,placedObjects,removeObject,settle,settleDoor,stretchDoor} from '../src/placed-objects.ts';
 import {Props} from '../src/sim/props.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
@@ -47,7 +48,6 @@ test('a door starts 1 m wide and 2 m tall, and a level can hold as many as it ha
  // A door can come before its key.
  assert.deepEqual(addObject(drawing,'gate',at(0)),{kind:'gate',index:0});
  assert.deepEqual(gateSize(keep.gates![0]),{width:1,depth:1});assert.equal(keep.gates![0].height,2);
- assert.equal(doorHeight(course,keep.gates![0]),5);assert.equal(doorHeight(course,{x:8,y:0,height:2}),3,'open sky');
  assert.match(problem()!,/1 locked door, but 0 keys/);
  for(const x of [-5,-7])addObject(drawing,'crate',at(x));
  assert.match(problem()!,/0 keys/,'a plain crate has none');
@@ -128,4 +128,25 @@ test('a door fits a gap in a wall of blocks, with blocks beside it and above it'
  drawing.keep={name:'Gap',start:{x:-4.5,y:0,z:.5},puzzles:[],enemies:[]};
  addObject(drawing,'gate',{x:.5,y:0,z:.5});addObject(drawing,'crate',{x:-2.5,y:0,z:.5});holdKey(drawing.keep!,0,true);
  assert.equal(courseProblem(toCourse(drawing)),null);assert.equal(toCourse(drawing).gates!.length,1);
+});
+
+test('an arrow stretches a door by whole meters from the other side, and never lifts it off its floor',()=>{
+ const gate={x:0,y:0,z:-8,height:2,width:1,depth:1},pull=(axis:0|1|2,face:-1|1,steps:number,from=gate)=>stretchDoor(twoDecks,from,-8,axis,face,steps);
+ assert.deepEqual(pull(0,1,2),{...gate,x:1,width:3});assert.deepEqual(pull(0,-1,2),{...gate,x:-1,width:3});
+ assert.deepEqual(pull(2,1,1),{...gate,z:-7.5,depth:2});assert.deepEqual(pull(1,1,3),{...gate,height:5});
+ assert.equal(pull(1,-1,1),undefined,'its foot stays on the floor');
+ assert.equal(pull(0,1,-1),undefined,'it is already as thin as it goes');assert.equal(pull(1,1,-1),undefined,'and lower is too low to matter');
+ assert.deepEqual(pull(0,1,-5,{...gate,x:1,width:3}),gate,'it stops at 1 m');
+ // An old door keeps the part of its size that is not whole.
+ const old=stretchDoor(twoDecks,{x:0,y:0,height:3},-8,0,1,1)!;assert.deepEqual([old.width,old.depth,old.x],[1.8,2.8,.5]);
+});
+
+test('a door that is moved has its sides on the grid, whatever its size, and stays on its platform',()=>{
+ const deck=twoDecks.platforms.findIndex(p=>p[1]===0&&p[6]===-8),[left,,across]=twoDecks.platforms[deck];
+ for(const width of [1,2,3,4])for(const depth of [1,2])for(const x of [.5,1.5,left+.5,left+across-.5]){
+  const at=settleDoor(twoDecks,deck,{x:0,y:0,height:2,width,depth},x,-8.5),where=`${width} x ${depth} at ${x}: ${at.x}, ${at.z}`;
+  assert.ok(Number.isInteger(at.x-width/2)&&Number.isInteger(at.z!-depth/2),where);
+  assert.ok(at.x-width/2>=left&&at.x+width/2<=left+across,where);assert.ok(Math.abs(at.x-x)<=width/2+.5,where);
+ }
+ assert.equal(settleDoor(twoDecks,deck,{x:0,y:0,height:3},2.5,-8.5).x,2.5,'an old door keeps to the middle of a square');
 });

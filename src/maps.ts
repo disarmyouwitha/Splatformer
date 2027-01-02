@@ -29,7 +29,8 @@ export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  const range=enemy.range??(salmon?2.5:0);
  return enemy.patrol??{left:range,right:range};
 }
-export type Puzzle={x:number;y:number;z?:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number}};
+export type Puzzle={x:number;y:number;z?:number;name:string;tip:string;stealth?:boolean;guard?:number;ink?:{block:number;at:number};
+ /** Where the middle of its label is, if not above the checkpoint. */label?:{x:number;y:number;z:number}};
 export const faces=['east','west','top','bottom','south','north'] as const;
 export type SurfaceFace=typeof faces[number];
 export type Platform=[x:number,top:number,width:number,height:number,coat?:'friendly'|'hostile'|'wall'|'sealed'|'glass'|'invisible'|'background'|null,

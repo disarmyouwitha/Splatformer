@@ -1,6 +1,7 @@
 // Crates, golden eggs, locked doors and bomb targets, as the block editor places and moves them.
-import {gateSize,unsupporting,type Course,type GateSpawn} from './maps.ts';
-import type {Drawing,Kept} from './corner-blocks.ts';
+import {gateSize,type Course,type GateSpawn} from './maps.ts';
+import {resizedSurface,type Drawing,type Kept} from './corner-blocks.ts';
+import {deckAt,roomPlatform} from './room-shape.ts';
 
 export const objectKinds={crate:'Crate',egg:'Golden egg',gate:'Locked door',target:'Bomb target'} as const;
 export type ObjectKind=keyof typeof objectKinds;
@@ -21,6 +22,16 @@ export function placedObjects(keep:Kept|undefined):(Placed&Place)[]{
 }
 /** Where an object goes on a platform. */
 export const settle=(course:Course,deck:number,x:number,z:number):Place=>({x:tidy(x),y:course.platforms[deck][1],z:tidy(z)});
+/** Where a door goes on a platform: with its sides on the grid, as a block has them, and all of it on the platform if it fits. */
+export function settleDoor(course:Course,deck:number,gate:GateSpawn,x:number,z:number):Place{
+ const {width,depth}=gateSize(gate),[left,,across]=course.platforms[deck],{z:middle,depth:deep}=roomPlatform(course,deck);
+ const snap=(at:number,size:number,low:number,span:number)=>{
+  if(!Number.isInteger(size))return at;
+  const side=Math.round(at-size/2);
+  return (size<=span?Math.max(low,Math.min(low+span-size,side)):side)+size/2;
+ };
+ return settle(course,deck,snap(x,width,left,across),snap(z,depth,middle-deep/2,deep));
+}
 export function moveObject(keep:Kept,{kind,index}:Placed,{x,y,z}:Place){
  const put=<T extends Place>({z:_,...rest}:T)=>({...rest,x,y,...(z===undefined?{}:{z})});
  if(kind==='crate')keep.crates=keep.crates!.map((old,i)=>i===index?put(old):old);
@@ -28,13 +39,16 @@ export function moveObject(keep:Kept,{kind,index}:Placed,{x,y,z}:Place){
  else if(kind==='gate')keep.gates=keep.gates!.map((old,i)=>i===index?put(old):old);
  else keep.targets=keep.targets!.map((old,i)=>i===index?put(old!):old);
 }
-/** How tall a door must be to close the way under whatever is above it. */
-export function doorHeight(course:Course,gate:GateSpawn){
- const {x,y}=gate,half=gateSize(gate).width/2;
- const above=course.platforms.flatMap(([left,top,width,height,coat],i)=>
-  (i===0&&course.ghostFloor)||unsupporting(coat)||left+width<=x-half||left>=x+half||top-height<y+1.2?[]:[top-height-y]);
- const gap=Math.min(...above);
- return gap<=12?tidy(gap):3;
+/** A door with one side moved by whole meters. The opposite side stays put, and it keeps standing on its floor. `z` is its depth.
+    Returns nothing if that is not possible. */
+export function stretchDoor(course:Course,gate:GateSpawn,z:number,axis:0|1|2,face:-1|1,steps:number):GateSpawn|undefined{
+ if(axis===1&&face<0)return;
+ const {width,depth}=gateSize(gate),{height}=gate;
+ const next=resizedSurface([gate.x-width/2,gate.y+height,width,height,null,null,z,depth],axis,face,steps);
+ if(!next)return;
+ const [left,,w,h,,,mid,d]=next,x=tidy(left+w/2),deep=tidy(mid!);
+ if(h<1.2||deckAt(course,x,gate.y,deep)<0)return;
+ return {...gate,x,z:deep,width:tidy(w),height:tidy(h),depth:tidy(d!)};
 }
 /** Adds an object, or says why it cannot be added. */
 export function addObject(drawing:Drawing,kind:ObjectKind,at:Place):Placed|string{

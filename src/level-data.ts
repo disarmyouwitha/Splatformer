@@ -63,7 +63,7 @@ export function validCourse(value:unknown):value is Course{
   point(d)&&finite(d.z)&&deckAt(c,d.x,d.y,d.z)>=0&&drainKinds.includes(d.kind)&&Number.isInteger(d.count)&&d.count>=1
    &&d.count<=3)))return false;
  return c.puzzles.every(p=>placed(p)&&typeof p.name==='string'&&p.name.length<200&&typeof p.tip==='string'&&p.tip.length<1500
-  &&(p.stealth===undefined||typeof p.stealth==='boolean')&&
+  &&(p.stealth===undefined||typeof p.stealth==='boolean')&&(p.label===undefined||!!p.label&&[p.label.x,p.label.y,p.label.z].every(finite))&&
   (p.guard===undefined||(Number.isInteger(p.guard)&&p.guard>=0&&p.guard<c.enemies.length))&&
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length
    &&!unsupporting(c.platforms[p.ink.block][4])&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));

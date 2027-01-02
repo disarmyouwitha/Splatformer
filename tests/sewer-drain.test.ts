@@ -5,7 +5,8 @@ import {courseProblem,validCourse} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
 import {drainSpot} from '../src/room-spots.ts';
 import {Drain,drainGap,drainWarning} from '../src/sim/drain.ts';
-import {fromCourse,keptDrains,starterDrawing,toCourse} from '../src/corner-blocks.ts';
+import {fromCourse,keptDrains,toCourse} from '../src/corner-blocks.ts';
+import {starterDrawing} from './starter-drawing.ts';
 
 const drain:DrainSpawn={x:9,y:4,z:4,kind:'smallfry',count:2};
 const course:Course={name:'t',square:true,ghostFloor:true,start:{x:-8,y:0},puzzles:[],enemies:[],drains:[drain],

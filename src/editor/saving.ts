@@ -2,7 +2,7 @@
 import {layoutOf,localCourses,saveLocal,publishCourse} from '../world.ts';
 import {courses as campaign,type Course} from '../maps.ts';
 import {cloneCourse,validCourse} from '../level-data.ts';
-import {cellIndex,type Spot,type Drawing,spotKey,toCourse,fromCourse,starterDrawing,restoreBlocks,upgradeDraft} from '../corner-blocks.ts';
+import {type Drawing,toCourse,fromCourse,blankDrawing,restoreBlocks,upgradeDraft} from '../corner-blocks.ts';
 import {isLocal,MAP,TITLE,NAME,LEVELS,courses,DRAFT} from './level.ts';
 import {ed,$,undo,redo,deselect} from './state.ts';
 import {look} from './view.ts';
@@ -29,9 +29,7 @@ function createLevel(copy:boolean){
  const name=prompt('Name for the new level on this device',copy?TITLE+' copy':'')?.trim();
  if(!name)return;
  try{
-  const center=cellIndex(0),spawn:Spot=[center,-1,center];
-  const blank:Drawing={blockSize:1,cells:{[spotKey(spawn)]:'floor'},spawn,checkpoints:[]};
-  const course=copy?{...drawnCourse(),name}:toCourse(blank,name);
+  const course=copy?{...drawnCourse(),name}:toCourse(blankDrawing(),name);
   if(!validCourse(course))throw new Error('Use a name of up to 140 characters.');
   const index=saveLocal(course);
   location.search='?level='+index;
@@ -92,7 +90,7 @@ export async function load(){
   if(ed.draftText)draft=upgradeDraft(JSON.parse(ed.draftText));
  }catch{/* start from the saved course */}
  const built=saved&&fromCourse(saved);
- showDrawing(draft??built??starterDrawing());
+ showDrawing(draft??built??blankDrawing());
  if(draft)$('status').textContent='Restored your unsaved drawing.';
  else if(saved&&!built)$('status').textContent='The spawn of the saved '+TITLE
   +' is not on a surface, so this is a new drawing. The game keeps the old one until you save.';

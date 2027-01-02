@@ -1,5 +1,5 @@
 /** The buttons and lists beside the view. */
-import {BLOCKS,type Block,fromCourse,retype,type Drawing,starterDrawing} from '../corner-blocks.ts';
+import {BLOCKS,type Block,fromCourse,retype} from '../corner-blocks.ts';
 import {enemyStats} from '../enemy-stats.ts';
 import {objectKinds} from '../placed-objects.ts';
 import {drainKinds} from '../maps.ts';
@@ -39,18 +39,15 @@ $('flat').onclick=()=>{if(!ed.flat)return setFlat(ed.view);ed.flat=false;refresh
 $('undo').onclick=()=>step(undo,redo);
 $('redo').onclick=()=>step(redo,undo);
 $<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElement).value);ed.cut=v>=16?99:v;refresh();};
-/** Start again from another drawing, keeping the monsters and objects. */
-function startOver(question:string,next:Drawing){
- if(!confirm(question))return;
+/** The monsters and objects stay. */
+$('clear').onclick=()=>{
+ if(!confirm('Remove every block? Undo brings them back until you reload.'))return;
  change(()=>{
   ed.selected=[];
   const keep=ed.drawing.keep&&{...ed.drawing.keep,fixed:[]};
-  ed.drawing={...next,keep};
+  ed.drawing={blockSize:1,cells:{},spawn:[.5,-1,.5],checkpoints:[],keep};
  });
-}
-$('clear').onclick=()=>startOver('Remove every block? Undo brings them back until you reload.',
- {blockSize:1,cells:{},spawn:[.5,-1,.5],checkpoints:[]});
-$('fresh').onclick=()=>startOver('Replace the drawing with the starter towers? Undo brings it back until you reload.',starterDrawing());
+};
 $('export').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(drawnCourse(),null,2)],{type:'application/json'}));
  Object.assign(document.createElement('a'),{href:url,download:'four-corners.json'}).click();URL.revokeObjectURL(url);

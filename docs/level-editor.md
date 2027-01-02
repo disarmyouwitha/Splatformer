@@ -49,6 +49,7 @@ Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap o
 ## Monsters and objects
 
 - The **spawn**, **checkpoints** and **sewer drains** work the same way: click one with **Select**, drag it to move it, or press Delete. A level always keeps its spawn. Players reach checkpoints in order, and the last one is the exit.
+- **Labels** hang above each checkpoint but the exit. Click one to change what it says, drag its arrows to move it, or press Delete to take it away. In Flat view, drag the label itself. Selecting a checkpoint lets you change its label too, and the tip at the top of the screen. The exit has a name and a tip, but no label.
 - Click a model with **Select**, or with any tool but Erase, to select it. If a wall is in the way, turn the camera.
 - Drag a model onto a platform to move it. Press Delete to remove it.
 - For a monster, drag the patrol arrows to set how far it walks. The yellow ones are the patrol across the room, which it walks when seen from the South or North. The blue ones run from back to front, for the East and West. **Stand still** and **Whole platform** set both.
@@ -56,7 +57,7 @@ Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap o
 - Crates, golden eggs, locked doors and bomb targets are objects.
 - The key sits in a crate. Place a **Key (in a crate)**, or select a crate and tick **Holds a key**. Any key opens any door, and each key opens one. A level needs at least as many keys as doors before you can save it, and its exit opens once every door is open.
 - Don't lock a key behind a door if the player could spend their last key on another door first. Only restarting the level gets them out.
-- A new door is 1 × 1 m and 2 m tall, so it fits a gap in a wall of blocks. Select it to stretch its height, width and depth. **Reach ceiling** makes it as tall as the space above it.
+- A new door is 1 × 1 m and 2 m tall, so it fits a gap in a wall of blocks. Select it in 3D and drag its arrows to stretch it by whole meters, like a block. The opposite side stays put.
 - **Sewer drain** drops one to three monsters when the player walks within 4 m of it on the same platform. The level can't be turned until they are beaten.
 
 ## Camera

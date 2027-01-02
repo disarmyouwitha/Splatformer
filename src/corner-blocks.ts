@@ -116,9 +116,16 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
    const old=kept?.puzzles[n],guard=old?.guard===undefined?-1:enemies.indexOf(kept!.enemies[old.guard]);
    return {x:i,y:height(j),z:k,
     name:old?.name??`0${n+1} / ${n===drawing.checkpoints.length-1?'LAUNCH PAD':NAMES[n]??'CHECKPOINT '+(n+1)}`,
-    tip:old?.tip??'Paint a way up, and turn the room to find it.',...(old?.stealth?{stealth:true}:{}),...(guard<0?{}:{guard}),...target(n)};
+    tip:old?.tip??'Paint a way up, and turn the room to find it.',...(old?.stealth?{stealth:true}:{}),...(old?.label?{label:old.label}:{}),...(guard<0?{}:{guard}),...target(n)};
   }),
   enemies,...props,...drainsOf(drawing)};
+}
+/** What a level says at a checkpoint, for the editor to change. */
+export function checkpointText(drawing:Drawing,index:number){
+ const {name,start,puzzles}=toCourse(drawing),keep=drawing.keep??={name,start,puzzles,enemies:[]};
+ // A checkpoint placed since the last save has none of its own yet.
+ for(let i=keep.puzzles.length;i<=index;i++)keep.puzzles.push(puzzles[i]);
+ return keep.puzzles[index];
 }
 /** Takes a checkpoint away. Its name, tip and bomb target go with it, and the ones after it keep theirs. */
 export function removeCheckpoint(drawing:Drawing,index:number){
@@ -578,21 +585,10 @@ export function fromCourse(course:Course):Drawing|undefined{
   ...(eggs&&{eggs}),...(crates&&{crates}),...(gates.length&&{gates}),...(targets.some(Boolean)&&{targets})}};
 }
 
-/** Four Corners rebuilt in blocks. It is laid out in 2 m steps, with the tower centres 12 m out. */
-export function starterDrawing():Drawing{
- const cells:Drawing['cells']={};
- const fill=(type:Block,i0:number,i1:number,j0:number,j1:number,k0:number,k1:number)=>{
-  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++)cells[spotKey([i,j,k])]=type;
- };
- fill('floor',-7,7,-1,-1,-7,7);
- fill('stone',-7,-5,0,7,5,7);    // near left
- fill('stone',-7,-5,0,8,-7,-5);  // far left
- fill('stone',5,7,0,10,-7,-5);   // far right
- fill('wall',5,7,0,6,5,7);       // near right, ready to swim for practice
- fill('ledge',-2,-1,0,0,6,6);
- fill('ledge',-4,-3,1,1,6,6);
- fill('steel',0,1,0,2,-7,-7);
- return upgradeDraft({cells,spawn:[0,-1,6],checkpoints:[[-6,7,6],[-6,8,-6],[6,10,-6]]});
+/** One block to stand on, for a new level or one that could not be opened. */
+export function blankDrawing():Drawing{
+ const center=cellIndex(0),spawn:Spot=[center,-1,center];
+ return {blockSize:1,cells:{[spotKey(spawn)]:'floor'},spawn,checkpoints:[]};
 }
 
 /** Glass and other thin blocks fill only part of their cell. */

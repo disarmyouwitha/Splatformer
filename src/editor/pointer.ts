@@ -165,7 +165,7 @@ canvas.addEventListener('wheel',e=>{
 // Shift-click must reach the surface even when a handle overlaps it.
 addEventListener('keydown',e=>{
  if(e.key==='Shift'&&!gizmo.dragging)gizmo.enabled=false;
- if(gizmo.dragging||e.target instanceof HTMLInputElement&&e.target.type!=='range')return;
+ if(gizmo.dragging||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement&&e.target.type!=='range')return;
  if((e.ctrlKey||e.metaKey)&&(e.code==='KeyZ'||e.code==='KeyY')){
   e.preventDefault();
   if(e.code==='KeyY'||e.shiftKey)step(redo,undo);else step(undo,redo);

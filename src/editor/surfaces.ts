@@ -28,7 +28,7 @@ const halfSnap=$<HTMLInputElement>('half-snap');
 const extrude=$<HTMLInputElement>('extrude');
 extrude.onchange=()=>showSelection();
 export const gizmo=new TransformControls(orbit,canvas);
-const pivot=new T.Object3D();
+export const pivot=new T.Object3D();
 export const handles=gizmo.getHelper();
 scene.add(pivot,handles);
 gizmo.setSize(.65);
@@ -124,7 +124,8 @@ export function showSelection(){
  clone.textContent=ed.textureSource?'Cancel clone':'Clone texture';
  const buildings=new Set(ed.selected.map(p=>ed.surfaces&&p[8]?.building||p));
  const mesh=ed.surfaces&&!ed.flat&&buildings.size===1?ed.picks.find(m=>m.userData.box===ed.selected[0]):undefined;
- gizmo.enabled=handles.visible=!!mesh&&!ed.textureSource;
+ // Doors and labels look after the arrows themselves, and redraw in the middle of a drag.
+ if(ed.picked?.kind!=='gate'&&ed.marker?.kind!=='label')gizmo.enabled=handles.visible=!!mesh&&!ed.textureSource;
  if(mesh)pivot.position.copy(mesh.position);
  if(!ed.selected.length)return;
  $('delete-selection').textContent=ed.surfaces||ed.selected.some(p=>ed.drawing.keep?.fixed?.includes(p))?'Delete surface':'Delete block';

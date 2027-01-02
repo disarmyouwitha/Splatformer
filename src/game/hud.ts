@@ -73,7 +73,7 @@ function controlsHud(){
 export function hud(){
  controlsHud();
  const stage=goals()[Math.min(game.checkpoint,goals().length-1)]??{name:"Free play",tip:"Paint and explore the room."};
- el('stage').textContent=course().name+' · '+stage.name;
+ el('stage').textContent=[course().name,stage.name].filter(Boolean).join(' · ');
  const exit=exitGoal();
  el('tip').textContent=game.launch?'Squid jump in progress'
   :exit&&exitReady()&&(stage===exit||exit.guard!==undefined||exit.ink!==undefined||gatesOf(course()).length)

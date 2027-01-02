@@ -12,7 +12,8 @@ import {MAP} from './level.ts';
 import {BLOCK_KINDS,ed,$,depthOf,SIDES,MOST_CHECKPOINTS,type Marker} from './state.ts';
 import {cube,edgeGeometry,blocks,marks,updateStageCenter,grid} from './view.ts';
 import {showSelection} from './surfaces.ts';
-import {showMarker,showMonsters,showObjects} from './placed.ts';
+import {labelSpot,showMarker,showMonsters,showObjects} from './placed.ts';
+import {labelHeight,labelTexture,labelWidth} from '../label.ts';
 import {onRedraw} from './draft.ts';
 
 const edgeLook=new T.LineBasicMaterial({color:'#101820',transparent:true,opacity:.4});
@@ -111,6 +112,8 @@ function build(){
  ed.drawing.checkpoints.forEach((spot,n)=>showFlag(spot,checkpointColor(ed.drawing,n),1.7,{kind:'checkpoint',index:n}));
  showSelection();
  for(const drain of course.drains??[])showDrain(course,drain);
+ // The exit has no label in the level.
+ course.puzzles.slice(0,-1).forEach(({name},index)=>{if(name.trim())showLabel(name,index);});
  showMonsters(course);showObjects(course);showMarker();
  grid.visible=!ed.flat;
 }
@@ -139,6 +142,15 @@ function addMark(marker:Marker,x:number,y:number,z:number,...parts:T.Mesh[]){
   ring.rotation.x=Math.PI/2;ring.position.set(x,y+.1,z);ring.renderOrder=6;parts.push(ring);
  }
  for(const part of parts){part.userData.marker=marker;marks.add(part);}
+}
+/** Each label is drawn once, until it says something else. */
+const labels=new Map<string,T.SpriteMaterial>();
+function showLabel(text:string,index:number){
+ let look=labels.get(text);
+ if(!look)labels.set(text,look=new T.SpriteMaterial({map:labelTexture(text),transparent:true,depthWrite:false}));
+ const sign=new T.Sprite(look),{x,y,z}=labelSpot(index);
+ sign.position.set(x,y,z);sign.scale.set(labelWidth,labelHeight,1);
+ sign.userData.marker={kind:'label',index} satisfies Marker;marks.add(sign);
 }
 /** Drains hang where the game puts them, with a line down to the landing spot. */
 function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){

@@ -1,6 +1,6 @@
 /** What is being edited: the drawing, the tool in hand, the view and the selection. */
 import * as T from 'three';
-import {type Block,BLOCKS,type Spot,cellIndex,type Drawing,starterDrawing} from '../corner-blocks.ts';
+import {type Block,BLOCKS,type Spot,cellIndex,type Drawing,blankDrawing} from '../corner-blocks.ts';
 import {markColors} from '../marker-colors.ts';
 import {quarterTurn} from '../quarter-turn.ts';
 import {type Platform,type SurfaceFace} from '../maps.ts';
@@ -16,11 +16,11 @@ export const ed:{drawing:Drawing;tool:Tool;/** What the block brush paints. */ty
  chosen:number;picked:Placed|undefined;/** The spawn, checkpoint or drain that is picked. */marker:Marker|undefined;
  /** The level as last saved, and the draft kept in this browser. */
  published:string;draftText:string|null}={
- drawing:starterDrawing(),tool:'select',type:'stone',flat:false,view:0,slice:0,cut:99,picks:[],selected:[],side:'top',textureSource:undefined,
+ drawing:blankDrawing(),tool:'select',type:'stone',flat:false,view:0,slice:0,cut:99,picks:[],selected:[],side:'top',textureSource:undefined,
  surfaces:true,chosen:-1,picked:undefined,marker:undefined,published:'',draftText:null};
 
-/** One of the flags and pipes on the floor, by its place in its list. */
-export type Marker={kind:'spawn'|'checkpoint'|'drain';index:number};
+/** One of the flags and pipes on the floor, by its place in its list, or the label of a checkpoint. */
+export type Marker={kind:'spawn'|'checkpoint'|'drain'|'label';index:number};
 export const SIDES=['South','East','North','West'];
 type Tool='select'|'block'|'spawn'|'checkpoint'|'monster'|'object'|'drain'|'erase';
 export const MARKERS:readonly Tool[]=['spawn','checkpoint','monster','object','drain'];

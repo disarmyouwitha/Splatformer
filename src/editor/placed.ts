@@ -1,18 +1,20 @@
 /** Monsters and objects: drag one to move it. A monster has arrows that set how far it patrols. */
 import * as T from 'three';
 import {enemyStats} from '../enemy-stats.ts';
-import {toCourse,cubeRoofCenter,removeCheckpoint,type Spot} from '../corner-blocks.ts';
+import {toCourse,checkpointText,cubeRoofCenter,removeCheckpoint,type Spot} from '../corner-blocks.ts';
+import {labelBack,labelLift} from '../label.ts';
 import {enemyDeck} from '../level-data.ts';
 import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn,type PatrolSide} from '../monster-place.ts';
 import {patrolMargin,type MonsterHit} from '../monster-marks.ts';
-import {gateSize,unsupporting,type EnemySpawn,type Course} from '../maps.ts';
+import {unsupporting,type EnemySpawn,type Course,type GateSpawn} from '../maps.ts';
 import {quarterTurn} from '../quarter-turn.ts';
-import {type Placed,placedObjects,objectKinds,removeObject,settle,moveObject,holdKey,doorHeight,assignTarget} from '../placed-objects.ts';
+import {type Placed,placedObjects,objectKinds,removeObject,settle,settleDoor,moveObject,holdKey,stretchDoor,assignTarget} from '../placed-objects.ts';
 import {roomPlatform,deckAt} from '../room-shape.ts';
 import {NAME} from './level.ts';
 import {ed,$,type Marker} from './state.ts';
 import {monsters,aim,ray,covered,objects,marks} from './view.ts';
 import {change,refresh,remember,update} from './draft.ts';
+import {gizmo,handles,pivot} from './surfaces.ts';
 
 const placedMonsters=()=>ed.drawing.keep?.enemies??[];
 /** A drawing made from scratch gets a place to keep its monsters. */
@@ -139,7 +141,6 @@ $('monster-still').onclick=()=>wholePatrol(false);
 $('monster-whole').onclick=()=>wholePatrol(true);
 $('monster-remove').onclick=()=>removeMonster(ed.chosen);
 
-const doorWays=['height','width','depth'] as const;
 export let carrying:{course:Course;moved:boolean;before:string}|undefined;
 const samePlaced=(a:Placed|undefined,b:Placed)=>a?.kind===b.kind&&a.index===b.index;
 const objectDepth=(course:Course,at:{x:number;y:number;z?:number})=>at.z??roomPlatform(course,Math.max(0,deckAt(course,at.x,at.y))).z;
@@ -149,16 +150,13 @@ export function showObjects(course=toCourse(ed.drawing)){
  if(!list.some(o=>samePlaced(ed.picked,o)))ed.picked=undefined;
  objects.show(list.map(o=>({...o,z:objectDepth(course,o),held:deckAt(course,o.x,o.y,o.z)>=0,chosen:samePlaced(ed.picked,o)})),
   ed.drawing.keep);
+ showArrows(course);
  $('object-panel').hidden=!ed.picked;
  if(!ed.picked)return;
  const {kind,index}=ed.picked,keep=ed.drawing.keep!;
  $('object-name').textContent=objectKinds[kind];
- $('object-key-row').hidden=kind!=='crate';$('object-door-rows').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
+ $('object-key-row').hidden=kind!=='crate';$('object-door-help').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
  if(kind==='crate')$<HTMLInputElement>('object-key').checked=!!keep.crates![index].key;
- if(kind==='gate'){
-  const gate=keep.gates![index],size={height:gate.height,...gateSize(gate)};
-  for(const way of doorWays){$<HTMLInputElement>('door-'+way).value=String(size[way]);$('door-'+way+'-value').textContent=size[way]+' m';}
- }
  if(kind==='target'){
   const goal=$<HTMLSelectElement>('object-goal');
   goal.replaceChildren(...ed.drawing.checkpoints.map((_,i)=>new Option('Checkpoint '+(i+1),String(i))));goal.value=String(index);
@@ -181,7 +179,8 @@ export function carryObject(x:number,y:number){
  aim(x,y);
  const at=deckUnder(course,now,objectDepth(course,now),deckAt(course,now.x,now.y,now.z));
  if(!at)return;
- const next=settle(course,at.index,at.x,at.z);
+ const gate=ed.picked!.kind==='gate'?ed.drawing.keep!.gates![ed.picked!.index]:undefined;
+ const next=gate?settleDoor(course,at.index,gate,at.x,at.z):settle(course,at.index,at.x,at.z);
  if(next.x===now.x&&next.y===now.y&&next.z===now.z)return;
  carrying!.moved=true;moveObject(ed.drawing.keep!,ed.picked!,next);showObjects(course);
 }
@@ -189,8 +188,14 @@ export function dropObject(){
  const {moved,before}=carrying!;carrying=undefined;
  if(moved){remember(before);update();}
 }
+/** Where the label of a checkpoint hangs. In the game it goes up further if a block is in the way, until it has a place of its own. */
+export function labelSpot(index:number){
+ const [x,j,z]=ed.drawing.checkpoints[index];
+ return ed.drawing.keep?.puzzles[index]?.label??{x,y:j+1+labelLift,z:z-labelBack};
+}
+function moveLabel(index:number,x:number,y:number,z:number){checkpointText(ed.drawing,index).label={x:snapHalf(x),y:snapHalf(y),z:snapHalf(z)};}
 /** The spawn, checkpoints and drains: where each stands. */
-const markerSpot=({kind,index}:Marker):Spot|undefined=>kind==='spawn'?ed.drawing.spawn:kind==='checkpoint'?ed.drawing.checkpoints[index]:ed.drawing.drains?.[index]?.at;
+const markerSpot=({kind,index}:Marker):Spot|undefined=>kind==='spawn'?ed.drawing.spawn:kind==='drain'?ed.drawing.drains?.[index]?.at:ed.drawing.checkpoints[index];
 export function markerAt(x:number,y:number):Marker|undefined{
  aim(x,y);
  marks.updateMatrixWorld(true);
@@ -200,16 +205,23 @@ export function markerAt(x:number,y:number):Marker|undefined{
 export function showMarker(){
  if(ed.marker&&!markerSpot(ed.marker))ed.marker=undefined;
  $('marker-panel').hidden=!ed.marker;
+ showArrows();
  if(!ed.marker)return;
  const {kind,index}=ed.marker,count=ed.drawing.checkpoints.length;
- $('marker-name').textContent=kind==='spawn'?'Spawn':kind==='drain'?'Sewer drain':index===count-1?'Exit':`Checkpoint ${index+1}`;
- $('marker-help').textContent='Drag it to move it.'+(kind==='checkpoint'?' Players reach checkpoints in order, and the last one is the exit.':'');
+ $('marker-name').textContent=kind==='spawn'?'Spawn':kind==='drain'?'Sewer drain':kind==='label'?`Label of checkpoint ${index+1}`:index===count-1?'Exit':`Checkpoint ${index+1}`;
+ $('marker-help').textContent=kind==='label'?ed.flat?'Drag it to move it.':'Drag an arrow to move it. In Flat view, drag the label itself.':
+  'Drag it to move it.'+(kind==='checkpoint'?' Players reach checkpoints in order, and the last one is the exit.':'');
  $('marker-remove').hidden=kind==='spawn';
+ const goal=kind==='checkpoint'||kind==='label'?toCourse(ed.drawing).puzzles[index]:undefined;
+ $('marker-text-row').hidden=$('marker-tip-row').hidden=!goal;
+ $('marker-home').hidden=!goal?.label;
+ if(goal){$<HTMLInputElement>('marker-text').value=goal.name;$<HTMLTextAreaElement>('marker-tip').value=goal.tip;}
 }
 /** A level always has a spawn, so that one stays. */
 export function removeMarker({kind,index}:Marker){
  if(kind==='spawn')return;
- change(()=>{if(kind==='checkpoint')removeCheckpoint(ed.drawing,index);else ed.drawing.drains!.splice(index,1);ed.marker=undefined;});
+ change(()=>{if(kind==='checkpoint')removeCheckpoint(ed.drawing,index);else if(kind==='label')checkpointText(ed.drawing,index).name='';
+  else ed.drawing.drains!.splice(index,1);ed.marker=undefined;});
 }
 export let shifting:{course:Course;moved:boolean;before:string}|undefined;
 export function grabMarker(marker:Marker){
@@ -220,6 +232,15 @@ export function grabMarker(marker:Marker){
 export function shiftMarker(x:number,y:number){
  const {course}=shifting!,spot=markerSpot(ed.marker!)!,[i,j,k]=spot;
  aim(x,y);
+ if(ed.marker!.kind==='label'){
+  // Only a flat view says which way is meant. In 3D there are arrows.
+  if(!ed.flat)return;
+  const {index}=ed.marker!,now=labelSpot(index),{origin}=ray.ray,u=quarterTurn(origin.x,origin.z,ed.view).x;
+  const at=quarterTurn(snapHalf(u),quarterTurn(now.x,now.z,ed.view).z,(4-ed.view)%4),y=snapHalf(origin.y);
+  if(Math.hypot(at.x-now.x,y-now.y,at.z-now.z)<.3)return;
+  shifting!.moved=true;moveLabel(index,at.x,y,at.z);refresh();
+  return;
+ }
  const at=deckUnder(course,{x:i,y:j+1},k,deckAt(course,i,Math.round((j+1)*1e6)/1e6,k));
  if(!at)return;
  const next:Spot=[at.x,course.platforms[at.index][1]-1,at.z];
@@ -236,24 +257,59 @@ export function dropMarker(){
  if(moved){remember(before);update();}
 }
 $('marker-remove').onclick=()=>{if(ed.marker)removeMarker(ed.marker);};
+$('marker-home').onclick=()=>change(()=>{delete checkpointText(ed.drawing,ed.marker!.index).label;});
+$<HTMLInputElement>('marker-text').onchange=e=>{
+ const {index}=ed.marker!,name=(e.target as HTMLInputElement).value.trim();
+ change(()=>{checkpointText(ed.drawing,index).name=name;});
+};
+$<HTMLTextAreaElement>('marker-tip').onchange=e=>{
+ const {index}=ed.marker!,tip=(e.target as HTMLTextAreaElement).value.trim();
+ change(()=>{checkpointText(ed.drawing,index).tip=tip;});
+};
 $<HTMLInputElement>('object-key').onchange=e=>{
  const on=(e.target as HTMLInputElement).checked;
  change(()=>holdKey(ed.drawing.keep!,ed.picked!.index,on));
 };
-const resizeDoor=(size:Partial<Record<typeof doorWays[number],number>>)=>{
- ed.drawing.keep!.gates=ed.drawing.keep!.gates!.map((old,i)=>i===ed.picked!.index?{...old,...size}:old);
-};
-for(const way of doorWays){
- const slider=$<HTMLInputElement>('door-'+way);
- // It stretches as the slider moves, and undo takes back the whole move.
- let before:string|undefined;
- slider.oninput=()=>{
-  before??=JSON.stringify(ed.drawing);
-  resizeDoor({[way]:Number(slider.value)});showObjects();
- };
- slider.onchange=()=>{if(before)remember(before);before=undefined;update();};
+/** The door that is picked. In 3D it has the same arrows as a block. */
+const pickedDoor=()=>ed.picked?.kind==='gate'&&!ed.flat?ed.drawing.keep?.gates?.[ed.picked.index]:undefined;
+/** The label that is picked. Its arrows move it. */
+const pickedLabel=()=>ed.marker?.kind==='label'&&!ed.flat?ed.marker.index:undefined;
+function showArrows(course=toCourse(ed.drawing)){
+ if(stretching||labelling)return;
+ const gate=pickedDoor(),label=pickedLabel();
+ if(gate)pivot.position.set(gate.x,gate.y+gate.height/2,objectDepth(course,gate));
+ else if(label!==undefined){const {x,y,z}=labelSpot(label);pivot.position.set(x,y,z);}
+ const shown=!!gate||label!==undefined;
+ if(shown)gizmo.showY=true;
+ if(shown||!ed.selected.length)gizmo.enabled=handles.visible=shown;
 }
-$('object-fit').onclick=()=>change(()=>resizeDoor({height:doorHeight(toCourse(ed.drawing),ed.drawing.keep!.gates![ed.picked!.index])}));
+let labelling:string|undefined;
+let stretching:{course:Course;gate:GateSpawn;from:T.Vector3;axis:0|1|2;face:-1|1;before:string}|undefined;
+gizmo.addEventListener('mouseDown',()=>{
+ if(pickedLabel()!==undefined){labelling=JSON.stringify(ed.drawing);return;}
+ const gate=pickedDoor(),axis=(['X','Y','Z'] as const).findIndex(name=>name===gizmo.axis);
+ if(!gate||axis<0)return;
+ // The two arrows of an axis share its name.
+ const {pointStart}=gizmo as typeof gizmo&{pointStart:T.Vector3};
+ stretching={course:toCourse(ed.drawing),gate,from:pivot.position.clone(),axis:axis as 0|1|2,face:pointStart.getComponent(axis)<0?-1:1,
+  before:JSON.stringify(ed.drawing)};
+});
+gizmo.addEventListener('objectChange',()=>{
+ if(labelling!==undefined){const {x,y,z}=pivot.position;moveLabel(ed.marker!.index,x,y,z);refresh();return;}
+ if(!stretching)return;
+ const {course,gate,from,axis,face}=stretching,steps=Math.round(face*(pivot.position.getComponent(axis)-from.getComponent(axis)));
+ const next=steps?stretchDoor(course,gate,from.z,axis,face,steps):gate;
+ if(!next)return;
+ ed.drawing.keep!.gates=ed.drawing.keep!.gates!.map((old,i)=>i===ed.picked!.index?next:old);
+ showObjects(course);
+});
+gizmo.addEventListener('mouseUp',()=>{
+ const before=labelling??stretching?.before;
+ labelling=stretching=undefined;
+ // A square between the arrows does nothing to a door, so the arrows go back.
+ if(before===undefined){if(pickedDoor())refresh();return;}
+ if(before!==JSON.stringify(ed.drawing)){remember(before);update();}else refresh();
+});
 $<HTMLSelectElement>('object-goal').onchange=e=>{
  const to=Number((e.target as HTMLSelectElement).value);
  change(()=>{assignTarget(ed.drawing,ed.picked!.index,to);ed.picked={kind:'target',index:to};});

@@ -9,6 +9,8 @@ import {BONUS,panelTexture,courses as campaignCourses} from '../maps';
 import type {Solid} from '../ink-stamp';
 import {placed} from '../placed';
 import {roomSpot} from '../room-spots';
+import {roomPlatform} from '../room-shape';
+import {labelBack,labelHeight,labelLift,labelTexture,labelWidth} from '../label';
 import {runnerContacts} from '../runner-step';
 import {bombObjectives,course,exitGoal,goalDepth,goals,room} from '../sim/level';
 import {game,p} from '../sim/state';
@@ -49,10 +51,9 @@ const furniture:(()=>void)[]=[];
 function furnish<Thing extends T.Object3D>(thing:Thing,put:(thing:Thing)=>void){group.add(thing);furniture.push(()=>put(thing));return thing;}
 /** What has to be thrown away with the level. */
 const litter:{dispose():void}[]=[];
-const signWidth=4.6,signHeight=1.15;
 /** Edited ledges can cross a label. Keeps it above the highest obstruction in its path without moving the checkpoint. */
 function clearHeight(x:number,y:number){
- const halfWidth=signWidth/2,halfHeight=signHeight/2,clearance=.25;
+ const halfWidth=labelWidth/2,halfHeight=labelHeight/2,clearance=.25;
  const obstacles=runnerContacts(room,p).filter(b=>b.x<x+halfWidth&&b.x+b.w>x-halfWidth);
  for(const b of obstacles.sort((a,b)=>a.y-b.y)){
   if(b.y<y+halfHeight+clearance&&b.y+b.h>y-halfHeight-clearance)
@@ -61,29 +62,8 @@ function clearHeight(x:number,y:number){
  return y;
 }
 function sign(label:string){
- const c=document.createElement('canvas');c.width=640;c.height=160;const g=c.getContext('2d')!;
- g.fillStyle='#142b38';
- g.beginPath();
- g.moveTo(10,10);
- g.lineTo(630,10);
- g.lineTo(600,150);
- g.lineTo(10,150);
- g.closePath();
- g.fill();
- g.strokeStyle='#e9bd65';
- g.lineWidth=6;
- g.stroke();
- g.fillStyle='#35d8ba';
- g.fillRect(22,28,12,104);
- g.fillStyle='#f4e6c5';
- g.font='900 44px system-ui';
- g.textAlign='center';
- g.textBaseline='middle';
- g.fillText(label,320,80,540);
- const tex=new T.CanvasTexture(c);
- tex.colorSpace=T.SRGBColorSpace;
- const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});
- const geometry=new T.PlaneGeometry(signWidth,signHeight);
+ const tex=labelTexture(label),m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});
+ const geometry=new T.PlaneGeometry(labelWidth,labelHeight);
  litter.push(tex,m,geometry);
  return mesh(geometry,m);
 }
@@ -187,7 +167,10 @@ function drawLevel(){
    setLaunchPad(pad);scene.add(pad.trail);
    furnish(pad.group,pad=>pad.position.set(at().x,at().y,goalDepth(at())));
   }else{
-   furnish(sign(name),sign=>sign.position.set(at().x,clearHeight(at().x,at().y+3.1),goalDepth(at())-1.45));
+   const {label}=course().puzzles[i],center=roomPlatform(course(),0);
+   const spot=label&&placed(room,{x:0,z:0},{x:label.x-center.x,z:label.z-center.z});
+   if(name.trim())furnish(sign(name),sign=>spot?sign.position.set(spot.x,label.y,spot.z):
+    sign.position.set(at().x,clearHeight(at().x,at().y+labelLift),goalDepth(at())-labelBack));
    furnish(beacon(),beacon=>beacon.position.set(at().x,at().y,goalDepth(at())));
   }
   if(!ink)continue;

@@ -5,11 +5,12 @@ import {settle} from '../src/placed-objects.ts';
 import assert from 'node:assert/strict';
 import type {Course} from '../src/maps.ts';
 import {inkSides,testRoom} from './test-room.ts';
-import {cloneCourse,courseProblem} from '../src/level-data.ts';
+import {cloneCourse,courseProblem,validCourse} from '../src/level-data.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,removeCheckpoint,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft,retype,canRetype,typeOf,supported} from '../src/corner-blocks.ts';
+import {LIMIT,checkpointText,cubeRoofCenter,removeCheckpoint,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,toCourse,upgradeDraft,retype,canRetype,typeOf,supported} from '../src/corner-blocks.ts';
+import {starterDrawing} from './starter-drawing.ts';
 import {staySupported,touchable} from '../src/runner-depth.ts';
 
 /** Moves one shape to a new height. */
@@ -479,4 +480,18 @@ test('deleting a checkpoint leaves the others with their own names, tips and bom
  assert.deepEqual([after[1].x,after[1].y,after[1].z],[course.puzzles[2].x,course.puzzles[2].y,course.puzzles[2].z]);
  removeCheckpoint(drawing,0);
  assert.equal(toCourse(drawing).puzzles.length,2);
+});
+
+test('what a label says and where it hangs survive a save, and go with their checkpoint',()=>{
+ const drawing=starterDrawing(),label={x:2.5,y:6,z:-3};
+ const first=checkpointText(drawing,0);first.name='HELLO';first.tip='Go up.';first.label=label;
+ const saved=toCourse(fromCourse(toCourse(drawing))!);
+ assert.deepEqual([saved.puzzles[0].name,saved.puzzles[0].tip,saved.puzzles[0].label],['HELLO','Go up.',label]);
+ assert.equal(saved.puzzles[1].label,undefined);assert.ok(validCourse(saved));
+ // An empty one is a level without that label, and a new checkpoint gets text of its own.
+ first.name='';assert.ok(validCourse(toCourse(drawing)));
+ drawing.checkpoints.push([...drawing.checkpoints[0]]);checkpointText(drawing,3).name='NEW';
+ assert.equal(toCourse(drawing).puzzles[3].name,'NEW');
+ removeCheckpoint(drawing,0);assert.ok(toCourse(drawing).puzzles.every(goal=>!goal.label));
+ saved.puzzles[0].label={x:1,y:Infinity,z:0};assert.equal(validCourse(saved),false);
 });

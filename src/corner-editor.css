@@ -35,6 +35,8 @@ p{margin:0;line-height:1.45;opacity:.85}
 #monster-panel{padding:8px;border:1px solid #b26cff;border-radius:5px;display:grid;gap:6px}
 #marker-panel{padding:8px;border:1px solid #64f6e0;border-radius:5px;display:grid;gap:6px}
 #monster-panel[hidden],#marker-panel[hidden],#marker-panel [hidden]{display:none}
+#marker-panel label{display:grid;gap:3px}
+#marker-panel input,#marker-panel textarea{width:100%;box-sizing:border-box;font:inherit;padding:4px 6px;background:#101a22;color:inherit;border:1px solid #4a5b66;border-radius:4px;resize:vertical}
 #monster-name{color:#dcbcff}
 #object-panel{padding:8px;border:1px solid #ffc12e;border-radius:5px;display:grid;gap:6px}
 #object-panel[hidden],#object-panel [hidden]{display:none}
