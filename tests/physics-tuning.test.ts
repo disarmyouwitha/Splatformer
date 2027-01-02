@@ -15,9 +15,9 @@ test('character angle defaults for existing saves and stays within the view rang
  assert.ok(!('cameraOrbit' in validatePhysics({cameraOrbit:40})),'settings of the old cameras are dropped');
  assert.equal(saved.characterAngle,90);
  assert.equal(saved.squidTilt,22);
- assert.equal(validatePhysics({characterAngle:66}).characterAngle,66);
- assert.equal(validatePhysics({characterAngle:100}).characterAngle,90);
- assert.equal(validatePhysics({characterAngle:0}).characterAngle,30);
+ // These have no slider any more, so a saved one goes back to normal.
+ assert.equal(validatePhysics({characterAngle:66}).characterAngle,90);
+ assert.equal(validatePhysics({cameraEaseTime:2}).cameraEaseTime,.48);
 });
 
 test('jump heights are independently tunable with matching defaults',()=>{

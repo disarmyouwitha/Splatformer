@@ -74,3 +74,25 @@ test('a ledge that pushes her out from behind a wall leaves her a silhouette, an
   assert.equal(inFront,!wall,`${depthName(fezDepth)}, wall ${wall}`);
  }
 });
+
+test('Down + jump in FINAL goes to the highest floor below where part of her shows, in front or behind',()=>{
+ const ground=[-10,0,20,1,null,null,0,12],open={topOnly:true};
+ const ledge=[-3,3,6,1,null,null,-.5,3],low=[-1,4,2,1,null,null,.5,1,open],high=[-1,5,2,1,null,null,.5,1,open];
+ /** Where she ends up: her height and lane. */
+ const drop=(platforms:unknown[],from:number,z:number,mode:number,fluid=false)=>{
+  const room=new Room({name:'Drop',square:true,start:{x:-9,y:0,z:0},puzzles:[],enemies:[],platforms:[ground,...platforms]} as unknown as (typeof courses)[number]);
+  const {block}=room.surfaces[from],p=player(0,block.y+block.h);p.z=z;p.fluid=fluid;p.ground=block;
+  for(let i=0;i<200;i++)advanceRunner(room,p,{...idle,fluid,down:i<20,drop:i<20,jump:i>=2&&i<14,jumpPressed:i===2,jumpReleased:i===14},{tuning:{...DEFAULT_PHYSICS,fezDepth:mode}});
+  return [p.y,Math.round(p.z*100)/100];
+ };
+ for(const fluid of [false,true]){
+  // From a report: off a small ledge, onto the platform right below it, and not the ground in front.
+  assert.deepEqual(drop([ledge,high],2,.61,FINAL,fluid),[3,.61]);
+  assert.deepEqual(drop([ledge,high],2,.61,OURS,fluid),[0,1.39],'OURS keeps the old way');
+ }
+ assert.deepEqual(drop([ledge,low],1,-.6,FINAL),[0,-2.39],'from behind a low wall, off the back');
+ assert.deepEqual(drop([[...ledge,open],low],1,-.6,FINAL),[0,-.6],'or straight down through a top-only one');
+ assert.deepEqual(drop([ledge,low],1,-.6,OURS),[3,-.6]);
+ // Behind a tower, nothing of her would show.
+ assert.deepEqual(drop([[-1,4,2,4,null,null,.5,1,open]],1,.5,FINAL),[0,1.39]);
+});

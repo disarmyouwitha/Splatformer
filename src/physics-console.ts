@@ -23,11 +23,7 @@ function olderSettings(){
   const v5=localStorage.getItem('splatformer.physics.v5');
   if(v5!==null)return migrateV5Defaults(validatePhysics(JSON.parse(v5)));
   const v4=localStorage.getItem('splatformer.physics.v4');
-  if(v4!==null){
-   const settings=validatePhysics(JSON.parse(v4));
-   if(settings.characterAngle===52)settings.characterAngle=DEFAULT_PHYSICS.characterAngle;
-   return migrateV5Defaults(settings);
-  }
+  if(v4!==null)return migrateV5Defaults(validatePhysics(JSON.parse(v4)));
   const prior=localStorage.getItem('splatformer.physics.v3');
   const previous=localStorage.getItem(PREVIOUS_STORAGE_KEY);
   const settings=prior!==null?migratePhysicsDefaults(JSON.parse(prior)):previous===null

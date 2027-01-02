@@ -454,6 +454,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A crate is exactly 1 × 1 × 1 m, so crates fit side by side. It was 1.15 m. | disarmyouwitha |
 | 2027-01-01 | A crate can be top-only, and then works like a top-only block. Shots and bombs still hit it. Locked doors always have full collision. | disarmyouwitha |
 | 2027-01-01 | Depth is a menu of three: FEZ, OURS and FINAL, and FINAL is the default. FINAL follows FEZ, but she still shows while part of her does, so she can go by behind a top-only block, and Down + jump works as in OURS. A full block always stops her, at any depth. Going behind full blocks too was the other option. | disarmyouwitha, picking the defaults Claude proposed |
+| 2027-01-02 | With FINAL, Down + jump takes her to the highest floor below where she fits and part of her shows, straight through a top-only block, or else off the front or the back. Before, a lower floor in front beat a higher one behind, and she could not drop from behind a low wall. FEZ and OURS keep the old way. | disarmyouwitha |
 
 ## Review log
 

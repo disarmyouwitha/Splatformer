@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {MToonMaterial} from '@pixiv/three-vrm-materials-mtoon';
-import {defaultCuttleLook,modelDitherPreset,renderLooks} from './render-looks.ts';
+import {FlatColors} from './flat-colors.ts';
+import {defaultCuttleLook,flatPreset,modelDitherPreset,renderLooks} from './render-looks.ts';
 
 export const keyDirection=new T.Vector3(.24,.70,.62).normalize();
 export const shadeColor=new T.Color(.52,.40,.56);
@@ -69,6 +70,7 @@ export class ModelLook{
  private readonly outlines=new WeakMap<T.Material,T.Material>();
  private readonly opaqueOutline=this.outline();
  private readonly noOutline=new T.MeshBasicMaterial({visible:false});
+ private readonly flat=new FlatColors();
  private wireframe=false;
 
  setLook(look:ModelLookSettings,wireframe=false){
@@ -80,6 +82,7 @@ export class ModelLook{
   this.dither.value=modelDitherPreset(look.preset)?look.dither??0:0;
   this.width.value=wireframe?0:look.outline*.67;
   this.wireframe=wireframe;
+  this.flat.set(flatPreset(look.preset));
  }
 
  private surface(source:T.Material){
@@ -110,6 +113,7 @@ export class ModelLook{
    );
   };
   this.materials.set(source,material);
+  this.flat.add(material);
   return material;
  }
 

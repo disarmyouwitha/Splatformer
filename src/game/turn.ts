@@ -32,7 +32,6 @@ export function showTurnLock(){
  if(el('turn-lock-title').textContent!==title)el('turn-lock-title').textContent=title;
  const left=ambushLeft(),reason=!locked?'Free to turn':left?`Ambush! ${left} monster${left===1?'':'s'} left to beat`:'This room does not turn';
  if(el('turn-lock-reason').textContent!==reason)el('turn-lock-reason').textContent=reason;
- for(const id of ['view-left','view-right'])el(id).setAttribute('aria-disabled',String(locked));
 }
 export function turnView(dir:-1|1){
  if(!game.active||game.launch||p.dead||game.viewTurn>0)return;
@@ -61,5 +60,3 @@ function turnHome(){
  if(from)turnView(from===1?-1:1);
  turningHome=room.view!==from;
 }
-el('view-left').onclick=()=>turnView(-1);
-el('view-right').onclick=()=>turnView(1);

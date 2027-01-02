@@ -10,7 +10,8 @@ import {CuttleMorph} from './cuttle-morph.ts';
 import type {CuttleWeapon} from './cuttle-weapons.ts';
 import {setTankLevel} from './ink-tank.ts';
 import {SplatBombModel,loadSplatBomb} from './splat-bomb-model.ts';
-import {defaultCuttleLook,modelDitherPreset} from './render-looks.ts';
+import {defaultCuttleLook,flatPreset,modelDitherPreset} from './render-looks.ts';
+import {FlatColors} from './flat-colors.ts';
 import {ModelLook,bandLight,bandColor,inklingDither,keyDirection,shadeColor,monochromeMode,monochromeFinish} from './model-look.ts';
 import type {InklingFrame} from './inkling-motion.ts';
 
@@ -105,6 +106,7 @@ export class LiveCuttle{
  private readonly bomb:T.Object3D;
  private readonly heldBomb:SplatBombModel;
  private readonly accessoryLook=new ModelLook();
+ private readonly flat=new FlatColors();
  private readonly materials=new Map<T.Material,MToonMaterial>();
  private readonly outlines=new Map<MToonMaterial,MToonMaterial>();
  private readonly outlineShells:T.Mesh[]=[];
@@ -250,6 +252,7 @@ export class LiveCuttle{
      '  #if defined( OUTLINE )\n    col',inklingDither+monochromeFinish+'  #if defined( OUTLINE )\n    col'
     );
     this.materials.set(source,material);
+    this.flat.add(material);
     return material;
    };
    const materials=Array.isArray(surface.material)?surface.material.map(convert):convert(surface.material);
@@ -375,6 +378,7 @@ export class LiveCuttle{
  setLook(look:CuttleLook,wireframe=false){
   this.dither.value=modelDitherPreset(look.preset)?look.dither??0:0;
   this.accessoryLook.setLook(look,wireframe);
+  this.flat.set(flatPreset(look.preset));
   this.monochrome.value=monochromeMode(look.preset);
   this.key.value.copy(keyDirection).applyAxisAngle(squidAxis,T.MathUtils.degToRad(look.keyAngle));
   this.shade.value.setRGB(1,1,1).lerp(shadeColor,look.shade);
@@ -644,6 +648,7 @@ export class LiveCuttle{
   return true;
  }
  dispose(){
+  this.flat.set(false);
   this.transform?.dispose();
   this.morph.dispose();
   this.heldBomb.dispose();

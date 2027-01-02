@@ -417,21 +417,11 @@ export function walkBehind(room:RoomShape,player:State,fromX:number,toX:number,h
  return false;
 }
 
-/** Down + Jump picks a landing below. She has to show before the drop and where she lands.
- * A solid column cannot be tunneled through to its own base. With `fez`, the landing needs headroom as the view shows it. */
-export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:readonly Block[]=[],fez:DepthRules=false,tried?:Tried){
- const from=player.ground;
- if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
- const source=room.surfaceOf(from);
- if(!source)return false;
- const overlaps=(b:Block)=>acrossBody(b,player.x);
- const top=(b:Block)=>b.y+b.h;
- const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
- // Within each route, try the highest roof first and use depth to break ties.
- const below=room.surfaces.filter(s=>!s.ghost&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
-  .sort((a,b)=>top(b.block)-top(a.block)||b.front-a.front);
- const hider=hiderOf(room,player,bodyHeight(player),fez);
- if(hider){tried?.(player.z,blockName(room,hider)+' hides her');return false;}
+/** Everything a search for a landing needs to know. `below` is every floor under her, the highest first. */
+type Drop={room:RoomShape;player:State;source:Surface;below:readonly Surface[];height:number;props:readonly Block[];tried?:Tried};
+/** FEZ and OURS: off the front edge of what she stands on, or else off its back. A lower floor in front beats a higher one behind. */
+function landingOffEdge({room,player,source,below,height,props,tried}:Drop,fez:boolean){
+ const from=source.block,overlaps=(b:Block)=>acrossBody(b,player.x),top=(b:Block)=>b.y+b.h;
  // Whatever is above her middle now only covers her head, and she falls away from it.
  const middle=player.y+bodyHeight(player)/2;
  let landingDepth:number|undefined,backEdgeDepth:number|undefined;
@@ -441,7 +431,7 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
   const lo=target.z-half,hi=target.z+half;
   let z=clamp(player.z,lo,hi);
   // In the flat view this floor would catch her, and crush her under the one she left. Only a squid fits.
-  const caught=fez===true&&from.y>=y+MIN_SWIM_CLEARANCE&&from.y<y+height-.001&&canLand(room,target.block,player);
+  const caught=fez&&from.y>=y+MIN_SWIM_CLEARANCE&&from.y<y+height-.001&&canLand(room,target.block,player);
   // Standing still needs headroom under a solid ledge in the current lane.
   const refuse=(why:string)=>tried?.(z,blockName(room,target)+': '+why);
   if(!from.topOnly&&from.y<y+height-.001&&(fez||room.containsDepth(source,z)&&room.containsDepth(target,player.z))){
@@ -462,7 +452,7 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
   }
   else{refuse('it does not reach past what she would fall behind');continue;}
   // With depth real, a wall she stands behind is still in the way, even when her head shows over it.
-  const between=fez!==true&&z>player.z&&room.surfaces.find(s=>s!==source&&s.opaque&&nearer(s,player.z)&&s.back<z&&
+  const between=!fez&&z>player.z&&room.surfaces.find(s=>s!==source&&s.opaque&&nearer(s,player.z)&&s.back<z&&
    overlaps(s.block)&&besideBody(s.block,player.y,height)&&s.block.y<middle);
   if(between){refuse(blockName(room,between)+' is in the way');continue;}
   const there={x:player.x,y,z};
@@ -483,7 +473,61 @@ export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:reado
   landingDepth=z;
   break;
  }
- landingDepth??=backEdgeDepth;
+ return landingDepth??backEdgeDepth;
+}
+/** FINAL: the highest floor below where she fits and some of her shows. She falls straight through a top-only block, and otherwise
+    goes off the front or the back. She never goes through a wall to get there. */
+function landingBelow({room,player,source,below,height,props,tried}:Drop){
+ const from=source.block,overlaps=(b:Block)=>acrossBody(b,player.x),top=(b:Block)=>b.y+b.h;
+ const across=room.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&overlaps(s.block));
+ const front=Math.max(player.z,source.front+HALF),back=Math.min(player.z,source.back-HALF);
+ const edges=across.flatMap(s=>[s.front+HALF,s.back-HALF]).sort((a,b)=>Math.abs(a-player.z)-Math.abs(b-player.z));
+ for(const target of below){
+  const y=top(target.block),half=Math.max(0,target.depth/2-HALF),lo=target.z-half,hi=target.z+half;
+  if(!from.topOnly&&from.y<y+height-.001){tried?.(player.z,blockName(room,target)+': no headroom under her floor');continue;}
+  /** What is wrong with falling to this floor in a lane, or nothing. */
+  const why=(z:number)=>{
+   const near=Math.min(z,player.z),far=Math.max(z,player.z),there={x:player.x,y,z};
+   const wall=across.find(s=>{
+    const b=s.block;
+    // One she is beside now, between the two lanes. She may step out of a top-only one she is in.
+    if(!fillsLane(s,player.z)&&b.y<player.y+HEIGHT/2&&besideBody(b,player.y,HEIGHT)&&s.front>near+.001&&s.back<far-.001)return true;
+    if(s===target)return false;
+    // One that would stop the fall, or leave no room to stand.
+    if(fillsLane(s,z)&&b.y<player.y-.01&&top(b)>y+.015&&(!b.topOnly||top(b)<player.y-.025))return true;
+    return !b.topOnly&&besideBody(b,y,height,.001)&&(fillsLane(s,z)||b.y>y+.015&&!covered(room,s,there,height));
+   });
+   if(wall||props.some(b=>!b.topOnly&&overlaps(b)&&besideBody(b,y,height,.001)))return blockName(room,wall)+' is in the way';
+   const hiding=hiderOf(room,there,height,'final');
+   return hiding&&'she would land hidden behind '+blockName(room,hiding);
+  };
+  for(const z of [...(from.topOnly?[clamp(player.z,lo,hi)]:[]),clamp(front,lo,hi),clamp(back,lo,hi),...edges]){
+   // A full block has to be cleared, at its front or its back.
+   if(z<lo-.001||z>hi+.001||!from.topOnly&&z<front-.001&&z>back+.001)continue;
+   const refused=why(z);
+   if(!refused)return z;
+   tried?.(z,blockName(room,target)+': '+refused);
+  }
+ }
+}
+
+/** Down + Jump picks a landing below. She has to show before the drop and where she lands.
+ * A solid column cannot be tunneled through to its own base. With `fez`, the landing needs headroom as the view shows it. */
+export function tryDrop(room:RoomShape,player:State,swimming:boolean,props:readonly Block[]=[],fez:DepthRules=false,tried?:Tried){
+ const from=player.ground;
+ if(!from||player.dropFrom||player.charge||player.rollTime||player.surgeFlight)return false;
+ const source=room.surfaceOf(from);
+ if(!source)return false;
+ const overlaps=(b:Block)=>acrossBody(b,player.x);
+ const top=(b:Block)=>b.y+b.h;
+ const height=swimming?MIN_SWIM_CLEARANCE:HEIGHT;
+ // Within each route, try the highest roof first and use depth to break ties.
+ const below=room.surfaces.filter(s=>!s.ghost&&!s.glass&&overlaps(s.block)&&top(s.block)<player.y-.025)
+  .sort((a,b)=>top(b.block)-top(a.block)||b.front-a.front);
+ const hider=hiderOf(room,player,bodyHeight(player),fez);
+ if(hider){tried?.(player.z,blockName(room,hider)+' hides her');return false;}
+ const drop={room,player,source,below,height,props,tried};
+ const landingDepth=fez==='final'?landingBelow(drop):landingOffEdge(drop,fez);
  if(landingDepth===undefined)return false;
  moveToLane(player,landingDepth);
  player.dropFrom=from;

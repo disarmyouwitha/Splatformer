@@ -199,6 +199,5 @@ export function showView(){
  }
  roomBounds.getCenter(roomCenter);
  surveyWater.position.y=roomBounds.min.y-4.2;
- el('view-heading').textContent=['South','East','North','West'][room.view]+' view';
 }
 const corner=new T.Vector3();

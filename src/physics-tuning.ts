@@ -47,14 +47,6 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
   {key:'turnZoomOut',label:'Zoom out mid-turn',unit:'%',min:0,max:60,step:1},
   {key:'turnLift',label:'Camera lift mid-turn',unit:'°',min:0,max:40,step:1}
  ]},
- {name:'Over-the-shoulder view',controls:[
-  {key:'cameraFlipDelay',label:'Turn-around delay',unit:'s',min:0,max:1.5,step:.01},
-  {key:'cameraEaseTime',label:'Easing time',unit:'s',min:0,max:2,step:.01}
- ]},
- {name:'Character view',controls:[
-  {key:'characterAngle',label:'Inkling angle (90° = side view)',unit:'°',min:30,max:90,step:1},
-  {key:'squidTilt',label:'Squid tilt (0° = flat, 90° = camera)',unit:'°',min:0,max:90,step:1}
- ]},
  {name:'Jumps',controls:[
   {key:'jumpHeight',label:'Normal jump height',unit:'m',min:.7,max:5,step:.01},
   {key:'swimJumpHeight',label:'Swim jump height (at rest)',unit:'m',min:.7,max:6,step:.01},

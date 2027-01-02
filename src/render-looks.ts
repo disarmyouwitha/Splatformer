@@ -4,11 +4,17 @@ export const renderLooks=[
  {name:'Global Illumination (GI)',bounce:.82,note:'Live colored bounce-light approximation.'},
  {name:'Dithered · 3D Models',dither:.9,modelDither:true,note:'Ordered dither on foreground 3D models.'},
  {name:'Black & White',monochrome:1,note:'Grayscale ink and shading on 3D models.'},
- {name:'Manga',monochrome:2,shade:1,outline:.012,note:'Black contour lines and screen-tone hatching on 3D models.'}
+ {name:'Manga',monochrome:2,shade:1,outline:.012,note:'Black contour lines and screen-tone hatching on 3D models.'},
+ {name:'Flat Color',shade:0,outline:0,flat:true,note:'Every 3D model in a few solid colors, without shading.'}
 ] as const;
 
 export function modelDitherPreset(preset?:number){
  return preset!==undefined&&!!renderLooks[preset]&&'modelDither' in renderLooks[preset];
+}
+
+export function flatPreset(preset?:number){
+ const look=renderLooks[preset??-1];
+ return !!look&&'flat' in look;
 }
 
 export const effectDefaults={rim:0,gloss:0,bounce:0,glow:0,ao:0,beams:0,dither:0};
