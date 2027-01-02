@@ -11,7 +11,7 @@ test('the pivot tower can be climbed by turning right at each corner, with FEZ d
  for(const fezDepth of [0,1]){
   tuning.fezDepth=fezDepth;
   setLevel(courses.find(course=>course.name==='PIVOT TOWER')!);
-  game.enemies=[];game.checkpoint=0;game.elapsed=0;respawn(true);
+  game.enemies=[];game.checkpoint=0;game.elapsed=0;respawn();
   // The steps along each side, as that side shows them. The tenth is the roof.
   let step=1,held=false;
   for(let i=0;i<6000&&step<=10;i++){

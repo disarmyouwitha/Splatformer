@@ -59,7 +59,7 @@ export function simulate(controls:Controls,watch?:Watch){
  else if(game.viewTurn>0)game.viewTurn=Math.max(0,game.viewTurn-STEP);
  else if(p.dead){
   game.respawnIn-=STEP;
-  if(game.respawnIn<=0){respawn(true);toast('RESPAWNED AT SPAWNER');}
+  if(game.respawnIn<=0){respawn();toast(game.checkpoint?'BACK AT THE LAST CHECKPOINT':'RESPAWNED AT SPAWNER');}
  }else play(controls,watch);
 }
 /** Moves everything in the level on. */

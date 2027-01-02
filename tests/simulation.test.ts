@@ -52,7 +52,7 @@ function playThrough(course:Course){
   simulate({stick:{aiming:true,aimX:Math.cos(aim),aimY:Math.sin(aim)},firing:beat<90,bombHeld:beat>150&&beat<170,bombReleased:beat===170,
    moves:{...still.moves,move:i%400<260?1:-1,fluid:beat>95&&beat<145,jump:beat%60<12,jumpPressed:beat%60===0,jumpReleased:beat%60===12}});
   if(i%310===309&&!p.dead)turnRoom(1);
-  if(p.dead)respawn(true);
+  if(p.dead)respawn();
   if(i%30===0)story.push(JSON.stringify([packState(room,p),room.view,game.enemies.map(e=>[e.x,e.z,e.hp,e.timer]),game.shots.map(s=>[s.x,s.y]),
    room.stamps.length]));
  }
@@ -214,7 +214,7 @@ test('ink, broken crates and beaten monsters last through a respawn and a turn',
  const [crate]=props.crates.keys(),stamps=structuredClone(room.stamps),left=props.crates.size-1;
  props.damage([],crate,3);
  for(const enemy of game.enemies)enemy.hp=0;
- for(const again of [()=>respawn(true),()=>turnRoom(1),()=>respawn()]){
+ for(const again of [()=>respawn(),()=>turnRoom(1)]){
   again();
   assert.deepEqual(room.stamps,stamps);
   assert.equal(props.crates.size,left);
@@ -638,17 +638,26 @@ test('respawning turns the room back to South and never moves her off the spot, 
   open({...course,enemies:[],drains:[]});
   for(let i=0;i<turns;i++)turnRoom(1);
   game.checkpoint=checkpoint;
-  // The key that reloads a checkpoint, and dying, which goes back to the start.
-  for(const atStart of [false,true]){
-   if(atStart)for(let i=0;i<turns;i++)turnRoom(1);
-   respawn(atStart);
-   assert.equal(room.view,0);
-   const {x,z}=p,name=`${course.name}, checkpoint ${checkpoint}, FEZ depth ${fezDepth}, ${turns} turns`;
-   for(let i=0;i<60;i++){game.checkpoint=checkpoint;simulate(still);}
-   assert.ok(!p.dead&&Math.hypot(p.x-x,p.z-z)<.5,`${name}: ${x}, ${z} to ${p.x}, ${p.z}`);
-  }
+  respawn();
+  assert.equal(room.view,0);
+  const {x,z}=p,name=`${course.name}, checkpoint ${checkpoint}, FEZ depth ${fezDepth}, ${turns} turns`;
+  for(let i=0;i<60;i++){game.checkpoint=checkpoint;simulate(still);}
+  assert.ok(!p.dead&&Math.hypot(p.x-x,p.z-z)<.5,`${name}: ${x}, ${z} to ${p.x}, ${p.z}`);
  }
  tuning.fezDepth=0;
+});
+
+test('dying brings her back at the last checkpoint she reached, or at the start before that',()=>{
+ for(const checkpoint of [0,1,2]){
+  open({...courses[0],enemies:[]});
+  game.checkpoint=checkpoint;
+  placePlayer(-400,-300,0);
+  for(let i=0;i<600&&!p.dead;i++)simulate(still);
+  assert.ok(p.dead);
+  for(let i=0;i<400&&p.dead;i++)simulate(still);
+  const spot=checkpoint?room.puzzles[checkpoint-1]:room.start;
+  assert.ok(!p.dead&&Math.abs(p.x-spot.x)<.1&&Math.abs(p.y-spot.y)<.1,`checkpoint ${checkpoint}: ${p.x}, ${p.y}`);
+ }
 });
 
 test('from the side a monster walks its patrol from back to front, and goes back to the other one after another turn',()=>{
@@ -696,11 +705,11 @@ test('a sewer drain opens when she comes near, and the level stays locked until 
   assert.equal(game.enemies.length,2);assert.equal(ambushLeft(),2);
   game.enemies[0].hp=0;assert.equal(roomLocked(),true);
   // Dying does not get her out of it.
-  respawn(true);assert.equal(roomLocked(),true);
+  respawn();assert.equal(roomLocked(),true);
   game.enemies[1].hp=0;assert.equal(roomLocked(),false);
  }
  // Called off before anything dropped, it can open again.
- make([floor]);stand(4);simulate(still);assert.equal(roomLocked(),true);respawn(true);assert.equal(roomLocked(),false);assert.ok(game.drains[0].waiting);
+ make([floor]);stand(4);simulate(still);assert.equal(roomLocked(),true);respawn();assert.equal(roomLocked(),false);assert.ok(game.drains[0].waiting);
  // Monsters placed in the level do not lock it.
  open(level([floor] as unknown as Course['platforms'],[{kind:'chum',x:8,y:0,z:0}]));assert.equal(roomLocked(),false);
 });

@@ -84,7 +84,7 @@ Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from
 
 Near an edge she can be off balance (`offBalance` in `src/physics.ts`): three lines go down from her, one from each side and one from the middle, and two of them miss the floor. For now it only makes her teeter.
 
-Respawning puts her at the spawn or checkpoint, and turns the room back to South, even if it is locked. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
+Respawning puts her at the last checkpoint she reached, or at the spawn if she has reached none, and turns the room back to South, even if it is locked. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
 
 ## Walls and floors
 

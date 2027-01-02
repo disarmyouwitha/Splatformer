@@ -444,6 +444,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | The room can turn while monsters are alive, unless it is locked. A locked room never turns, with or without monsters. For now that is a Tune checkbox for the whole level. This replaces living monsters holding the view, from 2026-12-30. | disarmyouwitha |
 | 2027-01-01 | A monster has two patrols, set in the editor: across the room, and from back to front. It walks the one that runs across the screen, so each level decides what it does when the room turns. | disarmyouwitha |
 | 2027-01-01 | A sewer drain opens when she comes near on its platform, not when the room turns, and locks the whole level until its monsters are beaten. | disarmyouwitha, Claude picked 4 m and no wall in between |
+| 2027-01-01 | Dying brings her back at the last checkpoint she reached, as reloading does. This replaces going back to the start, from 2026-12-24. Checkpoints have no spawn shield, only 1.2 seconds of safety. | disarmyouwitha |
 
 ## Review log
 

@@ -27,6 +27,7 @@ npm run build   # type-check, then build into dist/
 - **Squid roll.** Reverse and jump while swimming, or flick away from an inked wall and jump.
 - **Turning.** The room turns in quarters. It turns at any time, unless it is locked in Tune.
 - **Hits.** If a shot or a blast looks like a hit in the current view, it is one, whatever the depth. A bomb in flight moves like the runner: it passes in front of walls, not behind them.
+- **Dying** brings her back at the last checkpoint she reached, or at the start if there is none yet.
 - **Exit.** The launch pad opens when its guard is beaten, its bomb target hit or its door unlocked. An exit with none of those needs every checkpoint.
 
 ## Controls
