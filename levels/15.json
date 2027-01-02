@@ -22,6 +22,22 @@
       }
     ],
     [
+      -11,
+      5,
+      2,
+      5,
+      null,
+      null,
+      -3.5,
+      11,
+      {
+        "panelIndex": 1,
+        "baked": true,
+        "building": 2,
+        "topOnly": true
+      }
+    ],
+    [
       -2,
       4,
       4,
@@ -34,22 +50,6 @@
         "panelIndex": 1,
         "baked": true,
         "building": 3,
-        "topOnly": true
-      }
-    ],
-    [
-      -11,
-      4,
-      2,
-      4,
-      null,
-      null,
-      -3,
-      10,
-      {
-        "panelIndex": 1,
-        "baked": true,
-        "building": 2,
         "topOnly": true
       }
     ],
@@ -98,6 +98,20 @@
       }
     ],
     [
+      -11,
+      5,
+      2,
+      3,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "panelIndex": 1,
+        "building": 11
+      }
+    ],
+    [
       9,
       5,
       2,
@@ -135,8 +149,8 @@
       -6,
       1,
       {
-        "building": 10,
-        "baked": true
+        "baked": true,
+        "building": 10
       }
     ]
   ],
@@ -180,6 +194,24 @@
         "back": 7,
         "front": 1.5
       }
+    }
+  ],
+  "crates": [
+    {
+      "x": 12.5,
+      "y": 0,
+      "key": true,
+      "z": 1.5
+    }
+  ],
+  "gates": [
+    {
+      "x": -9.5,
+      "y": 0,
+      "height": 2,
+      "width": 1,
+      "depth": 1,
+      "z": 2.5
     }
   ],
   "drains": [
