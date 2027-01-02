@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {courses,type Course,type DrainSpawn} from '../src/maps.ts';
 import {courseProblem,validCourse} from '../src/level-data.ts';
 import {Room} from '../src/room.ts';
-import {drainSpot,drainsInSight} from '../src/room-spots.ts';
+import {drainSpot} from '../src/room-spots.ts';
 import {Drain,drainGap,drainWarning} from '../src/sim/drain.ts';
 import {fromCourse,keptDrains,starterDrawing,toCourse} from '../src/corner-blocks.ts';
 
@@ -24,7 +24,7 @@ test('a drain stays over its platform in all four views',()=>{
 
 test('a drain warns first, drops its count and then stays shut',()=>{
  const hung=new Drain(course,drain,{view:0}),drops:number[]=[];
- assert.equal(hung.advance(5),undefined,'nothing falls until a turn opens it');
+ assert.equal(hung.advance(5),undefined,'nothing falls until it opens');
  hung.start();
  for(let t=0;t<4;t+=1/60)if(hung.advance(1/60)!==undefined)drops.push(t);
  assert.equal(drops.length,2);
@@ -33,16 +33,10 @@ test('a drain warns first, drops its count and then stays shut',()=>{
  assert.equal(hung.advance(5),undefined,'a respawn does not refill it');
 });
 
-test('a respawn during the warning calls the drain off, ready for the next turn',()=>{
+test('a respawn during the warning calls the drain off, ready for the next time',()=>{
  const hung=new Drain(course,drain,{view:0});
  hung.start();hung.advance(.3);hung.calm();
  assert.ok(hung.waiting&&!hung.opening);
-});
-
-test('only drains on screen open, nearest first',()=>{
- const at=(x:number,y:number,z:number)=>({x,z,spawn:{y}});
- const near=at(3,0,0),deep=at(1,0,20),above=at(0,14,0),far=at(30,0,0);
- assert.deepEqual(drainsInSight([deep,above,far,near],{x:0,y:2,width:16,height:10},{x:0,y:0,z:0}),[near,deep]);
 });
 
 test('a low ceiling lowers the drain',()=>{

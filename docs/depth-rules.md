@@ -159,6 +159,10 @@ A monster behind something shows as a dark shape in the side view, as she does.
 
 **A monster is in her way.** It stops her walking and swimming at any depth of its platform, with FEZ depth on or off (`monsterAhead` in `src/sim/enemies.ts`). A jump or a squid roll gets past. It does not stop her through a wall, or from another platform. If a turn or its own steps leave her inside it, she can walk out either way, but no deeper in. A Maws only counts while it is up out of the ink.
 
+**A monster has two patrols** (`patrolInView` in `src/room-spots.ts`): one across the room and one from back to front. It walks the one that runs across the screen, and stands still if that one is empty.
+
+**A sewer drain** opens when she comes within 4 m of where it drops, on its platform, with no wall in between (`nearDrain` in `src/sim/enemies.ts`). It works once. The level stays locked until its monsters are beaten, even if she respawns.
+
 **The room can turn at any time,** with monsters alive or not. **Lock this room** in Tune keeps the whole level as it is: it never turns, with or without monsters. Only a respawn still turns it back to South.
 
 ## FEZ depth (experiment)

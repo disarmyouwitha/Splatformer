@@ -442,6 +442,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | Monsters follow her rules for walls, in whichever mode is on. This replaces full walls always stopping them: with FEZ depth off they go round one that leaves floor in front, as she does. | disarmyouwitha |
 | 2027-01-01 | Respawning turns the room back to South, after dying and when reloading a checkpoint. From another side a wall could hide the spot, and she was then moved past it. | disarmyouwitha |
 | 2027-01-01 | The room can turn while monsters are alive, unless it is locked. A locked room never turns, with or without monsters. For now that is a Tune checkbox for the whole level. This replaces living monsters holding the view, from 2026-12-30. | disarmyouwitha |
+| 2027-01-01 | A monster has two patrols, set in the editor: across the room, and from back to front. It walks the one that runs across the screen, so each level decides what it does when the room turns. | disarmyouwitha |
+| 2027-01-01 | A sewer drain opens when she comes near on its platform, not when the room turns, and locks the whole level until its monsters are beaten. | disarmyouwitha, Claude picked 4 m and no wall in between |
 
 ## Review log
 

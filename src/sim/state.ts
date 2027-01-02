@@ -28,7 +28,7 @@ export type Enemy=Faced<Placed<{x:number;z:number}>>&{y:number;kind:EnemyKind;
  deck:number;home:Placed<RoomSpot>;range:PatrolLimits;
  hp:number;timer:number;attention:EnemyAttention;/** A sniper's sight line, from the monster. */warning?:{fromX:number;fromY:number;x:number;y:number};
  aimAngle:number;attackTime:number;attackSlot:number;attackCount:number;hitTime:number;deathTime:number;moving:boolean;
- speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number};
+ speed?:number;rise:number;exposed:number;stun:number;shieldHits:number;fall?:number;/** It came out of a drain, and holds the level locked. */ambush?:boolean};
 export type Shot=InkFlight&{z:number;life:number;damage:number;enemy:boolean;droplet:boolean;gravity?:number;blast?:boolean;
  deflected?:boolean;stayInLane?:boolean;distance:number;nextDrip:number;
  /** The view it was fired in. `vx` runs across that one. */view:number};
@@ -41,7 +41,6 @@ export const game={
  // monsters
  enemies:[] as Enemy[],
  drains:[] as Drain[],
- turnedDrains:false,
  // session
  courseIndex:0,
  elapsed:0,
@@ -69,9 +68,8 @@ export const game={
  cooldown:0,
  muzzleFlash:0,
  // aim
- /** Where the mouse points in the room, and how much of the room the player sees. The page fills these in. */
+ /** Where the mouse points in the room. The page fills this in. */
  pointed:{x:0,y:0},
- sight:{width:19.2,height:10.8},
  bombAimDirection:null as {x:number;y:number}|null,
  centerAimDirection:null as -1|1|null,
  waitForStickNeutral:false,

@@ -3,7 +3,7 @@ import * as T from 'three';
 import {enemyStats} from '../enemy-stats.ts';
 import {toCourse,cubeRoofCenter} from '../corner-blocks.ts';
 import {enemyDeck} from '../level-data.ts';
-import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn} from '../monster-place.ts';
+import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn,type PatrolSide} from '../monster-place.ts';
 import {patrolMargin,type MonsterHit} from '../monster-marks.ts';
 import {unsupporting,type EnemySpawn,type Course} from '../maps.ts';
 import {quarterTurn} from '../quarter-turn.ts';
@@ -30,14 +30,16 @@ export function showMonsters(course=toCourse(ed.drawing)){
   const held=enemyDeck(course,enemy)>=0;
   return {enemy,held,z:held?monsterDepth(course,enemy):enemy.z??0,span:patrolSpan(course,enemy,patrolMargin(enemy.kind)),
    chosen:index===ed.chosen};
- }),ed.flat&&ed.view%2===1);
+ }),ed.flat?ed.view:undefined);
  const enemy=list[ed.chosen];
  $('monster-panel').hidden=!enemy;
  if(!enemy)return;
- const {left,right}=patrolSpan(course,enemy,patrolMargin(enemy.kind)),far=(n:number)=>Math.round(n*10)/10+' m';
+ const {left,right,back,front}=patrolSpan(course,enemy,patrolMargin(enemy.kind)),z=monsterDepth(course,enemy),far=(n:number)=>Math.round(n*10)/10+' m';
  $('monster-name').textContent=enemyStats[enemy.kind].name;
  $('monster-range').textContent=enemyDeck(course,enemy)<0?'Nothing to stand on. Drag it to a platform, or it goes when you save.':
-  right-left<.05?'Stands still. Drag an arrow to give it a patrol.':`Patrols ${far(enemy.x-left)} left and ${far(right-enemy.x)} right.`;
+  (right-left<.05?'Stands still seen from the front or back.':`Patrols ${far(enemy.x-left)} left and ${far(right-enemy.x)} right.`)+' '+
+  (front-back<.05?'Stands still seen from the sides.':`From the sides, patrols ${far(z-back)} back and ${far(front-z)} forward.`)+
+  ' Drag the yellow or blue arrows to change that.';
 }
 export function monsterAt(x:number,y:number):MonsterHit|undefined{
  aim(x,y);
@@ -58,19 +60,20 @@ export function removeMonster(index:number){
 function replaceChosen(next:EnemySpawn){
  ed.drawing.keep!.enemies=placedMonsters().map((old,i)=>i===ed.chosen?next:old);
 }
-export let hauling:{course:Course;enemy:EnemySpawn;side?:'left'|'right';grip:number;moved:boolean;before:string}|undefined;
-/** Where the pointer is along the patrol of a monster. */
-function alongPatrol(enemy:EnemySpawn,z:number){
- if(ed.flat)return quarterTurn(ray.ray.origin.x,ray.ray.origin.z,ed.view).x*(ed.view===2?-1:1);
- const on=new T.Vector3();
- ray.ray.distanceSqToSegment(new T.Vector3(-400,enemy.y,z),new T.Vector3(400,enemy.y,z),undefined,on);
- return on.x;
+export let hauling:{course:Course;enemy:EnemySpawn;side?:PatrolSide;grip:number;moved:boolean;before:string}|undefined;
+/** Where the pointer is along one of the patrols of a monster: across the room, or its depth. */
+function alongPatrol(enemy:EnemySpawn,z:number,side:PatrolSide){
+ const deep=side==='back'||side==='front';
+ if(ed.flat)return deep?ray.ray.origin.z:ray.ray.origin.x;
+ const on=new T.Vector3(),end=(way:number)=>deep?new T.Vector3(enemy.x,enemy.y,way*400):new T.Vector3(way*400,enemy.y,z);
+ ray.ray.distanceSqToSegment(end(-1),end(1),undefined,on);
+ return deep?on.z:on.x;
 }
 export function grabMonster(hit:MonsterHit){
  ed.chosen=hit.index;ed.picked=undefined;showObjects();
  const course=toCourse(ed.drawing),enemy=placedMonsters()[ed.chosen];
  const span=patrolSpan(course,enemy,patrolMargin(enemy.kind));
- hauling={course,enemy,side:hit.side,grip:hit.side?span[hit.side]-alongPatrol(enemy,monsterDepth(course,enemy)):0,moved:false,
+ hauling={course,enemy,side:hit.side,grip:hit.side?span[hit.side]-alongPatrol(enemy,monsterDepth(course,enemy),hit.side):0,moved:false,
   before:JSON.stringify(ed.drawing)};
  showMonsters(course);
 }
@@ -109,7 +112,7 @@ export function haulMonster(x:number,y:number){
  const {course,enemy,side,grip}=hauling!;
  aim(x,y);
  let next:EnemySpawn|undefined;
- if(side)next=setPatrolEnd(course,enemy,side,snapHalf(alongPatrol(enemy,monsterDepth(course,enemy))+grip),patrolMargin(enemy.kind));
+ if(side)next=setPatrolEnd(course,enemy,side,snapHalf(alongPatrol(enemy,monsterDepth(course,enemy),side)+grip),patrolMargin(enemy.kind));
  else{
   const now=placedMonsters()[ed.chosen],at=deckUnder(course,now,monsterDepth(course,now),enemyDeck(course,now));
   if(at)next=standOn(course,enemy,at.index,at.x,at.z);
@@ -124,11 +127,12 @@ export function dropMonster(){
  hauling=undefined;
  if(moved){remember(before);update();}
 }
-/** Give the chosen monster a patrol to both ends of its platform, or none. */
+/** Give the chosen monster a patrol to every end of its platform, or none. */
 function wholePatrol(whole:boolean){
  const course=toCourse(ed.drawing),margin=patrolMargin(placedMonsters()[ed.chosen].kind);
  let enemy=placedMonsters()[ed.chosen];
- for(const side of ['left','right'] as const)enemy=setPatrolEnd(course,enemy,side,whole?(side==='left'?-1e3:1e3):enemy.x,margin);
+ const own={left:enemy.x,right:enemy.x,back:monsterDepth(course,enemy),front:monsterDepth(course,enemy)};
+ for(const side of ['left','right','back','front'] as const)enemy=setPatrolEnd(course,enemy,side,whole?(side==='left'||side==='back'?-1e3:1e3):own[side],margin);
  change(()=>replaceChosen(enemy));
 }
 $('monster-still').onclick=()=>wholePatrol(false);

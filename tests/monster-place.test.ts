@@ -23,11 +23,11 @@ test('a monster can stand on the far one of two overlapping paths',()=>{
 });
 
 test('a moved monster keeps its patrol, cut short at the platform end',()=>{
- assert.deepEqual(patrolSpan(course,standOn(course,chum,1,1,0),0),{left:-3,right:7});
+ assert.deepEqual(patrolSpan(course,standOn(course,chum,1,1,0),0),{left:-3,right:7,back:0,front:0});
  const moved=standOn(course,chum,3,-8,2);
  assert.equal(moved.y,6);
  assert.equal(moved.z,2);
- assert.deepEqual(patrolSpan(course,moved,0),{left:-10,right:-2});
+ assert.deepEqual(patrolSpan(course,moved,0),{left:-10,right:-2,back:2,front:2});
 });
 
 test('patrol ends stop at the monster and at the platform end',()=>{
@@ -48,4 +48,18 @@ test('a monster with a depth survives saving and loading',()=>{
  assert.equal(again.enemies.length,1);
  assert.equal(monsterDepth(again,again.enemies[0]),-10);
  console.log('problem:',courseProblem(again)??'none');
+});
+
+test('a patrol from back to front is set on its own, stops at the platform, moves along and survives a save',()=>{
+ const on=standOn(course,chum,3,-6,0);
+ assert.deepEqual([patrolSpan(course,on,.5).back,patrolSpan(course,on,.5).front],[0,0],'none until it is set');
+ const back=setPatrolEnd(course,on,'back',-50,.5),both=setPatrolEnd(course,back,'front',2,.5);
+ assert.deepEqual(both.patrol,{...on.patrol!,left:3.5,right:3.5,back:5.5,front:2});
+ assert.equal(setPatrolEnd(course,both,'front',-3,.5).patrol!.front,0,'it cannot cross the monster');
+ const moved=standOn(course,both,3,-6,-4);
+ assert.deepEqual([moved.patrol!.back,moved.patrol!.front],[2,2]);
+ const level:Course={...course,enemies:[both],puzzles:[{x:8,y:0,label:'goal'} as Course['puzzles'][number]]};
+ assert.deepEqual(toCourse(fromCourse(level)!).enemies[0].patrol,both.patrol);
+ // One set before this keeps its old shape.
+ assert.deepEqual(Object.keys(setPatrolEnd(course,chum,'left',-2,0).patrol!),['left','right']);
 });

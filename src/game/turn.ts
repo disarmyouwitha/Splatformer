@@ -1,7 +1,7 @@
 /** Turning the view: what the player sees and hears of it. */
 import {room} from '../sim/level';
 import {game,p} from '../sim/state';
-import {roomLocked,turnRoom} from '../sim/turn';
+import {ambushLeft,roomLocked,turnRoom} from '../sim/turn';
 import {propsView} from './arena';
 import {refuseTurn,resetCamera,startTurn} from './camera';
 import {display} from './display';
@@ -30,7 +30,7 @@ export function showTurnLock(){
  badge.dataset.refused=String(display.refusedTurn>0);
  const title=locked?'VIEW LOCKED':'VIEW UNLOCKED';
  if(el('turn-lock-title').textContent!==title)el('turn-lock-title').textContent=title;
- const reason=locked?'This room does not turn':'Free to turn';
+ const left=ambushLeft(),reason=!locked?'Free to turn':left?`Ambush! ${left} monster${left===1?'':'s'} left to beat`:'This room does not turn';
  if(el('turn-lock-reason').textContent!==reason)el('turn-lock-reason').textContent=reason;
  for(const id of ['view-left','view-right'])el(id).setAttribute('aria-disabled',String(locked));
 }

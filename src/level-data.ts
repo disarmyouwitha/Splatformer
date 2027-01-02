@@ -50,7 +50,8 @@ export function validCourse(value:unknown):value is Course{
  if(c.start.z!==undefined&&(!finite(c.start.z)||deckAt(c,c.start.x,c.start.y,c.start.z)<0))return false;
  if(!c.enemies.every(e=>point(e)&&onDeck(e)&&(e.z===undefined||(finite(e.z)&&enemyDeck(c,e)>=0))&&kinds.includes(e.kind)
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
-  &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0))))return false;
+  &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0&&
+   [e.patrol.back,e.patrol.front].every(n=>n===undefined||finite(n)&&n>=0)))))return false;
  const placed=(p:{x:number;y:number;z?:number})=>point(p)&&onDeck(p)&&(p.z===undefined||(finite(p.z)&&deckAt(c,p.x,p.y,p.z)>=0));
  if(c.eggs!==undefined&&(!Array.isArray(c.eggs)||c.eggs.length>60||!c.eggs.every(placed)))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||

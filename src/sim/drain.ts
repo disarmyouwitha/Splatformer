@@ -1,4 +1,4 @@
-/** A sewer drain over a platform. After a quarter turn it rattles, swings open and drops its monsters, once. */
+/** A sewer drain over a platform. When she comes near it rattles, swings open and drops its monsters, once. */
 import {placed} from '../placed.ts';
 import {drainSpot} from '../room-spots.ts';
 import type {Course,DrainSpawn} from '../maps.ts';
@@ -22,6 +22,8 @@ export class Drain{
  get waiting(){return this.open===undefined&&!this.dropped;}
  /** Open, with monsters still to come. */
  get opening(){return this.open!==undefined&&this.dropped<this.spawn.count;}
+ /** How many monsters are still to come. */
+ get left(){return this.spawn.count-this.dropped;}
  start(){if(this.waiting)this.open=0;}
  /** A respawn calls off a drain that has not dropped anything yet. */
  calm(){if(!this.dropped)this.open=undefined;}

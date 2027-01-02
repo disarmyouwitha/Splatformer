@@ -10,7 +10,7 @@ import {backdropShift} from './maps';
 import {bombMarkers,propsView,roomBounds,shieldView} from './game/arena';
 import {placeReticle,readPointer} from './game/aim';
 import {scenic} from './game/campaign';
-import {camera,cameraForward,cameraOrbit,cameraView,glideDepth,placeCamera,resize,roomFraming,shareSight,updateLaneTint,viewH,
+import {camera,cameraForward,cameraOrbit,cameraView,glideDepth,placeCamera,resize,roomFraming,updateLaneTint,viewH,
  viewW,slideSeconds,turnedFrom,turnSeconds} from './game/camera';
 import {pollController} from './game/controls';
 import {updateDepthDebug} from './game/depth-debug';
@@ -83,7 +83,7 @@ function frame(now:number){
  for(const panel of freshPanels())renderer.initTexture(panel);
  pollController();
  if(inputMode==='touch'&&game.active)touchControls.update(now);
- shareSight();readPointer();
+ readPointer();
  runClock(dt);
  runoff.update(game.active?dt:0);
  if(game.active&&!game.launch&&!p.dead&&game.viewTurn===0){updateParticles(dt);propsView.step(bs,dt);}

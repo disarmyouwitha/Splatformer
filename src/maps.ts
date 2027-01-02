@@ -21,7 +21,8 @@ import {block,paint,faceCellCenter,faceExposed,type Block,type Face} from './phy
 export type EnemyKind='drone'|'rival'|'sentry'|'lobber'|'boss'|'chum'|'smallfry'|'cohock'|'goldie'|'maws'|'scrapper';
 /** `z` is only needed where the platform alone does not say how deep the monster stands. */
 export type EnemySpawn={kind:EnemyKind;x:number;y:number;z?:number;range?:number;patrol?:PatrolLimits};
-export type PatrolLimits={left:number;right:number};
+/** How far a monster walks each way: across the first view, and into its depth, which is across the views from the side. */
+export type PatrolLimits={left:number;right:number;back?:number;front?:number};
 export function patrolLimits(enemy:EnemySpawn):PatrolLimits{
  const salmon=enemy.kind==='smallfry'||enemy.kind==='chum'||enemy.kind==='cohock'||enemy.kind==='goldie'||enemy.kind==='maws'
   ||enemy.kind==='scrapper';

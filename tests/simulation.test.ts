@@ -13,7 +13,7 @@ import {game,onNews,p,tuning,type Enemy,type News} from '../src/sim/state.ts';
 import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
 import {groundInkOwner,hostileInkOwner} from '../src/physics.ts';
-import {roomLocked,turnRoom} from '../src/sim/turn.ts';
+import {ambushLeft,roomLocked,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
  const seen=new Set<string>();
@@ -407,7 +407,7 @@ test('once it walks, a monster faces the way it goes on screen, whatever turns c
    steps++;ways.add(e.direction);
    assert.equal(e.facing,e.x>x?'right':'left',`${kind} after ${turns} turns`);
   }
-  // From the side, its patrol runs into depth, so it waits there.
+  // From the side, this one has no patrol, so it waits there.
   if(turns%2)continue;
   assert.ok(steps>200&&ways.size===2,`${kind} after ${turns} turns patrols both ways: ${steps}`);
  }
@@ -649,4 +649,58 @@ test('respawning turns the room back to South and never moves her off the spot, 
   }
  }
  tuning.fezDepth=0;
+});
+
+test('from the side a monster walks its patrol from back to front, and goes back to the other one after another turn',()=>{
+ for(const kind of ['chum','smallfry','cohock','goldie','scrapper','rival','drone'] as const)for(const turn of [1,-1] as const){
+  open(level([[-15,0,30,1,null,null,0,24]],[{kind,x:0,y:0,z:0,patrol:{left:2,right:3,back:6,front:4}}]));
+  const e=game.enemies[0];placePlayer(-400,-300,0);
+  /** How far it gets, in the world: across the room and into its depth. */
+  const roam=()=>{
+   const far={left:0,right:0,back:0,front:0};let jump=0;
+   for(let i=0;i<4800;i++){
+    const {x,z}=e.world;
+    game.elapsed+=STEP;updateEnemies(STEP);
+    jump=Math.max(jump,Math.hypot(e.world.x-x,e.world.z-z));
+    if(i>1200){far.left=Math.max(far.left,-e.world.x);far.right=Math.max(far.right,e.world.x);far.back=Math.max(far.back,-e.world.z);far.front=Math.max(far.front,e.world.z);}
+   }
+   return {...far,jump};
+  };
+  const near=(a:number,b:number,what:string)=>assert.ok(Math.abs(a-b)<.35,`${kind}, turned ${turn}, ${what}: ${a}, not ${b}`);
+  const front=roam();near(front.left,2,'left');near(front.right,3,'right');
+  turnRoom(turn);const side=roam();
+  near(side.back,6,'back');near(side.front,4,'forward');
+  assert.ok(side.jump<.12,`${kind} never jumps: ${side.jump}`);
+  turnRoom(turn);const behind=roam();near(behind.left,2,'left from behind');near(behind.right,3,'right from behind');
+ }
+});
+
+test('a sewer drain opens when she comes near, and the level stays locked until its monsters are beaten',()=>{
+ const floor=[-15,0,30,1,null,null,0,24],wall=[3,4,1,4,null,null,0,24];
+ const make=(platforms:unknown[][],kind:'chum'|'smallfry'='chum')=>{open({...level(platforms as Course['platforms']),drains:[{x:6,y:0,z:0,kind,count:2}]});game.leftSpawn=true;};
+ const wait=(steps:number)=>{for(let i=0;i<steps;i++){game.invuln=9;simulate(still);}};
+ const stand=(x:number,z=0,y=0)=>{placePlayer(x,y,z);if(!y)p.ground=room.surfaces.find(s=>s.block.x<=x&&s.block.x+s.block.w>=x&&Math.abs(s.block.y+s.block.h)<.01)!.block;};
+ // Turning no longer opens one, and neither does standing too far off, above it, behind a wall or on another platform.
+ make([floor]);stand(-5);turnRoom(1);turnRoom(-1);stand(1.5);wait(60);
+ assert.equal(roomLocked(),false);assert.ok(game.drains[0].waiting);
+ stand(6,5);wait(60);assert.ok(game.drains[0].waiting,'too far in depth');
+ make([floor,wall]);stand(2.5);wait(60);assert.ok(game.drains[0].waiting,'a wall between');
+ make([[-15,0,18,1,null,null,0,24],[4,0,10,1,null,null,0,24]]);stand(inRoom([[-15,0,18,1]],2.5));wait(60);assert.ok(game.drains[0].waiting,'another platform');
+ // From any side.
+ for(const turns of [0,1,2,3]){
+  make([floor]);for(let i=0;i<turns;i++)turnRoom(1);
+  const d=game.drains[0];placePlayer(d.x+2,0,d.z+2);p.ground=room.surfaces[0].block;
+  simulate(still);
+  assert.ok(roomLocked()&&ambushLeft()===2,`turned ${turns}: locked from the first rattle`);
+  wait(300);
+  assert.equal(game.enemies.length,2);assert.equal(ambushLeft(),2);
+  game.enemies[0].hp=0;assert.equal(roomLocked(),true);
+  // Dying does not get her out of it.
+  respawn(true);assert.equal(roomLocked(),true);
+  game.enemies[1].hp=0;assert.equal(roomLocked(),false);
+ }
+ // Called off before anything dropped, it can open again.
+ make([floor]);stand(4);simulate(still);assert.equal(roomLocked(),true);respawn(true);assert.equal(roomLocked(),false);assert.ok(game.drains[0].waiting);
+ // Monsters placed in the level do not lock it.
+ open(level([floor] as unknown as Course['platforms'],[{kind:'chum',x:8,y:0,z:0}]));assert.equal(roomLocked(),false);
 });

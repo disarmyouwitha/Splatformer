@@ -8,12 +8,11 @@ import {patrolLimits,type EnemySpawn} from '../maps.ts';
 import {HALF,hitBlock,faceCellCenter,player,type Block} from '../physics.ts';
 import {faced,placed} from '../placed.ts';
 import {walkTo} from '../runner-step.ts';
-import {drainsInSight,patrolInView,roomSpot} from '../room-spots.ts';
+import {patrolInView,roomSpot} from '../room-spots.ts';
 import {bs,clearInWorld,clearSight,wallsAt} from './contacts.ts';
 import type {Drain} from './drain.ts';
 import {course,props,protectedBySpawn,room,shield} from './level.ts';
-import {announce,burst,flash,game,p,rand,tuning,type Enemy} from './state.ts';
-import {sideSight} from './turn.ts';
+import {announce,burst,flash,game,p,rand,toast,tuning,type Enemy} from './state.ts';
 import {damage,inkBlast,spawnShot} from './weapons.ts';
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
@@ -28,14 +27,16 @@ export function spawnEnemy(spawn:EnemySpawn,{deck,x,z}=roomSpot(course(),spawn))
 }
 /** Where a monster's patrol starts, and how far it goes each way in this view. */
 const beat=(e:Enemy)=>({from:e.home.x,patrol:patrolInView(e.range,room.view)});
-const mostDrains=3,fallGravity=26;
-/** Once a turn has settled, the nearest drains on screen open. Each works once until the level restarts. */
+const drainReach=4,fallGravity=26;
+/** Whether she has walked near a drain: on its platform, a few meters from where it drops, with no wall in between. */
+function nearDrain(d:Drain){
+ if(!p.ground||p.dead||Math.hypot(p.x-d.x,p.z-d.z)>drainReach)return false;
+ const floor=room.surfaces.findIndex(s=>s.block===p.ground),y=d.spawn.y+.5;
+ return floor>=0&&room.samePlatform(floor,d.deck)&&Math.abs(p.y-d.spawn.y)<.5&&clearInWorld({x:d.x,y,z:d.z},{x:p.x,y,z:p.z});
+}
+/** A drain opens when she comes near. Each works once until the level restarts. The level stays locked until its monsters are beaten. */
 export function updateDrains(dt:number){
- if(game.turnedDrains){
-  game.turnedDrains=false;
-  if(!p.dead)for(const d of drainsInSight(game.drains.filter(d=>d.waiting),sideSight(),{x:p.x,y:p.y,z:p.z}).slice(0,
-   mostDrains))d.start();
- }
+ for(const d of game.drains)if(d.waiting&&nearDrain(d)){d.start();toast('AMBUSH! VIEW LOCKED');}
  for(const d of game.drains){
   const next=d.advance(dt);
   if(next!==undefined)dropEnemy(d,next);
@@ -46,7 +47,7 @@ function dropEnemy(d:Drain,index:number){
  const margin=Math.min(deck.w/2,enemyStats[kind].width*.45);
  const x=clamp(d.x+side,deck.x+margin,deck.x+deck.w-margin);
  const e=spawnEnemy({kind,x:0,y},{deck:d.deck,x,z:d.z});
- e.range=patrolLimits({kind,x,y});e.fall=0;e.direction=Math.sign(p.x-x)||1;
+ e.range=patrolLimits({kind,x,y});e.fall=0;e.ambush=true;e.direction=Math.sign(p.x-x)||1;
  e.y=Math.max(y,d.mouth-enemyStats[kind].height*.6);
  game.enemies.push(e);
  burst(d.x,d.mouth-.1,false,SALMON_INK);
@@ -277,8 +278,9 @@ export const hover=(e:Enemy)=>e.kind==='drone'||e.kind==='lobber'?Math.sin(game.
 function drift(e:Enemy,dt:number){
  const oldX=e.x,{from,patrol}=beat(e);
  if(patrol.left||patrol.right){
-  const wave=Math.sin(game.elapsed*(e.kind==='boss'?.65:1.3)+from);
-  const next=from+wave*(wave<0?patrol.left:patrol.right);
+  const pace=e.kind==='boss'?.65:1.3,wave=Math.sin(game.elapsed*pace+from),at=from+wave*(wave<0?patrol.left:patrol.right);
+  // A turn can leave it away from where it should be by now. It catches up on foot.
+  const most=game.elapsed<.1?Infinity:(Math.max(patrol.left,patrol.right)*pace*1.25+.5)*dt,next=clamp(at,e.x-most,e.x+most);
   if(wayOn(e,next,enemyStats[e.kind].width*.38))e.x=next;
  }
  e.speed=dt>0?(e.x-oldX)/dt:0;

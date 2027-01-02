@@ -27,5 +27,8 @@ test('patrols mirror from behind and stop when seen end on',()=>{
  const patrol={left:1,right:3};
  assert.deepEqual(patrolInView(patrol,0),patrol);
  assert.deepEqual(patrolInView(patrol,1),{left:0,right:0});
+ assert.deepEqual(patrolInView({...patrol,back:5,front:2},3),{left:5,right:2});
+ assert.deepEqual(patrolInView({...patrol,back:5,front:2},1),{left:2,right:5});
+ assert.deepEqual(patrolInView({...patrol,back:5,front:2},0),patrol);
  assert.deepEqual(patrolInView(patrol,2),{left:3,right:1});
 });

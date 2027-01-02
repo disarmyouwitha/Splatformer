@@ -34,7 +34,6 @@ export function respawn(atStart=false){
   e.attackTime=e.rise=e.exposed=e.stun=e.shieldHits=0;
  }
  for(const d of game.drains)d.calm();
- game.turnedDrains=false;
  clearProjectiles();releaseRunner();updateContacts();
  announce({type:'respawned'});
 }

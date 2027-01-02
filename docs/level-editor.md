@@ -48,11 +48,11 @@ Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap o
 
 ## Monsters and objects
 
-- Pick **Monster** or **Object**, then click a model to select it. Select only picks blocks. If a wall is in the way, turn the camera.
+- Click a model with **Select**, or with any tool but Erase, to select it. If a wall is in the way, turn the camera.
 - Drag a model onto a platform to move it. Press Delete to remove it.
-- For a monster, drag the patrol arrows to set how far it walks, or choose **Stand still** or **Whole platform**.
+- For a monster, drag the patrol arrows to set how far it walks. The yellow ones are the patrol across the room, which it walks when seen from the South or North. The blue ones run from back to front, for the East and West. **Stand still** and **Whole platform** set both.
 - Crates, golden eggs, the locked door and bomb targets are objects. A level holds one locked door and one key, and the key sits in a crate.
-- **Sewer drain** drops one to three monsters after the player turns the room.
+- **Sewer drain** drops one to three monsters when the player walks within 4 m of it on the same platform. The level can't be turned until they are beaten.
 
 ## Camera
 

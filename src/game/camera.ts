@@ -105,11 +105,6 @@ export function glideDepth(dt:number){
   :depth+(shownDepth-depth)*Math.exp(-dt/.035);
  return shownDepth;
 }
-/** Tells the game how much of the room the player sees. Drains on screen open after a turn. */
-export function shareSight(){
- const height=display.closeView?closeHeight():10.8;
- game.sight={width:height*viewW/viewH,height};
-}
 /** How long the camera takes to slide to her if a turn had to move her, before the spin starts. */
 export const slideSeconds=.14;
 /** How long the turn in progress takes. */

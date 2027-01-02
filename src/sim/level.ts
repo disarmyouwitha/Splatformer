@@ -22,7 +22,7 @@ export function setLevel(next:Course){
  const {x,y,z}=room.start;
  shield=new Shield(room,x,y,z);
  game.drains=(next.drains??[]).map(spawn=>new Drain(next,spawn,room));
- game.turnedDrains=false;game.viewTurn=0;
+ game.viewTurn=0;
  bombObjectives.clear();
 }
 /** Puts a new runner in the room, at a place in the view being shown. */

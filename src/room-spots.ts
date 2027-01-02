@@ -26,23 +26,8 @@ export function drainSpot(course:Course,{x,y,z}:DrainSpawn){
  return {deck,x:x-center.x,z:z-center.z,mouth:Math.max(y+1.9,mouth)};
 }
 
-/** A patrol is drawn across the first view. From behind it mirrors; from the sides it runs into depth. */
+/** The patrol that runs across the screen. From behind it mirrors. From the sides it is the one from back to front. */
 export function patrolInView(patrol:PatrolLimits,view:number):PatrolLimits{
- if(view%2)return {left:0,right:0};
- return view===2?{left:patrol.right,right:patrol.left}:{...patrol};
+ const {left,right,back=0,front=0}=patrol;
+ return [{left,right},{left:front,right:back},{left:right,right:left},{left:back,right:front}][view];
 }
-
-/** A box on screen: its middle and its size. */
-export type Sight={x:number;y:number;width:number;height:number};
-/** A monster's feet, and how much room its body takes. */
-type Body=RoomSpot&{y:number;width:number;height:number};
-
-/** The drains whose landing spot is on screen, nearest the runner first. */
-export function drainsInSight<D extends RoomSpot&{spawn:{y:number}}>(drains:readonly D[],sight:Sight,runner:RoomSpot&{y:number}):D[]{
- const away=(d:D)=>Math.hypot(d.x-runner.x,d.spawn.y-runner.y,d.z-runner.z);
- return drains.filter(d=>inSight(d.x,{x:d.x,z:d.z,y:d.spawn.y,width:0,height:1.5},sight)).sort((a,b)=>away(a)-away(b));
-}
-
-const inSight=(x:number,body:Body,sight:Sight)=>
- Math.abs(x-sight.x)<(sight.width+body.width)/2&&
- body.y<sight.y+sight.height/2&&body.y+body.height>sight.y-sight.height/2;
