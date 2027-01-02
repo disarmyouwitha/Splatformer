@@ -455,6 +455,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A crate can be top-only, and then works like a top-only block. Shots and bombs still hit it. Locked doors always have full collision. | disarmyouwitha |
 | 2027-01-01 | Depth is a menu of three: FEZ, OURS and FINAL, and FINAL is the default. FINAL follows FEZ, but she still shows while part of her does, so she can go by behind a top-only block, and Down + jump works as in OURS. A full block always stops her, at any depth. Going behind full blocks too was the other option. | disarmyouwitha, picking the defaults Claude proposed |
 | 2027-01-02 | With FINAL, Down + jump takes her to the highest floor below where she fits and part of her shows, straight through a top-only block, or else off the front or the back. On each floor, every place in front is tried before any behind, and she never lands with her head inside what she dropped from if there is a clear place. Before, a lower floor in front beat a higher one behind, and she could not drop from behind a low wall. FEZ and OURS keep the old way. | disarmyouwitha |
+| 2027-01-02 | With FINAL, a low block she stands behind is cover. Monsters cannot see or hit her there, though part of her shows. Letting them see her was turned down. | disarmyouwitha |
+| 2027-01-02 | With FINAL, she steps clear of a top-only ledge that her head would be inside of, in front if there is floor or else behind. Before, she walked through it, and was drawn in front of it, even over thin air. With no clear place she still walks through. | disarmyouwitha |
 
 ## Review log
 

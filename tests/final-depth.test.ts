@@ -111,3 +111,28 @@ test('in the air inside a ledge, she is a silhouette if she comes down behind it
  p.x=-5;assert.equal(behind(4.5),false,'away from it');
  p.x=2;p.y=0;p.ground=room.surfaces[0].block;assert.equal(behind(0),false,'on the floor');
 });
+
+test('in FINAL she steps clear of a top-only ledge at her head, in front or else behind, and walks through it only if neither has room',()=>{
+ const open={topOnly:true};
+ /** Her lane while she is at the ledge, and where she ends up. */
+ const walk=(floor:[number,number],mode:number,way:number,fluid=false)=>{
+  const room=new Room({name:'Ledge',square:true,start:{x:-5,y:0,z:0},puzzles:[],enemies:[],platforms:[[-8,0,16,1,null,null,...floor],
+   [-1,2,2,1,null,null,.5,1,open]]} as unknown as (typeof courses)[number]),base=floor[0];
+  const p=player(-way*4,0);p.z=.61-base;p.ground=room.surfaces[0].block;
+  let lane=NaN;
+  for(let i=0;i<200;i++){
+   advanceRunner(room,p,{...idle,move:way,fluid:fluid&&Math.abs(p.x)>.05},{tuning:{...DEFAULT_PHYSICS,fezDepth:mode}});
+   if(Math.abs(p.x)<.3)lane=Math.round((p.z+base)*100)/100;
+   assert.ok(!p.ground||room.containsDepth(room.surfaceOf(p.ground)!,p.z),'on real floor');
+  }
+  assert.ok(p.x*way>1.4,`she gets by: ${p.x}`);
+  return lane;
+ };
+ for(const way of [1,-1]){
+  // FINAL LAB, from a report: the platform ends with the ledge, so there is only room behind.
+  assert.equal(walk([-.5,3],FINAL,way),-.39);
+  assert.equal(walk([1.5,4],FINAL,way),1.39,'in front, as the floor goes on there');
+  assert.equal(walk([.5,1],FINAL,way),.61,'no room on either side');
+  assert.equal(walk([-.5,3],OURS,way),.61,'OURS walks through');
+ }
+});

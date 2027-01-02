@@ -30,6 +30,7 @@ In the rest of this guide, "FEZ depth off" means OURS and "FEZ depth on" means F
 - **What counts as hidden** (`hiderOf`): only what covers all of her, standing up, or a block she is inside that reaches below her head.
 - **Passing behind** (`goesBehind`, `walkBehind`): as with it off, but only behind a top-only block.
 - **Landing:** she can land behind a block while part of her shows, if there is no place in front.
+- **Ledges at head height** (`stepClear` in `src/fez-depth.ts`): she never stands with her head inside a top-only ledge if there is a clear place on her floor. Walking into one, landing under it or standing up there takes her in front of it if there is floor, or else behind if part of her still shows there. With no clear place she walks through it, as with FEZ depth off. Monsters do the same.
 - **Down + jump** (`landingBelow`): it takes her to the highest floor below where she fits and part of her shows, in front or behind. She falls straight through a top-only block, unless she would land with her head inside it. Otherwise she goes off the front, as far out as it takes to get past what is below, and off the back only if nothing in front works. So she can drop from behind a low wall or a ledge, but never through a wall that is between her and where she would fall. She still needs headroom as the view shows it. None of the steps under [Dropping](#dropping-down--jump) about edges and lower floors in front apply.
 - **After a turn:** she is only a silhouette if it covers all of her.
 - **In the air:** she is still moved out in front, but only when she is covered completely.
@@ -102,6 +103,8 @@ Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from
 | Walking up to a wall | `walkAroundWall`, `walkBehind` | Steps around the camera side, or behind it with FEZ depth off |
 | Down + jump | `tryDrop` | Picks a floor below |
 | Landing or stepping onto a floor | `staySupported` | Moves her onto that floor, if it misses her lane or a block hides her there |
+| A ledge at her head | `stepClear` | FINAL only: steps in front of a top-only one she would be inside, or else behind it if part of her still shows there |
+| Something that covers her | `stayVisible` | FEZ and FINAL: moves her out in front |
 | Turning the room | `turnLanding` | Keeps her spot if it fits, else finds a clear one on the same floor |
 
 Near an edge she can be off balance (`offBalance` in `src/physics.ts`): three lines go down from her, one from each side and one from the middle, and two of them miss the floor. For now it only makes her teeter.
@@ -124,7 +127,7 @@ Respawning puts her at the last checkpoint she reached, or at the spawn if she h
   - **Nearer the camera:** she walks in behind it and can stand there while part of her shows (`goesBehind`). She can't jump up behind it.
   - With FEZ depth on, all of these stop her.
   - If a turn leaves her standing behind one, she can walk back out.
-- She can walk and stand up through a top-only ledge that covers only her head. With FEZ depth on, that works only if it is behind her.
+- She can walk and stand up through a top-only ledge that covers only her head. With FEZ depth on, that works only if it is behind her. With FINAL she [steps clear of it](#the-three-sets-of-rules) first, if there is room.
 - A block that crosses her lane is never drawn over her. If her arms reach past its edge, or she jumps up through a top-only block, she is drawn in front of it. If she is about to come down behind that block instead, she is a silhouette on the way too. Only blocks wholly nearer the camera turn her into a silhouette.
 - While a low full ceiling pushes her out, the squid is drawn in front, unless something already covers it. Then it stays a silhouette. Her lane stays the same.
 
@@ -171,7 +174,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 A monster cannot see, hit or shoot her through a wall, crate or closed door, and those shield her from its blasts. **FEZ depth** decides what counts as in between (`clearSight` in `src/sim/contacts.ts`):
 
 - **Off:** what really stands between them in the world. A wall that only crosses the line on screen does not count. Shots fly at the monster's own depth.
-- **On:** what the view shows. A monster hidden on screen cannot reach her, and neither can one with a wall across the screen between them. FEZ has no enemies, so this rule is our own.
+- **On:** what the view shows. A monster hidden on screen cannot reach her, and neither can one with a wall across the screen between them. FEZ has no enemies, so this rule is our own. FINAL uses this too, so a low block is cover: while she peeks out from behind it, she still shows, but monsters cannot see or hit her. That is on purpose.
 
 **They hit her at any depth of their floor,** with FEZ depth on or off, as long as nothing above stands in between. From the side, a long floor runs into depth, so a hit can come from far away there.
 
