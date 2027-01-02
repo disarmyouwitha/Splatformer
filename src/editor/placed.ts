@@ -1,7 +1,7 @@
 /** Monsters and objects: drag one to move it. A monster has arrows that set how far it patrols. */
 import * as T from 'three';
 import {enemyStats} from '../enemy-stats.ts';
-import {toCourse,cubeRoofCenter} from '../corner-blocks.ts';
+import {toCourse,cubeRoofCenter,removeCheckpoint,type Spot} from '../corner-blocks.ts';
 import {enemyDeck} from '../level-data.ts';
 import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn,type PatrolSide} from '../monster-place.ts';
 import {patrolMargin,type MonsterHit} from '../monster-marks.ts';
@@ -10,9 +10,9 @@ import {quarterTurn} from '../quarter-turn.ts';
 import {type Placed,placedObjects,objectKinds,removeObject,settle,moveObject,holdKey,doorHeight,assignTarget} from '../placed-objects.ts';
 import {roomPlatform,deckAt} from '../room-shape.ts';
 import {NAME} from './level.ts';
-import {ed,$} from './state.ts';
-import {monsters,aim,ray,covered,objects} from './view.ts';
-import {change,remember,update} from './draft.ts';
+import {ed,$,type Marker} from './state.ts';
+import {monsters,aim,ray,covered,objects,marks} from './view.ts';
+import {change,refresh,remember,update} from './draft.ts';
 
 const placedMonsters=()=>ed.drawing.keep?.enemies??[];
 /** A drawing made from scratch gets a place to keep its monsters. */
@@ -70,7 +70,7 @@ function alongPatrol(enemy:EnemySpawn,z:number,side:PatrolSide){
  return deep?on.z:on.x;
 }
 export function grabMonster(hit:MonsterHit){
- ed.chosen=hit.index;ed.picked=undefined;showObjects();
+ ed.chosen=hit.index;ed.picked=ed.marker=undefined;showObjects();showMarker();
  const course=toCourse(ed.drawing),enemy=placedMonsters()[ed.chosen];
  const span=patrolSpan(course,enemy,patrolMargin(enemy.kind));
  hauling={course,enemy,side:hit.side,grip:hit.side?span[hit.side]-alongPatrol(enemy,monsterDepth(course,enemy),hit.side):0,moved:false,
@@ -172,7 +172,7 @@ export function objectAt(x:number,y:number):Placed|undefined{
 }
 export function dropObjectAway(which:Placed){change(()=>{removeObject(ed.drawing.keep!,which);ed.picked=undefined;});}
 export function grabObject(which:Placed){
- ed.picked=which;ed.chosen=-1;carrying={course:toCourse(ed.drawing),moved:false,before:JSON.stringify(ed.drawing)};
+ ed.picked=which;ed.chosen=-1;ed.marker=undefined;showMarker();carrying={course:toCourse(ed.drawing),moved:false,before:JSON.stringify(ed.drawing)};
  showMonsters(carrying.course);showObjects(carrying.course);
 }
 export function carryObject(x:number,y:number){
@@ -188,6 +188,53 @@ export function dropObject(){
  const {moved,before}=carrying!;carrying=undefined;
  if(moved){remember(before);update();}
 }
+/** The spawn, checkpoints and drains: where each stands. */
+const markerSpot=({kind,index}:Marker):Spot|undefined=>kind==='spawn'?ed.drawing.spawn:kind==='checkpoint'?ed.drawing.checkpoints[index]:ed.drawing.drains?.[index]?.at;
+export function markerAt(x:number,y:number):Marker|undefined{
+ aim(x,y);
+ marks.updateMatrixWorld(true);
+ const hit=ray.intersectObjects(marks.children,false)[0];
+ return hit&&!covered(hit.distance-.3)?hit.object.userData.marker:undefined;
+}
+export function showMarker(){
+ if(ed.marker&&!markerSpot(ed.marker))ed.marker=undefined;
+ $('marker-panel').hidden=!ed.marker;
+ if(!ed.marker)return;
+ const {kind,index}=ed.marker,count=ed.drawing.checkpoints.length;
+ $('marker-name').textContent=kind==='spawn'?'Spawn':kind==='drain'?'Sewer drain':index===count-1?'Exit':`Checkpoint ${index+1}`;
+ $('marker-help').textContent='Drag it to move it.'+(kind==='checkpoint'?' Players reach checkpoints in order, and the last one is the exit.':'');
+ $('marker-remove').hidden=kind==='spawn';
+}
+/** A level always has a spawn, so that one stays. */
+export function removeMarker({kind,index}:Marker){
+ if(kind==='spawn')return;
+ change(()=>{if(kind==='checkpoint')removeCheckpoint(ed.drawing,index);else ed.drawing.drains!.splice(index,1);ed.marker=undefined;});
+}
+export let shifting:{course:Course;moved:boolean;before:string}|undefined;
+export function grabMarker(marker:Marker){
+ ed.chosen=-1;ed.picked=undefined;ed.marker=marker;
+ shifting={course:toCourse(ed.drawing),moved:false,before:JSON.stringify(ed.drawing)};
+ refresh();
+}
+export function shiftMarker(x:number,y:number){
+ const {course}=shifting!,spot=markerSpot(ed.marker!)!,[i,j,k]=spot;
+ aim(x,y);
+ const at=deckUnder(course,{x:i,y:j+1},k,deckAt(course,i,Math.round((j+1)*1e6)/1e6,k));
+ if(!at)return;
+ const next:Spot=[at.x,course.platforms[at.index][1]-1,at.z];
+ if(next.every((n,axis)=>Math.abs(n-spot[axis])<1e-6))return;
+ shifting!.moved=true;
+ const {kind,index}=ed.marker!;
+ if(kind==='spawn')ed.drawing.spawn=next;
+ else if(kind==='checkpoint')ed.drawing.checkpoints[index]=next;
+ else ed.drawing.drains![index].at=next;
+ refresh();
+}
+export function dropMarker(){
+ const {moved,before}=shifting!;shifting=undefined;
+ if(moved){remember(before);update();}
+}
+$('marker-remove').onclick=()=>{if(ed.marker)removeMarker(ed.marker);};
 $<HTMLInputElement>('object-key').onchange=e=>{
  const on=(e.target as HTMLInputElement).checked;
  // The door needs a key somewhere, so it can only move to another crate.

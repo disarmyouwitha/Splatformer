@@ -9,10 +9,10 @@ import {markColors,checkpointColor} from '../marker-colors.ts';
 import {drainSpot} from '../room-spots.ts';
 import {courseProblem} from '../level-data.ts';
 import {MAP} from './level.ts';
-import {BLOCK_KINDS,ed,$,depthOf,SIDES,MOST_CHECKPOINTS} from './state.ts';
+import {BLOCK_KINDS,ed,$,depthOf,SIDES,MOST_CHECKPOINTS,type Marker} from './state.ts';
 import {cube,edgeGeometry,blocks,marks,updateStageCenter,grid} from './view.ts';
 import {showSelection} from './surfaces.ts';
-import {showMonsters,showObjects} from './placed.ts';
+import {showMarker,showMonsters,showObjects} from './placed.ts';
 import {onRedraw} from './draft.ts';
 
 const edgeLook=new T.LineBasicMaterial({color:'#101820',transparent:true,opacity:.4});
@@ -34,6 +34,7 @@ function previewTexture(index:number){
  return material;
 }
 
+const ringLook=new T.MeshBasicMaterial({color:'#ffd65c',depthTest:false,transparent:true});
 const topLook=new T.MeshBasicMaterial({color:'#fbe28d'});
 const highlight=new T.MeshBasicMaterial({color:'#64f6e0',transparent:true,opacity:.65,depthWrite:false});
 const sealedLook=new T.MeshBasicMaterial({color:'#f9ac68',transparent:true,opacity:.55,depthWrite:false});
@@ -106,11 +107,11 @@ function build(){
   }
   mesh.updateMatrixWorld();
  }
- if(supported(ed.drawing,ed.drawing.spawn))showFlag(ed.drawing.spawn,markColors.spawn,1.3);
- ed.drawing.checkpoints.forEach((spot,n)=>showFlag(spot,checkpointColor(ed.drawing,n),1.7));
+ if(supported(ed.drawing,ed.drawing.spawn))showFlag(ed.drawing.spawn,markColors.spawn,1.3,{kind:'spawn',index:0});
+ ed.drawing.checkpoints.forEach((spot,n)=>showFlag(spot,checkpointColor(ed.drawing,n),1.7,{kind:'checkpoint',index:n}));
  showSelection();
  for(const drain of course.drains??[])showDrain(course,drain);
- showMonsters(course);showObjects(course);
+ showMonsters(course);showObjects(course);showMarker();
  grid.visible=!ed.flat;
 }
 /** The ink a block starts with, on the faces that no other block covers. */
@@ -126,9 +127,18 @@ function showCoat([i,j,k]:Spot,type:Block){
  for(const [di,dk] of [[1,0],[-1,0],[0,1],[0,-1]])
   if(!ed.drawing.cells[spotKey([i+di,j,k+dk])])strip(x+di*.52,j+.5,z+dk*.52,di?.08:.9,.98,dk?.08:.9);
 }
-function showFlag([i,j,k]:Spot,color:string,height:number){
+function showFlag([i,j,k]:Spot,color:string,height:number,marker:Marker){
  const flag=new T.Mesh(new T.ConeGeometry(.55,height,5),new T.MeshBasicMaterial({color}));
- flag.position.set(i,j+1+height/2,k);marks.add(flag);
+ flag.position.set(i,j+1+height/2,k);addMark(marker,i,j+1,k,flag);
+}
+const halo=new T.TorusGeometry(.8,.07,8,32);
+/** Shows a mark that the pointer can find, with a ring round its foot if it is picked. */
+function addMark(marker:Marker,x:number,y:number,z:number,...parts:T.Mesh[]){
+ if(ed.marker?.kind===marker.kind&&ed.marker.index===marker.index){
+  const ring=new T.Mesh(halo,ringLook);
+  ring.rotation.x=Math.PI/2;ring.position.set(x,y+.1,z);ring.renderOrder=6;parts.push(ring);
+ }
+ for(const part of parts){part.userData.marker=marker;marks.add(part);}
 }
 /** Drains hang where the game puts them, with a line down to the landing spot. */
 function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
@@ -140,7 +150,8 @@ function showDrain(course:Course,drain:NonNullable<Course['drains']>[number]){
  line.position.set(x,(mouth+y)/2,z);line.scale.set(.07,mouth-y,.07);
  pad.position.set(x,y+.1,z);
  pipe.scale.set(.56,1,.56);pad.scale.set(.8,1,.8);
- marks.add(pipe,line,pad);
+ const index=ed.drawing.drains!.findIndex(({at})=>at[0]===x&&at[2]===z&&Math.abs(at[1]+1-y)<1e-6);
+ addMark({kind:'drain',index},x,y,z,pipe,line,pad);
 }
 
 function problem(course:Course){

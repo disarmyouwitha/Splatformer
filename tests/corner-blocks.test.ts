@@ -9,7 +9,7 @@ import {cloneCourse,courseProblem} from '../src/level-data.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 import {Room} from '../src/room.ts';
 import {player} from '../src/physics.ts';
-import {LIMIT,cubeRoofCenter,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft,retype,canRetype,typeOf,supported} from '../src/corner-blocks.ts';
+import {LIMIT,cubeRoofCenter,removeCheckpoint,fromCourse,cloneTexture,extrudeSurface,resizeSurface,snapSurfaceToBlocks,planFusion,fuseSurfaces,separateSurfaces,moveSurfaces,spotKey,starterDrawing,toCourse,upgradeDraft,retype,canRetype,typeOf,supported} from '../src/corner-blocks.ts';
 import {staySupported,touchable} from '../src/runner-depth.ts';
 
 /** Moves one shape to a new height. */
@@ -468,4 +468,15 @@ test('a crate only has to be clear of what is at its own depth',()=>{
  assert.match(courseProblem(level([{x:.5,y:0,z:.5}]))!,/out of the platform/);
  assert.match(courseProblem(level([{x:3.5,y:0,z:.5},{x:3.5,y:0,z:1}]))!,/overlapping/);
  assert.match(courseProblem(level([{x:-4,y:0,z:.5}]))!,/spawn/);
+});
+
+test('deleting a checkpoint leaves the others with their own names, tips and bomb targets',()=>{
+ const drawing=starterDrawing(),course=toCourse(drawing);
+ const kept=fromCourse({...course,puzzles:course.puzzles.map((goal,i)=>({...goal,name:'Goal '+i,tip:'Tip '+i,ink:{block:0,at:2+i}}))})!;
+ removeCheckpoint(kept,1);
+ const after=toCourse(kept).puzzles;
+ assert.deepEqual(after.map(({name,tip,ink})=>[name,tip,ink?.at]),[['Goal 0','Tip 0',2],['Goal 2','Tip 2',4]]);
+ assert.deepEqual([after[1].x,after[1].y,after[1].z],[course.puzzles[2].x,course.puzzles[2].y,course.puzzles[2].z]);
+ removeCheckpoint(drawing,0);
+ assert.equal(toCourse(drawing).puzzles.length,2);
 });

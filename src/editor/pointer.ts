@@ -7,22 +7,26 @@ import {refresh,remember,update,change,step} from './draft.ts';
 import {MOVES,turnFlat,held,setFlat} from './camera.ts';
 import {gizmo,selectFace,deleteSelected,handles} from './surfaces.ts';
 import {monsterAt,objectAt,removeMonster,dropObjectAway,grabMonster,grabObject,showMonsters,showObjects,hauling,haulMonster,
- carrying,carryObject,dropMonster,dropObject} from './placed.ts';
+ carrying,carryObject,dropMonster,dropObject,markerAt,grabMarker,shiftMarker,dropMarker,removeMarker,shifting} from './placed.ts';
 import {cellBox} from './build.ts';
 import {pick,onto,apply,outline} from './brush.ts';
 
-/** Remove the monster or object under the pointer, if there is one. */
+/** Remove the monster, object or marker under the pointer, if there is one. */
 function removeAt(x:number,y:number){
  const monster=monsterAt(x,y),object=monster?undefined:objectAt(x,y);
  if(monster)removeMonster(monster.index);
  else if(object)dropObjectAway(object);
- return !!(monster||object);
+ const marker=monster||object?undefined:markerAt(x,y);
+ if(marker)removeMarker(marker);
+ return !!(monster||object||marker);
 }
 function grabAt(x:number,y:number){
  const monster=monsterAt(x,y),object=monster?undefined:objectAt(x,y);
  if(monster)grabMonster(monster);
  else if(object)grabObject(object);
- return !!(monster||object);
+ const marker=monster||object?undefined:markerAt(x,y);
+ if(marker)grabMarker(marker);
+ return !!(monster||object||marker);
 }
 
 let drag:{button:number;x:number;y:number;moved:boolean;erase:boolean;box:boolean;select?:boolean;from?:Spot;to?:Spot;
@@ -44,7 +48,7 @@ canvas.addEventListener('pointerdown',e=>{
  }
  if(e.button===0&&!e.altKey&&!e.shiftKey){
   if(ed.tool==='erase'?removeAt(e.clientX,e.clientY):grabAt(e.clientX,e.clientY))return;
-  if(ed.chosen>=0||ed.picked){deselect();showMonsters();showObjects();}
+  if(ed.chosen>=0||ed.picked||ed.marker){deselect();refresh();}
  }
  const erase=e.button===2||ed.tool==='erase';
  drag={button:e.button,x:e.clientX,y:e.clientY,moved:false,erase,box:e.shiftKey,done:new Set()};
@@ -83,13 +87,14 @@ canvas.addEventListener('pointermove',e=>{
  if(gizmo.dragging)return;
  if(hauling)haulMonster(e.clientX,e.clientY);
  else if(carrying)carryObject(e.clientX,e.clientY);
+ else if(shifting)shiftMarker(e.clientX,e.clientY);
  else if(!drag)hover(e.clientX,e.clientY);
  else if(drag.button===0&&!drag.select)paint(e.clientX,e.clientY);
  else moveView(e.clientX,e.clientY);
 });
 canvas.addEventListener('pointerleave',()=>{$('depth').textContent='';});
 function hover(x:number,y:number){
- const monster=monsterAt(x,y),object=!monster&&objectAt(x,y);
+ const monster=monsterAt(x,y),object=!monster&&(objectAt(x,y)??markerAt(x,y));
  canvas.style.cursor=monster?.side?'ew-resize':monster||object?'grab':'';
  cursor.visible=false;
  aim(x,y);
@@ -128,11 +133,13 @@ function moveView(x:number,y:number){
 canvas.addEventListener('lostpointercapture',()=>{
  if(hauling)dropMonster();
  if(carrying)dropObject();
+ if(shifting)dropMarker();
  drag=undefined;
 });
 canvas.addEventListener('pointerup',e=>{
  if(hauling){dropMonster();return;}
  if(carrying){dropObject();return;}
+ if(shifting){dropMarker();return;}
  const d=drag;drag=undefined;
  if(!d)return;
  if(d.select){if(!d.moved)selectFace(d.x,d.y,d.box);return;}
@@ -176,6 +183,7 @@ addEventListener('keydown',e=>{
  else if(remove&&ed.selected.length){e.preventDefault();return deleteSelected();}
  else if(remove&&ed.chosen>=0&&!hauling)return removeMonster(ed.chosen);
  else if(remove&&ed.picked&&!carrying)return dropObjectAway(ed.picked);
+ else if(remove&&ed.marker&&!shifting)return removeMarker(ed.marker);
  else if(e.code==='Escape'){deselect();ed.selected=[];ed.textureSource=undefined;}
  else if(e.code==='KeyX')ed.tool='erase';
  else if(e.code==='KeyF'){if(!ed.flat)return setFlat(ed.view);ed.flat=false;}

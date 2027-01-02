@@ -1,6 +1,6 @@
 /** Placing and erasing blocks, markers, monsters and objects. */
 import * as T from 'three';
-import {type Spot,toCourse,cubeRoofCenter,spotKey,LIMIT,supported,landing,cellIndex} from '../corner-blocks.ts';
+import {type Spot,toCourse,cubeRoofCenter,spotKey,LIMIT,supported,landing,cellIndex,removeCheckpoint} from '../corner-blocks.ts';
 import {quarterTurn} from '../quarter-turn.ts';
 import {deckAt} from '../room-shape.ts';
 import {type EnemyKind,type DrainSpawn} from '../maps.ts';
@@ -54,8 +54,8 @@ const topOf=(spot:Spot)=>Math.round((spot[1]+1)*1e6)/1e6;
 function toggleCheckpoint(spot:Spot){
  if(!supported(ed.drawing,spot))return;
  const {checkpoints}=ed.drawing,at=checkpoints.findIndex(s=>spotKey(s)===spotKey(spot));
- if(at>=0)checkpoints.splice(at,1);
- else if(checkpoints.push(spot)>MOST_CHECKPOINTS)checkpoints.shift();
+ if(at>=0)removeCheckpoint(ed.drawing,at);
+ else if(checkpoints.push(spot)>MOST_CHECKPOINTS)removeCheckpoint(ed.drawing,0);
 }
 function addMonster(spot:Spot){
  const at=landingNear(spot),list=monsterList();

@@ -120,6 +120,14 @@ export function toCourse(drawing:Drawing,name='09 · Four Corners'):Course{
   }),
   enemies,...props,...drainsOf(drawing)};
 }
+/** Takes a checkpoint away. Its name, tip and bomb target go with it, and the ones after it keep theirs. */
+export function removeCheckpoint(drawing:Drawing,index:number){
+ drawing.checkpoints.splice(index,1);
+ const {keep}=drawing;
+ if(!keep)return;
+ keep.puzzles=keep.puzzles.filter((_,i)=>i!==index);
+ if(keep.targets)keep.targets=keep.targets.filter((_,i)=>i!==index);
+}
 function drainsOf(drawing:Drawing):Pick<Course,'drains'>{
  const drains=keptDrains(drawing).map(({at:[i,j,k],kind,count}):DrainSpawn=>({x:i,y:height(j),z:k,kind,count}));
  return drains.length?{drains}:{};

@@ -48,6 +48,7 @@ Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap o
 
 ## Monsters and objects
 
+- The **spawn**, **checkpoints** and **sewer drains** work the same way: click one with **Select**, drag it to move it, or press Delete. A level always keeps its spawn. Players reach checkpoints in order, and the last one is the exit.
 - Click a model with **Select**, or with any tool but Erase, to select it. If a wall is in the way, turn the camera.
 - Drag a model onto a platform to move it. Press Delete to remove it.
 - For a monster, drag the patrol arrows to set how far it walks. The yellow ones are the patrol across the room, which it walks when seen from the South or North. The blue ones run from back to front, for the East and West. **Stand still** and **Whole platform** set both.
