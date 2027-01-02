@@ -1,30 +1,37 @@
-/** Crates, the key inside one of them, and the locked door. */
-import {crateSize,gateDepth,gateWidth,type Course} from '../maps.ts';
+/** Crates, the keys inside some of them, and the locked doors. Any key opens any door, and is used up. */
+import {crateSize,gateSize,gatesOf,type Course} from '../maps.ts';
 import {HALF,block,type Block} from '../physics.ts';
 import {placed,type Placed} from '../placed.ts';
 import {roomSpot,type RoomSpot} from '../room-spots.ts';
 import {announce,tuning} from './state.ts';
 
-export type Crate={body:Block;hp:number;key:boolean};
+export type Crate={body:Block;hp:number;key:boolean;/** Its place in the level's list. */index:number};
+export type LooseKey={home:Placed<RoomSpot>;y:number;crate:number};
 type PropsRoom={readonly view:number;hiddenAt?(x:number,y:number,depth:number):boolean};
 export class Props{
  private readonly room:PropsRoom;
  /** Where the middle of each prop is. */
  private readonly homes=new Map<Block,Placed<RoomSpot>>();
  readonly crates=new Map<Block,Crate>();
- gate?:Block;
- key?:{home:Placed<RoomSpot>;y:number};
- /** The door on its way up, and when it started. */
- opening?:{body:Block;started:number};
- hasKey=false;
- gateOpen=false;
+ /** The doors that are still locked, with their size. */
+ readonly doors=new Map<Block,{width:number;depth:number}>();
+ /** The keys that lie where their crate broke. */
+ readonly keys:LooseKey[]=[];
+ /** The doors on their way up, and when each started. */
+ readonly opening:{body:Block;started:number}[]=[];
+ /** How many keys she holds, and the crates she has taken one from. */
+ held=0;
+ readonly taken=new Set<number>();
  constructor(course:Course,room:PropsRoom){
   this.room=room;
-  for(const spawn of course.crates??[]){
+  for(const [index,spawn] of (course.crates??[]).entries()){
    const body=this.stand(roomSpot(course,spawn),spawn.y,()=>crateSize,crateSize);
-   this.crates.set(body,{body,hp:3,key:!!spawn.key});
+   this.crates.set(body,{body,hp:3,key:!!spawn.key,index});
   }
-  if(course.gate)this.gate=this.stand(roomSpot(course,course.gate),course.gate.y,()=>room.view%2?gateDepth:gateWidth,course.gate.height);
+  for(const gate of gatesOf(course)){
+   const size=gateSize(gate);
+   this.doors.set(this.stand(roomSpot(course,gate),gate.y,()=>room.view%2?size.depth:size.width,gate.height),size);
+  }
  }
  /** A solid that keeps its place in the world. Its left edge and width follow the view. */
  private stand({x,z}:RoomSpot,y:number,width:()=>number,height:number){
@@ -36,7 +43,7 @@ export class Props{
  isCrate(body:Block){return this.crates.has(body);}
  /** The middle of a prop, as this view sees it. */
  at(body:Block){return this.homes.get(body)!;}
- get all():Block[]{return [...this.crates.keys(),...(this.gate?[this.gate]:[])];}
+ get all():Block[]{return [...this.crates.keys(),...this.doors.keys()];}
  /** With FEZ depth on, a prop that shows counts at any depth. Otherwise it only counts in its own lane. */
  private flat(x:number,y:number,z:number){return !!tuning.fezDepth&&!this.room.hiddenAt?.(x,y,z);}
  private flatBody(body:Block){return this.flat(body.x+body.w/2,body.y+body.h/2,this.at(body).z);}
@@ -62,7 +69,7 @@ export class Props{
   });
  }
  /** How deep a prop is in the current view. */
- span(body:Block){return body===this.gate?(this.room.view%2?gateWidth:gateDepth):body.w;}
+ span(body:Block){const door=this.doors.get(body);return door?(this.room.view%2?door.width:door.depth):body.w;}
  private reaches(body:Block,z:number,reach:number){return Math.abs(this.at(body).z-z)<reach||this.flatBody(body);}
  private remove(blocks:Block[],body:Block){
   const index=blocks.indexOf(body);
@@ -77,7 +84,7 @@ export class Props{
   if(crate.hp>0)return false;
   this.crates.delete(body);
   this.remove(blocks,body);
-  if(crate.key&&!this.hasKey)this.key={home:this.at(body),y:body.y+.55};
+  if(crate.key)this.keys.push({home:this.at(body),y:body.y+.55,crate:crate.index});
   return true;
  }
  blast(blocks:Block[],x:number,y:number,radius:number,targets:readonly Block[]=[...this.crates.keys()]){
@@ -87,20 +94,17 @@ export class Props{
    if(Math.hypot(dx,dy)<=radius)this.damage(blocks,b,3,{x,y},true);
   }
  }
- /** Picks up the key, and opens the door for whoever has it. */
+ /** Picks up a key, or opens a door with one she holds. */
  update(blocks:Block[],x:number,y:number,elapsed:number,z=0){
-  if(this.key){
-   const {home,y:height}=this.key;
+  for(const [i,{home,y:height,crate}] of this.keys.entries())
    if(Math.abs(x-home.x)<.78&&Math.abs(y+.45-height)<.65&&(Math.abs(home.z-z)<.78||this.flat(home.x,height,home.z))){
-    this.key=undefined;this.hasKey=true;
+    this.keys.splice(i,1);this.held++;this.taken.add(crate);
     return 'key';
    }
-  }
-  const body=this.gate;
-  if(body&&this.hasKey&&Math.abs(x-(body.x+body.w/2))<body.w/2+.98&&this.reaches(body,z,this.span(body)/2+.98)&&y<body.y+body.h&&y+1>body.y){
+  if(this.held)for(const body of this.doors.keys())if(Math.abs(x-(body.x+body.w/2))<body.w/2+.98&&this.reaches(body,z,this.span(body)/2+.98)&&y<body.y+body.h&&y+1>body.y){
    this.remove(blocks,body);
-   this.opening={body,started:elapsed};
-   this.gate=undefined;this.gateOpen=true;
+   this.opening.push({body,started:elapsed});
+   this.doors.delete(body);this.held--;
    return 'gate';
   }
  }

@@ -10,6 +10,7 @@ import {monsterAt,objectAt,removeMonster,dropObjectAway,grabMonster,grabObject,s
  carrying,carryObject,dropMonster,dropObject,markerAt,grabMarker,shiftMarker,dropMarker,removeMarker,shifting} from './placed.ts';
 import {cellBox} from './build.ts';
 import {pick,onto,apply,outline} from './brush.ts';
+import {copySelected,paste} from './clipboard.ts';
 
 /** Remove the monster, object or marker under the pointer, if there is one. */
 function removeAt(x:number,y:number){
@@ -170,6 +171,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyY'||e.shiftKey)step(redo,undo);else step(undo,redo);
   return;
  }
+ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='KeyC'&&!getSelection()?.toString()&&copySelected()||e.code==='KeyV'&&paste()))e.preventDefault();
  if(e.ctrlKey||e.metaKey)return;
  if(MOVES.includes(e.code)){
   e.preventDefault();

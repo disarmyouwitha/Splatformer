@@ -1,4 +1,4 @@
-import {faces,unsupporting,drainKinds,crateSize,gateDepth,gateWidth,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
+import {faces,unsupporting,drainKinds,crateSize,gateSize,gatesOf,patrolLimits,type Course,type PatrolLimits,type Platform} from './maps.ts';
 import {deckAt,roomPlatform} from './room-shape.ts';
 
 const coats=['friendly','hostile','wall','sealed','invisible','glass','background'];
@@ -56,9 +56,9 @@ export function validCourse(value:unknown):value is Course{
  if(c.eggs!==undefined&&(!Array.isArray(c.eggs)||c.eggs.length>60||!c.eggs.every(placed)))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
   !c.crates.every(crate=>placed(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
- if((c.crates??[]).filter(crate=>crate.key).length>1)return false;
- if(c.gate!==undefined&&(!placed(c.gate)||!finite(c.gate.height)||
-  c.gate.height<1.2||!(c.crates??[]).some(crate=>crate.key)))return false;
+ const gates=gatesOf(c);
+ if(!Array.isArray(gates)||gates.length>60||!gates.every(gate=>placed(gate)&&finite(gate.height)&&gate.height>=1.2&&
+  [gate.width,gate.depth].every(n=>n===undefined||finite(n)&&n>=.5&&n<=150))||gates.length>keyCount(c))return false;
  if(c.drains!==undefined&&(!Array.isArray(c.drains)||c.drains.length>20||!c.drains.every(d=>
   point(d)&&finite(d.z)&&deckAt(c,d.x,d.y,d.z)>=0&&drainKinds.includes(d.kind)&&Number.isInteger(d.count)&&d.count>=1
    &&d.count<=3)))return false;
@@ -68,8 +68,10 @@ export function validCourse(value:unknown):value is Course{
   (p.ink===undefined||(p.ink!==null&&Number.isInteger(p.ink.block)&&p.ink.block>=0&&p.ink.block<c.platforms.length
    &&!unsupporting(c.platforms[p.ink.block][4])&&finite(p.ink.at)&&p.ink.at>=0&&p.ink.at<=c.platforms[p.ink.block][2])));
 }
+const keyCount=(c:Course)=>(c.crates??[]).filter(crate=>crate.key).length;
 export function courseProblem(c:Course){
- if(c.gate&&!c.crates?.some(crate=>crate.key))return 'Choose a key crate for the locked door.';
+ const doors=gatesOf(c).length,keys=keyCount(c);
+ if(doors>keys)return `${doors} locked door${doors>1?'s':''}, but ${keys} key${keys===1?'':'s'}. Place a Key from Object, or tick Holds a key on a crate.`;
  if(!validCourse(c))return 'Check the platform dimensions and make sure every marker and object is on a ledge.';
  const box=(at:{x:number;y:number;z?:number},width:number,height:number,depth:number)=>
   ({x:at.x-width/2,y:at.y,z:(at.z??roomPlatform(c,Math.max(0,deckAt(c,at.x,at.y))).z)-depth/2,width,height,depth});
@@ -77,7 +79,7 @@ export function courseProblem(c:Course){
  const props=[
   ...(c.eggs??[]).map(at=>box(at,.72,.72,.72)),
   ...(c.crates??[]).map(at=>box(at,1,crateSize,1)),
-  ...(c.gate?[box(c.gate,gateWidth,c.gate.height,gateDepth)]:[])
+  ...gatesOf(c).map(gate=>box(gate,gateSize(gate).width,gate.height,gateSize(gate).depth))
  ],start=box(c.start,.78,1.15,c.start.z===undefined?1000:.78);
  const solids=c.platforms.flatMap(([x,top,width,height,coat],i)=>{
   if(i===0&&c.ghostFloor||unsupporting(coat))return [];

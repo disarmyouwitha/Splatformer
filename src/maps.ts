@@ -41,9 +41,13 @@ export function panelTexture(platform:Platform,index:number,scenic:boolean){
 /** Blocks nothing can stand on or take cover behind. Glass still stops whatever is in its lane. A background block is only
     a picture: nothing touches it. */
 export const unsupporting=(coat:Platform[4])=>coat==='glass'||coat==='background';
-export const crateSize=1.15,gateWidth=.8,gateDepth=2.8;
+export const crateSize=1.15;
 export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
-export type GateSpawn={x:number;y:number;z?:number;height:number};
+/** `width` runs across the room seen from the South, and `depth` away from the camera. */
+export type GateSpawn={x:number;y:number;z?:number;height:number;width?:number;depth?:number};
+export const gatesOf=({gates,gate}:Pick<Course,'gates'|'gate'>)=>gates??(gate?[gate]:[]);
+/** Doors from before they could be stretched have no width or depth of their own. */
+export const gateSize=({width=.8,depth=2.8}:GateSpawn)=>({width,depth});
 /** What may come out of a sewer drain. */
 export const drainKinds=['smallfry','chum','cohock','goldie','scrapper','rival'] as const satisfies readonly EnemyKind[];
 /** A sewer drain over the platform at this spot. It drops its monsters after a turn. */
@@ -52,7 +56,7 @@ export type DrainSpawn={x:number;y:number;z:number;kind:typeof drainKinds[number
     for `level`. */
 export type LevelCamera={pivot:'runner'|'level';zoom:number};
 export type Course={square:true;ghostFloor?:true;name:string;camera?:LevelCamera;start:{x:number;y:number;z?:number};platforms:Platform[];puzzles:Puzzle[];
- enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gate?:GateSpawn;drains?:DrainSpawn[]};
+ enemies:EnemySpawn[];eggs?:{x:number;y:number;z?:number}[];crates?:CrateSpawn[];gates?:GateSpawn[];/** The one door of a level saved before there could be several. Read it with `gatesOf`. */gate?:GateSpawn;drains?:DrainSpawn[]};
 /** The campaign, bonus, and shared free-play levels, from the files in `levels`. Rooms count x from their middle, and a hidden floor comes first in their platforms.
  * Save to World on this computer writes those same files. */
 export const courses=[level0,level1,level2,level3,level4,level5,level6,level7,level8,level9,level10,level11,level12,level13,level14,level15,level16,level17] as unknown as Course[];

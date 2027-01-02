@@ -19,7 +19,7 @@ test('beating a guardian opens the exit even when a checkpoint was missed',()=>{
 
 test('every campaign exit is guarded, and stays shut until its guard, door or target is dealt with',()=>{
  for(const course of courses.slice(0,BONUS)){
-  const exit=course.puzzles.at(-1)!,gate=course.gate?'locked' as const:'none' as const;
+  const exit=course.puzzles.at(-1)!,gate=course.gates?'locked' as const:'none' as const;
   assert.equal(exitOpen(course.puzzles,{...shut,checkpoint:2,gate,guardHp:5}),false,course.name);
   assert.equal(exitOpen(course.puzzles,{checkpoint:0,gate:gate==='locked'?'open':'none',guardHp:exit.guard===undefined?undefined:0,targetHit:!!exit.ink}),true,course.name);
  }

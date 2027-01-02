@@ -1,6 +1,6 @@
-// Crates, eggs, the locked door and bomb targets as the block editor shows them.
+// Crates, eggs, locked doors and bomb targets as the block editor shows them.
 import * as T from 'three';
-import {crateSize,gateWidth} from './maps';
+import {crateSize,gateSize} from './maps';
 import type {Kept} from './corner-blocks';
 import type {ObjectKind,Placed} from './placed-objects';
 import {woodenCrate} from './wooden-crate';
@@ -22,9 +22,11 @@ export class ObjectMarks{
   let crates=0;
   for(const {kind,index,x,y,z,held,chosen} of list){
    const mark=new T.Group();mark.position.set(x,y,z);
-   const height=kind==='gate'?keep!.gate!.height:kind==='target'?.15:kind==='egg'?.72:crateSize;
+   const gate=kind==='gate'?keep!.gates![index]:undefined;
+   const height=gate?gate.height:kind==='target'?.15:kind==='egg'?.72:crateSize;
+   const door=gate?gateSize(gate):{width:1,depth:1};
    const size:Record<ObjectKind,[number,number,number]>={crate:[crateSize,height,crateSize],egg:[.55,height,.55],
-    gate:[gateWidth,height,2.8],target:[2,height,2.4]};
+    gate:[door.width,height,door.depth],target:[2,height,2.4]};
    const box=(material:T.Material,[w,h,d]:[number,number,number],up=h/2)=>{
     const mesh=new T.Mesh(cube,material);
     mesh.scale.set(w,h,d);
@@ -40,7 +42,7 @@ export class ObjectMarks{
     const egg=new T.Mesh(shell,gold);egg.scale.set(.55,.72,.55);egg.position.y=.36;mark.add(egg);
    }else if(kind==='gate'){
     box(metal,size.gate);
-    for(let up=.35;up<height;up+=.54)box(wood,[.64,.15,2.9],up);
+    for(let up=.35;up<height;up+=.54){box(wood,[door.width*.8,.15,door.depth+.1],up);box(wood,[door.width+.1,.15,door.depth*.8],up);}
    }else box(target,size.target);
    const grab=box(hidden,size[kind].map(n=>Math.max(n,.9)) as [number,number,number]);grab.visible=false;
    if(chosen||!held){

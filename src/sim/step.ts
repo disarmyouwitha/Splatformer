@@ -1,4 +1,5 @@
 /** One step of the game. */
+import {gatesOf} from '../maps.ts';
 import {cuttleWeapons} from '../cuttle-weapons.ts';
 import {submerged} from '../enemy.ts';
 import {launchChargeTime} from '../launch-timing.ts';
@@ -28,8 +29,8 @@ function useWeapons({firing,bombHeld,bombReleased,stick}:Controls){
 function useProps(){
  const event=props.update(bs,p.x,p.y,game.elapsed,p.z);
  if(event==='key'){
-  toast(course().gate?'KEY FOUND — RETURN TO THE DOOR':'KEY FOUND');
- }else if(event==='gate')toast(exitReady()?'DOOR OPEN — EXIT PAD READY':'DOOR OPEN');
+  toast(props.doors.size>1?'KEY FOUND — IT OPENS ANY DOOR':props.doors.size?'KEY FOUND — RETURN TO THE DOOR':'KEY FOUND');
+ }else if(event==='gate')toast(exitReady()?'DOOR OPEN — EXIT PAD READY':props.doors.size?`DOOR OPEN — ${props.doors.size} STILL LOCKED`:'DOOR OPEN');
 }
 /** Charges the exit pad, or saves the checkpoint she stands on. */
 function reachGoals(fluid:boolean){
@@ -41,8 +42,8 @@ function reachGoals(fluid:boolean){
  // The lockbox course places a checkpoint directly on the key crate. Custom
  // doors elsewhere don't change the order of existing checkpoints.
  const spot=course().puzzles[game.checkpoint];
- const needsKey=course().gate&&goal&&!props.hasKey
-  &&course().crates?.some(c=>c.key&&Math.abs(c.x-spot.x)<.01&&Math.abs(c.y-spot.y)<.01);
+ const needsKey=gatesOf(course()).length&&goal
+  &&course().crates?.some((c,i)=>c.key&&!props.taken.has(i)&&Math.abs(c.x-spot.x)<.01&&Math.abs(c.y-spot.y)<.01);
  if(goal&&goal!==exit&&!needsKey&&p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||game.enemies[goal.guard]?.hp===0)&&
     (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(game.checkpoint))){

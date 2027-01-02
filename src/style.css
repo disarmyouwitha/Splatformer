@@ -260,3 +260,4 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
 @keyframes turf-pop{0%{opacity:0;scale:.8}7%,86%{opacity:1;scale:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#turf-result{animation-name:turf-fade}}
 @keyframes turf-fade{0%,86%{opacity:1}100%{opacity:0}}
+#keys{display:flex;align-items:center;gap:6px;margin-top:8px;color:#ffd478;font-size:15px}#keys[hidden]{display:none}#keys svg{width:30px;fill:none;stroke:currentColor;stroke-width:2.4}

@@ -30,7 +30,7 @@ for(const course of rooms)test(course.name+' survives the block editor',()=>{
  assert.ok(saved.platforms.length<=LIMIT.platforms);
  for(const key of Object.keys(drawing.cells))assert.ok(Math.abs(spotOf(key)[0])<=LIMIT.side,'in reach of the editor');
  assert.ok(room.every(([x,,width])=>Math.max(Math.abs(x),Math.abs(x+width))<=LIMIT.side));
- for(const key of ['name','start','enemies','crates','gate','eggs','ghostFloor'] as const)assert.deepEqual(saved[key],course[key],key);
+ for(const key of ['name','start','enemies','crates','gates','eggs','ghostFloor'] as const)assert.deepEqual(saved[key],course[key],key);
  // Touching blocks may join along another seam, so compare what is solid and how it is painted.
  const inside=(level:Course,x:number,y:number,z:number)=>{
   const p=level.platforms.slice(1).find(([left,top,width,height,,,middle,depth])=>
@@ -83,7 +83,7 @@ test('crates and the locked door turn with the room and only block a runner at t
  assert.equal(props.damage(list,box,3),true);
  from.view=0;
  assert.equal(props.update([],key.x,0,0),'key');
- assert.equal(props.update([],course.gate!.x+1,0,0),'gate');
+ assert.equal(props.update([],course.gates![0].x+1,0,0),'gate');
  assert.equal(props.bodies(0).length,crates.length-1);
 });
 
@@ -99,11 +99,11 @@ test('the low tunnel still stops a runner and admits a swimmer',()=>{
  }
 });
 
-test('erasing the key crate takes the locked door with it',()=>{
+test('erasing the key crate leaves a door that cannot be saved',()=>{
  const course=rooms.find(course=>course.crates)!,drawing=fromCourse(course)!;
  drawing.keep!.crates=drawing.keep!.crates!.filter(crate=>!crate.key);
- assert.equal(keptProps(drawing).gate,undefined);
- assert.equal(courseProblem(toCourse(drawing)),null);
+ assert.equal(keptProps(drawing).gates!.length,1);
+ assert.match(courseProblem(toCourse(drawing))!,/1 locked door, but 0 keys/);
  assert.ok(spotKey(drawing.spawn));
  assert.equal(hitBlock([],0,0,1,0),null);
 });

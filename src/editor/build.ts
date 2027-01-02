@@ -162,9 +162,9 @@ function problem(course:Course){
 }
 const several=(count:number,name:string)=>count?`${count} ${name}${count>1?'s':''}`:'';
 function lostMarkers(){
- const {keep}=ed.drawing,{eggs=[],crates=[],gate}=keptProps(ed.drawing);
+ const {keep}=ed.drawing,{eggs=[],crates=[],gates=[]}=keptProps(ed.drawing);
  const monsters=(keep?.enemies.length??0)-keptEnemies(ed.drawing).length;
- const props=(keep?.eggs?.length??0)+(keep?.crates?.length??0)+(keep?.gate?1:0)-eggs.length-crates.length-(gate?1:0);
+ const props=(keep?.eggs?.length??0)+(keep?.crates?.length??0)+(keep?.gates?.length??0)-eggs.length-crates.length-gates.length;
  const drains=(ed.drawing.drains?.length??0)-keptDrains(ed.drawing).length;
  const lost=[several(drains,'drain'),several(monsters,'monster'),several(props,'prop')].filter(Boolean).join(' and ');
  return lost?` · ${lost} without a block will be removed on save`:'';

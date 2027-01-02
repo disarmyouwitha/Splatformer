@@ -1,10 +1,10 @@
-// Crates, golden eggs, the locked door and bomb targets, as the block editor places and moves them.
-import {gateWidth,unsupporting,type Course} from './maps.ts';
+// Crates, golden eggs, locked doors and bomb targets, as the block editor places and moves them.
+import {gateSize,unsupporting,type Course,type GateSpawn} from './maps.ts';
 import type {Drawing,Kept} from './corner-blocks.ts';
 
 export const objectKinds={crate:'Crate',egg:'Golden egg',gate:'Locked door',target:'Bomb target'} as const;
 export type ObjectKind=keyof typeof objectKinds;
-/** Which one: crates and eggs by their place in the list, targets by their checkpoint. */
+/** Which one: crates, eggs and doors by their place in the list, targets by their checkpoint. */
 export type Placed={kind:ObjectKind;index:number};
 export type Place={x:number;y:number;z?:number};
 const MOST=60;
@@ -15,7 +15,7 @@ export function placedObjects(keep:Kept|undefined):(Placed&Place)[]{
  return [
   ...(keep.crates??[]).map(({x,y,z},index)=>({kind:'crate' as const,index,x,y,z})),
   ...(keep.eggs??[]).map(({x,y,z},index)=>({kind:'egg' as const,index,x,y,z})),
-  ...(keep.gate?[{kind:'gate' as const,index:0,x:keep.gate.x,y:keep.gate.y,z:keep.gate.z}]:[]),
+  ...(keep.gates??[]).map(({x,y,z},index)=>({kind:'gate' as const,index,x,y,z})),
   ...(keep.targets??[]).flatMap((at,index)=>at?[{kind:'target' as const,index,...at}]:[])
  ];
 }
@@ -25,31 +25,26 @@ export function moveObject(keep:Kept,{kind,index}:Placed,{x,y,z}:Place){
  const put=<T extends Place>({z:_,...rest}:T)=>({...rest,x,y,...(z===undefined?{}:{z})});
  if(kind==='crate')keep.crates=keep.crates!.map((old,i)=>i===index?put(old):old);
  else if(kind==='egg')keep.eggs=keep.eggs!.map((old,i)=>i===index?put(old):old);
- else if(kind==='gate')keep.gate={...put(keep.gate!),height:keep.gate!.height};
+ else if(kind==='gate')keep.gates=keep.gates!.map((old,i)=>i===index?put(old):old);
  else keep.targets=keep.targets!.map((old,i)=>i===index?put(old!):old);
 }
 /** How tall a door must be to close the way under whatever is above it. */
-export function doorHeight(course:Course,{x,y}:Place){
+export function doorHeight(course:Course,gate:GateSpawn){
+ const {x,y}=gate,half=gateSize(gate).width/2;
  const above=course.platforms.flatMap(([left,top,width,height,coat],i)=>
-  (i===0&&course.ghostFloor)||unsupporting(coat)||left+width<=x-gateWidth/2||left>=x+gateWidth/2||top-height<y+1.2?[]:[top-height-y]);
+  (i===0&&course.ghostFloor)||unsupporting(coat)||left+width<=x-half||left>=x+half||top-height<y+1.2?[]:[top-height-y]);
  const gap=Math.min(...above);
  return gap<=12?tidy(gap):3;
 }
 /** Adds an object, or says why it cannot be added. */
-export function addObject(drawing:Drawing,course:Course,kind:ObjectKind,at:Place):Placed|string{
+export function addObject(drawing:Drawing,kind:ObjectKind,at:Place):Placed|string{
  const keep=drawing.keep!;
- if(kind==='crate'||kind==='egg'){
-  const list=(kind==='crate'?keep.crates:keep.eggs)??[];
+ if(kind!=='target'){
+  const list=(kind==='crate'?keep.crates:kind==='egg'?keep.eggs:keep.gates)??[];
   if(list.length>=MOST)return `A level holds up to ${MOST} of these.`;
-  if(kind==='crate')keep.crates=[...list,at];else keep.eggs=[...list,at];
+  if(kind==='crate')keep.crates=[...list,at];else if(kind==='egg')keep.eggs=[...list,at];
+  else keep.gates=[...keep.gates??[],{...at,height:2,width:1,depth:1}];
   return {kind,index:list.length};
- }
- if(kind==='gate'){
-  if(keep.gate)return 'A level has one locked door. Drag it to move it.';
-  if(!keep.crates?.length)return 'Add a crate first. One crate holds the key to the door.';
-  if(!keep.crates.some(crate=>crate.key))holdKey(keep,0);
-  keep.gate={...at,height:doorHeight(course,at)};
-  return {kind,index:0};
  }
  const targets=drawing.checkpoints.map((_,i)=>keep.targets?.[i]??null),index=targets.indexOf(null);
  if(!targets.length)return 'Add a checkpoint first. A bomb target opens a checkpoint.';
@@ -59,18 +54,17 @@ export function addObject(drawing:Drawing,course:Course,kind:ObjectKind,at:Place
 }
 export function removeObject(keep:Kept,{kind,index}:Placed){
  if(kind==='egg')keep.eggs=keep.eggs!.filter((_,i)=>i!==index);
- else if(kind==='gate')delete keep.gate;
+ else if(kind==='gate')keep.gates=keep.gates!.filter((_,i)=>i!==index);
  else if(kind==='target')keep.targets=keep.targets!.map((old,i)=>i===index?null:old);
- else{
-  const had=keep.crates![index].key;
-  keep.crates=keep.crates!.filter((_,i)=>i!==index);
-  // The door still needs its key.
-  if(had&&keep.gate&&keep.crates.length)holdKey(keep,0);
- }
+ else keep.crates=keep.crates!.filter((_,i)=>i!==index);
 }
-/** Put the key in one crate, or in none. */
-export function holdKey(keep:Kept,index:number|null){
- keep.crates=keep.crates!.map(({key:_,...crate},i)=>i===index?{...crate,key:true}:crate);
+/** Puts a key in a crate, or takes it out. */
+export function holdKey(keep:Kept,index:number,on:boolean){
+ keep.crates=keep.crates!.map((old,i)=>{
+  if(i!==index)return old;
+  const {key:_,...crate}=old;
+  return on?{...crate,key:true}:crate;
+ });
 }
 /** Give a target to another checkpoint, trading places if that one has a target too. */
 export function assignTarget(drawing:Drawing,from:number,to:number){

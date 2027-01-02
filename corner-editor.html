@@ -58,7 +58,7 @@
   </div>
   <div id="object-options" hidden>
    <div class="row"><label>Kind <select id="object-kind"></select></label></div>
-   <p>Click a platform to add one.</p>
+   <p id="object-note">Click a platform to add one.</p>
   </div>
   <div id="marker-panel" hidden>
    <b id="marker-name"></b>
@@ -67,8 +67,12 @@
   </div>
   <div id="object-panel" hidden>
    <b id="object-name"></b>
-   <label id="object-key-row" class="row"><input id="object-key" type="checkbox"> Holds the key</label>
-   <div id="object-height-row" class="row"><label class="row">Height <input id="object-height" type="range" min="1.2" max="12" step=".1"></label><span id="object-height-value"></span><button id="object-fit">Reach ceiling</button></div>
+   <label id="object-key-row" class="row"><input id="object-key" type="checkbox"> Holds a key</label>
+   <div id="object-door-rows">
+    <div class="row"><label class="row">Height <input id="door-height" type="range" min="1.5" max="12" step=".5"></label><span id="door-height-value"></span><button id="object-fit">Reach ceiling</button></div>
+    <div class="row"><label class="row">Width <input id="door-width" type="range" min=".5" max="12" step=".5"></label><span id="door-width-value"></span></div>
+    <div class="row"><label class="row">Depth <input id="door-depth" type="range" min=".5" max="12" step=".5"></label><span id="door-depth-value"></span></div>
+   </div>
    <label id="object-goal-row" class="row">Opens <select id="object-goal"></select></label>
    <div class="row"><button id="object-remove">Delete</button></div>
   </div>

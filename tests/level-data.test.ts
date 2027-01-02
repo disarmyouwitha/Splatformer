@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {courses,courseBlocks} from '../src/maps.ts';
+import {courses,courseBlocks,gatesOf} from '../src/maps.ts';
 import {hitBlock,paint} from '../src/physics.ts';
 import {cloneCourse,courseProblem,patrolEndpoints,validCourse} from '../src/level-data.ts';
 
@@ -28,19 +28,22 @@ test('sealed metal survives JSON, stops shots and rejects ink on all four faces'
  assert.ok(courseBlocks(spiral)[2].paintable);
 });
 
-test('the editor rejects obstructed props and multiple key crates',()=>{
+test('the editor rejects obstructed props, and more doors than keys',()=>{
  const c=cloneCourse(spiral);
  c.crates=[{x:-9,y:0,key:true},{x:-7.4,y:0,key:true}];
- assert.equal(validCourse(c),false);
+ assert.equal(validCourse(c),true,'a level can have spare keys');
  delete c.crates[0].key;
- c.gate={x:-8.5,y:0,height:3};
+ const gate={x:-8.5,y:0,height:3};c.gates=[gate];
  assert.match(courseProblem(c)!,/overlap/);
- c.gate.x=-14;
+ gate.x=-14;
  assert.match(courseProblem(c)!,/spawn/);
- c.gate.x=-5;
+ gate.x=-5;
  assert.equal(courseProblem(c),null);
- delete c.crates[1].key;
- assert.match(courseProblem(c)!,/key crate/);
+ c.gates.push({x:-2,y:0,height:2});
+ assert.match(courseProblem(c)!,/2 locked doors, but 1 key\./);assert.equal(validCourse(c),false);
+ c.crates[0].key=true;assert.equal(courseProblem(c),null);
+ // A level from before there could be several.
+ c.gates=undefined;c.gate=gate;assert.equal(courseProblem(c),null);assert.deepEqual(gatesOf(c),[gate]);
 });
 
 test('uneven patrol ends survive JSON and stop at the ledge',()=>{

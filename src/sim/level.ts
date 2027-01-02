@@ -1,6 +1,6 @@
 /** The level being played: its room, crates, goals and spawn. */
 import {exitOpen} from '../exit-rule.ts';
-import type {Course} from '../maps.ts';
+import {gatesOf,type Course} from '../maps.ts';
 import {player} from '../physics.ts';
 import {placed} from '../placed.ts';
 import {Room} from '../room.ts';
@@ -50,6 +50,6 @@ export function unlockBombMarker(index:number){
 }
 export function exitReady(){
  const guard=exitGoal()?.guard;
- return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!course().gate?'none':props.gateOpen?'open':'locked',
+ return exitOpen(goals(),{checkpoint:game.checkpoint,gate:!gatesOf(course()).length?'none':props.doors.size?'locked':'open',
   guardHp:guard===undefined?undefined:game.enemies[guard]?.hp,targetHit:bombObjectives.has(course().puzzles.length-1)});
 }

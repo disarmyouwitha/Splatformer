@@ -52,7 +52,11 @@ Every level uses 1 × 1 × 1 m cubes. Shapes that are off the grid, or overlap o
 - Click a model with **Select**, or with any tool but Erase, to select it. If a wall is in the way, turn the camera.
 - Drag a model onto a platform to move it. Press Delete to remove it.
 - For a monster, drag the patrol arrows to set how far it walks. The yellow ones are the patrol across the room, which it walks when seen from the South or North. The blue ones run from back to front, for the East and West. **Stand still** and **Whole platform** set both.
-- Crates, golden eggs, the locked door and bomb targets are objects. A level holds one locked door and one key, and the key sits in a crate.
+- **Ctrl+C** copies what is selected, and **Ctrl+V** pastes it in the closest free space beside it: shapes, crates, eggs, locked doors, bomb targets, monsters and sewer drains. Paste again for another one. A copied crate keeps its key, and a copied door its size. What stands on a copied shape stays behind.
+- Crates, golden eggs, locked doors and bomb targets are objects.
+- The key sits in a crate. Place a **Key (in a crate)**, or select a crate and tick **Holds a key**. Any key opens any door, and each key opens one. A level needs at least as many keys as doors before you can save it, and its exit opens once every door is open.
+- Don't lock a key behind a door if the player could spend their last key on another door first. Only restarting the level gets them out.
+- A new door is 1 × 1 m and 2 m tall, so it fits a gap in a wall of blocks. Select it to stretch its height, width and depth. **Reach ceiling** makes it as tall as the space above it.
 - **Sewer drain** drops one to three monsters when the player walks within 4 m of it on the same platform. The level can't be turned until they are beaten.
 
 ## Camera

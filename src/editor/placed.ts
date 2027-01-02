@@ -5,7 +5,7 @@ import {toCourse,cubeRoofCenter,removeCheckpoint,type Spot} from '../corner-bloc
 import {enemyDeck} from '../level-data.ts';
 import {monsterDepth,patrolSpan,snapHalf,platformInView,setPatrolEnd,standOn,type PatrolSide} from '../monster-place.ts';
 import {patrolMargin,type MonsterHit} from '../monster-marks.ts';
-import {unsupporting,type EnemySpawn,type Course} from '../maps.ts';
+import {gateSize,unsupporting,type EnemySpawn,type Course} from '../maps.ts';
 import {quarterTurn} from '../quarter-turn.ts';
 import {type Placed,placedObjects,objectKinds,removeObject,settle,moveObject,holdKey,doorHeight,assignTarget} from '../placed-objects.ts';
 import {roomPlatform,deckAt} from '../room-shape.ts';
@@ -139,6 +139,7 @@ $('monster-still').onclick=()=>wholePatrol(false);
 $('monster-whole').onclick=()=>wholePatrol(true);
 $('monster-remove').onclick=()=>removeMonster(ed.chosen);
 
+const doorWays=['height','width','depth'] as const;
 export let carrying:{course:Course;moved:boolean;before:string}|undefined;
 const samePlaced=(a:Placed|undefined,b:Placed)=>a?.kind===b.kind&&a.index===b.index;
 const objectDepth=(course:Course,at:{x:number;y:number;z?:number})=>at.z??roomPlatform(course,Math.max(0,deckAt(course,at.x,at.y))).z;
@@ -152,11 +153,11 @@ export function showObjects(course=toCourse(ed.drawing)){
  if(!ed.picked)return;
  const {kind,index}=ed.picked,keep=ed.drawing.keep!;
  $('object-name').textContent=objectKinds[kind];
- $('object-key-row').hidden=kind!=='crate';$('object-height-row').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
+ $('object-key-row').hidden=kind!=='crate';$('object-door-rows').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
  if(kind==='crate')$<HTMLInputElement>('object-key').checked=!!keep.crates![index].key;
  if(kind==='gate'){
-  $<HTMLInputElement>('object-height').value=String(keep.gate!.height);
-  $('object-height-value').textContent=keep.gate!.height+' m';
+  const gate=keep.gates![index],size={height:gate.height,...gateSize(gate)};
+  for(const way of doorWays){$<HTMLInputElement>('door-'+way).value=String(size[way]);$('door-'+way+'-value').textContent=size[way]+' m';}
  }
  if(kind==='target'){
   const goal=$<HTMLSelectElement>('object-goal');
@@ -237,13 +238,22 @@ export function dropMarker(){
 $('marker-remove').onclick=()=>{if(ed.marker)removeMarker(ed.marker);};
 $<HTMLInputElement>('object-key').onchange=e=>{
  const on=(e.target as HTMLInputElement).checked;
- // The door needs a key somewhere, so it can only move to another crate.
- if(!on&&ed.drawing.keep!.gate){showObjects();$('status').textContent='The locked door needs its key. Tick another crate to move it.';return;}
- change(()=>holdKey(ed.drawing.keep!,on?ed.picked!.index:null));
+ change(()=>holdKey(ed.drawing.keep!,ed.picked!.index,on));
 };
-$<HTMLInputElement>('object-height').onchange=e=>change(()=>{ed.drawing.keep!.gate!.height=Number((e.target as HTMLInputElement).value);});
-$<HTMLInputElement>('object-height').oninput=e=>{$('object-height-value').textContent=(e.target as HTMLInputElement).value+' m';};
-$('object-fit').onclick=()=>change(()=>{ed.drawing.keep!.gate!.height=doorHeight(toCourse(ed.drawing),ed.drawing.keep!.gate!);});
+const resizeDoor=(size:Partial<Record<typeof doorWays[number],number>>)=>{
+ ed.drawing.keep!.gates=ed.drawing.keep!.gates!.map((old,i)=>i===ed.picked!.index?{...old,...size}:old);
+};
+for(const way of doorWays){
+ const slider=$<HTMLInputElement>('door-'+way);
+ // It stretches as the slider moves, and undo takes back the whole move.
+ let before:string|undefined;
+ slider.oninput=()=>{
+  before??=JSON.stringify(ed.drawing);
+  resizeDoor({[way]:Number(slider.value)});showObjects();
+ };
+ slider.onchange=()=>{if(before)remember(before);before=undefined;update();};
+}
+$('object-fit').onclick=()=>change(()=>resizeDoor({height:doorHeight(toCourse(ed.drawing),ed.drawing.keep!.gates![ed.picked!.index])}));
 $<HTMLSelectElement>('object-goal').onchange=e=>{
  const to=Number((e.target as HTMLSelectElement).value);
  change(()=>{assignTarget(ed.drawing,ed.picked!.index,to);ed.picked={kind:'target',index:to};});

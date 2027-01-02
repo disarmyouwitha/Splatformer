@@ -1,9 +1,8 @@
 import * as T from 'three';
 import type {Block} from './physics.ts';
-import {gateWidth} from './maps.ts';
 import type {ModelLook} from './model-look.ts';
 import type {News} from './sim/state.ts';
-import type {Props} from './sim/props.ts';
+import type {LooseKey,Props} from './sim/props.ts';
 import {woodenCrate,CrateBreakup,type WoodCrate} from './wooden-crate.ts';
 
 const cube=new T.BoxGeometry(1,1,1);
@@ -26,15 +25,15 @@ function keyIcon(){
  piece(icon,gold,.08,-.10,0,.17,.052,.07);
  return icon;
 }
-/** How the crates, the key and the locked door look. `Props` in the simulation says where they are. */
+/** How the crates, keys and locked doors look. `Props` in the simulation says where they are. */
 export class PropsView{
  readonly root=new T.Group();
  private readonly props:Props;
  private readonly look?:ModelLook;
  private readonly crates=new Map<Block,WoodCrate>();
  private readonly debris=new CrateBreakup();
- private readonly door=new T.Group();
- private readonly key=keyIcon();
+ private readonly doors=new Map<Block,T.Group>();
+ private readonly keys=new Map<LooseKey,T.Group>();
  constructor(props:Props,look?:ModelLook){
   this.props=props;this.look=look;
   for(const [body,{key}] of props.crates){
@@ -49,18 +48,20 @@ export class PropsView{
    this.crates.set(body,crate);
    this.root.add(crate.group);
   }
-  if(props.gate){
-   const {h:height}=props.gate,{door}=this;
-   piece(door,metal,0,height/2,0,gateWidth,height,2.8);
-   for(const front of [1,-1]){
-    for(let offset=.35;offset<height;offset+=.54)piece(door,locked,0,offset,1.43*front,.64,.15,.055);
-    const badge=keyIcon();badge.position.set(0,1.15,1.54*front);
-    door.add(badge);
+  for(const [body,{width,depth}] of props.doors){
+   const height=body.h,door=new T.Group();
+   piece(door,metal,0,height/2,0,width,height,depth);
+   // Bars and a key on every side, so it reads as locked however the room is turned.
+   for(const turn of [0,1,2,3]){
+    const side=new T.Group(),wide=turn%2?depth:width,out=(turn%2?width:depth)/2;
+    side.rotation.y=turn*Math.PI/2;
+    for(let offset=.35;offset<height;offset+=.54)piece(side,locked,0,offset,out+.03,wide*.8,.15,.055);
+    const badge=keyIcon();badge.position.set(0,Math.min(1.15,height*.6),out+.14);
+    side.add(badge);door.add(side);
    }
-   this.root.add(door);
+   this.doors.set(body,door);this.root.add(door);
   }
   look?.attach(this.root);
-  look?.attach(this.key);
  }
  /** A crate was hit, or broke. */
  hit({body,hp,x,y,explosive}:Extract<News,{type:'crate'}>){
@@ -85,19 +86,18 @@ export class PropsView{
    group.position.set(x+.042*Math.sin(shake*85)*shake/.13,body.y,z);
    group.rotation.z=.036*Math.sin(shake*60)*shake/.13;
   }
-  const {opening}=props,door=props.gate??opening?.body;
-  if(door){
-   const {x,z}=props.at(door),risen=opening?Math.min(1,(elapsed-opening.started)/.42):0;
-   this.door.position.set(x,door.y+(door.h+.2)*(1-(1-risen)**2),z);
-   this.door.rotation.y=-view*Math.PI/2;
-   this.door.visible=risen<1;
+  for(const [body,door] of this.doors){
+   const {x,z}=props.at(body),opening=props.opening.find(o=>o.body===body),risen=opening?Math.min(1,(elapsed-opening.started)/.42):0;
+   door.position.set(x,body.y+(body.h+.2)*(1-(1-risen)**2),z);
+   door.rotation.y=-view*Math.PI/2;
+   door.visible=risen<1;
   }
-  if(!props.key)this.key.removeFromParent();
-  else{
-   const {home,y}=props.key;
-   this.root.add(this.key);
-   this.key.position.set(home.x,y,home.z);
-   this.key.rotation.y=elapsed*3.1;
+  for(const [loose,key] of this.keys)if(!props.keys.includes(loose)){key.removeFromParent();this.keys.delete(loose);}
+  for(const loose of props.keys){
+   let key=this.keys.get(loose);
+   if(!key){this.keys.set(loose,key=keyIcon());this.look?.attach(key);this.root.add(key);}
+   key.position.set(loose.home.x,loose.y,loose.home.z);
+   key.rotation.y=elapsed*3.1;
   }
  }
 }

@@ -6,7 +6,7 @@ import {deckAt} from '../room-shape.ts';
 import {type EnemyKind,type DrainSpawn} from '../maps.ts';
 import {enemyDeck} from '../level-data.ts';
 import {standOn} from '../monster-place.ts';
-import {type ObjectKind,addObject,settle} from '../placed-objects.ts';
+import {type ObjectKind,addObject,holdKey,settle} from '../placed-objects.ts';
 import {ed,MARKERS,$,pieceAt,MOST_CHECKPOINTS,MOST_MONSTERS,MOST_DRAINS} from './state.ts';
 import {aim,ray,up,cellAt,cursor} from './view.ts';
 import {monsterList} from './placed.ts';
@@ -70,11 +70,13 @@ function placeObject(spot:Spot){
  const at=landingNear(spot);
  if(!at)return;
  monsterList();
- const course=toCourse(ed.drawing),kind=$<HTMLSelectElement>('object-kind').value as ObjectKind;
+ const course=toCourse(ed.drawing),choice=$<HTMLSelectElement>('object-kind').value as ObjectKind|'key';
  const x=at[0],z=at[2],deck=deckAt(course,x,topOf(at),z);
  if(deck<0)return;
- const added=addObject(ed.drawing,course,kind,settle(course,deck,x,z));
- if(typeof added==='string'){$('status').textContent=added;return;}
+ const added=addObject(ed.drawing,choice==='key'?'crate':choice,settle(course,deck,x,z));
+ $('object-note').textContent=typeof added==='string'?added:'Click a platform to add one.';
+ if(typeof added==='string')return;
+ if(choice==='key')holdKey(ed.drawing.keep!,added.index,true);
  ed.picked=added;ed.chosen=-1;$('status').textContent='';
 }
 function toggleDrain(spot:Spot){

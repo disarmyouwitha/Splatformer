@@ -33,6 +33,7 @@ typePicker.onchange=()=>{
 for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('monster-kind').add(new Option(name,kind,kind==='smallfry',
  kind==='smallfry'));
 for(const [kind,name] of Object.entries(objectKinds))$<HTMLSelectElement>('object-kind').add(new Option(name,kind));
+$<HTMLSelectElement>('object-kind').add(new Option('Key (in a crate)','key'),1);
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
 $('flat').onclick=()=>{if(!ed.flat)return setFlat(ed.view);ed.flat=false;refresh();};
 $('undo').onclick=()=>step(undo,redo);

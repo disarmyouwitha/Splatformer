@@ -12,8 +12,9 @@ import {friendAlias} from './look';
 import {jumpPadControl} from './launch';
 import {toggle} from './session';
 import {p,game} from '../sim/state';
+import {gatesOf} from '../maps';
 import {roomLocked} from '../sim/turn';
-import {course,goals,exitGoal,exitReady,protectedBySpawn} from '../sim/level';
+import {course,goals,exitGoal,exitReady,protectedBySpawn,props} from '../sim/level';
 import {display} from './display';
 
 el('ink').style.backgroundColor=FRIENDLY_INK.top;
@@ -75,8 +76,9 @@ export function hud(){
  el('stage').textContent=course().name+' · '+stage.name;
  const exit=exitGoal();
  el('tip').textContent=game.launch?'Squid jump in progress'
-  :exit&&exitReady()&&(stage===exit||exit.guard!==undefined||exit.ink!==undefined||course().gate!==undefined)
+  :exit&&exitReady()&&(stage===exit||exit.guard!==undefined||exit.ink!==undefined||gatesOf(course()).length)
   ?`Exit unlocked · Stand on the glowing jump pad and hold ${jumpPadControl()} to launch.`:stage.tip;
+ el('keys').hidden=!props.held;el('key-count').textContent=`× ${props.held}`;
  el('ink').style.width=p.ink+'%';
  el('inknum').textContent=Math.round(p.ink)+'%';
  el('hp').style.width=p.health+'%';
