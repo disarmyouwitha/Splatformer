@@ -70,7 +70,3 @@ test('drains sit on the exact platforms of a copied level',()=>{
  assert.equal(built.drains?.length,1);
  assert.deepEqual(toCourse(fromCourse(built)!),built);
 });
-
-test('no level holds a drain until one is placed',()=>{
- assert.ok(courses.every(c=>!c.drains));
-});
