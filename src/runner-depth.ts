@@ -246,13 +246,20 @@ export function stopsHead(room:RoomShape,p:State,b:Block,y:number,height:number,
 const overheadLedges=(room:RoomShape,player:State)=>
  room.surfaces.filter(s=>!s.ghost&&acrossBody(s.block,player.x)&&atHeadHeight(s.block,player));
 
-/** How far a ceiling pushes her once she lets go of squid form, to the closest side: to where it ends, or off the edge of her
-    floor. Only a full block that is really over her counts, at her own depth, and if standing would leave her `covered`, what is
-    nearer the camera too. It is 0 if `walls` close both ways, and nothing if she has room to stand. */
-export function ceilingPush(room:RoomShape,player:State,walls:readonly Block[],covered=false){
- const low=room.surfaces.filter(s=>!s.ghost&&atHeadHeight(s.block,player)&&
-  (!s.block.topOnly&&fillsLane(s,player.z)||covered&&s.opaque&&s.front>player.z+.001)).map(s=>s.block);
- if(!low.some(b=>acrossBody(b,player.x,.001)))return undefined;
+/** The ceilings that leave her no room to stand where she is. With depth real, a full block really over her, at her own depth. In
+    the `flat` view of FEZ depth, a full one that shows over her at any depth, and if standing would leave her `covered`, what is
+    nearer the camera too. */
+export function lowCeilings(room:RoomShape,player:State,flat=false,covered?:()=>boolean){
+ const ledges=room.surfaces.filter(s=>!s.ghost&&atHeadHeight(s.block,player)),over=(s:Surface)=>acrossBody(s.block,player.x,.001);
+ if(!ledges.some(over))return [];
+ const hidden=flat&&!!covered?.();
+ const low=ledges.filter(s=>!s.block.topOnly&&(fillsLane(s,player.z)||flat&&!s.glass&&!outOfWay(room,s,player,HEIGHT,true))||
+  hidden&&s.opaque&&s.front>player.z+.001);
+ return low.some(over)?low.map(s=>s.block):[];
+}
+/** How far to the side those ceilings push her: to where they end, or off the edge of her floor if there is another to land on.
+    The closest side that `walls` leave open. It is 0 if there is none. */
+export function ceilingPush(room:RoomShape,player:State,low:readonly Block[],walls:readonly Block[]){
  const floors=room.surfaces.filter(s=>!s.ghost&&room.containsDepth(s,player.z)&&Math.abs(s.block.y+s.block.h-player.y)<.025).map(s=>s.block);
  /** Goes past one block after another, until nothing in the list is over or under her. */
  const past=(blocks:readonly Block[],way:number,slack:number)=>{
@@ -260,8 +267,11 @@ export function ceilingPush(room:RoomShape,player:State,walls:readonly Block[],c
   for(let b:Block|undefined;(b=blocks.find(b=>acrossBody(b,x,slack)));)x=(way>0?b.x+b.w:b.x)+way*(HALF-slack/2);
   return Math.abs(x-player.x);
  };
- const ways=[player.facing<0?-1:1,player.facing<0?1:-1].map(way=>({way,far:Math.min(past(low,way,.001),past(floors,way,.015))})).filter(({way,far})=>
-  !walls.some(b=>{const gap=way>0?b.x-HALF-player.x:player.x-b.x-b.w-HALF;return gap>-.02&&gap<far-.001;}));
+ const lands=(x:number)=>room.surfaces.some(s=>!s.ghost&&s.block.y+s.block.h<player.y-.025&&acrossBody(s.block,x)&&canLand(room,s.block,{x,z:player.z}));
+ const ways=[player.facing<0?-1:1,player.facing<0?1:-1].map(way=>{
+  const clear=past(low,way,.001),edge=past(floors,way,.015);
+  return {way,far:Math.min(clear,edge),safe:clear<=edge||lands(player.x+way*(edge+.05))};
+ }).filter(({way,far,safe})=>safe&&!walls.some(b=>{const gap=way>0?b.x-HALF-player.x:player.x-b.x-b.w-HALF;return gap>-.02&&gap<far-.001;}));
  const best=ways.sort((a,b)=>a.far-b.far)[0];
  return best?best.way*best.far:0;
 }

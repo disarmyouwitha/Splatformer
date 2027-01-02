@@ -4,7 +4,7 @@ import type {Course} from '../src/maps.ts';
 import {player} from '../src/physics.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {Room} from '../src/room.ts';
-import {bodyHeight,ceilingPush,clearTrack,hiderOf} from '../src/runner-depth.ts';
+import {bodyHeight,clearTrack,lowCeilings,hiderOf} from '../src/runner-depth.ts';
 import {advanceRunner} from '../src/runner-step.ts';
 
 /** The same numbers every time, so a failure can be played again. */
@@ -43,7 +43,7 @@ for(const fezDepth of [0,1])for(const seed of seeds[fezDepth])test(`random world
   for(let i=below(4);i>0;i--)room.rotate(player(),1);
   const from=room.surfaces[below(room.surfaces.length)],p=player(from.block.x+next()*from.block.w,from.block.y+from.block.h);
   p.z=from.back+Math.min(.39,from.depth/2)+next()*Math.max(0,from.depth-.78);p.ground=from.block;
-  if(!clearTrack(room,p,from,p.x,p.z)||hiderOf(room,p,bodyHeight(p),true)||ceilingPush(room,p,[])!==undefined)continue;
+  if(!clearTrack(room,p,from,p.x,p.z)||hiderOf(room,p,bodyHeight(p),true)||lowCeilings(room,p,fez).length)continue;
   for(const {block,z} of room.surfaces)for(const face of ['left','right','top'] as const)
    if(next()<.4)room.splat(block,face,(face==='top'?block.w:block.h)/2,z,9,9,1);
   let hidden=0,off=0,move=0,fluid=false,jump=false,down=false,up=false;

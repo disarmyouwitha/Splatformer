@@ -449,6 +449,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | Nothing forces her into squid form, with FEZ depth on or off. This takes back the two decisions about forced squid form from 2026-12-31 and 2027-01-01. | disarmyouwitha |
 | 2027-01-01 | She stands up as soon as she lets go of squid form. A ceiling that is really over her pushes her out to the closest side, even off an edge. | disarmyouwitha. Claude added that with FEZ depth on, a ledge that would hide her with no floor in front pushes her out too, to keep her from being hidden |
 | 2027-01-01 | A level can have several locked doors. Any key opens any door and is used up. The level needs at least as many keys as doors, and the exit opens once every door is open. | disarmyouwitha |
+| 2027-01-01 | Where she has no room to stand, she drops to the next floor as with Down + jump. If she can't, the ceiling pushes her out to the closest side where she can land. If neither works, she is a squid until there is room. With FEZ depth on, a full ceiling counts at any depth, and a turn can cause it too. This replaces the two decisions above about squid form, where a ceiling only counted at her own depth. | disarmyouwitha |
 
 ## Review log
 

@@ -3,7 +3,7 @@ import {HALF,HEIGHT,SWIM_HEIGHT,step,type Block,type Input,type State} from './p
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
 import {stayVisible} from './fez-depth.ts';
-import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,ceilingPush,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
+import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,ceilingPush,lowCeilings,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
  stopsAtSide,stopsHead,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
@@ -87,17 +87,25 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  if(moves.fluid)p.emergeForeground=false;
  else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p,fez)!==undefined;
  p.swimHeld=moves.fluid;
- const background=inBackground(room,p,fez),inAir=!p.ground;
+ const background=inBackground(room,p,fez);
+ // In the flat view nothing may cover her, unless she can come out in front of it.
+ const ceilings=()=>lowCeilings(room,p,fez&&!background,()=>!!hiderOf(room,p,HEIGHT,true)&&!comesOut(room,p,props,p.x,false));
+ // With no room to stand, she drops to the next floor as with Down + jump. Otherwise she is a squid until the ceiling has pushed
+ // her out to the side, or for good if it cannot.
+ if(p.ground&&!moves.fluid&&!p.dropFrom&&ceilings().length)
+  p.fluid=!search('drop',p,explain,tried=>tryDrop(room,p,false,props.bodies(p.z),fez,tried));
+ const inAir=!p.ground;
  const near=background?[...laneContacts(room,p),...props.bodies(p.z)]:runnerContacts(room,p,props,tuning);
  const taken=takenBy(props,p);
  ready?.(near);
  const input:Input={...moves,
   monsterAhead,
   offDepth:b=>room.offDepth(b,p.z),
-  ceilingPush:()=>ceilingPush(room,p,near.filter(b=>b!==p.ground&&!b.topOnly&&besideBody(b,p.y,SWIM_HEIGHT)&&
-   (background||!room.surfaceOf(b)||stopsAtSide(room,p,b,SWIM_HEIGHT,p.x,fez))),
-   // In the flat view nothing may cover her, unless she can come out in front of it.
-   fez&&!background&&!!hiderOf(room,p,HEIGHT,true)&&!comesOut(room,p,props,p.x,false)),
+  ceilingPush:()=>{
+   const low=ceilings();
+   return low.length?ceilingPush(room,p,low,near.filter(b=>b!==p.ground&&!b.topOnly&&besideBody(b,p.y,SWIM_HEIGHT)&&
+    (background||!room.surfaceOf(b)||stopsAtSide(room,p,b,SWIM_HEIGHT,p.x,fez)))):undefined;
+  },
   jumpCeilings:()=>background?[]:jumpCeilings(room,p),
   canGrip:(b,face,height)=>canGrip(room,b,face,p,height),
   projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};

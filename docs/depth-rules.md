@@ -92,7 +92,10 @@ Respawning puts her at the last checkpoint she reached, or at the spawn if she h
 - A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor.
 - Walking off an open edge is a fall.
 - Jumps, rolls and climbs use their own contacts. After a landing on another floor, she stands at its closest edge, with both feet on.
-- **She is a squid only while she holds the button.** When she lets go, she stands up (`ceilingPush` in `src/runner-depth.ts`). If a full ceiling is really over her, at her own depth, it pushes her out to the closest side first, and off the edge if that is closer. With FEZ depth on, one that would hide her with no floor to step onto in front does the same. She stays a squid until she is out. If walls close both ways, she stays put.
+- **She is a squid only while she holds the button.** When she lets go, she stands up. The same goes wherever she has no room to stand, such as after a turn or a landing, for a full ceiling that is really over her at her own depth (`lowCeilings`). With FEZ depth on, a full ceiling that shows over her counts at any depth, and so does one that would hide her with no floor to step onto in front:
+  1. She drops to the next floor below, by the rules for [Down + jump](#dropping-down--jump).
+  2. If she can't, she slides out to the closest side as a squid, and off the edge if there is a floor to land on.
+  3. If neither works, she stays a squid until there is room. While [a turn hides her](#after-a-turn), only ceilings at her own depth count.
 - A full ledge at head height follows the same rule as a wall when she walks up to it:
   - **Behind her:** it is not in the way. She walks past in front of it, and can stand up there.
   - **In her lane:** it stops her at its edge. A squid still fits if the gap is at least 0.4 m.
@@ -134,7 +137,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 
 - She keeps her place in the world when it still fits, even if a wall now hides her. Then the view shows her silhouette.
 - If she would be inside a block or lose her floor, she moves to the closest clear spot on that floor.
-- Nothing puts her into squid form. If a turn or a landing leaves her under a low ledge, she stays standing and can walk out. If she is a squid there already, letting go works as [anywhere else](#walls-and-floors).
+- If the new view leaves her no room to stand under a ceiling, [it moves her out](#walls-and-floors): down, or to the side, or she becomes a squid.
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
   - **Runner** keeps her in the middle. The room swings around her.
   - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200% she is always in the middle.

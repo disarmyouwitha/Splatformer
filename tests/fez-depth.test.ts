@@ -6,7 +6,7 @@ import {block,player,sample,type Block,type State} from '../src/physics.ts';
 import {DEFAULT_PHYSICS} from '../src/physics-tuning.ts';
 import {launchBomb} from '../src/bomb.ts';
 import {moveBomb} from '../src/bomb-depth.ts';
-import {bodyHeight,ceilingPush,clearTrack,hiderOf} from '../src/runner-depth.ts';
+import {bodyHeight,clearTrack,lowCeilings,hiderOf} from '../src/runner-depth.ts';
 import {Room} from '../src/room.ts';
 import {advanceRunner,type LaneSearch,type Moves,type Props} from '../src/runner-step.ts';
 import {replay,StepRecorder} from '../src/depth-report.ts';
@@ -152,7 +152,8 @@ test('with FEZ depth, only the front-most solid block counts: jumping, standing 
   assert.equal(peak>.6,free,`she rose to ${peak}`);
   const under=stacked(low,on),q=player(0,.02,5);q.fluid=true;q.swimHeld=true;
   run(under,q,10,{fluid:true});run(under,q,5);
-  assert.equal(q.fluid,false,'she stands up, as the ledge is not really over her');
+  run(under,q,200);assert.equal(q.fluid,false);
+  assert.ok(Math.abs(Math.abs(q.x)-(free?0:3.39))<.06,`she stands up there, or out from under the ledge: ${q.x}`);
   const bomb=launchBomb(0,.4,0,1,DEFAULT_PHYSICS,0,5);
   for(let i=0;i<30;i++)moveBomb(room,bomb,z=>room.inkRayTargets(z),true);
   assert.equal(bomb.y>1.3,free,`the bomb is at ${bomb.y}`);
@@ -275,7 +276,7 @@ test('a turn that hides her keeps her a silhouette until she walks out, whatever
  }
 });
 
-test('off the back of a ledge onto a floor 1 m below it, she stands behind it, and with FEZ depth it pushes her out',()=>{
+test('off the back of a ledge onto a floor 1 m below it, she stands behind it, and with FEZ depth she drops past it',()=>{
  const press={...idle,down:true,drop:true,jump:true,jumpPressed:true};
  for(const tuning of [DEFAULT_PHYSICS,fez])for(const fluid of [false,true]){
   // From FEZ2: the ledge, a tower 1 m below and behind it, and a lower roof in between, where she used to end up.
@@ -286,8 +287,9 @@ test('off the back of a ledge onto a floor 1 m below it, she stands behind it, a
   const crushed=!!tuning.fezDepth&&!fluid;
   assert.equal(p.ground,crushed?ledge:tower,`FEZ ${tuning.fezDepth}, squid ${fluid}`);
   if(crushed)continue;
-  // Let go, she stands up. With FEZ depth on, the ledge would cover her, so it pushes her out first. Down + jump then works.
-  run(room,p,120,{},tuning);assert.equal(p.fluid,false);assert.ok(Math.abs(p.x-(tuning.fezDepth?-.39:1.4))<.06,`she is at ${p.x}`);
+  // Let go, she stands up. With FEZ depth on, the ledge would cover her, so she drops to the roof below. Without, Down + jump does that.
+  run(room,p,120,{},tuning);assert.equal(p.fluid,false);assert.equal(p.ground,tuning.fezDepth?roof:tower);
+  if(tuning.fezDepth)continue;
   advanceRunner(room,p,press,{tuning});run(room,p,120,{},tuning);
   assert.equal(p.ground,roof);
  }
@@ -317,9 +319,9 @@ test('partly covered counts as showing only with FEZ depth off',()=>{
   const room=fez2(),p=player(1.4,6);p.z=1.39;p.ground=room.surfaces[8].block;
   run(room,p,5,{},tuning);advanceRunner(room,p,{...idle,down:true,drop:true,jump:true,jumpPressed:true},{tuning});run(room,p,120,{},tuning);
   assert.equal(p.ground,room.surfaces[tuning.fezDepth?8:4].block);
-  // Put there, as a turn can, she keeps her form.
+  // Put there, as a turn can, with no room to stand as the view shows it, she drops to a lower floor.
   const q=player(1.4,4);q.z=-1.39;q.ground=room.surfaces[4].block;run(room,q,5,{},tuning);
-  assert.equal(q.fluid,false);
+  run(room,q,200,{},tuning);assert.equal(q.fluid,false);assert.equal(q.y,tuning.fezDepth?2:4);
  }
 });
 
@@ -424,7 +426,7 @@ test('without a turn, no mix of moves leaves her on a floor while something hide
   const from=room.surfaces[Math.floor(random()*9)],b=from.block,p=player(b.x+random()*b.w,b.y+b.h);
   p.z=from.back+.39+random()*Math.max(0,from.depth-.78);p.ground=b;
   const on=!!tuning.fezDepth,hidden=()=>hiderOf(room,p,bodyHeight(p),on);
-  if(hidden()||ceilingPush(room,p,[])!==undefined||!clearTrack(room,p,from,p.x,p.z))continue;
+  if(hidden()||lowCeilings(room,p,on).length||!clearTrack(room,p,from,p.x,p.z))continue;
   const start=`FEZ ${tuning.fezDepth}, run ${n}`;let moves:Partial<Moves>={},was=false;
   for(let i=0;i<500&&p.y>-5;i++){
    const at=i%45;
