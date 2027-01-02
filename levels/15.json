@@ -96,16 +96,23 @@
         "building": 6,
         "topOnly": true
       }
+    ],
+    [
+      -10,
+      6,
+      23,
+      1,
+      null,
+      null,
+      -1.5,
+      1,
+      {
+        "baked": true,
+        "building": 8
+      }
     ]
   ],
   "puzzles": [
-    {
-      "x": -3,
-      "y": 0,
-      "z": 0,
-      "name": "1 / TURN HERE",
-      "tip": "In Tune, under Room turn, switch on Turn freely around monsters. Then turn (Q or E) and see who can reach you. Try FEZ depth on and off."
-    },
     {
       "x": 13,
       "y": 0,
