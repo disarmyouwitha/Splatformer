@@ -12,10 +12,10 @@
       0,
       30,
       2,
-      "friendly",
       null,
-      0,
-      6,
+      null,
+      -3,
+      12,
       {
         "panelIndex": 0,
         "building": 1
@@ -28,25 +28,25 @@
       4,
       null,
       null,
-      0,
-      6,
+      -3,
+      12,
       {
         "panelIndex": 1,
         "building": 2
       }
     ],
     [
-      -1,
+      -2,
       4,
-      2,
+      4,
       4,
       null,
       null,
-      -0.5,
-      5,
+      -4.5,
+      9,
       {
-        "baked": true,
         "panelIndex": 1,
+        "baked": true,
         "building": 3,
         "topOnly": true
       }
@@ -58,11 +58,39 @@
       4,
       null,
       null,
-      0,
-      6,
+      -3,
+      12,
       {
         "panelIndex": 1,
         "building": 4
+      }
+    ],
+    [
+      0,
+      2,
+      2,
+      2,
+      null,
+      null,
+      1.5,
+      1,
+      {
+        "building": 7
+      }
+    ],
+    [
+      -2,
+      1,
+      4,
+      1,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "baked": true,
+        "building": 6,
+        "topOnly": true
       }
     ]
   ],
@@ -85,16 +113,27 @@
   "enemies": [
     {
       "kind": "chum",
-      "x": 6,
+      "x": 4.5,
       "y": 0,
-      "z": 0
+      "patrol": {
+        "left": 9.5,
+        "right": 2.5,
+        "back": 5.5,
+        "front": 0
+      },
+      "z": -2.5
     },
     {
       "kind": "rival",
       "x": 3,
       "y": 0,
       "z": 0,
-      "range": 0
+      "patrol": {
+        "left": 0,
+        "right": 0,
+        "back": 7,
+        "front": 1.5
+      }
     }
   ]
 }
