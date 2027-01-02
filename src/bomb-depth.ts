@@ -27,9 +27,9 @@ function blocks(room:RoomShape,b:Bomb,wall:Block,face:Face,at:number,fez:boolean
 }
 function passes(room:RoomShape,b:Bomb,block:Block,face:Face,at:number,fez:boolean){
  if(face==='top')return restingDepth(room,block,block.x+at,b.z)===undefined;
- // A ledge with top-only collision lets things through from the side and from below.
- if(block.topOnly)return true;
  const surface=room.surfaceOf(block);
+ // A ledge with top-only collision lets things through from the side and from below. Crates and doors always stop a bomb.
+ if(block.topOnly&&surface)return true;
  if(surface?.opaque&&goesInFront(surface,b.z,fez))return true;
  return (face!=='bottom'||fez&&!!surface?.opaque)&&!blocks(room,b,block,face,at,fez);
 }

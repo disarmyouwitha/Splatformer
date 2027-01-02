@@ -42,8 +42,9 @@ export function panelTexture(platform:Platform,index:number,scenic:boolean){
 /** Blocks nothing can stand on or take cover behind. Glass still stops whatever is in its lane. A background block is only
     a picture: nothing touches it. */
 export const unsupporting=(coat:Platform[4])=>coat==='glass'||coat==='background';
-export const crateSize=1.15;
-export type CrateSpawn={x:number;y:number;z?:number;key?:boolean};
+export const crateSize=1;
+/** A `topOnly` crate works like a top-only block. */
+export type CrateSpawn={x:number;y:number;z?:number;key?:boolean;topOnly?:boolean};
 /** `width` runs across the room seen from the South, and `depth` away from the camera. */
 export type GateSpawn={x:number;y:number;z?:number;height:number;width?:number;depth?:number};
 export const gatesOf=({gates,gate}:Pick<Course,'gates'|'gate'>)=>gates??(gate?[gate]:[]);

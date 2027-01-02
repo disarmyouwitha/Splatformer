@@ -98,7 +98,7 @@ test('a turn that leaves her inside a crate, as the view shows it, does not hold
  for(let i=0;i<60;i++)advanceRunner(room,p,moves,options);
  assert.equal(p.fluid,false);assert.ok(p.x>1);
  for(let i=0;i<150;i++)advanceRunner(room,p,{...moves,move:-1},options);
- assert.ok(Math.abs(p.x-.575-.39)<.02,`she is at ${p.x}`);
+ assert.ok(Math.abs(p.x-.5-.39)<.02,`she is at ${p.x}`);
  tuning.fezDepth=0;
 });
 
@@ -117,4 +117,42 @@ test('any key opens any door, each key opens one, and she can hold several',()=>
   assert.equal(at(4.1),'gate');assert.equal(props.held,0);
   assert.equal(at(8),undefined,'both keys are used up');assert.deepEqual([...props.doors.keys()],[second]);assert.ok(third);
  }
+});
+
+test('two crates fit side by side, and each is exactly one block',()=>{
+ const level={...course,gates:[],crates:[{x:.5,y:0,z:.5},{x:1.5,y:0,z:.5}]} as Course,[a,b]=new Props(level,{view:0}).all;
+ assert.deepEqual([a.w,a.h],[1,1]);assert.ok(Math.abs(a.x+a.w-b.x)<1e-9);
+});
+
+test('a top-only crate works exactly like a top-only block, from every side, with FEZ depth on or off',()=>{
+ const floor=[-12,0,24,2,null,null,0,12],base={name:'Top',square:true,start:{x:-8,y:0,z:0},puzzles:[],enemies:[]};
+ const still={move:0,up:false,down:false,fluid:false,jump:false,jumpPressed:false,jumpReleased:false};
+ for(const fezDepth of [0,1])for(const view of [0,1,2,3])for(const lane of [-3,.5,3])for(const way of [1,-1])for(const act of ['walk','jump','stand','drop']){
+  tuning.fezDepth=fezDepth;
+  const twin=new Room({...base,platforms:[floor,[0,1,1,1,null,null,.5,1,{topOnly:true}]]} as unknown as Course);
+  const level={...base,platforms:[floor],crates:[{x:.5,y:0,z:.5,topOnly:true}]} as unknown as Course,room=new Room(level),props=new Props(level,room);
+  const ends=[twin,room].map(at=>{
+   const body=()=>at===room?props.all[0]:at.surfaces[1].block;
+   for(let i=0;i<view;i++)at.rotate(player(),1);
+   const p=player(body().x+body().w/2-way*2.5,0);p.z=lane;p.ground=at.surfaces[0].block;
+   if(act==='stand'||act==='drop'){p.x=body().x+body().w/2;p.y=1;p.z=at===room?props.at(body()).z:at.surfaces[1].z;p.ground=body();}
+   const path:number[]=[];
+   for(let i=0;i<160;i++){
+    const jump=act==='jump'&&i>=10&&i<34||act==='drop'&&i>=10&&i<20;
+    advanceRunner(at,p,{...still,move:act==='walk'||act==='jump'||act==='stand'&&i>40?way:0,down:act==='drop',drop:act==='drop',jump,jumpPressed:jump&&i===10,
+     jumpReleased:act==='jump'&&i===34||act==='drop'&&i===20},{tuning:{...tuning},props:at===room?props:undefined});
+    path.push(...[p.x,p.y,p.z].map(n=>Math.round(n*1e4)/1e4+0));
+   }
+   return path;
+  });
+  assert.deepEqual(ends[1],ends[0],`FEZ ${fezDepth}, view ${view}, lane ${lane}, way ${way}, ${act}`);
+ }
+ tuning.fezDepth=0;
+});
+
+test('shots, bombs and blasts still meet a top-only crate, monsters walk by it, and it is gone once it breaks',()=>{
+ const level={...course,gates:[],crates:[{x:0,y:0,z:0,topOnly:true}]} as Course,props=new Props(level,{view:0}),[box]=props.all;
+ assert.deepEqual(props.bodies(0),[]);assert.deepEqual(props.solids(0),[box]);assert.deepEqual(props.targets(0,()=>false),[box]);
+ assert.equal(props.ledges.length,1);assert.equal(props.blocksSideStep(-2,0,0,1,0,0),false);
+ assert.ok(props.damage([],box,3));assert.equal(props.ledges.length,0);
 });

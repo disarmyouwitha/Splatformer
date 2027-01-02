@@ -7,7 +7,7 @@ import {woodenCrate} from './wooden-crate';
 
 const cube=new T.BoxGeometry(1,1,1),edges=new T.EdgesGeometry(cube),shell=new T.SphereGeometry(.5,20,14);
 const plain=(color:string)=>new T.MeshBasicMaterial({color});
-const gold=plain('#ffc12e'),wood=plain('#d98c45'),metal=plain('#463b57'),target=plain('#ffc957'),hidden=new T.MeshBasicMaterial();
+const gold=plain('#ffc12e'),wood=plain('#d98c45'),metal=plain('#463b57'),target=plain('#ffc957'),/** As on a top-only block. */open=plain('#fbe28d'),hidden=new T.MeshBasicMaterial();
 const bright=new T.LineBasicMaterial({color:'#ffd65c',depthTest:false}),lost=new T.LineBasicMaterial({color:'#ff5a4d',depthTest:false});
 type Shown=Placed&{x:number;y:number;z:number;held:boolean;chosen:boolean};
 
@@ -37,7 +37,9 @@ export class ObjectMarks{
    if(kind==='crate'){
     const crate=this.crates[crates]??=woodenCrate().group;crates++;
     mark.add(crate);
-    if(keep!.crates![index].key)box(gold,[.5,.12,.5],crateSize+.08);
+    const {key,topOnly}=keep!.crates![index];
+    if(topOnly)box(open,[crateSize*1.02,.035,crateSize*1.02],crateSize);
+    if(key)box(gold,[.5,.12,.5],crateSize+.08);
    }else if(kind==='egg'){
     const egg=new T.Mesh(shell,gold);egg.scale.set(.55,.72,.55);egg.position.y=.36;mark.add(egg);
    }else if(kind==='gate'){

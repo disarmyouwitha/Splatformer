@@ -52,10 +52,11 @@ export function validCourse(value:unknown):value is Course{
   &&(e.range===undefined||(finite(e.range)&&e.range>=0))
   &&(e.patrol===undefined||(e.patrol&&finite(e.patrol.left)&&e.patrol.left>=0&&finite(e.patrol.right)&&e.patrol.right>=0&&
    [e.patrol.back,e.patrol.front].every(n=>n===undefined||finite(n)&&n>=0)))))return false;
+ const flag=(on:unknown)=>on===undefined||typeof on==='boolean';
  const placed=(p:{x:number;y:number;z?:number})=>point(p)&&onDeck(p)&&(p.z===undefined||(finite(p.z)&&deckAt(c,p.x,p.y,p.z)>=0));
  if(c.eggs!==undefined&&(!Array.isArray(c.eggs)||c.eggs.length>60||!c.eggs.every(placed)))return false;
  if(c.crates!==undefined&&(!Array.isArray(c.crates)||c.crates.length>60||
-  !c.crates.every(crate=>placed(crate)&&(crate.key===undefined||typeof crate.key==='boolean'))))return false;
+  !c.crates.every(crate=>placed(crate)&&flag(crate.key)&&flag(crate.topOnly))))return false;
  const gates=gatesOf(c);
  if(!Array.isArray(gates)||gates.length>60||!gates.every(gate=>placed(gate)&&finite(gate.height)&&gate.height>=1.2&&
   [gate.width,gate.depth].every(n=>n===undefined||finite(n)&&n>=.5&&n<=150))||gates.length>keyCount(c))return false;
@@ -75,10 +76,9 @@ export function courseProblem(c:Course){
  if(!validCourse(c))return 'Check the platform dimensions and make sure every marker and object is on a ledge.';
  const box=(at:{x:number;y:number;z?:number},width:number,height:number,depth:number)=>
   ({x:at.x-width/2,y:at.y,z:(at.z??roomPlatform(c,Math.max(0,deckAt(c,at.x,at.y))).z)-depth/2,width,height,depth});
- // A crate is a little wider than its 1 m cell. It may still stand right beside a wall or another crate.
  const props=[
   ...(c.eggs??[]).map(at=>box(at,.72,.72,.72)),
-  ...(c.crates??[]).map(at=>box(at,1,crateSize,1)),
+  ...(c.crates??[]).map(at=>box(at,crateSize,crateSize,crateSize)),
   ...gatesOf(c).map(gate=>box(gate,gateSize(gate).width,gate.height,gateSize(gate).depth))
  ],start=box(c.start,.78,1.15,c.start.z===undefined?1000:.78);
  const solids=c.platforms.flatMap(([x,top,width,height,coat],i)=>{

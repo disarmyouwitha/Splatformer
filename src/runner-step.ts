@@ -2,6 +2,7 @@
 import {HALF,HEIGHT,SWIM_HEIGHT,step,type Block,type Input,type State} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
+import type {Surface} from './room-shape.ts';
 import {stayVisible} from './fez-depth.ts';
 import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,ceilingPush,lowCeilings,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
  stopsAtSide,stopsHead,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,type Tried} from './runner-depth.ts';
@@ -9,8 +10,8 @@ import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupport
 /** What the player asks for. The room answers every question about depth itself. */
 export type Moves=Pick<Input,'move'|'up'|'down'|'fluid'|'jump'|'jumpPressed'|'jumpReleased'|'climbUp'|'surgeHeld'|'surgeReleased'>&
  {/** Down is held, so a jump drops to the floor below instead. */drop?:boolean};
-/** Crates and doors. */
-export type Props={bodies(depth:number):Block[];
+/** Crates and doors. `bodies` are solid on every side, and `ledges` are the crates that are only solid on top. */
+export type Props={bodies(depth:number):Block[];readonly ledges?:readonly Surface[];
  blocksSideStep(fromX:number,toX:number,y:number,height:number,fromZ:number,toZ:number):boolean};
 /** Whether a crate or door stands where she would be at a depth. */
 const takenBy=(props:Props,p:State)=>(z:number)=>props.bodies(z).some(b=>b!==p.ground&&acrossBody(b,p.x)&&besideBody(b,p.y,bodyHeight(p)));
@@ -19,6 +20,12 @@ const comesOut=(room:Room,p:State,props:Props,x=p.x,fluid=p.fluid)=>{
  const there={...p,x,fluid,turned:false};
  return stayVisible(room,there,takenBy(props,there));
 };
+/** The room with the top-only crates as blocks of its own, so that one set of rules covers them all. It is only for
+    asking where she can go. Ink and turns belong to the room itself. */
+export function withLedges(room:Room,props:Props):Room{
+ const {ledges}=props;
+ return ledges?.length&&!Object.hasOwn(room,'surfaces')?Object.create(room,{surfaces:{value:[...room.surfaces,...ledges]}}):room;
+}
 const noProps:Props={bodies:()=>[],blocksSideStep:()=>false};
 export type StepOptions={dt?:number;/** How far she gets on the ground before a monster stops her. */monsterAhead?:Input['monsterAhead'];tuning?:Readonly<PhysicsTuning>;props?:Props;
  /** Called once a drop is settled, with what she can touch, just before she moves. With FEZ depth on, it is called
@@ -49,12 +56,13 @@ function drop(room:Room,p:State,moves:Moves,{tuning=DEFAULT_PHYSICS,props=noProp
 /** What she can touch from where she is, props included. A turn can leave her inside a crate as the view shows it. That one
     does not hold her. */
 export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS)=>
- [...touchable(room,p,!!tuning.fezDepth),...props.bodies(p.z).filter(b=>!(p.x>b.x+.05&&p.x<b.x+b.w-.05&&besideBody(b,p.y,bodyHeight(p))))];
+ [...touchable(withLedges(room,props),p,!!tuning.fezDepth),...props.bodies(p.z).filter(b=>!(p.x>b.x+.05&&p.x<b.x+b.w-.05&&besideBody(b,p.y,bodyHeight(p))))];
 
 /** Walks something on a floor from where it stands to `toX`, by her rules for walls in this mode: in front of them, or with depth
     real behind where some of her would show, or stopped at their side. Returns how far it gets, and moves it to another lane if it
     has to. Monsters use this, so that walls mean the same to them as to her. */
 export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noProps){
+ room=withLedges(room,props);
  const height=bodyHeight(p),fromX=p.x,way=Math.sign(toX-fromX);
  // With nothing beside it or just ahead, at any depth, there is nothing to work out.
  const lo=Math.min(fromX,toX)-HALF-.05,hi=Math.max(fromX,toX)+HALF+.05;
@@ -80,10 +88,11 @@ export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noPr
 }
 
 /** Moves her on by one step. Returns the moves that counted. */
-export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
+export function advanceRunner(level:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
  const {dt=1/120,tuning=DEFAULT_PHYSICS,props=noProps,ready,explain,monsterAhead}=options;
+ const room=withLedges(level,props);
  const moves=drop(room,p,asked,options),fez=!!tuning.fezDepth;
- room.feelFrom(p.z);
+ level.feelFrom(p.z);
  if(moves.fluid)p.emergeForeground=false;
  else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p,fez)!==undefined;
  p.swimHeld=moves.fluid;
@@ -141,6 +150,6 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
  if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,taken,tried)))ready?.(runnerContacts(room,p,props,tuning));
  if(p.emergeForeground&&emergeDepth(room,p,fez)===undefined)p.emergeForeground=false;
- room.feelFrom(p.z);
+ level.feelFrom(p.z);
  return moves;
 }

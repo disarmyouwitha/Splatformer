@@ -18,3 +18,11 @@ Before building, even when disarmyouwitha asked for the change:
 If two requests conflict, say so. Do not quietly pick one.
 
 Afterwards, log the decision in `SPEC.md` under the name of whoever made it. Never log an agent's choice as disarmyouwitha's.
+
+## Match the testing to the change
+
+disarmyouwitha does not want a full battery of tests for every trivial change.
+
+- **Trivial changes**, such as editor buttons, labels, looks, docs, a level file, or taking something out: type-check, and run the one test file that covers it, if there is one. Then you are done.
+- **Changes to movement, collision, depth or ink:** run the test files that cover them.
+- **The whole suite** is for large changes across the game, or when disarmyouwitha asks for it.

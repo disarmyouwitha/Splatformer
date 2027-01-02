@@ -26,9 +26,9 @@ function kept(kind:Lists,z:number,find:(z:number)=>Block[]){
 export const inkRayTargets=(z:number)=>kept(seen,z,depth=>[...room.inkRayTargets(depth),
  ...props.targets(depth,(x,y,at)=>room.hiddenAt(x,y,at))]);
 /** What could be in a bomb's way at this depth. `moveBomb` picks what stops it. */
-export const bombSolids=(z:number)=>kept(thrown,z,depth=>[...room.inkRayTargets(depth),...props.bodies(depth)]);
+export const bombSolids=(z:number)=>kept(thrown,z,depth=>[...room.inkRayTargets(depth),...props.solids(depth)]);
 /** The walls that really stand at this depth. Monsters walk into these. */
-export const wallsAt=(z:number)=>kept(lanes,z,depth=>[...room.solidsAt(depth).filter(b=>!b.topOnly),...props.inLane(depth)]);
+export const wallsAt=(z:number)=>kept(lanes,z,depth=>[...room.solidsAt(depth),...props.inLane(depth)].filter(b=>!b.topOnly));
 /** What a blast can reach and what shields it. A block it goes off in front of or behind is out of the way. */
 export function blastTargets(x:number,y:number,z:number){
  return inkRayTargets(z).filter(b=>!room.offDepth(b,z)||x<=b.x||x>=b.x+b.w||y<=b.y||y>=b.y+b.h);

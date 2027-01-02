@@ -196,6 +196,8 @@ So a tower stops her wherever it stands. Make it **top-only** in the editor if s
 
 Crates and doors block her and her bombs from any lane where they show. She can also open the door and pick up the key from any of those lanes. With it off, all of that needs her own lane, whichever side the room is seen from.
 
+A crate can be **top-only**, set in the editor. A locked door is always solid. To her and to monsters, such a crate is a top-only block, with the same rules in both modes (`withLedges` in `src/runner-step.ts`), until it breaks. Shots, bombs and blasts hit it from every side, as they do any crate.
+
 Her own lane follows FEZ's three rules, and each has a function named after it:
 
 1. **She stays visible** (`stayVisible` in `src/fez-depth.ts`). If a block hides her, she moves in front of it. That includes a block that covers only part of her, and a top-only block she is standing inside.

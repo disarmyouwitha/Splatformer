@@ -9,7 +9,7 @@ import {NAME} from './level.ts';
 import {$,ed,deselect,MOST_DRAINS,MOST_MONSTERS} from './state.ts';
 
 /** A copy of what was selected, so later edits to it don't matter. A paste goes beside the last one. */
-type Copied={surfaces:Platform[]}|{object:ObjectKind;at:Place;/** What a crate or a door has of its own. */own?:{key?:boolean;height?:number;width?:number;depth?:number}}|{monster:EnemySpawn}|{drain:Drain};
+type Copied={surfaces:Platform[]}|{object:ObjectKind;at:Place;/** What a crate or a door has of its own. */own?:{key?:boolean;topOnly?:boolean;height?:number;width?:number;depth?:number}}|{monster:EnemySpawn}|{drain:Drain};
 let copied:Copied|undefined;
 const say=(text:string)=>{$('status').textContent=text;};
 

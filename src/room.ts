@@ -64,9 +64,9 @@ export class Room extends RoomShape{
      of a top-only ledge, as she does. */
  inkHit(blocks:Block[],x:number,y:number,nx:number,ny:number,z:number,stayInLane=this.hiddenAt(x,y,z),hers=false){
   return hitBlock(blocks,x,y,nx,ny,(b,face,at)=>{
-   if(hers&&b.topOnly&&face==='bottom')return true;
    const surface=this.surfaceOf(b);
    if(!surface)return false;
+   if(hers&&b.topOnly&&face==='bottom')return true;
    const projected=!this.containsDepth(surface,z);
    if(projected){
     const point=facePoint(b,face,at);

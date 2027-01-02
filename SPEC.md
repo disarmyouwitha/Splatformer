@@ -451,6 +451,8 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A level can have several locked doors. Any key opens any door and is used up. The level needs at least as many keys as doors, and the exit opens once every door is open. | disarmyouwitha |
 | 2027-01-01 | Where she has no room to stand, she drops to the next floor as with Down + jump. If she can't, the ceiling pushes her out to the closest side where she can land. If neither works, she is a squid until there is room. With FEZ depth on, a full ceiling counts at any depth, and a turn can cause it too. This replaces the two decisions above about squid form, where a ceiling only counted at her own depth. | disarmyouwitha |
 | 2027-01-01 | A ceiling only pushes her to the side if she stays on the platform. Otherwise she is a squid until there is room. With FEZ depth on or off. This replaces going off an edge where there was a floor to land on. | disarmyouwitha |
+| 2027-01-01 | A crate is exactly 1 × 1 × 1 m, so crates fit side by side. It was 1.15 m. | disarmyouwitha |
+| 2027-01-01 | A crate can be top-only, and then works like a top-only block. Shots and bombs still hit it. Locked doors always have full collision. | disarmyouwitha |
 
 ## Review log
 

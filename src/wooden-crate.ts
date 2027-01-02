@@ -60,35 +60,40 @@ function plank(parent:T.Group,x:number,y:number,z:number,length:number,width:num
  return board;
 }
 
-/** A cube with planks on every side looks the same from all four views of a room. */
+/** The planks are drawn for a crate this big, and made to fit. */
+const fit=size/1.15;
+/** A cube with planks on every side looks the same from all four views of a room. Its outermost planks end at its sides. */
 export function woodenCrate():WoodCrate{
- const depth=1.12,back=(2.57-depth)/2;
  const group=new T.Group();
  group.name='Breakable shipping crate';
  const core=new T.Mesh(boardGeometry,backing);
- core.scale.set(size,size,depth);
+ core.scale.set(size*.87,size,size*.87);
  core.position.y=size/2;group.add(core);
  const boards:T.Mesh[]=[];
- for(let i=0;i<5;i++)boards.push(plank(group,0,.132+i*.222,1.32-back,1.12,.212,0,i%2));
+ for(let i=0;i<5;i++)boards.push(plank(group,0,.132+i*.222,.442,1.12,.212,0,i%2));
  for(const side of [-1,1]){
-  boards.push(plank(group,side*.495,.575,1.395-back,1.15,.15,Math.PI/2,2));
-  boards.push(plank(group,0,.575+side*.49,1.402-back,.865,.152,0,3));
+  boards.push(plank(group,side*.495,.575,.464,1.15,.15,Math.PI/2,2));
+  boards.push(plank(group,0,.575+side*.49,.466,.865,.152,0,3));
   for(const height of [.096,1.055]){
    const bolt=new T.Mesh(tackGeometry,tack);
-   bolt.position.set(side*.495,height,1.439-back);
+   bolt.position.set(side*.495,height,.478);
    bolt.rotation.x=Math.PI/2;
    group.add(bolt);
   }
  }
  // Two scarf joints split as the lateral braces pull away.
- boards.push(plank(group,0,.575,1.48-back,1.12,.115,Math.PI/4,4));
- for(const sign of [-1,1])boards.push(plank(group,sign*.215,.575-sign*.215,1.48-back,.465,.115,-Math.PI/4,2));
+ boards.push(plank(group,0,.575,.489,1.12,.115,Math.PI/4,4));
+ for(const sign of [-1,1])boards.push(plank(group,sign*.215,.575-sign*.215,.489,.465,.115,-Math.PI/4,2));
  const planks=group.children.filter(part=>part!==core);
+ for(const part of planks){
+  part.position.set(part.position.x*fit,part.position.y*fit,part.position.z*size);
+  part.scale.set(part.scale.x*fit,part.scale.y*fit,part.scale.z*.3);
+ }
  for(let turn=1;turn<4;turn++){
   const side=new T.Group();side.rotation.y=turn*Math.PI/2;
   side.add(...planks.map(part=>part.clone()));group.add(side);
  }
- return {face:1.525-back,group,shake:0,boards};
+ return {face:size/2+.005,group,shake:0,boards};
 }
 
 /** Reuse the original planks. Splinters and boards have no gameplay collision body. */
@@ -101,8 +106,8 @@ export class CrateBreakup{
  impact(parent:T.Group,crate:WoodCrate,body:Block,hp:number,source:Impact,explosive:boolean,look?:ModelLook){
   const home=body.x+size/2,centerY=body.y+size/2;
   const direction=Math.sign(home-source.x)||1;
-  const x=clamp(source.x,home-.55,home+.55);
-  const y=clamp(source.y,centerY-.48,centerY+.48);
+  const x=clamp(source.x,home-.55*fit,home+.55*fit);
+  const y=clamp(source.y,centerY-.48*fit,centerY+.48*fit);
   const broken=hp<=0,middle=crate.group.position.z;
   for(let i=0;i<(broken?11:4);i++){
    const length=.06+.20*Math.random(),width=.018+.03*Math.random();
@@ -117,8 +122,8 @@ export class CrateBreakup{
    const edge=x-home;
    let dx=edge,dy=y-body.y;
    for(let i=0;i<4;i++){
-    const endX=clamp(dx+(Math.random()-.5)*.16-edge*.34,-.545,.545);
-    const endY=clamp(dy+(Math.random()-.5)*.29+(dy>.6?-.08:.08),.05,1.1);
+    const endX=clamp(dx+(Math.random()-.5)*.16-edge*.34,-.545*fit,.545*fit);
+    const endY=clamp(dy+(Math.random()-.5)*.29+(dy>.6?-.08:.08),.05,1.1*fit);
     const crack=new T.Mesh(boardGeometry,fracture);
     crack.position.set((dx+endX)/2,(dy+endY)/2,crate.face);
     crack.rotation.z=Math.atan2(endY-dy,endX-dx);

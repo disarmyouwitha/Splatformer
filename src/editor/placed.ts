@@ -155,8 +155,11 @@ export function showObjects(course=toCourse(ed.drawing)){
  if(!ed.picked)return;
  const {kind,index}=ed.picked,keep=ed.drawing.keep!;
  $('object-name').textContent=objectKinds[kind];
- $('object-key-row').hidden=kind!=='crate';$('object-door-help').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
- if(kind==='crate')$<HTMLInputElement>('object-key').checked=!!keep.crates![index].key;
+ $('object-key-row').hidden=$('object-top-row').hidden=kind!=='crate';$('object-door-help').hidden=kind!=='gate';$('object-goal-row').hidden=kind!=='target';
+ if(kind==='crate'){
+  const {key,topOnly}=keep.crates![index];
+  $<HTMLInputElement>('object-key').checked=!!key;$<HTMLInputElement>('object-top-only').checked=!!topOnly;
+ }
  if(kind==='target'){
   const goal=$<HTMLSelectElement>('object-goal');
   goal.replaceChildren(...ed.drawing.checkpoints.map((_,i)=>new Option('Checkpoint '+(i+1),String(i))));goal.value=String(index);
@@ -265,6 +268,10 @@ $<HTMLInputElement>('marker-text').onchange=e=>{
 $<HTMLTextAreaElement>('marker-tip').onchange=e=>{
  const {index}=ed.marker!,tip=(e.target as HTMLTextAreaElement).value.trim();
  change(()=>{checkpointText(ed.drawing,index).tip=tip;});
+};
+$<HTMLInputElement>('object-top-only').onchange=e=>{
+ const crate=ed.drawing.keep!.crates![ed.picked!.index],on=(e.target as HTMLInputElement).checked;
+ change(()=>{if(on)crate.topOnly=true;else delete crate.topOnly;});
 };
 $<HTMLInputElement>('object-key').onchange=e=>{
  const on=(e.target as HTMLInputElement).checked;
