@@ -10,6 +10,7 @@ import {MAP} from './level.ts';
 import {TOOLS,TOOL_KEYS,BLOCK_KINDS,MARKERS,ed,$,undo,redo} from './state.ts';
 import {refresh,change,step} from './draft.ts';
 import {setFlat} from './camera.ts';
+import {leaveFlat} from './view.ts';
 
 for(const [n,tool] of TOOL_KEYS.entries()){
  const {label,help,color}=TOOLS[tool],button=document.createElement('button');
@@ -35,7 +36,7 @@ for(const [kind,{name}] of Object.entries(enemyStats))$<HTMLSelectElement>('mons
 for(const [kind,name] of Object.entries(objectKinds))$<HTMLSelectElement>('object-kind').add(new Option(name,kind));
 $<HTMLSelectElement>('object-kind').add(new Option('Key (in a crate)','key'),1);
 for(const kind of drainKinds)$<HTMLSelectElement>('drain-kind').add(new Option(kind[0].toUpperCase()+kind.slice(1),kind));
-$('flat').onclick=()=>{if(!ed.flat)return setFlat(ed.view);ed.flat=false;refresh();};
+$('flat').onclick=()=>{if(!ed.flat)return setFlat(ed.view);leaveFlat();refresh();};
 $('undo').onclick=()=>step(undo,redo);
 $('redo').onclick=()=>step(redo,undo);
 $<HTMLInputElement>('cut').oninput=e=>{const v=Number((e.target as HTMLInputElement).value);ed.cut=v>=16?99:v;refresh();};

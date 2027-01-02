@@ -49,7 +49,10 @@ npm run build   # type-check, then build into dist/
 | Reset the camera | | D-pad right |
 | Next render look, next ink style | V, menu | L3, R3 |
 | Closer camera | C | |
-| Back to checkpoint | B | − |
+| Back to checkpoint | B | |
+| Depth debug on or off | Checkbox in Tune | D-pad left |
+| FEZ depth on or off | Checkbox in Tune | − |
+| Copy a depth report | Button in Depth debug | Screenshot |
 | Pause and show all controls | Esc | + |
 | Tune | T | |
 

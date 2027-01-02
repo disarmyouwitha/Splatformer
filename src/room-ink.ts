@@ -4,9 +4,9 @@ import {CELL,facePoint,faceCellCenter} from './physics';
 import {clipTriangles,heldStretches,newestOther,type Stretch} from './ink-clip';
 import {fanReach,strokeFans} from './ink-stroke';
 import {faceOf,isFlat,stampPoint,viewOf,type InkStamp,type Side} from './ink-stamp';
-import {INK_OWNERS,type Room} from './room';
+import {BEHIND,INK_OWNERS,type Room} from './room';
 import {quarterTurn} from './quarter-turn';
-import {playerInk} from './ink-palette';
+import {FRIENDLY_INK,HOSTILE_INK,playerInk,SALMON_INK} from './ink-palette';
 
 type Paint=(owner:number)=>T.Material;
 /** One stroke: all its triangles in the world, how far they reach, and what is left after newer ink is cut out of them.
@@ -31,10 +31,9 @@ const rim=.008,middleUp=.025,raisedUp=.12;
 /** Views that show depth stack the strokes in thin layers, up to this many. The ink stays this flat within its layer. */
 const layerUp=.0005,mostLayers=240,flatter=.02;
 const nothing=new Float64Array(0);
-/** Marks an edge where the ink is only behind a wall. It shows as a flat line, as on a hidden platform. */
-const BEHIND=8;
-const behindInk=new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false});
-const edgePaint=(material:Paint):Paint=>owner=>owner&BEHIND?behindInk:material(owner);
+/** Ink that is only behind a wall shows as a flat line, as on a hidden platform. One for each owner. */
+const behindInk=[FRIENDLY_INK,HOSTILE_INK,SALMON_INK].map(({top})=>new T.MeshBasicMaterial({color:top,side:T.DoubleSide,toneMapped:false}));
+const edgePaint=(material:Paint):Paint=>owner=>owner&BEHIND?behindInk[(owner&~BEHIND)-1]:material(owner);
 function flatShape(length:number):CoatShape{
  const half=length/2,up=.08;
  return {positions:new Float32Array([-half,-up,.07,half,-up,.07,half,up,.07,-half,up,.07]),
@@ -123,7 +122,7 @@ class InkLayer{
  show(wanted:boolean){this.mesh.visible=wanted&&this.live>0;}
 }
 
-type Edge={seen:Uint8Array[];drawn:Uint8Array;touched:number;meshes:T.Mesh[]};
+type Edge={seen:Uint8Array[];drawn:Uint8Array;touched:number;revision:number;meshes:T.Mesh[]};
 export class RoomInkRender{
  /** The strokes, in the world. Whatever holds this has to turn with the room. */
  readonly group=new T.Group();
@@ -395,16 +394,17 @@ export class RoomInkRender{
   if(!side.group.parent){side.group.visible=false;this.rims.add(side.group);}
   for(const [index,{block:b,glass,ghost,z,depth}] of arena.surfaces.entries()){
    if(glass||ghost)continue;
-   const edge=side.edges[index]??={drawn:new Uint8Array(0),meshes:[],touched:-2,seen:rimFaces.map(face=>
+   const edge=side.edges[index]??={drawn:new Uint8Array(0),meshes:[],touched:-2,revision:-1,seen:rimFaces.map(face=>
     Uint8Array.from(ink[index].ink[face],(_,k)=>{
      const {x,y,nx,ny}=facePoint(b,face,faceCellCenter(b,face,k));
      return Number(arena.visibleRim(b,x-nx*.035,y-ny*.035)!==undefined);
     }))};
    const touched=Math.max(-1,...rimFaces.map(face=>ink[index].touched[face]??-1));
-   if(touched===edge.touched)continue;
-   edge.touched=touched;
-   const owners=rimFaces.map((face,f)=>Array.from(ink[index].ink[face],(owner,k)=>
-    owner&&edge.seen[f][k]&&!ink[index].trail?.[face]?.has(k)?owner|(ink[index].behind[face]?.has(k)?BEHIND:0):0));
+   // Where walls stand across it, it also depends on where she is.
+   const revision=arena.isSplit(index)?arena.inkRevision:0;
+   if(touched===edge.touched&&revision===edge.revision)continue;
+   edge.touched=touched;edge.revision=revision;
+   const owners=rimFaces.map((face,f)=>arena.edgeInk(index,face).map((owner,k)=>edge.seen[f][k]?owner:0));
    const now=Uint8Array.from(owners.flat());
    if(now.length===edge.drawn.length&&now.every((owner,i)=>owner===edge.drawn[i]))continue;
    edge.drawn=now;
@@ -477,7 +477,7 @@ export class RoomInkRender{
   }
   this.course=arena;this.view=view;this.revision=revision;
   for(const {mesh,owner} of this.layers.values())mesh.material=material(owner);
-  behindInk.color.set(playerInk.top);
+  behindInk[0].color.set(playerInk.top);
   for(const child of this.sides[view]?.group.children??[])(child as T.Mesh).material=edgePaint(material)(child.userData.owner);
  }
 }

@@ -2,10 +2,10 @@
 import * as T from 'three';
 import {type Spot,spotKey,separateSurfaces} from '../corner-blocks.ts';
 import {ed,deselect,pieceAt,$,MARKERS,redo,undo,TOOL_KEYS} from './state.ts';
-import {canvas,cursor,aim,ray,up,cellAt,look,tiltTo,heading,target,zoomBy} from './view.ts';
+import {canvas,cursor,aim,ray,up,cellAt,look,tiltTo,heading,target,zoomBy,leaveFlat} from './view.ts';
 import {refresh,remember,update,change,step} from './draft.ts';
 import {MOVES,turnFlat,held,setFlat} from './camera.ts';
-import {gizmo,selectFace,deleteSelected,handles} from './surfaces.ts';
+import {gizmo,selectFace,deleteSelected,handles,sliding,grabSurface,slideSurface,dropSurface,overSelected} from './surfaces.ts';
 import {monsterAt,objectAt,removeMonster,dropObjectAway,grabMonster,grabObject,showMonsters,showObjects,hauling,haulMonster,
  carrying,carryObject,dropMonster,dropObject,markerAt,grabMarker,shiftMarker,dropMarker,removeMarker,shifting} from './placed.ts';
 import {cellBox} from './build.ts';
@@ -44,6 +44,8 @@ canvas.addEventListener('pointerdown',e=>{
    if(ed.selected.length){ed.selected=[];refresh();}
    return;
   }
+  // Only what is selected can be dragged, so that dragging anywhere else still slides the view.
+  if(!e.shiftKey&&!ed.textureSource&&grabSurface(e.clientX,e.clientY,e.altKey))return;
   drag={button:0,x:e.clientX,y:e.clientY,moved:false,erase:false,box:e.shiftKey,select:true,done:new Set()};
   return;
  }
@@ -89,6 +91,7 @@ canvas.addEventListener('pointermove',e=>{
  if(hauling)haulMonster(e.clientX,e.clientY);
  else if(carrying)carryObject(e.clientX,e.clientY);
  else if(shifting)shiftMarker(e.clientX,e.clientY);
+ else if(sliding)slideSurface(e.clientX,e.clientY);
  else if(!drag)hover(e.clientX,e.clientY);
  else if(drag.button===0&&!drag.select)paint(e.clientX,e.clientY);
  else moveView(e.clientX,e.clientY);
@@ -103,7 +106,7 @@ function hover(x:number,y:number){
  const point=hit?.point??ray.ray.intersectPlane(new T.Plane(up,0),new T.Vector3());
  const depth=ed.flat?ed.slice:point?.z;
  $('depth').textContent=depth===undefined?'':'Depth '+depth.toFixed(2)+' m';
- if(ed.tool==='select'){if(!monster&&!object)canvas.style.cursor=hit?'pointer':'';return;}
+ if(ed.tool==='select'){if(!monster&&!object)canvas.style.cursor=overSelected(x,y)?'grab':hit?'pointer':'';return;}
  if(monster||object)return;
  const found=pick(x,y,onto(ed.tool==='erase'));
  if(found)outline(found.spot);
@@ -135,12 +138,14 @@ canvas.addEventListener('lostpointercapture',()=>{
  if(hauling)dropMonster();
  if(carrying)dropObject();
  if(shifting)dropMarker();
+ if(sliding)dropSurface();
  drag=undefined;
 });
 canvas.addEventListener('pointerup',e=>{
  if(hauling){dropMonster();return;}
  if(carrying){dropObject();return;}
  if(shifting){dropMarker();return;}
+ if(sliding){if(!dropSurface())selectFace(e.clientX,e.clientY,false);return;}
  const d=drag;drag=undefined;
  if(!d)return;
  if(d.select){if(!d.moved)selectFace(d.x,d.y,d.box);return;}
@@ -188,7 +193,7 @@ addEventListener('keydown',e=>{
  else if(remove&&ed.marker&&!shifting)return removeMarker(ed.marker);
  else if(e.code==='Escape'){deselect();ed.selected=[];ed.textureSource=undefined;}
  else if(e.code==='KeyX')ed.tool='erase';
- else if(e.code==='KeyF'){if(!ed.flat)return setFlat(ed.view);ed.flat=false;}
+ else if(e.code==='KeyF'){if(!ed.flat)return setFlat(ed.view);leaveFlat();}
  else if(e.code==='KeyQ'||e.code==='KeyE'){
   const turn=e.code==='KeyQ'?-1:1;
   if(ed.flat)turnFlat(turn);else look.yaw+=turn*Math.PI/2;

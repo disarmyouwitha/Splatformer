@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decodePad,PadTracker,stick,padAimDirection,type PadLike} from '../src/gamepad.ts';
 import {block,paint,player,step} from '../src/physics.ts';
-function pad(axes=[0,0,0,0],pressed:number[]=[]):PadLike{return {index:0,id:'Nintendo Pro Controller',mapping:'standard',connected:true,axes,buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i),value:Number(pressed.includes(i))}))};}
-test('Nintendo positional mapping: B, ZL, ZR, plus, minus',()=>{const p=decodePad(pad([0,0,0,0],[0,6,7,8,9]));assert.ok(p.jump&&p.fluid&&p.fire&&p.pause&&p.checkpoint);});
+function pad(axes=[0,0,0,0],pressed:number[]=[]):PadLike{return {index:0,id:'Nintendo Pro Controller',mapping:'standard',connected:true,axes,buttons:Array.from({length:21},(_,i)=>({pressed:pressed.includes(i),value:Number(pressed.includes(i))}))};}
+test('Nintendo positional mapping: B, ZL, ZR, plus, minus',()=>{const p=decodePad(pad([0,0,0,0],[0,6,7,8,9]));assert.ok(p.jump&&p.fluid&&p.fire&&p.pause&&p.switchFez);});
 test('left stick drives analog speed and wall directions; right stick aim is inverted vertically',()=>{const p=decodePad(pad([.6,-.8,-.5,-.8]));assert.ok(p.move>0&&p.move<1&&p.up);assert.ok(p.aimX<0&&p.aimY>0&&p.aiming);assert.deepEqual(stick(.05,.07),[0,0]);assert.equal(decodePad(pad([0,.9,0,0])).down,true);});
 test('gamepad edge detection does not repeat pause or jump; release is emitted once',()=>{const t=new PadTracker();assert.equal(t.update(pad()).jumpPressed,false);let v=t.update(pad([0,0,0,0],[0,9]));assert.ok(v.jumpPressed&&v.pausePressed);v=t.update(pad([0,0,0,0],[0,9]));assert.ok(v.jump&&!v.jumpPressed&&!v.pausePressed);v=t.update(pad());assert.equal(v.jumpReleased,true);assert.equal(t.update(pad()).jumpReleased,false);});
 test('unplugging a charged controller does not accidentally release surge',()=>{const t=new PadTracker();t.update(pad([0,0,0,0],[0,6]));const v=t.update(null);assert.ok(!v.jumpReleased&&!v.fluid&&!v.connected);});
@@ -12,7 +12,7 @@ test('holding the stick away on release launches a reverse surge',()=>{const b=b
 test('Switch 2 USB raw HID mapping uses the actual trigger, D-pad and stick indices',()=>{
  const raw=(axes:number[],pressed:number[]):PadLike=>({...pad(axes,pressed),id:'Switch 2 Pro Controller (Vendor: 057e Product: 2069)',mapping:''});
  const p=decodePad(raw([.6,.8,0,-.5,0,.8],[0,5,6,13,14]));
- assert.ok(p.move>0&&p.up&&p.jump&&p.fluid&&p.fire&&p.pause&&p.checkpoint);
+ assert.ok(p.move>0&&p.up&&p.jump&&p.fluid&&p.fire&&p.pause&&p.switchFez);
  assert.ok(p.aimX<0&&p.aimY>0&&p.aiming);
  assert.equal(decodePad(raw([0,0,0,0,0,0],[10,8])).move,0);
  assert.equal(decodePad(raw([0,0,0,0,0,0],[9,11])).zoomIn,true);
@@ -51,7 +51,7 @@ test('L3 and R3 have separate press edges on standard and raw Switch 2 controlle
   assert.ok(down.zoomOut&&!down.zoomIn);
   const left=tracker.update(controller([raw?10:14]));
   assert.equal(left.move,0);
-  assert.ok(left.dpadLeft&&!left.resetView);
+  assert.ok(left.dpadLeft&&!left.resetView);assert.ok(left.dpadLeftPressed);
   const right=tracker.update(controller([raw?9:15]));
   assert.equal(right.move,0);
   assert.ok(right.resetViewPressed&&!right.zoomIn&&!right.zoomOut);
@@ -119,4 +119,12 @@ test('the Nintendo A face button has a press edge independent of Y and X',()=>{
  const a=tracker.update(pad([0,0,0,0],[1]));
  assert.ok(a.faceRightPressed&&!a.cameraResetPressed&&!a.swapWeaponPressed);
  assert.equal(tracker.update(pad([0,0,0,0],[1])).faceRightPressed,false);
+});
+
+test('the Screenshot button copies a report, on the standard layout and the raw one',()=>{
+ for(const layout of [pad([0,0,0,0],[17]),{...pad([0,0,0,0,0,0],[17]),mapping:'',id:'Switch 2 Pro Controller (Vendor: 057e Product: 2069)'}]){
+  const tracker=new PadTracker(),first=tracker.update(layout);
+  assert.ok(first.copyReportPressed&&first.activity&&!first.switchFez);
+  assert.equal(tracker.update(layout).copyReportPressed,false,'held, it copies once');
+ }
 });

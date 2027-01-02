@@ -306,8 +306,7 @@ gizmo.addEventListener('objectChange',()=>{
 gizmo.addEventListener('mouseUp',()=>{
  const before=labelling??stretching?.before;
  labelling=stretching=undefined;
- // A square between the arrows does nothing to a door, so the arrows go back.
- if(before===undefined){if(pickedDoor())refresh();return;}
+ if(before===undefined)return;
  if(before!==JSON.stringify(ed.drawing)){remember(before);update();}else refresh();
 });
 $<HTMLSelectElement>('object-goal').onchange=e=>{

@@ -119,11 +119,12 @@ export function updateDepthDebug(now:number,shownAt:number){
  if(now-drawn<100)return;
  drawn=now;text.textContent=summary();drawMap();
 }
-copy.onclick=async()=>{
- copy.blur();
+/** Copies the last two seconds, whether the view is on or not. */
+export async function copyReport(){
  const report=recorder.report(course(),physicsConsole.settings,room,p);
  try{
   await navigator.clipboard.writeText('DEPTH REPORT · '+course().name+'\n'+summary()+'\n\n```json\n'+JSON.stringify(report)+'\n```\n');
   toast('DEPTH REPORT COPIED');
- }catch{toast('COULD NOT COPY THE REPORT');}
-};
+ }catch{toast('COULD NOT COPY THE REPORT. CLICK THE GAME ONCE AND TRY AGAIN');}
+}
+copy.onclick=()=>{copy.blur();void copyReport();};

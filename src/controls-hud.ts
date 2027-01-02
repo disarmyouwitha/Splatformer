@@ -78,13 +78,14 @@ function padChart({renderLooks}:ControlsState){
   <g class="pad-button" data-pad="LS"><circle cx="240" cy="118" r="25"/><circle class="cap" cx="240" cy="118" r="16"/><text x="240" y="122">L</text></g>
   <g class="pad-button" data-pad="RS"><circle cx="424" cy="180" r="25"/><circle class="cap" cx="424" cy="180" r="16"/><text x="424" y="184">R</text></g>
   <path class="dpad" data-off="false" d="M289 158h14v14h14v14h-14v14h-14v-14h-14v-14h14Z"/>
-  ${button('−',314,98,8)}${button('+',406,98,8)}
+  ${button('−',314,98,8)}${button('+',406,98,8)}${button('●',340,116,8)}
   ${button('X',480,94)}${button('Y',456,118)}${button('A',504,118)}${button('B',480,142)}
   ${label('ZL','Swim','left',40,'M138 36H203')}
   ${label('LS','Move and climb','left',122,'M138 118H213')}
   ${renderLooks?label('L3','Press for next look','left',148,'M138 144H190L221 134'):''}
-  ${label('D','↑ ↓ zoom · → reset','left',223,'M138 210H262L284 193')}
-  ${label('−','Back to checkpoint','left',84,'M138 80H288L306 92')}
+  ${label('D','↑ ↓ zoom · → reset','left',214,'M138 210H262L284 193')}
+  ${label('D','← depth debug','left',232,'')}
+  ${label('−','FEZ depth on or off','left',84,'M138 80H288L306 92')}
   ${label('ZR','Fire','right',39,'M517 35H582')}
   ${label('R','Hold to aim a bomb','right',62,'M511 58H582')}
   ${label('X','Side or ¾ view','right',88,'M493 90L500 84H582')}
@@ -93,6 +94,7 @@ function padChart({renderLooks}:ControlsState){
   ${label('RS','Aim','right',190,'M451 186H582')}
   ${label('R3','Press for next ink style','right',214,'M443 200L455 210H582')}
   <g class="pad-label" data-pad="Y"><path d="M444 122 378 146V262"/><text x="378" y="280" text-anchor="middle">Turn left</text></g>
+  <g class="pad-label" data-pad="●"><path d="M340 106V22"/><text x="330" y="16" text-anchor="middle">Copy report</text></g>
   <g class="pad-label" data-pad="+"><path d="M406 88V22"/><text x="400" y="16" text-anchor="middle">Pause</text></g>
  </svg>`;
 }

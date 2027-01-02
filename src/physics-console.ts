@@ -98,9 +98,11 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
   try{await navigator.clipboard.writeText(JSON.stringify(settings,null,2));notify('SETTINGS COPIED');}
   catch{notify('COULD NOT COPY SETTINGS');}
  });
- /** The checkboxes for these are in the page itself. */
+ /** Some of these have their checkbox in the page itself. */
  function setSwitch(key:TuningSwitch,on:boolean){
   settings[key]=Number(on);
+  const check=checks.get(key);
+  if(check)check.checked=on;
   save();
  }
  return {settings,toggle,setSwitch,close:()=>setOpen(false),isOpen:()=>!panel.hidden};

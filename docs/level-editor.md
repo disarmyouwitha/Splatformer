@@ -8,9 +8,14 @@ Click **Editor** in the game to open the level you are playing, or go to `/corne
 | --- | --- | --- |
 | Pan | Arrow keys, or drag with Select | Left stick |
 | Turn the camera | WASD | Right stick |
-| Turn 90° | A / D in a flat view | D-pad left / right |
-| Zoom | Mouse wheel | D-pad up / down |
-| Straight-on view of the spawn | | Y |
+| Turn 90° | Q / E | Y / A, as in the game |
+| ¾ view, and back to the side | | X, as in the game |
+| Look from the top | | D-pad up |
+| Default view: the spawn, from the South | | D-pad right |
+| Switch between Select, Block and Erase | 1, 2, 3 | D-pad left |
+| Undo | Ctrl+Z | B |
+| **Save to World** | | D-pad down |
+| Zoom | Mouse wheel | ZR closer, ZL further |
 
 The **compass** in the corner turns with the view. The top of the dial is the way you are looking, and the label names the side you see. The game has the same one.
 
@@ -33,9 +38,9 @@ Set the type in either mode. If something is selected, it changes that. Otherwis
 
 **Shapes** is for whole shapes. Select one in 3D, then:
 
-- Drag its arrows to move it. **Half-block snap** moves it by half a block at a time.
-- Turn on **Resize in whole blocks** to make the arrows add or remove layers. The opposite face stays put.
-- Turn off **Snap height to grid** to move it freely up and down, or type the top height.
+- Drag the shape itself to move it across the floor. Hold **Alt** to raise or lower it. In Flat view, and straight from a side, it follows the mouse both ways. Everything that is selected moves together. Dragging anything else slides the view.
+- Drag an arrow to resize it in whole blocks. The opposite side stays put.
+- **Half-block snap** moves it by half a block at a time. Turn off **Snap height to grid** to move it freely up and down, or type the top height.
 - Shift-click to select more shapes. **Combine** makes them one box, and asks before it fills gaps or changes settings.
 - **Keep separate** stops a shape from joining its neighbors when you save.
 - **Clone texture** copies the panel design to the next shape you click.

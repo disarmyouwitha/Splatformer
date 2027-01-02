@@ -10,6 +10,7 @@ import {respawn} from '../sim/respawn';
 import {keys} from './input';
 import {p,game} from '../sim/state';
 import {display} from './display';
+import {copyReport,debugging} from './depth-debug';
 
 export function pollController(){
  const next=readPad();
@@ -17,6 +18,7 @@ export function pollController(){
  if(!listening()||game.launch)return;
  if(next.pausePressed){toggle();return;}
  if(!characterReady)return;
+ if(next.copyReportPressed)void copyReport();
  if(!game.active){if(next.jumpPressed){if(game.complete)nextCourse();else{game.active=true;el('overlay').hidden=true;}}return;}
  if(next.swapWeaponPressed)setCameraView(cameraView==='side'?'angle':'side');
  if(next.resetViewPressed)resetView();
@@ -26,7 +28,11 @@ export function pollController(){
  if(next.cycleLookPressed)cycleRenderLook();
  if(next.cycleInkPressed)cycleInkFinish();
  if(next.connected)bombInput.set('pad',next.bomb);
- if(next.checkpointPressed&&!p.dead){respawn();toast('CHECKPOINT RELOADED');}
+ if(next.dpadLeftPressed)physicsConsole.setSwitch('depthDebug',!debugging());
+ if(next.switchFezPressed){
+  const on=!physicsConsole.settings.fezDepth;
+  physicsConsole.setSwitch('fezDepth',on);toast('FEZ DEPTH '+(on?'ON':'OFF'));
+ }
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
 }
 window.addEventListener('keydown',e=>{

@@ -13,6 +13,7 @@ import {game,onNews,p,tuning,type Enemy,type News} from '../src/sim/state.ts';
 import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
 import {CELL,groundInkOwner,hostileInkOwner} from '../src/physics.ts';
+import {BEHIND} from '../src/room.ts';
 import {ambushLeft,roomLocked,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
@@ -456,6 +457,21 @@ test('her ink that is only behind a wall is marked at the front edge, until she 
  room.splat(floor,'top',-floor.x,3,3,.5,1);assert.equal(marked(0),false);
  room.splat(floor,'top',-floor.x,-3,3,.5,1);assert.equal(marked(0),false,'the ink in front is still there');
  room.splat(floor,'top',-floor.x,3,3,.5,2);assert.deepEqual([ink(0),marked(0)],[2,false]);
+});
+
+test('enemy ink behind a wall shows at the front edge as hers does, wherever she is',()=>{
+ for(const owner of [2,3]){
+  open(level([[-15,0,30,1,null,null,0,8],[-1,4,2,4,null,null,0,2]]));game.leftSpawn=true;
+  const floor=room.surfaces[0].block,cell=(at:number)=>Math.floor((at-floor.x)/CELL),shown=(at:number)=>room.edgeInk(0,'top')[cell(at)];
+  const stand=(z:number)=>{placePlayer(0,0,z);p.ground=floor;simulate(still);};
+  room.splat(floor,'top',-floor.x,-3,1,.5,owner);
+  stand(-3);assert.equal(felt(),owner);assert.equal(shown(0),owner|BEHIND,'she is in it, behind the wall');
+  stand(3);assert.equal(felt(),0);assert.equal(shown(0),owner|BEHIND,'it shows from in front of the wall too, where it does not reach her');
+  assert.equal(shown(9),0,'and there is none over here');
+  // Ink in front of the wall is no longer a secret, and her own behind it still counts from both sides.
+  room.splat(floor,'top',-floor.x,3,1,.5,owner);assert.equal(shown(0),owner);
+  room.splat(floor,'top',-floor.x,3,1,.5,1);stand(-3);assert.equal(shown(0),1);
+ }
 });
 
 test('enemy ink on her own side of a wall counts, and only until she goes round it',()=>{

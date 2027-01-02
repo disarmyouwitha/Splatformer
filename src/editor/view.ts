@@ -65,7 +65,15 @@ const activeCamera=()=>ed.flat||look.orthographicOrbit?ortho:orbit;
 
 /** Which way the camera looks, in 3D or from the side being edited. */
 export const heading=()=>ed.flat?ed.view*Math.PI/2:look.yaw;
-export function tiltTo(next:number){look.pitch=T.MathUtils.clamp(next,-.1,1.5);}
+export function tiltTo(next:number){look.pitch=T.MathUtils.clamp(next,-Math.PI/2,Math.PI/2);}
+/** Looks at the level without perspective, as the game does. */
+export function lookStraight(yaw:number,pitch:number){
+ // Flat view has a zoom of its own. This one shows as much.
+ if(ed.flat)look.distance=look.zoom/orbitScale;
+ look.yaw=yaw;look.pitch=pitch;look.orthographicOrbit=true;ed.flat=false;
+}
+/** Back to the ordinary 3D view. */
+export function leaveFlat(){ed.flat=look.orthographicOrbit=false;}
 export function zoomBy(factor:number){
  if(ed.flat)look.zoom=T.MathUtils.clamp(look.zoom*factor,8,140);
  else look.distance=T.MathUtils.clamp(look.distance*factor,10,260);
@@ -95,7 +103,7 @@ function sizeOrtho(height:number,aspect:number){
 export function aimFlat(aspect:number){
  const angle=heading();
  sizeOrtho(look.zoom,aspect);
- ortho.position.set(target.x+Math.sin(angle)*300,target.y,target.z+Math.cos(angle)*300);ortho.lookAt(target);
+ ortho.position.set(target.x+Math.sin(angle)*300,target.y,target.z+Math.cos(angle)*300);ortho.up.copy(up);ortho.lookAt(target);
  return ortho;
 }
 export function aimOrbit(aspect:number){
@@ -103,6 +111,9 @@ export function aimOrbit(aspect:number){
  if(camera===ortho)sizeOrtho(look.distance*orbitScale,aspect);
  else{orbit.aspect=aspect;orbit.updateProjectionMatrix();}
  camera.position.set(Math.sin(look.yaw)*Math.cos(look.pitch),Math.sin(look.pitch),Math.cos(look.yaw)*Math.cos(look.pitch));
- camera.position.multiplyScalar(look.distance).add(target);camera.lookAt(target);
+ camera.position.multiplyScalar(look.distance).add(target);
+ // Straight up or down, the world's up says nothing about which way round the picture goes.
+ camera.up.set(-Math.sin(look.yaw)*Math.sin(look.pitch),Math.cos(look.pitch),-Math.cos(look.yaw)*Math.sin(look.pitch));
+ camera.lookAt(target);
  return camera;
 }

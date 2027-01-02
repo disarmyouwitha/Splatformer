@@ -20,6 +20,8 @@ type Look={contact:number;/** The owner of each split cell, on each side of the 
 type Split={id:number;face:Face;i:number;gaps:Stretch[]};
 type Stretch=readonly [back:number,front:number];
 const sharedFaces=['top','left','right'] as const;
+/** Marks ink on a front edge that is really behind a wall. */
+export const BEHIND=8;
 const gapAt=(gaps:readonly Stretch[],z:number)=>{
  const away=gaps.map(([back,front])=>Math.max(back-z,z-front,0));
  return away.indexOf(Math.min(...away));
@@ -350,6 +352,19 @@ export class Room extends RoomShape{
    blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk().ink[i]),trail:undefined,newest:{},touched:{},behind:{}} as RimBlock))};
   rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks),more);
   return rims.blocks;
+ }
+
+ /** Whether walls stand across a side of a block, so that what shows at its front edge depends on where she is. */
+ isSplit(index:number){const {at}=this.splitCells();return sharedFaces.some(face=>at.has(index+face));}
+ /** Who owns the ink to show along the front edge of a block, cell by cell. Ink that is only behind a wall has `BEHIND` added.
+     If there is different ink behind several walls, it is what she stands in, or else the nearest to the camera. */
+ edgeInk(index:number,face:typeof sharedFaces[number]){
+  const rim=this.rimInk()[index],row=this.splitCells().at.get(index+face),felt=this.surfaces[index].block.ink[face],{sides}=this.looks[this.view];
+  return Array.from(rim.ink[face],(owner,k)=>{
+   if(owner&&!rim.behind[face]?.has(k))return rim.trail?.[face]?.has(k)?0:owner;
+   const split=row?.[k],hidden=split===undefined?owner:felt[k]||sides?.[split].filter(Boolean).at(-1)||owner;
+   return hidden&&hidden|BEHIND;
+  });
  }
 
  /** The newest stroke of each owner along a wall that faces the camera, by height. */

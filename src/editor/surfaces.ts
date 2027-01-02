@@ -25,11 +25,13 @@ const topOnly=$<HTMLInputElement>('top-only');
 const elevation=$<HTMLInputElement>('surface-y');
 const snap=$<HTMLInputElement>('snap');
 const halfSnap=$<HTMLInputElement>('half-snap');
-const extrude=$<HTMLInputElement>('extrude');
-extrude.onchange=()=>showSelection();
 export const gizmo=new TransformControls(orbit,canvas);
 export const pivot=new T.Object3D();
 export const handles=gizmo.getHelper();
+// Only the arrows. The squares between them would be in the way of grabbing the shape itself.
+const squares:T.Object3D[]=[];
+handles.traverse(part=>{if(['XY','YZ','XZ','XYZ'].includes(part.name))squares.push(part);});
+for(const part of squares)part.removeFromParent();
 scene.add(pivot,handles);
 gizmo.setSize(.65);
 gizmo.enabled=false;
@@ -57,11 +59,8 @@ $('lower').onclick=()=>moveSelected(ed.selected[0][1]-.1);
 $('raise').onclick=()=>moveSelected(ed.selected[0][1]+.1);
 gizmo.addEventListener('mouseDown',()=>{
  moving=ed.picks.find(mesh=>mesh.userData.box===ed.selected[0]);
- moveOrigins.clear();
- for(const mesh of ed.picks)if(ed.selected.includes(mesh.userData.box))moveOrigins.set(mesh,mesh.position.clone());
  origin.copy(pivot.position);
  resize=undefined;
- if(!extrude.checked)return;
  const axis=gizmo.axis==='X'?0:gizmo.axis==='Y'?1:gizmo.axis==='Z'?2:undefined;
  if(axis===undefined)return;
  // TransformControls uses the same axis name for the two opposing arrows.
@@ -69,53 +68,78 @@ gizmo.addEventListener('mouseDown',()=>{
  resize={axis,face:pointStart.getComponent(axis)<0?-1:1,steps:0};
 });
 gizmo.addEventListener('objectChange',()=>{
- if(!moving)return;
- const delta=pivot.position.clone().sub(origin);
- if(extrude.checked){
-  if(!resize)return;
-  const {axis,face}=resize;
-  resize.steps=Math.round(face*delta.getComponent(axis));
-  const box=ed.selected[0];
-  const next=resizedSurface(box,axis,face,resize.steps)??box;
-  moving.scale.set(next[2],next[3],next[7]??6);
-  moving.position.set(next[0]+next[2]/2,next[1]-next[3]/2,next[6]??0);
-  elevation.value=String(next[1]);
-  return;
- }
- // Free height never changes the horizontal lanes.
- const horizontalStep=halfSnap.checked?.5:1;
- delta.x=Math.round(delta.x/horizontalStep)*horizontalStep;
- delta.z=Math.round(delta.z/horizontalStep)*horizontalStep;
- if(snap.checked&&gizmo.axis?.includes('Y')){
-  const top=ed.selected[0][1];
-  const verticalStep=halfSnap.checked?.5:1;
-  delta.y=Math.round((top+delta.y)/verticalStep)*verticalStep-top;
- }
- for(const [mesh,start] of moveOrigins)mesh.position.copy(start).add(delta);
- elevation.value=String(Math.round((ed.selected[0][1]+delta.y)*1e6)/1e6);
+ if(!moving||!resize)return;
+ const {axis,face}=resize;
+ resize.steps=Math.round(face*(pivot.position.getComponent(axis)-origin.getComponent(axis)));
+ const box=ed.selected[0];
+ const next=resizedSurface(box,axis,face,resize.steps)??box;
+ moving.scale.set(next[2],next[3],next[7]??6);
+ moving.position.set(next[0]+next[2]/2,next[1]-next[3]/2,next[6]??0);
+ elevation.value=String(next[1]);
 });
 gizmo.addEventListener('mouseUp',()=>{
  if(!moving)return;
- const delta=moving.position.clone().sub(origin);
  moving=undefined;
- moveOrigins.clear();
  pivot.position.copy(origin);
- if(extrude.checked){
-  const before=JSON.stringify(ed.drawing);
-  const next=resize?.steps&&resizeSurface(ed.drawing,ed.selected[0],resize.axis,resize.face,resize.steps);
-  if(next){
-   remember(before);
-   ed.selected=[next];
-   $('status').textContent='';
-   update();
-  }else{
-   if(resize&&resize.steps>0)$('status').textContent='Extrusion needs empty grid cells within the level.';
-   refresh();
-  }
-  return;
+ const before=JSON.stringify(ed.drawing);
+ const next=resize?.steps&&resizeSurface(ed.drawing,ed.selected[0],resize.axis,resize.face,resize.steps);
+ if(next){
+  remember(before);
+  ed.selected=[next];
+  $('status').textContent='';
+  update();
+ }else{
+  if(resize&&resize.steps>0)$('status').textContent='Extrusion needs empty grid cells within the level.';
+  refresh();
  }
- if(!moveSelected(ed.selected[0][1]+delta.y,delta.x,delta.z))refresh();
 });
+/** What is selected, being dragged by hand from where it was grabbed. */
+export let sliding:{from:T.Vector3;plane:T.Plane;delta:T.Vector3;/** Which ways it goes. */along:boolean;up:boolean}|undefined;
+/** The selected shape under the pointer, if that is what is in front. */
+function selectedAt(x:number,y:number){
+ if(!ed.surfaces||!ed.selected.length)return;
+ aim(x,y);
+ const hit=ray.intersectObjects(ed.picks,false)[0];
+ return hit&&ed.selected.includes(hit.object.userData.box)?hit:undefined;
+}
+export const overSelected=(x:number,y:number)=>!!selectedAt(x,y);
+/** Takes hold of the selected shapes. They slide along the floor, or go up and down with `lift`. Seen level from a side they do both. */
+export function grabSurface(x:number,y:number,lift:boolean){
+ const hit=selectedAt(x,y);
+ if(!hit)return false;
+ const facing=ray.ray.direction.clone(),level=ed.flat||Math.abs(facing.y)<.05;
+ // From straight above there is no up and down to see.
+ const upright=level||lift&&Math.abs(facing.y)<.95;
+ facing.y=0;
+ moveOrigins.clear();
+ for(const mesh of ed.picks)if(ed.selected.includes(mesh.userData.box))moveOrigins.set(mesh,mesh.position.clone());
+ const plane=new T.Plane().setFromNormalAndCoplanarPoint(upright?facing.normalize():new T.Vector3(0,1,0),hit.point);
+ sliding={from:hit.point.clone(),plane,delta:new T.Vector3(),along:level||!upright,up:upright};
+ return true;
+}
+export function slideSurface(x:number,y:number){
+ const {from,plane,delta,along,up}=sliding!;
+ aim(x,y);
+ const at=ray.ray.intersectPlane(plane,new T.Vector3());
+ if(!at)return;
+ delta.copy(at).sub(from);
+ if(!along)delta.x=delta.z=0;
+ if(!up)delta.y=0;
+ const step=halfSnap.checked?.5:1,top=ed.selected[0][1];
+ delta.x=Math.round(delta.x/step)*step;delta.z=Math.round(delta.z/step)*step;
+ if(snap.checked&&delta.y)delta.y=Math.round((top+delta.y)/step)*step-top;
+ for(const [mesh,start] of moveOrigins)mesh.position.copy(start).add(delta);
+ handles.visible=!delta.lengthSq()&&gizmo.enabled;
+ elevation.value=String(Math.round((top+delta.y)*1e6)/1e6);
+}
+/** Lets go, and returns whether anything moved. */
+export function dropSurface(){
+ const {delta}=sliding!;
+ sliding=undefined;moveOrigins.clear();
+ if(!delta.lengthSq())return false;
+ if(!moveSelected(ed.selected[0][1]+delta.y,delta.x,delta.z))refresh();
+ return true;
+}
 export function showSelection(){
  $('selection').hidden=!ed.selected.length;
  const clone=$<HTMLButtonElement>('clone-texture');
@@ -123,7 +147,7 @@ export function showSelection(){
  clone.disabled=ed.selected.some(p=>unsupporting(p[4])||p[4]==='invisible');
  clone.textContent=ed.textureSource?'Cancel clone':'Clone texture';
  const buildings=new Set(ed.selected.map(p=>ed.surfaces&&p[8]?.building||p));
- const mesh=ed.surfaces&&!ed.flat&&buildings.size===1?ed.picks.find(m=>m.userData.box===ed.selected[0]):undefined;
+ const mesh=ed.surfaces&&!ed.flat&&ed.selected.length===1?ed.picks.find(m=>m.userData.box===ed.selected[0]):undefined;
  // Doors and labels look after the arrows themselves, and redraw in the middle of a drag.
  if(ed.picked?.kind!=='gate'&&ed.marker?.kind!=='label')gizmo.enabled=handles.visible=!!mesh&&!ed.textureSource;
  if(mesh)pivot.position.copy(mesh.position);
@@ -135,10 +159,8 @@ export function showSelection(){
  $('elevation').hidden=!ed.surfaces||buildings.size!==1;
  $<HTMLButtonElement>('combine').disabled=!ed.surfaces||ed.selected.length<2;
  elevation.value=String(box[1]);
- extrude.disabled=!mesh||ed.selected.length!==1;
- if(extrude.disabled)extrude.checked=false;
- snap.disabled=halfSnap.disabled=extrude.checked;
- gizmo.showY=!extrude.checked||Number.isInteger(box[3])||!!ed.drawing.keep?.fixed?.includes(box);
+ // A thin ledge has one height.
+ gizmo.showY=Number.isInteger(box[3])||!!ed.drawing.keep?.fixed?.includes(box);
  topOnly.disabled=ed.selected.some(p=>unsupporting(p[4]));
  topOnly.checked=ed.selected.every(p=>p[8]?.topOnly);
  topOnly.indeterminate=!topOnly.checked&&ed.selected.some(p=>p[8]?.topOnly);

@@ -83,6 +83,19 @@
       }
     ],
     [
+      13,
+      1,
+      1,
+      1,
+      null,
+      null,
+      1.5,
+      1,
+      {
+        "building": 12
+      }
+    ],
+    [
       -2,
       1,
       4,
@@ -128,6 +141,20 @@
     [
       -11,
       6,
+      26,
+      1,
+      null,
+      null,
+      -7.5,
+      3,
+      {
+        "baked": true,
+        "building": 10
+      }
+    ],
+    [
+      -11,
+      6,
       24,
       1,
       null,
@@ -137,20 +164,6 @@
       {
         "baked": true,
         "building": 8
-      }
-    ],
-    [
-      -11,
-      6,
-      22,
-      1,
-      null,
-      null,
-      -7.5,
-      4,
-      {
-        "baked": true,
-        "building": 10
       }
     ]
   ],
@@ -162,7 +175,7 @@
       "name": "EXIT",
       "tip": "Ink a wall and swim over it to meet them face to face.",
       "label": {
-        "x": -13,
+        "x": -14.5,
         "y": 2.5,
         "z": -6
       }
@@ -203,15 +216,15 @@
   ],
   "crates": [
     {
-      "x": 12.5,
+      "x": 13.5,
       "y": 0,
       "key": true,
-      "z": 1.5
+      "z": 2.5
     }
   ],
   "gates": [
     {
-      "x": -9.5,
+      "x": -10,
       "y": 0,
       "height": 2,
       "width": 2,
