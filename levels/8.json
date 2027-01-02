@@ -72,6 +72,7 @@
     {
       "x": -18,
       "y": 9,
+      "z": 0,
       "name": "Marker 1",
       "tip": "Reach the next marker."
     }

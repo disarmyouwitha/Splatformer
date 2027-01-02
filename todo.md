@@ -51,3 +51,12 @@
 # SPY / STEALTH GAME : don't get detected in your ink?
 # JET SET RADIO-LIKE SHMOVEMENT GAME
 # ASSASSIN / ASSASSIN CREED LIKE
+
+======
+
+# Future direction: turning the room on mobile
+* Tilt the device left / right to turn the room a quarter.
+* Backup: two-finger swipe left / right.
+> Has to work WHILE swimming: later on they need to swim and turn at pretty much the same time, so turning can't take both thumbs off the controls.
+> Watch out for: iPhones ask permission for the motion sensor, and the screen can flip to portrait if tilted too far.
+* Right now there is no way to turn the room on a phone or tablet.

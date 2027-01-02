@@ -125,7 +125,7 @@ Respawning puts her at the last checkpoint she reached, or at the spawn if she h
   - With FEZ depth on, all of these stop her.
   - If a turn leaves her standing behind one, she can walk back out.
 - She can walk and stand up through a top-only ledge that covers only her head. With FEZ depth on, that works only if it is behind her.
-- A block that crosses her lane is never drawn over her. If her arms reach past its edge, or she jumps up through a top-only block, she is drawn in front of it. Only blocks wholly nearer the camera turn her into a silhouette.
+- A block that crosses her lane is never drawn over her. If her arms reach past its edge, or she jumps up through a top-only block, she is drawn in front of it. If she is about to come down behind that block instead, she is a silhouette on the way too. Only blocks wholly nearer the camera turn her into a silhouette.
 - While a low full ceiling pushes her out, the squid is drawn in front, unless something already covers it. Then it stays a silhouette. Her lane stays the same.
 
 ### Walking around a wall
