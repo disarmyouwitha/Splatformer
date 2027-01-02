@@ -37,7 +37,7 @@ test('a ledge in her lane stops her at its edge, and a squid still fits under it
  assert.ok(Math.abs(p.x-out)<.06,`pushed from ${from} to ${p.x}`);
 });
 
-test('a ceiling pushes her out to the closest side, off the edge if that is closer, and never through a wall',()=>{
+test('a ceiling pushes her out to the closest side, and never through a wall or off the platform',()=>{
  const course=(ledge:number[],...more:unknown[])=>new Room({name:'Under',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
   platforms:[[-10,0,20,1,null,null,0,2],[ledge[0],1.8,ledge[1],1,null,null,0,2],...more] as unknown as Course['platforms']});
  for(const fezDepth of [0,1]){
@@ -53,17 +53,17 @@ test('a ceiling pushes her out to the closest side, off the edge if that is clos
   // A dead end with walls both ways: she stays a squid.
   const shut=letGo(course([0,4],[-2,3,2,3,null,null,0,2],[4,3,2,3,null,null,0,2]),1);assert.ok(shut.fluid&&Math.abs(shut.x-1)<.06);
   // On a narrow wall under a long pipe there is no way out on it. She drops in front of a top-only wall, as with Down + jump, which
-  // never goes down through a full one. That leaves the edge.
+  // never goes down through a full one. On that she stays a squid, and is not pushed off the edge.
   for(const topOnly of [true,undefined]){
    const pipe=new Room({name:'Pipe',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
    platforms:[[-10,0,20,1,null,null,0,6],[-2,4,4,4,null,null,0,2,{topOnly}],[-10,5.8,20,1,null,null,0,2]] as Course['platforms']});
-   const fell=letGo(pipe,1,4,1);assert.ok(!fell.fluid&&fell.y===0&&Math.abs(fell.x-(topOnly?1:2.39))<.06,`${fell.x}, ${fell.y}`);
+   const fell=letGo(pipe,1,4,1);assert.ok(fell.fluid===!topOnly&&fell.y===(topOnly?0:4)&&Math.abs(fell.x-1)<.06,`${fell.x}, ${fell.y}`);
   }
-  // Over a pit there is nowhere to land, so she stays a squid. With a floor to one side only, she goes off that edge.
+  // The same over a pit, and with a floor beside it. A ceiling that ends before the platform does still pushes her out.
   const over=(...floors:unknown[])=>new Room({name:'Pit',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
    platforms:[[-2,4,4,1,null,null,0,2],[-10,5.8,20,1,null,null,0,2],...floors] as unknown as Course['platforms']});
   const held=letGo(over(),1,4);assert.ok(held.fluid&&held.y===4&&Math.abs(held.x-1)<.06,`${held.x}, ${held.y}`);
-  const far=letGo(over([-8,0,6,1,null,null,0,2]),1,4);assert.ok(!far.fluid&&far.y===0&&far.x<-2,`${far.x}, ${far.y}`);
+  const beside=letGo(over([-8,0,6,1,null,null,0,2]),1,4);assert.ok(beside.fluid&&beside.y===4&&Math.abs(beside.x-1)<.06,`${beside.x}, ${beside.y}`);
  }
 });
 

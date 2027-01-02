@@ -257,8 +257,8 @@ export function lowCeilings(room:RoomShape,player:State,flat=false,covered?:()=>
   hidden&&s.opaque&&s.front>player.z+.001);
  return low.some(over)?low.map(s=>s.block):[];
 }
-/** How far to the side those ceilings push her: to where they end, or off the edge of her floor if there is another to land on.
-    The closest side that `walls` leave open. It is 0 if there is none. */
+/** How far to the side those ceilings push her to where they end: the closest side that `walls` leave open, and where her floor
+    goes on. It is 0 if there is none, as nothing pushes her off a platform. */
 export function ceilingPush(room:RoomShape,player:State,low:readonly Block[],walls:readonly Block[]){
  const floors=room.surfaces.filter(s=>!s.ghost&&room.containsDepth(s,player.z)&&Math.abs(s.block.y+s.block.h-player.y)<.025).map(s=>s.block);
  /** Goes past one block after another, until nothing in the list is over or under her. */
@@ -267,11 +267,8 @@ export function ceilingPush(room:RoomShape,player:State,low:readonly Block[],wal
   for(let b:Block|undefined;(b=blocks.find(b=>acrossBody(b,x,slack)));)x=(way>0?b.x+b.w:b.x)+way*(HALF-slack/2);
   return Math.abs(x-player.x);
  };
- const lands=(x:number)=>room.surfaces.some(s=>!s.ghost&&s.block.y+s.block.h<player.y-.025&&acrossBody(s.block,x)&&canLand(room,s.block,{x,z:player.z}));
- const ways=[player.facing<0?-1:1,player.facing<0?1:-1].map(way=>{
-  const clear=past(low,way,.001),edge=past(floors,way,.015);
-  return {way,far:Math.min(clear,edge),safe:clear<=edge||lands(player.x+way*(edge+.05))};
- }).filter(({way,far,safe})=>safe&&!walls.some(b=>{const gap=way>0?b.x-HALF-player.x:player.x-b.x-b.w-HALF;return gap>-.02&&gap<far-.001;}));
+ const ways=[player.facing<0?-1:1,player.facing<0?1:-1].map(way=>({way,far:past(low,way,.001)}))
+  .filter(({way,far})=>far<past(floors,way,.015)-.05&&!walls.some(b=>{const gap=way>0?b.x-HALF-player.x:player.x-b.x-b.w-HALF;return gap>-.02&&gap<far-.001;}));
  const best=ways.sort((a,b)=>a.far-b.far)[0];
  return best?best.way*best.far:0;
 }

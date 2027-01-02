@@ -94,7 +94,7 @@ Respawning puts her at the last checkpoint she reached, or at the spawn if she h
 - Jumps, rolls and climbs use their own contacts. After a landing on another floor, she stands at its closest edge, with both feet on.
 - **She is a squid only while she holds the button.** When she lets go, she stands up. The same goes wherever she has no room to stand, such as after a turn or a landing, for a full ceiling that is really over her at her own depth (`lowCeilings`). With FEZ depth on, a full ceiling that shows over her counts at any depth, and so does one that would hide her with no floor to step onto in front:
   1. She drops to the next floor below, by the rules for [Down + jump](#dropping-down--jump).
-  2. If she can't, she slides out to the closest side as a squid, and off the edge if there is a floor to land on.
+  2. If she can't, she slides out to the closest side as a squid, if that keeps her on the platform (`ceilingPush`). Nothing pushes her off an edge.
   3. If neither works, she stays a squid until there is room. While [a turn hides her](#after-a-turn), only ceilings at her own depth count.
 - A full ledge at head height follows the same rule as a wall when she walks up to it:
   - **Behind her:** it is not in the way. She walks past in front of it, and can stand up there.
