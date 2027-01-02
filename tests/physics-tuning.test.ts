@@ -86,7 +86,7 @@ test('new movement and bomb defaults migrate previous unchanged settings without
  assert.equal(migrateV5Defaults({...DEFAULT_PHYSICS,wallRollJumpHeight:8**2/(2*22)}).wallRollJumpHeight,1.45);
  assert.equal(migrateV6Defaults({...DEFAULT_PHYSICS,turnLift:10}).turnLift,0);
  assert.equal(migrateV6Defaults({...DEFAULT_PHYSICS,turnLift:25}).turnLift,25);
- assert.equal(migrateV6Defaults({...DEFAULT_PHYSICS,turnZoomOut:12}).turnZoomOut,25);
+ assert.equal(migrateV6Defaults({...DEFAULT_PHYSICS,turnZoomOut:12}).turnZoomOut,DEFAULT_PHYSICS.turnZoomOut);
  assert.equal(migrateV6Defaults({...DEFAULT_PHYSICS,turnZoomOut:5}).turnZoomOut,5);
  const custom=migratePhysicsDefaults({bombThrowSpeed:8,airAcceleration:13,swimMomentumLift:.1});
  assert.equal(custom.bombThrowSpeed,8);assert.equal(custom.airAcceleration,13);assert.equal(custom.swimMomentumLift,.1);

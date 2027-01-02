@@ -30,7 +30,7 @@ In the rest of this guide, "FEZ depth off" means OURS and "FEZ depth on" means F
 - **What counts as hidden** (`hiderOf`): only what covers all of her, standing up, or a block she is inside that reaches below her head.
 - **Passing behind** (`goesBehind`, `walkBehind`): as with it off, but only behind a top-only block.
 - **Landing:** she can land behind a block while part of her shows, if there is no place in front.
-- **Down + jump** (`landingBelow`): it takes her to the highest floor below where she fits and part of her shows, in front or behind. She falls straight through a top-only block. Off a full one she goes at its front, or else its back. So she can drop from behind a low wall or a ledge, but never through a wall that is between her and where she would fall. She still needs headroom as the view shows it. None of the steps under [Dropping](#dropping-down--jump) about edges and lower floors in front apply.
+- **Down + jump** (`landingBelow`): it takes her to the highest floor below where she fits and part of her shows, in front or behind. She falls straight through a top-only block, unless she would land with her head inside it. Otherwise she goes off the front, as far out as it takes to get past what is below, and off the back only if nothing in front works. So she can drop from behind a low wall or a ledge, but never through a wall that is between her and where she would fall. She still needs headroom as the view shows it. None of the steps under [Dropping](#dropping-down--jump) about edges and lower floors in front apply.
 - **After a turn:** she is only a silhouette if it covers all of her.
 - **In the air:** she is still moved out in front, but only when she is covered completely.
 

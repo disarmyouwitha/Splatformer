@@ -87,12 +87,15 @@ test('Down + jump in FINAL goes to the highest floor below where part of her sho
  };
  for(const fluid of [false,true]){
   // From a report: off a small ledge, onto the platform right below it, and not the ground in front.
-  assert.deepEqual(drop([ledge,high],2,.61,FINAL,fluid),[3,.61]);
+  assert.deepEqual(drop([ledge,high],2,.61,FINAL,fluid),[3,-.39],'behind it, and not with her head inside');
   assert.deepEqual(drop([ledge,high],2,.61,OURS,fluid),[0,1.39],'OURS keeps the old way');
  }
  assert.deepEqual(drop([ledge,low],1,-.6,FINAL),[0,-2.39],'from behind a low wall, off the back');
  assert.deepEqual(drop([[...ledge,open],low],1,-.6,FINAL),[0,-.6],'or straight down through a top-only one');
  assert.deepEqual(drop([ledge,low],1,-.6,OURS),[3,-.6]);
+ // From a report: a box under the ledge reaches further out than the ledge. There is still room in front of it.
+ assert.deepEqual(drop([ledge,[-3,1,2,1,null,null,0,4]],1,.61,FINAL),[0,1.39]);
+ assert.deepEqual(drop([ledge,[-1,1,2,1,null,null,0,4]],1,.61,FINAL),[0,2.39],'in front of the box, and not behind it');
  // Behind a tower, nothing of her would show.
  assert.deepEqual(drop([[-1,4,2,4,null,null,.5,1,open]],1,.5,FINAL),[0,1.39]);
 });

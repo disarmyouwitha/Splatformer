@@ -490,13 +490,14 @@ function landingOffEdge({room,player,source,below,height,props,tried}:Drop,fez:b
  }
  return landingDepth??backEdgeDepth;
 }
-/** FINAL: the highest floor below where she fits and some of her shows. She falls straight through a top-only block, and otherwise
-    goes off the front or the back. She never goes through a wall to get there. */
+/** FINAL: the highest floor below where she fits and some of her shows. She falls straight through a top-only block, unless she would
+    land with her head inside it. Otherwise she goes off the front, as far out as it takes, and only then off the back. She never goes
+    through a wall to get there. */
 function landingBelow({room,player,source,below,height,props,tried}:Drop){
  const from=source.block,overlaps=(b:Block)=>acrossBody(b,player.x),top=(b:Block)=>b.y+b.h;
  const across=room.surfaces.filter(s=>s!==source&&!s.ghost&&!s.glass&&overlaps(s.block));
  const front=Math.max(player.z,source.front+HALF),back=Math.min(player.z,source.back-HALF);
- const edges=across.flatMap(s=>[s.front+HALF,s.back-HALF]).sort((a,b)=>Math.abs(a-player.z)-Math.abs(b-player.z));
+ const edges=across.flatMap(s=>[s.front+HALF,s.back-HALF]);
  for(const target of below){
   const y=top(target.block),half=Math.max(0,target.depth/2-HALF),lo=target.z-half,hi=target.z+half;
   if(!from.topOnly&&from.y<y+height-.001){tried?.(player.z,blockName(room,target)+': no headroom under her floor');continue;}
@@ -516,9 +517,11 @@ function landingBelow({room,player,source,below,height,props,tried}:Drop){
    const hiding=hiderOf(room,there,height,'final');
    return hiding&&'she would land hidden behind '+blockName(room,hiding);
   };
-  for(const z of [...(from.topOnly?[clamp(player.z,lo,hi)]:[]),clamp(front,lo,hi),clamp(back,lo,hi),...edges]){
-   // A full block has to be cleared, at its front or its back.
-   if(z<lo-.001||z>hi+.001||!from.topOnly&&z<front-.001&&z>back+.001)continue;
+  const fits=[front,back,lo,hi,...edges].filter(z=>z>=lo-.001&&z<=hi+.001);
+  const clear=[...fits.filter(z=>z>=front-.001).sort((a,b)=>a-b),...fits.filter(z=>z<=back+.001).sort((a,b)=>b-a)];
+  const through=from.topOnly?[clamp(player.z,lo,hi)]:[];
+  // Measured standing, as a squid stands up again.
+  for(const z of from.y<y+HEIGHT-.001?[...clear,...through]:[...through,...clear]){
    const refused=why(z);
    if(!refused)return z;
    tried?.(z,blockName(room,target)+': '+refused);
