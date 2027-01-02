@@ -68,9 +68,14 @@ test('crates and doors block only in their own lane, and with FEZ depth wherever
   const props=new Props(course,{view}),covered=new Props(course,{view,hiddenAt:()=>true});
   for(const fezDepth of [0,1]){
    tuning.fezDepth=fezDepth;
-   assert.equal(props.bodies(500).length,fezDepth?props.all.length:0);
+   assert.equal(props.solids(500).length,fezDepth?props.all.length:0);
+   assert.deepEqual(props.bodies(500),fezDepth?props.all.filter(b=>!b.topOnly):[]);
    assert.equal(covered.bodies(500).length,0);
-   for(const body of props.all)assert.ok(covered.bodies(covered.at(covered.all[props.all.indexOf(body)]).z).length>0);
+   for(const body of covered.all){
+    const z=covered.at(body).z;
+    assert.ok(covered.solids(z).includes(body));
+    assert.equal(covered.bodies(z).includes(body),!body.topOnly);
+   }
   }
   tuning.fezDepth=0;
  }

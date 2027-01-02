@@ -66,17 +66,19 @@ test('a bomb target stays on its spot of the deck from every side',()=>{
 test('crates and the locked door turn with the room and only block a runner at their depth',()=>{
  const course=rooms.find(course=>course.crates)!;
  const from={view:0},props=new Props(course,from),crates=course.crates!;
- assert.equal(props.bodies(0).length,crates.length+1,'seen from the front, all of them are in the starting lane');
+ assert.equal(props.solids(0).length,crates.length+1,'all are in the starting lane');
+ assert.equal(props.bodies(0).length,crates.filter(c=>!c.topOnly).length+1,'only full crates and the door block the sides');
  assert.deepEqual(props.bodies(3),[]);
  from.view=1;
  assert.deepEqual(props.bodies(999),[]);
  for(const crate of crates){
-  const [body,...others]=props.bodies(crate.x);
+  const [body,...others]=props.solids(crate.x);
+  assert.equal(props.bodies(crate.x).includes(body),!crate.topOnly);
   assert.equal(others.length,0);near(body.x+body.w/2,0,'across');
   assert.deepEqual(props.bodies(crate.x+body.w/2+.39),[],'a runner who stood against it is not caught inside');
  }
  from.view=2;
- assert.deepEqual(props.bodies(0).slice(0,-1).map(body=>Math.round((body.x+body.w/2)*1e6)/1e6),crates.map(crate=>-crate.x));
+ assert.deepEqual(props.solids(0).slice(0,-1).map(body=>Math.round((body.x+body.w/2)*1e6)/1e6),crates.map(crate=>-crate.x));
  // Break the key crate from behind, then open the door from the front.
  const key=crates.find(crate=>crate.key)!,list=props.bodies(0);
  const box=list.find(body=>Math.abs(body.x+body.w/2+key.x)<1e-6)!;
@@ -84,7 +86,7 @@ test('crates and the locked door turn with the room and only block a runner at t
  from.view=0;
  assert.equal(props.update([],key.x,0,0),'key');
  assert.equal(props.update([],course.gates![0].x+1,0,0),'gate');
- assert.equal(props.bodies(0).length,crates.length-1);
+ assert.equal(props.solids(0).length,crates.length-1);
 });
 
 test('the low tunnel still stops a runner and admits a swimmer',()=>{
