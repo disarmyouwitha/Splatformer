@@ -4,7 +4,7 @@ import {courses} from '../src/maps.ts';
 import {player,type State} from '../src/physics.ts';
 import {DEFAULT_PHYSICS,FINAL_DEPTH,depthName,validatePhysics} from '../src/physics-tuning.ts';
 import {Room} from '../src/room.ts';
-import {depthRules,hiderOf,landsBehind} from '../src/runner-depth.ts';
+import {depthRules,hiderOf,insideBlock} from '../src/runner-depth.ts';
 import {advanceRunner,type Moves} from '../src/runner-step.ts';
 import {startLevel} from '../src/sim/campaign.ts';
 import {goals,placePlayer,room as playedRoom} from '../src/sim/level.ts';
@@ -100,16 +100,14 @@ test('Down + jump in FINAL goes to the highest floor below where part of her sho
  assert.deepEqual(drop([[-1,4,2,4,null,null,.5,1,open]],1,.5,FINAL),[0,1.39]);
 });
 
-test('in the air inside a ledge, she is a silhouette if she comes down behind it, and not if she jumps onto it',()=>{
- // FEZ2, from a report: a squid roll off the tower, through the ledge in front, onto the roof behind it.
- const room=new Room({name:'Roll',square:true,start:{x:-5,y:0,z:0},puzzles:[],enemies:[],platforms:[[-8,0,16,1,null,null,0,6],
-  [-2,4,6,4,null,null,-2,2,{topOnly:true}],[0,6,4,1,null,null,2,2,{topOnly:true}]]} as unknown as (typeof courses)[number]);
- const p=player(2,4.4);p.z=1.39;p.fluid=true;
- const behind=(peak:number)=>landsBehind(room,p,depthRules(FINAL),peak,1.6,2);
- assert.equal(behind(4.5),true);
- assert.equal(behind(6.1),false,'over the ledge');
- p.x=-5;assert.equal(behind(4.5),false,'away from it');
- p.x=2;p.y=0;p.ground=room.surfaces[0].block;assert.equal(behind(0),false,'on the floor');
+test('whatever part of her is inside a block is drawn behind it, and beside a block she is drawn in front',()=>{
+ const room=new Room({name:'Inside',square:true,start:{x:-5,y:0,z:0},puzzles:[],enemies:[],platforms:[[-8,0,16,1,null,null,0,6],
+  [-1,2,2,1,null,null,0,2,{topOnly:true}]]} as unknown as (typeof courses)[number]),p=player(0,0);
+ p.ground=room.surfaces[0].block;
+ const inside=(x:number,y:number,z:number)=>{p.x=x;p.y=y;p.z=z;return insideBlock(room,p);};
+ assert.equal(inside(0,0,0),true,'her head');assert.equal(inside(0,1.5,0),true,'on her way up through it');
+ assert.equal(inside(-1.39,1,0),false,'beside it');assert.equal(inside(0,2,0),false,'on top of it');
+ assert.equal(inside(0,0,2),false,'in front of it');
 });
 
 test('in FINAL she steps clear of a top-only ledge at her head, in front or else behind, and walks through it only if neither has room',()=>{

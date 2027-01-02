@@ -127,6 +127,7 @@ Each level is one file in `levels/`, numbered from 0:
 | 16 | PAINT YARD, a 120 m square with 20 m walls and no exit, for painting a lot |
 | 17 | NEW_FEZ, free play |
 | 18 | FINAL LAB, one station for each thing that sets the FINAL depth rules apart |
+| 19 | LEDGE LAB, every way to meet a ledge at head height |
 
 On your own computer, **Save to World** in the editor writes straight to these files. Commit them to share the level. **Save as…** keeps a copy in that browser only.
 

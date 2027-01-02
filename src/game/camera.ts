@@ -10,7 +10,7 @@ import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
 import {sideTints} from '../chamber-art';
 import {blockPanels,roomBounds,roomCenter} from './arena';
 import {pad,travelCamera} from './input';
-import {depthRules,drawnDepth,emergeDepth,landsBehind} from '../runner-depth';
+import {depthRules,drawnDepth,emergeDepth,insideBlock} from '../runner-depth';
 import {withLedges} from '../runner-step';
 import {type CameraView,display} from './display';
 import {p,game,tuning} from '../sim/state';
@@ -96,8 +96,8 @@ export function playerDepth(){
  const surface=room.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
  const supportDepth=surface?room.faceDepth(surface.block,p.z):p.z;
- const shape=withLedges(room,props),peak=p.y+Math.max(0,p.vy)**2/(2*tuning.gravity);
- if(landsBehind(shape,p,depthRules(tuning.fezDepth),peak,1.6,2))return p.z;
+ const shape=withLedges(room,props);
+ if(insideBlock(shape,p))return p.z;
  return Math.max(drawnDepth(shape,p,1.6,2),supportDepth,p.emergeForeground?emergeDepth(room,p,depthRules(tuning.fezDepth))??-Infinity:-Infinity);
 }
 let shownDepth=0;

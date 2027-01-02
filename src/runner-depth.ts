@@ -287,21 +287,10 @@ export function drawnDepth(room:RoomShape,{x,y,z}:{x:number;y:number;z:number},r
  const front=Math.max(z,...near.filter(s=>s.back<z&&s.front>z).map(s=>s.front+HALF));
  return Math.max(z,Math.min(front,...near.filter(s=>s.back>=z).map(s=>s.back-.05)));
 }
-/** Whether she is in the air inside a ledge, and comes down behind it. Then she is drawn in her own lane, as a silhouette, and not in
-    front of it until she lands. A jump that takes her over the ledge, to `peak`, is not such a fall. */
-export function landsBehind(room:RoomShape,player:State,fez:DepthRules,peak:number,reach:number,height:number){
- if(player.ground||player.wall)return false;
- const {x,y,z}=player;
- const inside=room.surfaces.filter(({block:b,opaque,back,front})=>opaque&&back<z&&front>z&&b.y+b.h>peak&&
-  b.x<x+reach&&b.x+b.w>x-reach&&b.y<y+height&&b.y+b.h>y+.01);
- if(!inside.length)return false;
- const floors=room.surfaces.filter(s=>!s.ghost&&s.block!==player.dropFrom&&acrossBody(s.block,x)&&s.block.y+s.block.h<=y+.025&&
-  canLand(room,s.block,player)&&landsOnFloor(room,player,s.block,fez,true)).sort((a,b)=>b.block.y+b.block.h-a.block.y-a.block.h);
- if(!floors[0])return false;
- const {block}=floors[0],there={...player,y:block.y+block.h,ground:block};
- staySupported(room,there,undefined,fez,true);
- return inside.some(s=>nearer(s,there.z));
-}
+/** Whether part of her is inside a block in her own lane, as when she passes through a top-only one. Then she is drawn in that lane,
+    so the block covers that part. Just touching it, as beside a wall, does not count. */
+export const insideBlock=(room:RoomShape,p:State)=>room.surfaces.some(s=>s.opaque&&s.block!==p.ground&&s.back<p.z&&s.front>p.z&&
+ acrossBody(s.block,p.x)&&besideBody(s.block,p.y,bodyHeight(p)));
 
 /** Presentation depth for surfacing under a ledge she cannot stand up behind. The gameplay lane stays put. With something in
     front of her body as it is now, she stays a silhouette. */
