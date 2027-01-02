@@ -94,7 +94,7 @@ export type Input={move:number,up:boolean,down:boolean,fluid:boolean,jump:boolea
  monsterAhead?:(fromX:number,toX:number,height:number)=>number;
  /** Whether she shows now, but catching an edge would put her at `x`, where she is hidden. In the air as well. */
  hidesGrab?:(x:number,height:number)=>boolean;
- jumpCeilings?:()=>Block[];climbUp?:boolean;hasLowCeiling?:()=>boolean;inStandingLane?:(block:Block)=>boolean;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
+ jumpCeilings?:()=>Block[];climbUp?:boolean;/** How far to the side a ceiling pushes her when she stands up, if one is over her. */ceilingPush?:()=>number|undefined;canGrip?:(block:Block,face:'left'|'right',height:number)=>boolean;canLand?:(block:Block)=>boolean;offDepth?:(block:Block)=>boolean;surgeHeld?:boolean,surgeReleased?:boolean;projectedWall?:Block;walkAround?:(fromX:number,toX:number,height:number)=>boolean};
 export function player(x=1,y=0,z=0):State{
  return{x,y,z,vx:0,vy:0,fluid:false,ground:null,wall:null,wallCoatDelay:0,ledgeHang:null,rollWall:null,charge:0,surgeFlight:0,surgeCrest:null,
   surgeArmor:0,rollTime:0,rollDuration:ROLL_DURATION,rollArmor:0,rollDirection:null,rollExitFacing:false,stride:false,inkJump:false,
@@ -247,11 +247,12 @@ function runTimers(p:State,dt:number){
  p.rollArmor=Math.max(0,p.rollArmor-dt);
  p.surgeArmor=Math.max(0,p.surgeArmor-dt);
 }
-/** Squid or Inkling, and which way she faces. She stays a squid where there is no room to stand up. Returns her height. */
-function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading){
- let height=input.fluid||p.dropFrom&&p.fluid?SWIM_HEIGHT:HEIGHT;
- if(!input.fluid&&p.fluid&&(input.hasLowCeiling?.()||bs.some(b=>!b.topOnly&&p.x+HALF>b.x+.001&&p.x-HALF<b.x+b.w-.001&&
-  p.y+HEIGHT>b.y+.001&&p.y<b.y+b.h-.001&&input.inStandingLane?.(b)!==false)))height=SWIM_HEIGHT;
+/** How fast a ceiling pushes her out, in meters per second. It slows down at the end. */
+const CEILING_PUSH=5;
+/** Squid or Inkling, and which way she faces. She stands up as soon as she lets go, or once a ceiling has `pushed` her out
+    from under it. Returns her height. */
+function takeForm(p:State,input:Input,bs:Block[],moveFacing:Heading,pushed:boolean){
+ let height=input.fluid||pushed||p.dropFrom&&p.fluid?SWIM_HEIGHT:HEIGHT;
  p.fluid=height===SWIM_HEIGHT;
  if(moveFacing!==null&&!isSquidRolling(p)){
   p.facing=moveFacing;
@@ -543,7 +544,8 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  p.stride=input.move!==0||(!p.ground&&p.stride);
  const moveFacing:Heading=input.move===0?null:input.move>0?1:-1;
  runTimers(p,dt);
- const height=takeForm(p,input,bs,moveFacing);
+ const push=!input.fluid&&p.fluid&&!p.dropFrom?input.ceilingPush?.():undefined;
+ const height=takeForm(p,input,bs,moveFacing,push!==undefined);
  const groundInk=groundInkOwner(p),swim=p.fluid&&groundInk===1,r=p.rollInput;
  if(p.fluid&&p.ground){r.ledgeTime=LEDGE_JUMP_GRACE;r.ledgeInk=groundInk;}
  else r.ledgeTime=Math.max(0,r.ledgeTime-dt);
@@ -578,6 +580,7 @@ export function step(p:State,input:Input,bs:Block[],dt:number,tuning:Tuning=DEFA
  else if(p.wallCoatDelay>.12&&input.up&&!input.move)p.vy-=tuning.gravity*dt;
  else if(p.ledgeHang&&!input.move){p.vx=0;p.vy=-.52;}
  else{p.charge=0;moveFreely(p,input,bs,groundInk,grip,dt,tuning);}
+ if(push&&p.ground)p.vx=Math.sign(push)*Math.min(CEILING_PUSH,Math.abs(push)*10+.3);
  // Coasting out of ink with a neutral stick keeps the direction of travel,
  // even if a brief reversal changed the facing before momentum reversed.
  if((wasFluid||p.fluid)&&p.rollDirection===null&&!p.rollExitFacing&&moveFacing===null&&Math.abs(p.vx)>.08)p.facing=p.vx>0?1:-1;

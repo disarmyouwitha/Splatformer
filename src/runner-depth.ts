@@ -246,13 +246,24 @@ export function stopsHead(room:RoomShape,p:State,b:Block,y:number,height:number,
 const overheadLedges=(room:RoomShape,player:State)=>
  room.surfaces.filter(s=>!s.ghost&&acrossBody(s.block,player.x)&&atHeadHeight(s.block,player));
 
-/** Whether a ledge keeps her from standing up. It has to agree with `touchable` and `goesBehind` on which ledges she can walk past. */
-export function hasLowCeiling(room:RoomShape,player:State,fez=false,comesOut=()=>false){
- const ledges=overheadLedges(room,player);
- // With `fez`, a top-only ledge over her head covers her. She stands up only if she can come out in front of it.
- if(fez&&player.ground&&ledges.some(s=>s.block.topOnly&&s.opaque&&s.front>player.z+.001)&&!comesOut())return true;
- return ledges.some(s=>!s.block.topOnly&&!outOfWay(room,s,player,HEIGHT,fez)&&!goesBehind(room,s,player,fez)&&
-  (!s.glass||inStandingLane(room,s.block,player.z)));
+/** How far a ceiling pushes her once she lets go of squid form, to the closest side: to where it ends, or off the edge of her
+    floor. Only a full block that is really over her counts, at her own depth, and if standing would leave her `covered`, what is
+    nearer the camera too. It is 0 if `walls` close both ways, and nothing if she has room to stand. */
+export function ceilingPush(room:RoomShape,player:State,walls:readonly Block[],covered=false){
+ const low=room.surfaces.filter(s=>!s.ghost&&atHeadHeight(s.block,player)&&
+  (!s.block.topOnly&&fillsLane(s,player.z)||covered&&s.opaque&&s.front>player.z+.001)).map(s=>s.block);
+ if(!low.some(b=>acrossBody(b,player.x,.001)))return undefined;
+ const floors=room.surfaces.filter(s=>!s.ghost&&room.containsDepth(s,player.z)&&Math.abs(s.block.y+s.block.h-player.y)<.025).map(s=>s.block);
+ /** Goes past one block after another, until nothing in the list is over or under her. */
+ const past=(blocks:readonly Block[],way:number,slack:number)=>{
+  let x=player.x;
+  for(let b:Block|undefined;(b=blocks.find(b=>acrossBody(b,x,slack)));)x=(way>0?b.x+b.w:b.x)+way*(HALF-slack/2);
+  return Math.abs(x-player.x);
+ };
+ const ways=[player.facing<0?-1:1,player.facing<0?1:-1].map(way=>({way,far:Math.min(past(low,way,.001),past(floors,way,.015))})).filter(({way,far})=>
+  !walls.some(b=>{const gap=way>0?b.x-HALF-player.x:player.x-b.x-b.w-HALF;return gap>-.02&&gap<far-.001;}));
+ const best=ways.sort((a,b)=>a.far-b.far)[0];
+ return best?best.way*best.far:0;
 }
 
 /** The depth to draw something at. A block that crosses its lane is beside it, or something it passes through, so whatever

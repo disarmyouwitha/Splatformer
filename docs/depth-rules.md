@@ -84,7 +84,7 @@ Adapted from FEZ. See [where these rules come from](#where-these-rules-come-from
 
 Near an edge she can be off balance (`offBalance` in `src/physics.ts`): three lines go down from her, one from each side and one from the middle, and two of them miss the floor. For now it only makes her teeter.
 
-Respawning puts her at the last checkpoint she reached, or at the spawn if she has reached none, and turns the room back to South, even if it is locked. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
+Respawning puts her at the last checkpoint she reached, or at the spawn if she has reached none, and turns the room back to South. In a locked room the view stays as it is: she is placed as from the South, and then the room turns to the locked side. So she keeps her spot, but a wall can hide her there. That goes for dying and for reloading a checkpoint. Nothing else moves her in depth.
 
 ## Walls and floors
 
@@ -92,15 +92,16 @@ Respawning puts her at the last checkpoint she reached, or at the spawn if she h
 - A wall that crosses her lane stops her at its edge. A lane in front of a wall stays open, even where it steps down to a lower floor.
 - Walking off an open edge is a fall.
 - Jumps, rolls and climbs use their own contacts. After a landing on another floor, she stands at its closest edge, with both feet on.
-- A full ledge at head height follows the same rule as a wall, whether she walks up to it or stands up from squid form:
+- **She is a squid only while she holds the button.** When she lets go, she stands up (`ceilingPush` in `src/runner-depth.ts`). If a full ceiling is really over her, at her own depth, it pushes her out to the closest side first, and off the edge if that is closer. With FEZ depth on, one that would hide her with no floor to step onto in front does the same. She stays a squid until she is out. If walls close both ways, she stays put.
+- A full ledge at head height follows the same rule as a wall when she walks up to it:
   - **Behind her:** it is not in the way. She walks past in front of it, and can stand up there.
-  - **In her lane:** it stops her at its edge, and she cannot stand up under it. A squid still fits if the gap is at least 0.4 m.
+  - **In her lane:** it stops her at its edge. A squid still fits if the gap is at least 0.4 m.
   - **Nearer the camera:** she walks in behind it and can stand there while part of her shows (`goesBehind`). She can't jump up behind it.
   - With FEZ depth on, all of these stop her.
   - If a turn leaves her standing behind one, she can walk back out.
 - She can walk and stand up through a top-only ledge that covers only her head. With FEZ depth on, that works only if it is behind her.
 - A block that crosses her lane is never drawn over her. If her arms reach past its edge, or she jumps up through a top-only block, she is drawn in front of it. Only blocks wholly nearer the camera turn her into a silhouette.
-- Letting go of squid form under a low full ceiling that keeps her down draws the squid in front. Her floor and lane stay the same.
+- While a low full ceiling pushes her out, the squid is drawn in front. Her lane stays the same.
 
 ### Walking around a wall
 
@@ -133,7 +134,7 @@ When you build a bridge between towers, test the drop from both roofs in the sam
 
 - She keeps her place in the world when it still fits, even if a wall now hides her. Then the view shows her silhouette.
 - If she would be inside a block or lose her floor, she moves to the closest clear spot on that floor.
-- With FEZ depth on, if the new view leaves her no room to stand under a ledge, the turn puts her in squid form. She stays a squid until there is room to stand up. The same goes for any other time she has no room, such as after a landing.
+- Nothing puts her into squid form. If a turn or a landing leaves her under a low ledge, she stays standing and can walk out. If she is a squid there already, letting go works as [anywhere else](#walls-and-floors).
 - **Turn pivot** changes the camera only. Movement, ink and monsters are the same with either setting.
   - **Runner** keeps her in the middle. The room swings around her.
   - **Level center** frames the whole room at 100% zoom. The room spins in place and she moves across the screen. Zooming in moves the frame toward her, and from 200% she is always in the middle.
@@ -163,7 +164,7 @@ A monster behind something shows as a dark shape in the side view, as she does.
 
 **A sewer drain** opens when she comes within 4 m of where it drops, on its platform, with no wall in between (`nearDrain` in `src/sim/enemies.ts`). It works once. The level stays locked until its monsters are beaten, even if she respawns.
 
-**The room can turn at any time,** with monsters alive or not. **Lock this room** in Tune keeps the whole level as it is: it never turns, with or without monsters. Only a respawn still turns it back to South.
+**The room can turn at any time,** with monsters alive or not. **Lock this room** in Tune keeps the whole level as it is: it never turns, with or without monsters. A respawn keeps the view too.
 
 ## FEZ depth (experiment)
 
@@ -177,7 +178,7 @@ The **FEZ LAB** level has a station for each difference, with what to expect on 
 The two sides part in two questions in `src/runner-depth.ts`: what hides her (`hiderOf`), and whether she goes by in front of a block (`goesInFront`). With it on, the second answer is always no:
 
 - Full walls and ledges stop her at their edge, walking, jumping or climbing, and she bumps her head on them.
-- Full ledges hold a squid down, and Down + jump will not leave her standing under one.
+- A squid cannot jump up past a full ledge, and Down + jump will not leave her standing under one.
 - The same goes for her bombs.
 - A turn, or coming to the front, can still leave her standing in front of a wall or ledge. She can walk back out.
 
@@ -225,7 +226,9 @@ A climb checks for obstacles in the wall's lane (`wallSwimContacts`). It does no
 - The game merges adjacent patches of the same ink and removes fully buried stroke shapes. Repainting an identical footprint keeps only its newest impression. There is no stroke-count eviction. A new color replaces the previous owner only where the brush covers it.
 - At the exit, **Projected** is how much of the level's floors and walls is hers to swim in, averaged over the four views. Ink counts at any depth, as it does when she swims, so one stripe along a floor or up a wall covers it for that view and the one opposite. Undersides don't count, and neither does a part buried inside another block. **All surfaces** shows the area in square meters and percentage across exposed paintable faces, including walls and undersides. Ink the level starts with in her color counts too, unless something paints over it. Coverage uses the rectangular brush footprint, excluding decorative edge detail.
 - What she can swim in is worked out for each view. Edges that line up share her ink, whatever its depth, and that includes ink the level starts with.
-- **Enemy ink lines up too, but only as far as it could be walked to in a straight line.** It counts at any depth of its platform. It stops at a wall, full or top-only, and does not cross a gap to another platform. Blocks that touch are one platform. Where it does not count, it is not drawn on the front edge either. It is the same with FEZ depth on or off. In `Room`, a cell with a wall across it keeps its ink for each side of the wall, and she feels the side she is on.
+- **Enemy ink lines up too, but only as far as it could be walked to in a straight line.** It counts at any depth of its platform. It stops at a wall, full or top-only, and does not cross a gap to another platform. Blocks that touch are one platform. Where it does not count, it is not drawn on the front edge either. It is the same with FEZ depth on or off.
+- **Her own ink that is only behind a wall** shows as a flat line on the front edge, without drips. It still counts at any depth.
+- In `Room`, a cell with a wall across it keeps its ink for each side of the wall, and she feels the side she is on.
 - The side view draws ink the way it plays: newer ink of another color hides whatever it lines up with, at any depth. The top, three-quarter and over-the-shoulder views draw what is really painted, with the newest stroke on top.
 - Monsters that leave a trail look at the ink in their own lane. A Scrapper paints up to the front of its body, and as deep as it is wide.
 - A shot travels at the depth it was fired from.

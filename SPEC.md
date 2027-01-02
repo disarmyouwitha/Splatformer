@@ -445,6 +445,10 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A monster has two patrols, set in the editor: across the room, and from back to front. It walks the one that runs across the screen, so each level decides what it does when the room turns. | disarmyouwitha |
 | 2027-01-01 | A sewer drain opens when she comes near on its platform, not when the room turns, and locks the whole level until its monsters are beaten. | disarmyouwitha, Claude picked 4 m and no wall in between |
 | 2027-01-01 | Dying brings her back at the last checkpoint she reached, as reloading does. This replaces going back to the start, from 2026-12-24. Checkpoints have no spawn shield, only 1.2 seconds of safety. | disarmyouwitha |
+| 2027-01-01 | In a locked room, respawning keeps the view. She is placed as from the South, and then the room turns to the locked side, so she keeps her spot. A wall can hide her there. An ambush that has dropped nothing yet is called off, and no longer locks it. | disarmyouwitha |
+| 2027-01-01 | Nothing forces her into squid form, with FEZ depth on or off. This takes back the two decisions about forced squid form from 2026-12-31 and 2027-01-01. | disarmyouwitha |
+| 2027-01-01 | She stands up as soon as she lets go of squid form. A ceiling that is really over her pushes her out to the closest side, even off an edge. | disarmyouwitha. Claude added that with FEZ depth on, a ledge that would hide her with no floor in front pushes her out too, to keep her from being hidden |
+| 2027-01-01 | A level can have several locked doors. Any key opens any door and is used up. The level needs at least as many keys as doors, and the exit opens once every door is open. | disarmyouwitha |
 
 ## Review log
 

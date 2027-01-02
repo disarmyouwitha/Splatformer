@@ -1,9 +1,9 @@
 /** One step of the runner in a room. The game and the tests both move her with this, so they follow the same depth rules. */
-import {HALF,step,type Block,type Input,type State} from './physics.ts';
+import {HALF,HEIGHT,SWIM_HEIGHT,step,type Block,type Input,type State} from './physics.ts';
 import {DEFAULT_PHYSICS,type PhysicsTuning} from './physics-tuning.ts';
 import type {Room} from './room.ts';
 import {stayVisible} from './fez-depth.ts';
-import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,hasLowCeiling,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
+import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,ceilingPush,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
  stopsAtSide,stopsHead,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
@@ -94,9 +94,10 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  const input:Input={...moves,
   monsterAhead,
   offDepth:b=>room.offDepth(b,p.z),
-  inStandingLane:b=>inStandingLane(room,b,p.z),
-  // The solver checks for blocks in her own lane by itself.
-  hasLowCeiling:()=>!background&&hasLowCeiling(room,p,fez,()=>comesOut(room,p,props,p.x,false)),
+  ceilingPush:()=>ceilingPush(room,p,near.filter(b=>b!==p.ground&&!b.topOnly&&besideBody(b,p.y,SWIM_HEIGHT)&&
+   (background||!room.surfaceOf(b)||stopsAtSide(room,p,b,SWIM_HEIGHT,p.x,fez))),
+   // In the flat view nothing may cover her, unless she can come out in front of it.
+   fez&&!background&&!!hiderOf(room,p,HEIGHT,true)&&!comesOut(room,p,props,p.x,false)),
   jumpCeilings:()=>background?[]:jumpCeilings(room,p),
   canGrip:(b,face,height)=>canGrip(room,b,face,p,height),
   projectedWall:p.wall&&room.isProjectedLedge(p.wall.b)?p.wall.b:undefined};
@@ -131,8 +132,6 @@ export function advanceRunner(room:Room,p:State,asked:Moves,options:StepOptions=
  step(p,input,contacts,dt,tuning,climb||background?[]:landingRoofs(room,p,contacts));
  search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
  if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,taken,tried)))ready?.(runnerContacts(room,p,props,tuning));
- // In the flat view, a turn or a landing can leave her where only a squid fits.
- if(fez&&!background&&p.ground&&!p.fluid&&hasLowCeiling(room,p,true,()=>comesOut(room,p,props)))p.fluid=true;
  if(p.emergeForeground&&emergeDepth(room,p,fez)===undefined)p.emergeForeground=false;
  room.feelFrom(p.z);
  return moves;

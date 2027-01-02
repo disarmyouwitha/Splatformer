@@ -12,7 +12,7 @@ export const INK_OWNERS=4;
 const blockFaces=['top','bottom','left','right'] as const;
 type Newest=Partial<Record<Face,number[]>>;
 /** `touched` is the last stroke that reached each face, so whoever draws it knows when to look again. */
-type RimBlock=Block&{newest:Newest;touched:Partial<Record<Face,number>>};
+type RimBlock=Block&{newest:Newest;touched:Partial<Record<Face,number>>;/** Cells where her ink is only behind a wall. */behind:Partial<Record<Face,Set<number>>>};
 /** What one view has made of the ink so far, and the newest stroke each part has taken in. */
 type Look={contact:number;/** The owner of each split cell, on each side of the walls there, and the depth the blocks last showed it for. */sides?:number[][];lane?:number;
  rims?:{blocks:RimBlock[];upTo:number};facing?:{walls:Map<string,Wall>;upTo:number};start?:{ink:Block['ink'][];sides:number[][]}};
@@ -347,7 +347,7 @@ export class Room extends RoomShape{
  rimInk(more?:()=>boolean){
   const look=this.looks[this.view];
   const rims=look.rims??={upTo:-1,
-   blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk().ink[i]),trail:undefined,newest:{},touched:{}} as RimBlock))};
+   blocks:this.surfaces.map(({block},i)=>({...block,ink:structuredClone(this.startInk().ink[i]),trail:undefined,newest:{},touched:{},behind:{}} as RimBlock))};
   rims.upTo=this.catchUp(rims.upTo,mark=>this.sampleStamp(mark,rims.blocks),more);
   return rims.blocks;
  }
@@ -406,11 +406,20 @@ export class Room extends RoomShape{
     if(Math.abs(horizontal?x-center.x:y-center.y)>reach)continue;
     if(!horizontal&&!faceExposed(surface.block,face,y-target.y,neighbors))continue;
     const split=row?.[i];
+    let hidden=false;
     if(split!==undefined){
      const {gaps}=list[split];
      if(!rims)for(const [n,gap] of gaps.entries())if(reaches(gap))sides![split][n]=mark.owner;
      // What shows at the front edge is what reaches it.
-     if(!reaches(gaps[gapAt(gaps,rims?surface.front:this.lane)]))continue;
+     const open=gaps[gapAt(gaps,rims?surface.front:this.lane)];
+     if(!reaches(open))continue;
+     hidden=front<=open[0]+.001;
+    }
+    if(rims){
+     const behind=(target as RimBlock).behind[face]??=new Set();
+     // Her ink in front of the wall still shows once there is more behind it.
+     if(!hidden)behind.delete(i);
+     else if(cells[i]!==mark.owner)behind.add(i);
     }
     cells[i]=mark.owner;
     if(rims){

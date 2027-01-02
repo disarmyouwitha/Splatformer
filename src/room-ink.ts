@@ -6,6 +6,7 @@ import {fanReach,strokeFans} from './ink-stroke';
 import {faceOf,isFlat,stampPoint,viewOf,type InkStamp,type Side} from './ink-stamp';
 import {INK_OWNERS,type Room} from './room';
 import {quarterTurn} from './quarter-turn';
+import {playerInk} from './ink-palette';
 
 type Paint=(owner:number)=>T.Material;
 /** One stroke: all its triangles in the world, how far they reach, and what is left after newer ink is cut out of them.
@@ -30,6 +31,15 @@ const rim=.008,middleUp=.025,raisedUp=.12;
 /** Views that show depth stack the strokes in thin layers, up to this many. The ink stays this flat within its layer. */
 const layerUp=.0005,mostLayers=240,flatter=.02;
 const nothing=new Float64Array(0);
+/** Marks an edge where the ink is only behind a wall. It shows as a flat line, as on a hidden platform. */
+const BEHIND=8;
+const behindInk=new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false});
+const edgePaint=(material:Paint):Paint=>owner=>owner&BEHIND?behindInk:material(owner);
+function flatShape(length:number):CoatShape{
+ const half=length/2,up=.08;
+ return {positions:new Float32Array([-half,-up,.07,half,-up,.07,half,up,.07,-half,up,.07]),
+  normals:new Float32Array([0,0,1,0,0,1,0,0,1,0,0,1]),indices:new Uint32Array([0,1,2,0,2,3])};
+}
 /** A stroke with its middle raised, so it stands out from what is behind it. */
 function raised({shape,axis,way,surface}:Stroke){
  const points=shape.slice(),steeper=(raisedUp-rim)/(middleUp-rim);
@@ -394,7 +404,7 @@ export class RoomInkRender{
    if(touched===edge.touched)continue;
    edge.touched=touched;
    const owners=rimFaces.map((face,f)=>Array.from(ink[index].ink[face],(owner,k)=>
-    owner&&edge.seen[f][k]&&!ink[index].trail?.[face]?.has(k)?owner:0));
+    owner&&edge.seen[f][k]&&!ink[index].trail?.[face]?.has(k)?owner|(ink[index].behind[face]?.has(k)?BEHIND:0):0));
    const now=Uint8Array.from(owners.flat());
    if(now.length===edge.drawn.length&&now.every((owner,i)=>owner===edge.drawn[i]))continue;
    edge.drawn=now;
@@ -410,7 +420,7 @@ export class RoomInkRender{
      while(cells[j]===owner)j++;
      const start=i*CELL,length=Math.min(size,j*CELL)-start;
      const {x,y}=facePoint(b,face,start+length/2),list=runs.get(owner)??[];
-     list.push({shape:coatShape(length,(face==='top'?b.x:b.y)+start,false,.24,face),face,x,y});
+     list.push({shape:owner&BEHIND?flatShape(length):coatShape(length,(face==='top'?b.x:b.y)+start,false,.24,face),face,x,y});
      runs.set(owner,list);
      i=j;
     }
@@ -434,7 +444,7 @@ export class RoomInkRender{
     geometry.setAttribute('position',new T.BufferAttribute(positions,3));
     geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
     geometry.setIndex(new T.BufferAttribute(indices,1));
-    const mesh=new T.Mesh(geometry,material(owner));
+    const mesh=new T.Mesh(geometry,edgePaint(material)(owner));
     mesh.userData.owner=owner;
     edge.meshes.push(mesh);side.group.add(mesh);
    }
@@ -467,6 +477,7 @@ export class RoomInkRender{
   }
   this.course=arena;this.view=view;this.revision=revision;
   for(const {mesh,owner} of this.layers.values())mesh.material=material(owner);
-  for(const child of this.sides[view]?.group.children??[])(child as T.Mesh).material=material(child.userData.owner);
+  behindInk.color.set(playerInk.top);
+  for(const child of this.sides[view]?.group.children??[])(child as T.Mesh).material=edgePaint(material)(child.userData.owner);
  }
 }

@@ -12,7 +12,7 @@ import {respawn,respawnTime} from '../src/sim/respawn.ts';
 import {game,onNews,p,tuning,type Enemy,type News} from '../src/sim/state.ts';
 import {simulate,STEP,type Controls} from '../src/sim/step.ts';
 import {inkBlast,spawnShot,updateShots} from '../src/sim/weapons.ts';
-import {groundInkOwner,hostileInkOwner} from '../src/physics.ts';
+import {CELL,groundInkOwner,hostileInkOwner} from '../src/physics.ts';
 import {ambushLeft,roomLocked,turnRoom} from '../src/sim/turn.ts';
 
 test('the rules never reach Three.js or the page',()=>{
@@ -292,7 +292,7 @@ function reachExit(){
  for(const e of game.enemies)e.hp=0;
  game.checkpoint=course().puzzles.length-1;
  bombObjectives.add(course().puzzles.length-1);
- props.gateOpen=true;
+ props.doors.clear();
  const {x,y,z=0}=exitGoal()!;
  placePlayer(x,y+.02,z);
  assert.ok(exitReady(),`the exit of ${course().name} is open`);
@@ -446,6 +446,16 @@ test('enemy ink lines up across an open floor, but not through a wall or over a 
   }
  }
  tuning.fezDepth=0;
+});
+
+test('her ink that is only behind a wall is marked at the front edge, until she paints in front of it too',()=>{
+ open(level([[-15,0,30,1,null,null,0,8],[-1,4,2,4,null,null,0,2]]));
+ const floor=room.surfaces[0].block,marked=(at:number)=>!!room.rimInk()[0].behind.top?.has(Math.floor((at-floor.x)/CELL)),ink=(at:number)=>room.rimInk()[0].ink.top[Math.floor((at-floor.x)/CELL)];
+ room.splat(floor,'top',-floor.x,-3,3,.5,1);
+ assert.deepEqual([ink(0),marked(0)],[1,true]);assert.deepEqual([ink(2),marked(2)],[1,false],'no wall in front of it there');
+ room.splat(floor,'top',-floor.x,3,3,.5,1);assert.equal(marked(0),false);
+ room.splat(floor,'top',-floor.x,-3,3,.5,1);assert.equal(marked(0),false,'the ink in front is still there');
+ room.splat(floor,'top',-floor.x,3,3,.5,2);assert.deepEqual([ink(0),marked(0)],[2,false]);
 });
 
 test('enemy ink on her own side of a wall counts, and only until she goes round it',()=>{
@@ -647,6 +657,21 @@ test('respawning turns the room back to South and never moves her off the spot, 
  tuning.fezDepth=0;
 });
 
+test('in a locked room she respawns in the same view, at the same spot in the world, in every level',()=>{
+ for(const fezDepth of [0,1])for(const course of courses)for(let checkpoint=0;checkpoint<=course.puzzles.length;checkpoint++)for(const turns of [1,2,3]){
+  tuning.fezDepth=fezDepth;tuning.lockRoom=0;
+  open({...course,enemies:[],drains:[]});
+  for(let i=0;i<turns;i++)turnRoom(1);
+  game.checkpoint=checkpoint;tuning.lockRoom=1;
+  respawn();
+  assert.equal(room.view,turns);
+  for(let i=0;i<60;i++){game.checkpoint=checkpoint;simulate(still);}
+  const spot=checkpoint?room.puzzles[checkpoint-1]:room.start,name=`${course.name}, checkpoint ${checkpoint}, FEZ depth ${fezDepth}, ${turns} turns`;
+  assert.ok(!p.dead&&Math.hypot(p.x-spot.x,p.z-(spot.z??0))<.5,`${name}: ${spot.x}, ${spot.z} to ${p.x}, ${p.z}`);
+ }
+ tuning.fezDepth=tuning.lockRoom=0;
+});
+
 test('dying brings her back at the last checkpoint she reached, or at the start before that',()=>{
  for(const checkpoint of [0,1,2]){
   open({...courses[0],enemies:[]});
@@ -705,7 +730,8 @@ test('a sewer drain opens when she comes near, and the level stays locked until 
   assert.equal(game.enemies.length,2);assert.equal(ambushLeft(),2);
   game.enemies[0].hp=0;assert.equal(roomLocked(),true);
   // Dying does not get her out of it.
-  respawn();assert.equal(roomLocked(),true);
+  const {view}=room;
+  respawn();assert.equal(roomLocked(),true);assert.equal(room.view,view);
   game.enemies[1].hp=0;assert.equal(roomLocked(),false);
  }
  // Called off before anything dropped, it can open again.

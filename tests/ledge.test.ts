@@ -31,9 +31,32 @@ test('a ledge in her lane stops her at its edge, and a squid still fits under it
  assert.ok(Math.abs(p.x+.39)<.02,`she is at ${p.x}`);
  run(room,p,40,{move:1,fluid:true});
  assert.ok(p.x>0&&p.x<4);
- run(room,p,10);assert.equal(p.fluid,true,'there is no room to stand');
- run(room,p,120,{move:1});
- assert.ok(p.x>4);assert.equal(p.fluid,false);
+ const from=p.x,out=from<2?-.39:4.39;
+ run(room,p,5);assert.equal(p.fluid,true,'there is no room to stand until she is out');
+ run(room,p,120);assert.equal(p.fluid,false);assert.equal(p.y,0);
+ assert.ok(Math.abs(p.x-out)<.06,`pushed from ${from} to ${p.x}`);
+});
+
+test('a ceiling pushes her out to the closest side, off the edge if that is closer, and never through a wall',()=>{
+ const course=(ledge:number[],...more:unknown[])=>new Room({name:'Under',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+  platforms:[[-10,0,20,1,null,null,0,2],[ledge[0],1.8,ledge[1],1,null,null,0,2],...more] as unknown as Course['platforms']});
+ for(const fezDepth of [0,1]){
+  const tuning={...DEFAULT_PHYSICS,fezDepth};
+  const letGo=(room:Room,x:number,y=0,ground=0,moves:Partial<Moves>={})=>{
+   const p=player(x,y,0);p.ground=room.surfaces[ground].block;
+   run(room,p,10,{fluid:true},tuning);assert.equal(p.fluid,true);run(room,p,200,moves,tuning);return p;
+  };
+  const ends=(p:State,x:number,name:string)=>assert.ok(!p.fluid&&Math.abs(p.x-x)<.06,`${name}, FEZ depth ${fezDepth}: ${p.x}, squid ${p.fluid}`);
+  ends(letGo(course([0,4]),1),-.39,'left');ends(letGo(course([0,4]),3),4.39,'right');
+  ends(letGo(course([0,2],[2,1.8,2,1,null,null,0,2]),1.9),-.39,'two blocks in a row count as one');
+  ends(letGo(course([0,4],[-2,3,2,3,null,null,0,2]),1),4.39,'a wall on the closest side');
+  // A dead end with walls both ways: she stays a squid.
+  const shut=letGo(course([0,4],[-2,3,2,3,null,null,0,2],[4,3,2,3,null,null,0,2]),1);assert.ok(shut.fluid&&Math.abs(shut.x-1)<.06);
+  // On a narrow wall under a long pipe, the closest way out is off the edge.
+  const pipe=new Room({name:'Pipe',square:true,start:{x:0,y:0},puzzles:[],enemies:[],
+   platforms:[[-10,0,20,1,null,null,0,6],[-2,4,4,4,null,null,0,2],[-10,5.8,20,1,null,null,0,2]] as Course['platforms']});
+  const fell=letGo(pipe,1,4,1);assert.ok(!fell.fluid&&fell.y===0&&fell.x>2&&fell.x<4.5,`${fell.x}, ${fell.y}`);
+ }
 });
 
 test('she walks in behind a ledge that only covers her head, stands there, and cannot jump up behind it',()=>{
@@ -48,12 +71,13 @@ test('she walks in behind a ledge that only covers her head, stands there, and c
 });
 
 const fez={...DEFAULT_PHYSICS,fezDepth:1};
-test('with FEZ depth, a ledge behind her stops her too, and holds a squid down',()=>{
+test('with FEZ depth, a ledge behind her stops her too, but she can stand up under it',()=>{
  const room=under(behind),p=start(room);
  run(room,p,120,{move:1},fez);
  assert.ok(Math.abs(p.x+.39)<.02,`she is at ${p.x}`);
  run(room,p,40,{move:1,fluid:true},fez);run(room,p,10,{},fez);
- assert.ok(p.x>0);assert.equal(p.fluid,true);
+ assert.ok(p.x>0&&p.x<4);assert.equal(p.fluid,false);
+ run(room,p,120,{move:1},fez);assert.ok(p.x>4,`she can walk out: ${p.x}`);
 });
 
 test('a squid under a ledge behind her goes up in front of it, and bumps it with FEZ depth',()=>{
