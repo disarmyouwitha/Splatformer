@@ -74,12 +74,14 @@
       2,
       2,
       2,
-      "background",
+      null,
       null,
       1.5,
       1,
       {
-        "building": 7
+        "baked": true,
+        "building": 7,
+        "topOnly": true
       }
     ],
     [
@@ -92,7 +94,9 @@
       1.5,
       1,
       {
-        "building": 12
+        "baked": true,
+        "building": 12,
+        "topOnly": true
       }
     ],
     [

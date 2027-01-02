@@ -4,18 +4,18 @@
 import {HALF,type State} from './physics.ts';
 import type {RoomShape} from './room-shape.ts';
 import {acrossBody,bodyHeight,canGrip,clearTrack,floorSpans,foregroundClearance,hiderOf,laneOn,moveToLane,standOn,whyNotStand,
- type Tried} from './runner-depth.ts';
+ type DepthRules,type Tried} from './runner-depth.ts';
 
 /** Moves her in front of whatever hides her. Returns whether she moved. After a turn she walks out by herself.
     `taken` says where a crate or door stands. */
-export function stayVisible(room:RoomShape,p:State,taken:(z:number)=>boolean,tried?:Tried){
+export function stayVisible(room:RoomShape,p:State,taken:(z:number)=>boolean,tried?:Tried,fez:DepthRules=true){
  // A drop has already picked its lane, and keeps it until she lands.
  if(p.dropFrom||p.frontDrop)return false;
  const height=bodyHeight(p);
- const hider=(z:number)=>hiderOf(room,{...p,z},height,true,!!p.ground);
+ const hider=(z:number)=>hiderOf(room,{...p,z},height,fez,!!p.ground);
 
  // Background mode: after a turn she stays where she is until she shows, in the air too.
- if(p.turned&&hiderOf(room,p,height,true))return false;
+ if(p.turned&&hiderOf(room,p,height,fez))return false;
  p.turned=false;
  if(!hider(p.z))return false;
 
@@ -34,7 +34,7 @@ export function stayVisible(room:RoomShape,p:State,taken:(z:number)=>boolean,tri
   Math.abs(s.block.y+s.block.h-top)<.01&&acrossBody(s.block,p.x));
  for(const span of floorSpans(floors).sort((a,b)=>b.hi-a.hi)){
   const here=p.z>=span.lo-.001&&p.z<=span.hi+.001;
-  const lane=laneOn(room,floors,span,standOn(span,p.z),z=>whyNotStand(room,p,z,true,height,taken,.001),tried);
+  const lane=laneOn(room,floors,span,standOn(span,p.z),z=>whyNotStand(room,p,z,fez,height,taken,.001),tried);
   if(lane){moveToLane(p,lane.z,lane.floor);return true;}
   if(here)return false;
  }

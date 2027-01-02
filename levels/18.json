@@ -1,0 +1,297 @@
+{
+  "name": "FINAL LAB",
+  "square": true,
+  "start": {
+    "x": -47,
+    "y": 0,
+    "z": 0
+  },
+  "platforms": [
+    [
+      -48,
+      0,
+      104,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      -42,
+      1,
+      2,
+      1,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "topOnly": true
+      }
+    ],
+    [
+      -35,
+      2,
+      2,
+      1,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "topOnly": true
+      }
+    ],
+    [
+      -27,
+      1,
+      1,
+      1,
+      null,
+      null,
+      2.5,
+      1
+    ],
+    [
+      -20,
+      1,
+      1,
+      1,
+      null,
+      null,
+      -2.5,
+      1
+    ],
+    [
+      -13,
+      1,
+      1,
+      1,
+      null,
+      null,
+      -2.5,
+      1
+    ],
+    [
+      -13,
+      1,
+      1,
+      1,
+      null,
+      null,
+      -1.5,
+      1,
+      {
+        "topOnly": true
+      }
+    ],
+    [
+      -6,
+      2,
+      2,
+      1,
+      null,
+      null,
+      -2.5,
+      1
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      2,
+      2,
+      1,
+      2,
+      null,
+      null,
+      0,
+      6
+    ],
+    [
+      3,
+      3,
+      7,
+      1,
+      null,
+      null,
+      -0.5,
+      3
+    ],
+    [
+      3,
+      1,
+      2,
+      1,
+      null,
+      null,
+      -0.5,
+      3
+    ],
+    [
+      7,
+      5,
+      2,
+      1,
+      null,
+      null,
+      0.5,
+      1,
+      {
+        "topOnly": true
+      }
+    ],
+    [
+      27,
+      1,
+      1,
+      1,
+      null,
+      null,
+      0,
+      6,
+      {
+        "topOnly": true
+      }
+    ],
+    [
+      34,
+      1,
+      1,
+      1,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "topOnly": true
+      }
+    ],
+    [
+      35,
+      2,
+      2,
+      2,
+      null,
+      null,
+      2.5,
+      1,
+      {
+        "topOnly": true
+      }
+    ]
+  ],
+  "puzzles": [
+    {
+      "x": -45,
+      "y": 0,
+      "z": 0,
+      "name": "1 / PEEK",
+      "tip": "A low top-only block is in front of you. FINAL and OURS: walk by behind it, as your head still shows. FEZ: it stops you."
+    },
+    {
+      "x": -38,
+      "y": 0,
+      "z": 0,
+      "name": "2 / HEAD ONLY",
+      "tip": "This top-only ledge only covers your head. FINAL and OURS: walk in behind it and stand there. FEZ: it stops you, so swim under it."
+    },
+    {
+      "x": -30,
+      "y": 0,
+      "z": 0,
+      "name": "3 / FULL IN FRONT",
+      "tip": "Just as low as the first one, but full. FINAL and FEZ: full always stops you, so jump over. OURS: walk by behind it."
+    },
+    {
+      "x": -23,
+      "y": 0,
+      "z": 0,
+      "name": "4 / FULL BEHIND",
+      "tip": "Now the full block is far behind you. FINAL and FEZ: it still stops you, so jump over. OURS: walk by in front of it."
+    },
+    {
+      "x": -16,
+      "y": 0,
+      "z": 0,
+      "name": "5 / COVERED",
+      "tip": "The same full block, but a top-only one in front covers it. All three: walk by. In FINAL and FEZ, only the front one counts."
+    },
+    {
+      "x": -9,
+      "y": 0,
+      "z": 0,
+      "name": "6 / LEDGE BEHIND",
+      "tip": "A full ledge far behind you, at head height. FINAL and FEZ: it stops you, so swim under it. OURS: walk by in front of it."
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 0,
+      "name": "7 / DROP",
+      "tip": "Climb up. At the start of the ledge, press Down + Jump. The floor right below is too low to stand on. FINAL and OURS: you land on the ground in front. FEZ: you stay put."
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": -0.5,
+      "name": "8 / DROP FROM BEHIND",
+      "tip": "Walk in behind the top-only ledge that covers your head, then press Down + Jump. FINAL and OURS: you drop, as the rest of you shows. FEZ: the ledge stops you."
+    },
+    {
+      "x": 13,
+      "y": 0,
+      "z": 0,
+      "name": "9 / KEY AND DOOR",
+      "tip": "Both are far behind you. FINAL and FEZ: they stop you. Shoot the crate, take the key and open the door from any depth. OURS: you walk past both, and the key and the door need their own depth."
+    },
+    {
+      "x": 24,
+      "y": 0,
+      "z": 0,
+      "name": "10 / TURN",
+      "tip": "Stand next to the low block and turn right (E or A), so that it covers your legs. FINAL and OURS: you play on as normal. FEZ: you are a silhouette until you walk out. Turn back, then jump over."
+    },
+    {
+      "x": 31,
+      "y": 0,
+      "z": 0,
+      "name": "11 / TOO TALL",
+      "tip": "Two blocks high, so it would hide all of you. All three: it stops you. Use the step in front to climb over."
+    },
+    {
+      "x": 40,
+      "y": 0,
+      "z": 0,
+      "name": "EXIT",
+      "tip": "Switch Depth in Tune, or with the - button, and play it again."
+    }
+  ],
+  "enemies": [],
+  "crates": [
+    {
+      "x": 16.5,
+      "y": 0,
+      "z": -2.5,
+      "key": true
+    }
+  ],
+  "gates": [
+    {
+      "x": 20,
+      "y": 0,
+      "z": -2.5,
+      "height": 2,
+      "width": 2,
+      "depth": 1
+    }
+  ]
+}

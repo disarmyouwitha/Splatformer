@@ -10,7 +10,7 @@ import {sideCamera,overviewCamera,canvas,renderer,damageVeil} from './stage';
 import {sideTints} from '../chamber-art';
 import {blockPanels,roomBounds,roomCenter} from './arena';
 import {pad,travelCamera} from './input';
-import {drawnDepth,emergeDepth} from '../runner-depth';
+import {depthRules,drawnDepth,emergeDepth} from '../runner-depth';
 import {withLedges} from '../runner-step';
 import {type CameraView,display} from './display';
 import {p,game,tuning} from '../sim/state';
@@ -96,7 +96,7 @@ export function playerDepth(){
  const surface=room.surfaces.find(s=>s.block===support);
  // Only a projected jump across a depth gap needs a visual depth change.
  const supportDepth=surface?room.faceDepth(surface.block,p.z):p.z;
- return Math.max(drawnDepth(withLedges(room,props),p,1.6,2),supportDepth,p.emergeForeground?emergeDepth(room,p,!!tuning.fezDepth)??-Infinity:-Infinity);
+ return Math.max(drawnDepth(withLedges(room,props),p,1.6,2),supportDepth,p.emergeForeground?emergeDepth(room,p,depthRules(tuning.fezDepth))??-Infinity:-Infinity);
 }
 let shownDepth=0;
 /** FEZ depth jumps between lanes. Views that show depth glide there instead. Only the drawing does. */

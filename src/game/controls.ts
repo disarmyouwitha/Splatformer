@@ -11,6 +11,7 @@ import {keys} from './input';
 import {p,game} from '../sim/state';
 import {display} from './display';
 import {copyReport,debugging} from './depth-debug';
+import {depthNames} from '../physics-tuning';
 
 export function pollController(){
  const next=readPad();
@@ -30,8 +31,9 @@ export function pollController(){
  if(next.connected)bombInput.set('pad',next.bomb);
  if(next.dpadLeftPressed)physicsConsole.setSwitch('depthDebug',!debugging());
  if(next.switchFezPressed){
-  const on=!physicsConsole.settings.fezDepth;
-  physicsConsole.setSwitch('fezDepth',on);toast('FEZ DEPTH '+(on?'ON':'OFF'));
+  // Round the menu: FEZ, OURS, FINAL.
+  const at=depthNames.findIndex(({value})=>value===physicsConsole.settings.fezDepth),next=depthNames[(at+1)%depthNames.length];
+  physicsConsole.setDepth(next.value);toast('DEPTH: '+next.name);
  }
  if(next.connected)jumpInput.set('pad',next.jump);else if(next.changed)jumpInput.cancel('pad');
 }

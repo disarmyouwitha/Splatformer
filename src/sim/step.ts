@@ -10,6 +10,7 @@ import {startLaunch,updateLaunch} from './campaign.ts';
 import {bs} from './contacts.ts';
 import {updateDrains,updateEnemies} from './enemies.ts';
 import {bombObjectives,course,exitGoal,exitReady,goalInPlane,goals,onLaunchPad,props} from './level.ts';
+import {roomSpot} from '../room-spots.ts';
 import {releaseRunner,respawn,respawnTime} from './respawn.ts';
 import {moveRunner,type Watch} from './runner.ts';
 import {announce,game,p,toast} from './state.ts';
@@ -39,11 +40,10 @@ function reachGoals(fluid:boolean){
  game.launchCharge=onExit&&fluid?Math.min(launchChargeTime,game.launchCharge+STEP):0;
  if(game.launchCharge>=launchChargeTime-1e-6){startLaunch();return;}
  const goal=goals()[game.checkpoint];
- // The lockbox course places a checkpoint directly on the key crate. Custom
- // doors elsewhere don't change the order of existing checkpoints.
- const spot=course().puzzles[game.checkpoint];
+ // The lockbox course places a checkpoint directly on the key crate. One that only lines up with it, at another depth, is not on it.
+ const spot=course().puzzles[game.checkpoint],depth=(at:{x:number;y:number;z?:number})=>roomSpot(course(),at).z;
  const needsKey=gatesOf(course()).length&&goal
-  &&course().crates?.some((c,i)=>c.key&&!props.taken.has(i)&&Math.abs(c.x-spot.x)<.01&&Math.abs(c.y-spot.y)<.01);
+  &&course().crates?.some((c,i)=>c.key&&!props.taken.has(i)&&Math.abs(c.x-spot.x)<.01&&Math.abs(c.y-spot.y)<.01&&Math.abs(depth(c)-depth(spot))<.01);
  if(goal&&goal!==exit&&!needsKey&&p.ground&&goalInPlane(goal)&&Math.abs(p.x-goal.x)<1.55&&Math.abs(p.y-goal.y)<.15&&
     (goal.guard===undefined||game.enemies[goal.guard]?.hp===0)&&
     (!goal.stealth||submerged(p))&&(!goal.ink||bombObjectives.has(game.checkpoint))){

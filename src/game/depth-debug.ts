@@ -4,6 +4,7 @@ import {StepRecorder} from '../depth-report';
 import {HALF,HEIGHT,SWIM_HEIGHT,sample,type Block,type Face} from '../physics';
 import type {LaneSearch} from '../runner-step';
 import type {Surface} from '../room-shape';
+import {depthName} from '../physics-tuning';
 import {el,physicsConsole,toast} from './page';
 import {scene} from './stage';
 import {p} from '../sim/state';
@@ -67,7 +68,7 @@ function summary(){
  return [
   `view ${['South','East','North','West'][room.view]}   x ${meters(p.x)}  y ${meters(p.y)}  lane ${meters(p.z)}`,
   `floor ${name(p.ground)}   wall ${p.wall?name(p.wall.b)+' '+face:'none'}   ${p.fluid?'squid':'kid'}`,
-  `depth rules: ${physicsConsole.settings.fezDepth?'FEZ':'ours'}`,
+  `depth rules: ${depthName(physicsConsole.settings.fezDepth)}`,
   '','INK',surface?' '+inkAt(surface,face??'top',face?p.y+bodyHeight()/2-surface.y:p.x-surface.x):' in the air',
   '','LAST LANE CHANGE',story(moved),'','LAST REFUSED',story(refused)].join('\n');
 }

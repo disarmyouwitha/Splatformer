@@ -1,6 +1,7 @@
 const previousRollHeight=6.8**2/(2*22);
 export const DEFAULT_PHYSICS={
  upJumpAssist:0,
+ /** 0 is OURS, 1 is FEZ, 2 is FINAL. The game itself starts on FINAL, see `createPhysicsConsole`. */
  fezDepth:0,
  lockRoom:0,
  depthDebug:0,
@@ -36,7 +37,7 @@ export const DEFAULT_PHYSICS={
 };
 export type PhysicsTuning=typeof DEFAULT_PHYSICS;
 /** Checkboxes, saved as 0 or 1 with the rest. */
-const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','fezDepth','lockRoom','depthDebug'] as const;
+const tuningSwitches=['shoulderCamera','friendAlias','upJumpAssist','lockRoom','depthDebug'] as const;
 export type TuningSwitch=typeof tuningSwitches[number];
 type Control={key:keyof PhysicsTuning;label:string;unit:string;min:number;max:number;step:number};
 export const physicsSections:{name:string;controls:Control[]}[]=[
@@ -83,6 +84,10 @@ export const physicsSections:{name:string;controls:Control[]}[]=[
   {key:'bombFuse',label:'Bomb fuse after landing',unit:'s',min:0,max:4,step:.05}
  ]}
 ];
+/** The rules in the order of the menu. */
+export const depthNames:readonly {value:number;name:string}[]=[{value:1,name:'FEZ'},{value:0,name:'OURS'},{value:2,name:'FINAL'}];
+export const FINAL_DEPTH=2;
+export const depthName=(setting:number)=>depthNames.find(({value})=>value===setting)?.name??'OURS';
 export function validatePhysics(value:unknown):PhysicsTuning{
  const result={...DEFAULT_PHYSICS};
  if(!value||typeof value!=='object')return result;
@@ -95,6 +100,7 @@ export function validatePhysics(value:unknown):PhysicsTuning{
   const on=stored[key];
   if(typeof on==='number')result[key]=Number(on>=.5);
  }
+ if(depthNames.some(({value})=>value===stored.fezDepth))result.fezDepth=stored.fezDepth!;
  return result;
 }
 /** Settings saved up to v5 that still hold a default from then move to the new one. Anything the player picked stays. */

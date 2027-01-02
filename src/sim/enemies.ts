@@ -7,6 +7,7 @@ import {SALMON_INK,SALMON_INK_OWNER} from '../ink-palette.ts';
 import {patrolLimits,type EnemySpawn} from '../maps.ts';
 import {HALF,hitBlock,faceCellCenter,player,type Block} from '../physics.ts';
 import {faced,placed} from '../placed.ts';
+import {depthRules} from '../runner-depth.ts';
 import {walkTo} from '../runner-step.ts';
 import {patrolInView,roomSpot} from '../room-spots.ts';
 import {bs,clearInWorld,clearSight,wallsAt} from './contacts.ts';
@@ -129,7 +130,7 @@ function wayOn(e:Enemy,next:number,margin:number){
  if(waiting.get(e)===spot)return false;
  const walker=player(e.x+ahead,e.y,e.z);
  walker.ground=floor.block;
- const reached=walkTo(room,walker,next+ahead,!!tuning.fezDepth,props);
+ const reached=walkTo(room,walker,next+ahead,depthRules(tuning.fezDepth),props);
  if(Math.abs(reached-next-ahead)>1e-6||!room.containsDepth(floor,walker.z)){waiting.set(e,spot);return false;}
  e.z=walker.z;
  return true;

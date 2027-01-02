@@ -145,6 +145,7 @@ kbd{background:#203d49;border-color:#89a4a0;color:#fff2d6}.panel{background:#132
  .mission{top:118px}
 }
 
+.physics-row select{grid-column:2;font:inherit;font-size:12px;font-weight:800;color:#f3e8d4;background:#12323d;border:1px solid #69dfc2;border-radius:5px;padding:2px 6px;cursor:pointer}
 .physics-row input[type=checkbox]{grid-column:2;width:16px;justify-self:end}
 
 #view-tools[hidden]{display:none}

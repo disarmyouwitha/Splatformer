@@ -5,7 +5,7 @@ import type {Room} from './room.ts';
 import type {Surface} from './room-shape.ts';
 import {stayVisible} from './fez-depth.ts';
 import {acrossBody,besideBody,bodyHeight,canGrip,canLand,emergeDepth,staySupported,ceilingPush,lowCeilings,hiderOf,hidesMove,inBackground,laneContacts,inStandingLane,jumpCeilings,landingRoofs,landsOnFloor,
- stopsAtSide,stopsHead,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,type Tried} from './runner-depth.ts';
+ stopsAtSide,stopsHead,touchable,tryDrop,walkAroundWall,walkBehind,wallSwimContacts,depthRules,type DepthRules,type Tried} from './runner-depth.ts';
 
 /** What the player asks for. The room answers every question about depth itself. */
 export type Moves=Pick<Input,'move'|'up'|'down'|'fluid'|'jump'|'jumpPressed'|'jumpReleased'|'climbUp'|'surgeHeld'|'surgeReleased'>&
@@ -16,9 +16,9 @@ export type Props={bodies(depth:number):Block[];readonly ledges?:readonly Surfac
 /** Whether a crate or door stands where she would be at a depth. */
 const takenBy=(props:Props,p:State)=>(z:number)=>props.bodies(z).some(b=>b!==p.ground&&acrossBody(b,p.x)&&besideBody(b,p.y,bodyHeight(p)));
 /** With FEZ depth on, whether she could come out in front of what would cover her at `x`, standing up or as she is. */
-const comesOut=(room:Room,p:State,props:Props,x=p.x,fluid=p.fluid)=>{
+const comesOut=(room:Room,p:State,props:Props,fez:DepthRules,x=p.x,fluid=p.fluid)=>{
  const there={...p,x,fluid,turned:false};
- return stayVisible(room,there,takenBy(props,there));
+ return stayVisible(room,there,takenBy(props,there),undefined,fez);
 };
 /** The room with the top-only crates as blocks of its own, so that one set of rules covers them all. It is only for
     asking where she can go. Ink and turns belong to the room itself. */
@@ -47,7 +47,7 @@ function search(move:LaneSearch['move'],p:State,explain:StepOptions['explain'],l
 function drop(room:Room,p:State,moves:Moves,{tuning=DEFAULT_PHYSICS,props=noProps,explain}:StepOptions):Moves{
  if(moves.drop&&!moves.up&&p.ground&&moves.jumpPressed){
   p.dropJumpHeld=true;
-  search('drop',p,explain,tried=>tryDrop(room,p,moves.fluid,props.bodies(p.z),!!tuning.fezDepth,tried));
+  search('drop',p,explain,tried=>tryDrop(room,p,moves.fluid,props.bodies(p.z),depthRules(tuning.fezDepth),tried));
  }
  if(!p.dropJumpHeld)return moves;
  p.dropJumpHeld=moves.jump;
@@ -56,12 +56,12 @@ function drop(room:Room,p:State,moves:Moves,{tuning=DEFAULT_PHYSICS,props=noProp
 /** What she can touch from where she is, props included. A turn can leave her inside a crate as the view shows it. That one
     does not hold her. */
 export const runnerContacts=(room:Room,p:State,props:Props=noProps,tuning:Readonly<PhysicsTuning>=DEFAULT_PHYSICS)=>
- [...touchable(withLedges(room,props),p,!!tuning.fezDepth),...props.bodies(p.z).filter(b=>!(p.x>b.x+.05&&p.x<b.x+b.w-.05&&besideBody(b,p.y,bodyHeight(p))))];
+ [...touchable(withLedges(room,props),p,depthRules(tuning.fezDepth)),...props.bodies(p.z).filter(b=>!(p.x>b.x+.05&&p.x<b.x+b.w-.05&&besideBody(b,p.y,bodyHeight(p))))];
 
 /** Walks something on a floor from where it stands to `toX`, by her rules for walls in this mode: in front of them, or with depth
     real behind where some of her would show, or stopped at their side. Returns how far it gets, and moves it to another lane if it
     has to. Monsters use this, so that walls mean the same to them as to her. */
-export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noProps){
+export function walkTo(room:Room,p:State,toX:number,fez:DepthRules,props:Props=noProps){
  room=withLedges(room,props);
  const height=bodyHeight(p),fromX=p.x,way=Math.sign(toX-fromX);
  // With nothing beside it or just ahead, at any depth, there is nothing to work out.
@@ -69,10 +69,10 @@ export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noPr
  const near=(b:Block)=>b.x<hi&&b.x+b.w>lo&&besideBody(b,p.y,height);
  if(!way||!room.surfaces.some(s=>!s.ghost&&near(s.block))&&!props.bodies(p.z).some(near)){p.x=toX;return toX;}
  p.turned=!!hiderOf(room,p,height,fez);
- const background=inBackground(room,p,fez),contacts=background?[...laneContacts(room,p),...props.bodies(p.z)]:runnerContacts(room,p,props,{...DEFAULT_PHYSICS,fezDepth:Number(fez)});
+ const background=inBackground(room,p,fez),contacts=background?[...laneContacts(room,p),...props.bodies(p.z)]:runnerContacts(room,p,props,{...DEFAULT_PHYSICS,fezDepth:fez==='final'?2:Number(fez)});
  const blocked=(entry:number,lane:number)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane);
- if(!background&&!walkAroundWall(room,p,fromX,toX,height,blocked)&&!fez)walkBehind(room,p,fromX,toX,height,blocked);
- const escapes=(x:number)=>fez&&!background&&comesOut(room,p,props,x);
+ if(!background&&!walkAroundWall(room,p,fromX,toX,height,blocked)&&fez!==true)walkBehind(room,p,fromX,toX,height,blocked,undefined,fez);
+ const escapes=(x:number)=>!!fez&&!background&&comesOut(room,p,props,fez,x);
  for(const b of contacts){
   if(b===p.ground||!besideBody(b,p.y,height))continue;
   const edge=way>0?b.x-HALF:b.x+b.w+HALF;
@@ -83,7 +83,7 @@ export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noPr
  }
  if(hidesMove(room,p,fromX,toX,height,fez)&&!escapes(toX))toX=fromX;
  p.x=toX;
- if(fez)stayVisible(room,p,takenBy(props,p));
+ if(fez)stayVisible(room,p,takenBy(props,p),undefined,fez);
  return toX;
 }
 
@@ -91,14 +91,14 @@ export function walkTo(room:Room,p:State,toX:number,fez:boolean,props:Props=noPr
 export function advanceRunner(level:Room,p:State,asked:Moves,options:StepOptions={}):Moves{
  const {dt=1/120,tuning=DEFAULT_PHYSICS,props=noProps,ready,explain,monsterAhead}=options;
  const room=withLedges(level,props);
- const moves=drop(room,p,asked,options),fez=!!tuning.fezDepth;
+ const moves=drop(room,p,asked,options),fez=depthRules(tuning.fezDepth);
  level.feelFrom(p.z);
  if(moves.fluid)p.emergeForeground=false;
  else if(p.swimHeld&&p.fluid&&!p.dropJumpHeld)p.emergeForeground=emergeDepth(room,p,fez)!==undefined;
  p.swimHeld=moves.fluid;
  const background=inBackground(room,p,fez);
  // In the flat view nothing may cover her, unless she can come out in front of it.
- const ceilings=()=>lowCeilings(room,p,fez&&!background,()=>!!hiderOf(room,p,HEIGHT,true)&&!comesOut(room,p,props,p.x,false));
+ const ceilings=()=>lowCeilings(room,p,!!fez&&!background,()=>!!hiderOf(room,p,HEIGHT,fez)&&!comesOut(room,p,props,fez,p.x,false));
  // With no room to stand, she drops to the next floor as with Down + jump. Otherwise she is a squid until the ceiling has pushed
  // her out to the side, or for good if it cannot.
  if(p.ground&&!moves.fluid&&!p.dropFrom&&ceilings().length)
@@ -132,11 +132,11 @@ export function advanceRunner(level:Room,p:State,asked:Moves,options:StepOptions
    if(background)return false;
    const blocked=(entry:number,lane:number)=>props.blocksSideStep(fromX,entry,p.y,height,p.z,lane);
    return !!search('walk around',p,explain,tried=>walkAroundWall(room,p,fromX,toX,height,blocked,tried)||
-    !fez&&walkBehind(room,p,fromX,toX,height,blocked,tried));
+    fez!==true&&walkBehind(room,p,fromX,toX,height,blocked,tried,fez));
   };
  }
  // With FEZ depth on, she may come out in front instead, on a floor the walk around could not reach.
- const escapes=(x:number)=>fez&&!background&&comesOut(room,p,props,x);
+ const escapes=(x:number)=>!!fez&&!background&&comesOut(room,p,props,fez,x);
  input.stopsAtSide=(b,height,fromX)=>b.topOnly
   ?stopsAtSide(room,p,b,height,fromX,fez)&&!escapes(Math.max(b.x-HALF+.02,Math.min(b.x+b.w+HALF-.02,p.x)))
   :!!climb||stopsAtSide(room,p,b,height,fromX,fez);
@@ -148,7 +148,7 @@ export function advanceRunner(level:Room,p:State,asked:Moves,options:StepOptions
  if(p.turned&&p.ground&&!hiderOf(room,p,bodyHeight(p),fez))p.turned=false;
  step(p,input,contacts,dt,tuning,climb||background?[]:landingRoofs(room,p,contacts));
  search('floor',p,explain,tried=>staySupported(room,p,tried,fez,inAir,taken));
- if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,taken,tried)))ready?.(runnerContacts(room,p,props,tuning));
+ if(fez&&search('FEZ depth',p,explain,tried=>stayVisible(room,p,taken,tried,fez)))ready?.(runnerContacts(room,p,props,tuning));
  if(p.emergeForeground&&emergeDepth(room,p,fez)===undefined)p.emergeForeground=false;
  level.feelFrom(p.z);
  return moves;

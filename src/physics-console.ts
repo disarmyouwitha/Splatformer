@@ -1,13 +1,23 @@
-import {DEFAULT_PHYSICS,migrateRollHeight,migrateV5Defaults,migrateV6Defaults,physicsSections,validatePhysics,
+import {DEFAULT_PHYSICS,FINAL_DEPTH,depthNames,migrateRollHeight,migrateV5Defaults,migrateV6Defaults,physicsSections,validatePhysics,
  migratePhysicsDefaults,type PhysicsTuning,type TuningSwitch} from './physics-tuning';
 
-const STORAGE_KEY='splatformer.physics.v7';
+const STORAGE_KEY='splatformer.physics.v8';
 const PREVIOUS_STORAGE_KEY='splatformer.physics.v2';
 const LEGACY_STORAGE_KEY='splatformer.physics.v1';
+/** What a new player starts with. */
+const defaults:PhysicsTuning={...DEFAULT_PHYSICS,fezDepth:FINAL_DEPTH};
 function loadSettings(){
  try{
   const saved=localStorage.getItem(STORAGE_KEY);
   if(saved!==null)return validatePhysics(JSON.parse(saved));
+ }catch{return {...defaults};}
+ // Until v7 there was no FINAL, so everybody starts on it once.
+ return {...olderSettings(),fezDepth:FINAL_DEPTH};
+}
+function olderSettings(){
+ try{
+  const v7=localStorage.getItem('splatformer.physics.v7');
+  if(v7!==null)return validatePhysics(JSON.parse(v7));
   const v6=localStorage.getItem('splatformer.physics.v6');
   if(v6!==null)return migrateV6Defaults(validatePhysics(JSON.parse(v6)));
   const v5=localStorage.getItem('splatformer.physics.v5');
@@ -23,7 +33,6 @@ function loadSettings(){
   const settings=prior!==null?migratePhysicsDefaults(JSON.parse(prior)):previous===null
    ?migratePhysicsDefaults(JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY)||'null'))
    :migrateRollHeight(JSON.parse(previous));
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));}catch{}
   return settings;
  }catch{return {...DEFAULT_PHYSICS};}
 }
@@ -41,15 +50,16 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
   entry.output.value=Number(settings[key].toFixed(2))+(entry.unit==='°'?'°':entry.unit?' '+entry.unit:'');
  }
  const options=[
-  {section:'Movement',key:'fezDepth',label:'FEZ depth',tip:'On, closer to FEZ: the view is flat, so she steps in front of what hides her, unless a turn hid her, and walls, ledges, crates and doors block her at any depth. Off, depth is real: whatever is behind her is never in her way.'},
   {section:'Room turn',key:'lockRoom',label:'Lock this room',tip:'On, the whole level stays as it is and cannot be turned. Off, you can turn it at any time, monsters or not. Respawning still turns it back to South.'},
   {section:'Movement',key:'depthDebug',label:'Depth debug',tip:'Shows the room from above, her lane, and why other lanes were turned down.'},
   {section:'Jumps',key:'upJumpAssist',label:'Up + Jump assist (+0.2 m)',tip:'Hold Up at takeoff for extra jump height.'}
  ] as const;
+ const depthMenu=document.createElement('select');
  const checks=new Map<TuningSwitch,HTMLInputElement>();
  for(const section of physicsSections){
   const group=document.createElement('fieldset');
   const heading=document.createElement('legend');heading.textContent=section.name;group.append(heading);
+  if(section.name==='Movement')group.append(depthRow());
   for(const {key,label,tip} of options.filter(option=>option.section===section.name)){
    const row=document.createElement('div');
    row.className='physics-row';
@@ -81,6 +91,19 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
   }
   controls.append(group);
  }
+ function depthRow(){
+  const row=document.createElement('div'),caption=document.createElement('label');
+  row.className='physics-row';
+  depthMenu.id=caption.htmlFor='tuning-fezDepth';caption.textContent='Depth';
+  caption.title='FEZ: the view is flat. Full blocks stop her at any depth, and whatever covers part of her is in her way. '+
+   'OURS: depth is real, and nothing behind her is in her way. FINAL: FEZ, but she can go by behind a top-only block while part of her shows.';
+  depthMenu.append(...depthNames.map(({value,name})=>new Option(name,String(value))));
+  depthMenu.value=String(settings.fezDepth);
+  depthMenu.onchange=()=>{setDepth(Number(depthMenu.value));depthMenu.blur();};
+  row.append(caption,depthMenu);
+  return row;
+ }
+ function setDepth(value:number){settings.fezDepth=value;depthMenu.value=String(value);save();}
  function setOpen(open:boolean){
   panel.hidden=!open;toggleButton.setAttribute('aria-expanded',String(open));
   if(!open&&panel.contains(document.activeElement))toggleButton.focus();
@@ -89,7 +112,7 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
  toggleButton.addEventListener('click',toggle);
  document.getElementById('physics-close')!.addEventListener('click',()=>setOpen(false));
  document.getElementById('physics-reset')!.addEventListener('click',()=>{
-  Object.assign(settings,DEFAULT_PHYSICS);
+  Object.assign(settings,defaults);depthMenu.value=String(settings.fezDepth);
   for(const [key,input] of checks)input.checked=!!settings[key];
   for(const key of entries.keys())sync(key);
   save();notify('DEFAULT SETTINGS RESTORED');
@@ -105,5 +128,5 @@ export function createPhysicsConsole(notify:(message:string)=>void,settings:Phys
   if(check)check.checked=on;
   save();
  }
- return {settings,toggle,setSwitch,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
+ return {settings,toggle,setSwitch,setDepth,close:()=>setOpen(false),isOpen:()=>!panel.hidden};
 }

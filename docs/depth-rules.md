@@ -14,6 +14,28 @@ A room is 3D, but the game is played from the side. So "is that in the way?" has
 
 The code is in `src/runner-depth.ts`, unless a section says otherwise.
 
+## The three sets of rules
+
+**Tune → Movement → Depth** picks one, and − on a controller steps through them. The game starts on **FINAL**.
+
+| | FEZ | OURS | FINAL |
+| --- | --- | --- | --- |
+| Does a **full** block that lines up with her stop her at any depth? | Yes | No, not if it is behind her | Yes |
+| Does she still show while a closer block covers only part of her? | No | Yes | Yes |
+
+So with FINAL, each kind of block means one thing. A **full** one always stops her. She goes by a **top-only** one in front, or behind it while part of her shows, and otherwise its side stops her. A **background** one never touches her.
+
+In the rest of this guide, "FEZ depth off" means OURS and "FEZ depth on" means FEZ. **FINAL follows what it says for FEZ depth on, except here, where it follows FEZ depth off:**
+
+- **What counts as hidden** (`hiderOf`): only what covers all of her, standing up, or a block she is inside that reaches below her head.
+- **Passing behind** (`goesBehind`, `walkBehind`): as with it off, but only behind a top-only block.
+- **Landing:** she can land behind a block while part of her shows, if there is no place in front.
+- **Down + jump:** she can drop from behind a ledge that covers part of her. A floor below that is too low to stand on does not end the search. She still needs headroom as the view shows it.
+- **After a turn:** she is only a silhouette if it covers all of her.
+- **In the air:** she is still moved out in front, but only when she is covered completely.
+
+The **FINAL LAB** level has a station for each of these. In the code, the rules are `DepthRules`: `false` is OURS, `true` is FEZ and `'final'` is FINAL.
+
 ## Where she may stand
 
 Two rules hold for every move, with FEZ depth on or off:
@@ -37,7 +59,7 @@ With it off, she is measured standing up, so squid form makes no difference to w
 
 | | FEZ depth off | FEZ depth on |
 | --- | --- | --- |
-| **1. Real floor in front** | She passes in front (`walkAroundWall`) | The same |
+| **1. Real floor in front** | She passes in front (`walkAroundWall`) | A top-only block: the same. A full one still stops her. |
 | **2. Floor behind, and part of her would show** | She passes behind (`walkBehind`) | Not allowed. The view is flat, so there is no room behind. |
 | **3. Neither** | Its side stops her | The same |
 
@@ -104,7 +126,7 @@ Respawning puts her at the last checkpoint she reached, or at the spawn if she h
   - If a turn leaves her standing behind one, she can walk back out.
 - She can walk and stand up through a top-only ledge that covers only her head. With FEZ depth on, that works only if it is behind her.
 - A block that crosses her lane is never drawn over her. If her arms reach past its edge, or she jumps up through a top-only block, she is drawn in front of it. Only blocks wholly nearer the camera turn her into a silhouette.
-- While a low full ceiling pushes her out, the squid is drawn in front. Her lane stays the same.
+- While a low full ceiling pushes her out, the squid is drawn in front, unless something already covers it. Then it stays a silhouette. Her lane stays the same.
 
 ### Walking around a wall
 
@@ -171,12 +193,12 @@ A monster behind something shows as a dark shape in the side view, as she does.
 
 ## FEZ depth (experiment)
 
-**Tune → Movement → FEZ depth** picks between two ways the world can work. It is one switch on purpose: new depth options should join one side or the other, not get a checkbox of their own.
+This is what sets FEZ apart from OURS. [FINAL](#the-three-sets-of-rules) is a mix of the two. It is one menu on purpose: new depth options should join one of the sets, not get a checkbox of their own.
 
 The **FEZ LAB** level has a station for each difference, with what to expect on screen.
 
-- **Off (default):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. A block nearer the camera is not in her way either, as long as part of her shows. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
-- **On:** the view is flat, as in FEZ. She stays in front of whatever would hide her, and whatever lines up with her blocks her, at any depth.
+- **Off (OURS):** depth is real. Whatever is behind her is never in her way, whether she walks, stands up, jumps or climbs. A block nearer the camera is not in her way either, as long as part of her shows. The one limit is a wall in another lane: nothing may stand between her and it, or she cannot hold it.
+- **On (FEZ):** the view is flat, as in FEZ. She stays in front of whatever would hide her, and whatever lines up with her blocks her, at any depth.
 
 The two sides part in two questions in `src/runner-depth.ts`: what hides her (`hiderOf`), and whether she goes by in front of a block (`goesInFront`). With it on, the second answer is always no:
 

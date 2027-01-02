@@ -453,6 +453,7 @@ The comparisons with older code were scripts for each step, and are not kept in 
 | 2027-01-01 | A ceiling only pushes her to the side if she stays on the platform. Otherwise she is a squid until there is room. With FEZ depth on or off. This replaces going off an edge where there was a floor to land on. | disarmyouwitha |
 | 2027-01-01 | A crate is exactly 1 × 1 × 1 m, so crates fit side by side. It was 1.15 m. | disarmyouwitha |
 | 2027-01-01 | A crate can be top-only, and then works like a top-only block. Shots and bombs still hit it. Locked doors always have full collision. | disarmyouwitha |
+| 2027-01-01 | Depth is a menu of three: FEZ, OURS and FINAL, and FINAL is the default. FINAL follows FEZ, but she still shows while part of her does, so she can go by behind a top-only block, and Down + jump works as in OURS. A full block always stops her, at any depth. Going behind full blocks too was the other option. | disarmyouwitha, picking the defaults Claude proposed |
 
 ## Review log
 
